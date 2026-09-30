@@ -1,0 +1,67 @@
+# AR Range — Release
+
+## Android
+
+### Keystore (one per app, forever)
+
+```bash
+keytool -genkeypair -v \
+  -keystore arrange-upload.keystore \
+  -alias arrange-upload \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+Store `arrange-upload.keystore` somewhere safe (password manager). **Never
+commit it** — `.gitignore` already excludes `*.keystore`.
+
+### Signing config
+
+Put these in `~/.gradle/gradle.properties` (never in the project):
+
+```properties
+ARRANGE_STORE_FILE=/absolute/path/to/arrange-upload.keystore
+ARRANGE_STORE_PASSWORD=...
+ARRANGE_KEY_ALIAS=arrange-upload
+ARRANGE_KEY_PASSWORD=...
+```
+
+`android/app/build.gradle` reads them into `signingConfigs.release`. If a
+property is missing the build fails loudly — that is intended.
+
+### Build
+
+```bash
+cd android && ./gradlew bundleRelease
+```
+
+Output: `android/app/build/outputs/bundle/release/app-release.aab` — upload
+to Play Internal Testing. For a quick device install:
+`./gradlew assembleDebug` (debug keystore is committed-safe and auto-
+generated).
+
+## iOS
+
+- **Team**: Xcode → `ARRangeScanner` target → Signing & Capabilities →
+  select your team.
+- **Bundle id**: `com.arrangescanner` (match `app.json` + the Xcode
+  project). Change it once, now, before TestFlight.
+- **Version**: `MARKETING_VERSION 2.0`, `CURRENT_PROJECT_VERSION 3` are set
+  in `project.pbxproj` for all configs. Bump the project version on every
+  upload; the marketing version when you ship.
+- **Push**: Firebase pods are excluded from the iOS build
+  (`react-native.config.js`); in-app notifications work, APNs is deferred.
+
+### TestFlight (when ready)
+
+1. `npm run ios --configuration Release` or Archive from Xcode.
+2. App Store Connect → Apps → AR Range → TestFlight → add the build.
+3. Add internal testers; they install via the TestFlight app.
+4. External testers need a one-time beta review — start with internal.
+
+## Pre-flight checklist
+
+- [ ] `npm run lint` — 0 errors
+- [ ] `npx tsc --noEmit` — clean
+- [ ] `supabase/verify/006_smoke.sql` passes on the target project
+- [ ] `npm run race` passes (two FMs, no double reservation)
+- [ ] `docs/TEST-PLAN.md` — all 26 scenarios pass on device

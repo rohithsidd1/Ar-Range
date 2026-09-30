@@ -117,6 +117,9 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
         />
       ) : null}
       <Kicker pad>Recent movements</Kicker>
+      {moves.length === 0 ? (
+        <Text style={styles.empty}>Nothing moved yet.</Text>
+      ) : null}
       {moves.map(m => (
         <Pressable
           key={m.id}
@@ -167,6 +170,8 @@ const makeStyles = (color: Colors) => ({
     fontVariant: ['tabular-nums'],
   },
   edit: {
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 14,
     paddingHorizontal: 18,
     borderBottomWidth: 2,
@@ -204,6 +209,8 @@ const makeStyles = (color: Colors) => ({
   out: {
     borderWidth: 1,
     borderColor: color.divider,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 7,
     paddingHorizontal: 10,
   },
@@ -230,5 +237,12 @@ const makeStyles = (color: Colors) => ({
     fontSize: 12,
     color: color.n700,
     fontVariant: ['tabular-nums'],
+  },
+  empty: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
   },
 });

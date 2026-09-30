@@ -1,0 +1,64 @@
+# AR Range — Runbook
+
+## Onboarding a real godown
+
+1. **Run migrations** `001` → `006` in order (see `README.md`). Verify with
+   `supabase/verify/005_verify.sql` and `006_smoke.sql`.
+2. **Bootstrap admin** — `001` seeds the first admin from
+   `supabase/bootstrap_admin.sql` (or create one via the dashboard). Log in,
+   set the godown name (Settings → Godown).
+3. **Create a manager** — Settings → Users → CREATE USER → template
+   Manager. This is the person who runs the floor app day to day.
+4. **Create racks** — Home → RACKS → + CREATE RACK. One rack per physical
+   shelf unit, before any truck. Zone and note are optional but free.
+5. **Print labels** — RACKS → PRINT ALL LABELS → share/print the image →
+   stick one label per rack. The QR encodes `ARR-RACK:<token>`, not the
+   rack id. If a label is lost or leaked, Rack Detail → QR LABEL →
+   NEW CODE rotates it; old labels die.
+6. **Create pickers** — Settings → Users → CREATE USER → template Picker.
+   Give them the temp password; they sign in and land on My work. A picker
+   is assignable only with the explicit `pick_sheet` tick (the Picker
+   template has it).
+7. **First truck** — FM: Stock In → scan or catalog-tap each box → set
+   units or boxes × pack → pick the rack → ADD LINE → DONE. The sheet
+   opens; assign it to a free picker from the Sheets board.
+
+## Daily ops — who does what
+
+| Person | Job |
+|---|---|
+| Floor Manager | Writes IN/OUT sheets, assigns pickers, resolves problems, confirms receipt of trolleys |
+| Picker | My work only: scan rack, count, set fill, confirm — or raise a problem |
+| Manager | Approves catalog requests, sets SKU photos, can act in the FM's place at any step |
+| Admin | Users, permissions, godown name, rack creation |
+
+Rhythm: truck arrives → FM writes IN sheet → assign → picker shelves →
+sheet completes → FM is notified. Dispatch: FM writes OUT sheet (stock
+reserves on the first line) → assign → picker picks → sheet `picked` →
+FM/Manager taps RECEIVED at the desk → completed.
+
+## Recovery
+
+**Picker phone dies mid-sheet.** The sheet stays `assigned`/`in_progress`.
+FM opens Sheets → the sheet → REASSIGN to a free picker (done lines stay
+done; pending lines move over; both pickers are notified) — or TAKE BACK to
+return it to the pool. If the picker is simply gone, cancel is refused once
+any line is done; reassign instead.
+
+**Picker raised a problem by mistake.** Manager: INBOX → Problems →
+SEND BACK. The line returns to pending and the picker retries.
+
+**Wrong count accepted (stock on rack ≠ sheet qty).** Movements are
+append-only — never edit or delete. Write a correcting sheet: an OUT sheet
+for the surplus (or an IN sheet for the shortfall) so the rack ends at the
+truth. The original movement stays in history.
+
+**Rack label lost/damaged.** Rack Detail → QR LABEL → NEW CODE. Print and
+stick the new label; the old token stops working.
+
+**Reservation stuck on a draft.** OUT drafts reserve stock. Close the draft
+and choose RELEASE & CANCEL — the reservation returns to available.
+
+**Two FMs, same stock.** Reservations are atomic per line; the second
+`add_sheet_line` beyond available fails with `Only N available on <code>`.
+Run `npm run race` to prove it.

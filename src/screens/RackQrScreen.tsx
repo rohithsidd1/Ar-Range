@@ -15,6 +15,15 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RackQr'>;
 const CARD_W = 320;
 const CARD_H = 400;
 
+// Print-stable palette: the label must look identical in both themes,
+// so these stay fixed instead of following color.ink/n700/n400.
+const CARD = {
+  paper: '#ffffff',
+  ink: '#201e1d',
+  grey: '#605d5d',
+  faint: '#bab6b6',
+};
+
 export const RackLabelCard = ({
   code,
   zone,
@@ -43,6 +52,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const shotRef = useRef<ViewShot>(null);
   const [busy, setBusy] = useState(false);
+  const rotateBusy = useRef(false);
   const rack = app.racks.find(r => r.code === route.params.code);
 
   if (!rack) {
@@ -81,6 +91,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
   };
 
   const rotate = () => {
+    if (rotateBusy.current) return;
     Alert.alert(
       'New code?',
       `Old labels for ${rack.code} will stop working.`,
@@ -90,7 +101,9 @@ export const RackQrScreen = ({navigation, route}: Props) => {
           text: 'NEW CODE',
           style: 'destructive',
           onPress: async () => {
+            rotateBusy.current = true;
             const err = await app.rotateRackQr({rack: rack.id});
+            rotateBusy.current = false;
             if (err) {
               app.say(err);
             } else {
@@ -139,11 +152,11 @@ export const RackQrScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   center: {alignItems: 'center' as const, paddingVertical: 24},
-  shot: {width: CARD_W, height: CARD_H, backgroundColor: '#ffffff'},
+  shot: {width: CARD_W, height: CARD_H, backgroundColor: CARD.paper},
   card: {
     width: CARD_W,
     height: CARD_H,
-    backgroundColor: '#ffffff',
+    backgroundColor: CARD.paper,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
     paddingVertical: 24,
@@ -152,27 +165,27 @@ const makeStyles = (color: Colors) => ({
     fontFamily: font.extraBold,
     fontSize: 40,
     letterSpacing: -0.8,
-    color: '#201e1d',
+    color: CARD.ink,
     marginTop: 12,
     fontVariant: ['tabular-nums' as const],
   },
   cardZone: {
     fontFamily: font.regular,
     fontSize: 14,
-    color: '#605d5d',
+    color: CARD.grey,
     marginTop: 2,
   },
   cardGodown: {
     fontFamily: font.regular,
     fontSize: 12,
-    color: '#605d5d',
+    color: CARD.grey,
     marginTop: 2,
   },
   cardFoot: {
     fontFamily: font.regular,
     fontSize: 9,
     letterSpacing: 2,
-    color: '#bab6b6',
+    color: CARD.faint,
     marginTop: 8,
   },
   pad: {paddingHorizontal: 18, paddingBottom: 8, gap: 4},

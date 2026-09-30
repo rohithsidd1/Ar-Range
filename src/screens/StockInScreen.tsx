@@ -62,6 +62,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
   const [rackQuery, setRackQuery] = useState('');
   const [editorBusy, setEditorBusy] = useState(false);
   const [doneBusy, setDoneBusy] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
 
   const pendingBarcode = useRef('');
   const pendingFirst = useRef<PendingFirst | null>(null);
@@ -292,7 +293,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
     });
     setEditorBusy(false);
     if (err) {
-      a.setBanner({title: 'Not added', text: err});
+      flashBanner('Not added', err);
       return;
     }
     a.setLastUsedRack(p.rackCode);
@@ -378,7 +379,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
     const err = await a.createSheet({type: 'in'});
     if (err) {
       setEditorBusy(false);
-      a.setBanner({title: 'Not created', text: err});
+      flashBanner('Not created', err);
       return;
     }
     const created = findFreshDraft(beforeIds);
@@ -391,16 +392,19 @@ export const StockInScreen = ({navigation, route}: Props) => {
   };
 
   const removeLine = (lineId: string, name: string) => {
+    if (removingId) return;
     Alert.alert('Remove line?', `${name} comes off this sheet.`, [
       {text: 'CANCEL', style: 'cancel'},
       {
         text: 'REMOVE',
         style: 'destructive',
         onPress: () => {
+          setRemovingId(lineId);
           void (async () => {
             const err = await appRef.current.removeSheetLine({line: lineId});
+            setRemovingId(null);
             if (err) {
-              appRef.current.setBanner({title: 'Not removed', text: err});
+              flashBanner('Not removed', err);
             }
           })();
         },
@@ -416,7 +420,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
     const err = await appRef.current.openSheet({sheet: sheet.id});
     setDoneBusy(false);
     if (err) {
-      appRef.current.setBanner({title: 'Not opened', text: err});
+      flashBanner('Not opened', err);
       return;
     }
     appRef.current.say(`${sheet.number} is open. Assign a picker.`);
@@ -432,7 +436,8 @@ export const StockInScreen = ({navigation, route}: Props) => {
     const pending = sheet.lines.filter(l => l.status === 'pending');
     if (pending.length === 0) {
       void (async () => {
-        await a.cancelSheet({sheet: sheet.id, reason: 'Empty draft'});
+        const err = await a.cancelSheet({sheet: sheet.id, reason: 'Empty draft'});
+        if (err) a.say(err);
         navigation.goBack();
       })();
       return;
@@ -595,7 +600,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
                 <Text style={styles.bannerText}>{app.banner.text}</Text>
               </View>
             ) : null}
-            <LinesList lines={liveLines} onRemove={removeLine} />
+            <LinesList lines={liveLines} onRemove={removeLine} busyLineId={removingId} />
             <CatalogPicker
               skus={app.skus}
               photoOf={s => skuPhotoUrl(s.imagePath)}
@@ -605,7 +610,11 @@ export const StockInScreen = ({navigation, route}: Props) => {
           </ScrollView>
           <View style={styles.footer}>
             <PrimaryButton
-              label={`DONE · ${liveLines.length} ${liveLines.length === 1 ? 'LINE' : 'LINES'}`}
+              label={
+                doneBusy
+                  ? 'WORKING…'
+                  : `DONE · ${liveLines.length} ${liveLines.length === 1 ? 'LINE' : 'LINES'}`
+              }
               onPress={() => {
                 void done();
               }}
@@ -713,6 +722,8 @@ const makeStyles = (color: Colors) => ({
     marginTop: 12,
     marginHorizontal: 18,
     backgroundColor: color.accent,
+    minHeight: 56,
+    justifyContent: 'center' as const,
     paddingVertical: 16,
     paddingHorizontal: 14,
   },

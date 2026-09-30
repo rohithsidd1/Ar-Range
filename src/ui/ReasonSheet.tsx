@@ -86,6 +86,8 @@ const makeStyles = (color: Colors) => ({
   confirm: {
     marginTop: 14,
     backgroundColor: color.accent,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 16,
     paddingHorizontal: 14,
   },

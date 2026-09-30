@@ -43,8 +43,6 @@ yarn-debug.log
 # BUCK
 buck-out/
 \.buckd/
-*.keystore
-!debug.keystore
 
 # fastlane
 ios/fastlane/report.xml

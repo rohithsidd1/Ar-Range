@@ -20,6 +20,7 @@ export const SettingsScreen = ({navigation}: Props) => {
   const dark = scheme === 'dark';
   const styles = useThemedStyles(makeStyles);
   const [q, setQ] = useState('');
+  const [signingOut, setSigningOut] = useState(false);
   const me = app.me;
   if (!me) return null;
   const pickerOnly = app.isPickerOnly();
@@ -67,11 +68,17 @@ export const SettingsScreen = ({navigation}: Props) => {
             ),
         },
     {
-      label: 'Sign out',
+      label: signingOut ? 'Signing out…' : 'Sign out',
       sub: 'Return to login',
       fg: color.accent700,
       onPress: async () => {
-        await app.logout();
+        if (signingOut) return;
+        setSigningOut(true);
+        try {
+          await app.logout();
+        } finally {
+          setSigningOut(false);
+        }
       },
     },
     pickerOnly

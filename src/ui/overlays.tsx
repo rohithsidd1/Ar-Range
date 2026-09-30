@@ -89,6 +89,8 @@ const makeStyles = (color: Colors) => ({
   },
   sheetBtn: {
     backgroundColor: color.ground,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     padding: 16,
   },
   sheetBtnAccent: {backgroundColor: color.accent},

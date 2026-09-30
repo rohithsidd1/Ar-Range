@@ -1,0 +1,34 @@
+# Scripts
+
+## `race-test.mjs` — concurrent reservation race test
+
+Two Floor Managers sign in and race `add_sheet_line` against the same
+rack/SKU for 10 rounds, proving the RPC never double-reserves.
+
+```bash
+npm run race
+```
+
+Env (see `.env.example` at the repo root or export directly):
+
+| Var | Meaning |
+|---|---|
+| `SUPABASE_URL` | project URL |
+| `SUPABASE_ANON_KEY` | anon key |
+| `FM1_EMAIL` / `FM1_PASSWORD` | floor manager 1 |
+| `FM2_EMAIL` / `FM2_PASSWORD` | floor manager 2 |
+| `RACK_CODE` | rack to fight over, e.g. `B-12` |
+| `BARCODE` | SKU barcode, e.g. `8901030012341` |
+
+Each round both FMs create an OUT sheet and fire `add_sheet_line`
+simultaneously for `ceil(available × 0.6)` units. The script asserts per
+round: the expected number of winners (one, or two when both fit),
+`qty_reserved ≤ qty_on_hand`, and `sum of successful reservations ==
+qty_reserved`. Sheets are cancelled between rounds and at the end.
+
+Needs at least 1 available unit on the rack — run
+`supabase/verify/seed_demo.sql` first on a fresh project.
+
+## `generate-brand-icons.py`
+
+Regenerates the app icon set from the brand source. Not part of the build.

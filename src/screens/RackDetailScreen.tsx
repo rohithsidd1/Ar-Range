@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {Alert, Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -55,8 +55,10 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     navigation.navigate('StockOut', {rack: code});
   };
 
+  const fillBusy = useRef(false);
+
   const openFillSheet = () => {
-    if (!rack) return;
+    if (!rack || fillBusy.current) return;
     app.setActionSheet({
       title: `Set fill · ${code}`,
       body: `Now: ${fillLabel}. Eyes, not numbers.`,
@@ -64,9 +66,12 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         label: `${level} · ${label}`,
         kind: level === rack.fillLevel ? 'accent' : 'plain',
         onPress: () => {
+          if (fillBusy.current) return;
           app.setActionSheet(null);
+          fillBusy.current = true;
           void (async () => {
             const err = await app.setRackFill({rack: rack.id, level});
+            fillBusy.current = false;
             app.say(err || `Fill set to ${label}.`);
           })();
         },
@@ -139,7 +144,10 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                       text: 'ARCHIVE',
                       style: 'destructive',
                       onPress: async () => {
+                        if (fillBusy.current) return;
+                        fillBusy.current = true;
                         const err = await app.archiveRack(code);
+                        fillBusy.current = false;
                         if (err) {
                           app.say(err);
                           return;
@@ -190,6 +198,9 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         </Text>
       ) : null}
       <Kicker pad>Recent movements here</Kicker>
+      {moves.length === 0 ? (
+        <Text style={styles.empty}>Nothing moved here yet.</Text>
+      ) : null}
       {moves.map(m => (
         <Pressable
           key={m.id}
@@ -265,6 +276,8 @@ const makeStyles = (color: Colors) => ({
   },
   metaBtn: {
     flex: 1,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 12,
     paddingHorizontal: 14,
     borderRightWidth: 1,

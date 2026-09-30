@@ -41,7 +41,9 @@ export const NotificationsScreen = ({navigation}: Props) => {
   );
 
   const open = (n: AppNotification) => {
-    void app.markNotificationsRead({ids: [n.id]});
+    void app.markNotificationsRead({ids: [n.id]}).then(err => {
+      if (err) app.say(err);
+    });
     const target = routeForPush(app, {
       kind: n.kind,
       sheetId: n.sheetId ?? undefined,
@@ -76,7 +78,11 @@ export const NotificationsScreen = ({navigation}: Props) => {
     <Screen title="Notifications" live onBack={() => navigation.goBack()}>
       {app.unreadCount > 0 ? (
         <Pressable
-          onPress={() => void app.markNotificationsRead({})}
+          onPress={() =>
+            void app.markNotificationsRead({}).then(err => {
+              if (err) app.say(err);
+            })
+          }
           style={styles.markAll}>
           <Text style={styles.markAllTxt}>
             MARK ALL READ · {app.unreadCount}

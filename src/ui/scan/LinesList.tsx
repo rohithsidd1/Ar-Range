@@ -8,7 +8,8 @@ import {Kicker} from '../primitives';
 export const LinesList: React.FC<{
   lines: SheetLine[];
   onRemove: (lineId: string, name: string) => void;
-}> = ({lines, onRemove}) => {
+  busyLineId?: string | null;
+}> = ({lines, onRemove, busyLineId}) => {
   const styles = useThemedStyles(makeStyles);
   if (lines.length === 0) {
     return null;
@@ -34,10 +35,13 @@ export const LinesList: React.FC<{
             <Text style={styles.lineRack}>→ {l.rackCode}</Text>
           </View>
           <Pressable
-            onPress={() => onRemove(l.id, l.skuName)}
+            onPress={busyLineId ? undefined : () => onRemove(l.id, l.skuName)}
+            disabled={!!busyLineId}
             hitSlop={8}
             style={styles.remove}>
-            <Text style={styles.removeTxt}>REMOVE</Text>
+            <Text style={styles.removeTxt}>
+              {busyLineId === l.id ? '…' : 'REMOVE'}
+            </Text>
           </Pressable>
         </View>
       ))}

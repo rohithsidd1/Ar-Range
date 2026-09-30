@@ -123,6 +123,8 @@ const makeStyles = (color: Colors) => ({
     marginLeft: 'auto',
     borderWidth: 1,
     borderColor: 'rgba(255,255,255,0.35)',
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 6,
     paddingHorizontal: 12,
   },

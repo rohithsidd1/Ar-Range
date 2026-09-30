@@ -65,6 +65,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  const [permBusy, setPermBusy] = useState(false);
   if (!u) return null;
   const labelOf = (key: Permission) =>
     PERMS.find(([k]) => k === key)?.[1] || key;
@@ -88,7 +89,16 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
               key={t}
               label={ROLE_LABEL[t]}
               on={u.template === t}
-              onPress={() => void app.applyTemplate(u.id, t)}
+              onPress={() => {
+                if (permBusy) return;
+                setPermBusy(true);
+                void app
+                  .applyTemplate(u.id, t)
+                  .then(err => {
+                    setPermBusy(false);
+                    if (err) app.say(err);
+                  });
+              }}
             />
           ))}
         </View>
@@ -117,7 +127,17 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
                   </Text>
                 </View>
                 <Pressable
-                  onPress={() => void app.togglePerm(u.id, key)}
+                  disabled={permBusy}
+                  onPress={() => {
+                    if (permBusy) return;
+                    setPermBusy(true);
+                    void app
+                      .togglePerm(u.id, key)
+                      .then(err => {
+                        setPermBusy(false);
+                        if (err) app.say(err);
+                      });
+                  }}
                   style={[
                     styles.tick,
                     {
@@ -231,7 +251,7 @@ const makeStyles = (color: Colors) => ({
     fontVariant: ['tabular-nums'],
   },
   label: {fontFamily: font.regular, fontSize: 11, color: color.n700},
-  tick: {borderWidth: 1, paddingVertical: 8, paddingHorizontal: 14},
+  tick: {borderWidth: 1, minHeight: 48, justifyContent: 'center' as const, paddingVertical: 8, paddingHorizontal: 14},
   tickTxt: {
     fontFamily: font.extraBold,
     fontSize: 11,

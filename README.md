@@ -1,0 +1,68 @@
+# AR Range
+
+Godown inventory control. A Floor Manager writes Inward and Outward sheets;
+each sheet is assigned to one Picker who walks the racks, scans, counts, and
+confirms — stock moves at that confirmation and nowhere else. Outward sheets
+close when the FM confirms receipt of the trolley. Nothing is ever deleted.
+
+## Architecture
+
+React Native (iOS + Android) talks to Supabase (Auth, Postgres, Storage,
+Edge Functions). The app holds no business rules of its own: every write
+goes through a `security definer` RPC in `supabase/migrations/006_rpcs.sql`
+that enforces permissions, state machines, and stock invariants
+(`0 ≤ qty_reserved ≤ on_hand`, one `movements` row per stock change). The
+store (`src/store/`) composes those RPCs into actions and refreshes via
+focus + foreground + 20 s polling — no Realtime. Push (Android FCM) is
+additive; the in-app notification centre always works. Hardware scanner
+ingress (Zebra imager / Bluetooth HID keyboard-wedge) is enabled only while
+a scan screen is focused.
+
+## Setup
+
+```bash
+cp src/lib/env.example.ts src/lib/env.ts   # fill in SUPABASE_URL + ANON_KEY
+npm install
+cd ios && pod install && cd ..             # iOS only
+```
+
+## Migrations
+
+Run in order in the Supabase SQL Editor — each depends on the previous:
+
+1. `supabase/migrations/001_init.sql` — org, godown, profiles, permissions,
+   racks, SKUs, rack_stock, movements, scan_sessions, admin bootstrap.
+2. `supabase/migrations/002_undo_and_staff.sql` — undo RPCs, `create_staff`,
+   `reset_staff_password`, `apply_role_template`, `set_permission`.
+3. `supabase/migrations/003_reset_password.sql` — password reset plumbing.
+4. `supabase/migrations/004_enums.sql` — new permission keys, role
+   templates, sheet/line/issue/request/notification/event enums.
+5. `supabase/migrations/005_sheets.sql` — sheet tables, views, helpers,
+   RLS, storage buckets, legacy role migration.
+6. `supabase/migrations/006_rpcs.sql` — every write RPC.
+
+Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`.
+Demo data (optional, not rolled back): `supabase/verify/seed_demo.sql`.
+
+## Build
+
+```bash
+npm run ios        # Xcode simulator or device
+npm run android    # ./gradlew assembleDebug
+npm run start      # Metro
+```
+
+Release builds: see `docs/RELEASE.md`.
+
+## Docs
+
+| Doc | What it is |
+|---|---|
+| `docs/SPEC.md` | Product spec v2 (sheets) — the contract |
+| `docs/APP-ARCH.md` | Architecture, file map, store surface |
+| `docs/MVP.md` | Original MVP spec (superseded; §7 + §10 binding) |
+| `docs/GAPS.md` | SPEC audit — what is done, partial, missing |
+| `docs/TEST-PLAN.md` | 26-scenario device test plan |
+| `docs/RUNBOOK.md` | Onboarding a real godown + daily ops + recovery |
+| `docs/RELEASE.md` | Keystores, signing, TestFlight |
+| `docs/PUSH-SETUP.md` | FCM / push edge function |

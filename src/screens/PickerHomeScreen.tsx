@@ -275,6 +275,9 @@ export const PickerHomeScreen = ({navigation}: Props) => {
           />
         </View>
       </View>
+      {pending.length === 0 && escalated.length === 0 ? (
+        <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
+      ) : null}
       {groups.map(g => (
         <View key={g.rack}>
           <Text style={[t.label, styles.groupHead]}>{g.rack}</Text>
@@ -386,13 +389,20 @@ const makeStyles = (color: Colors) => ({
     color: color.fill.green,
     fontVariant: ['tabular-nums' as const],
   },
+  nothingPending: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    fontFamily: font.regular,
+    fontSize: 14,
+    color: color.n700,
+  },
   showDone: {
     marginHorizontal: 18,
     marginTop: 4,
     marginBottom: 12,
     borderWidth: 1,
     borderColor: color.divider,
-    minHeight: 56,
+    minHeight: 64,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },

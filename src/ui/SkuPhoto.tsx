@@ -65,7 +65,8 @@ export const SkuPhoto: React.FC<{
 
   return (
     <Pressable
-      onPress={() => void run()}
+      onPress={busy ? undefined : () => void run()}
+      disabled={busy}
       accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
       style={{width: size, height: size}}>
       {body}

@@ -19,6 +19,7 @@ import type {StockMap} from '../store/types';
 export type {StockMap};
 
 import {supabase} from './supabase';
+import {publicUrl} from '../media/storage';
 
 export type GodownSnapshot = {
   meId: string;
@@ -376,8 +377,7 @@ export const skuPhotoUrl = (path: string | null): string | null => {
   if (!path) return null;
   if (/^https?:\/\//i.test(path)) return path;
   try {
-    return supabase.storage.from('sku-photos').getPublicUrl(path).data
-      .publicUrl;
+    return publicUrl(path);
   } catch {
     return null;
   }

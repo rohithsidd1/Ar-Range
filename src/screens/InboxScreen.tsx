@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {Alert, Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -110,6 +110,7 @@ export const InboxScreen = ({navigation, route}: Props) => {
     route.params?.requestId ?? null,
   );
   const [showRecent, setShowRecent] = useState(false);
+  const [receivingId, setReceivingId] = useState<string | null>(null);
 
   if (permitted.length === 0) {
     return (
@@ -134,12 +135,15 @@ export const InboxScreen = ({navigation, route}: Props) => {
       : null;
 
   const receiveSheet = async (sheet: Sheet) => {
+    if (receivingId) return;
     Alert.alert('Trolley received?', `This closes ${sheet.number}.`, [
       {text: 'NOT YET', style: 'cancel'},
       {
         text: 'RECEIVED',
         onPress: async () => {
+          setReceivingId(sheet.id);
           const err = await app.confirmReceipt({sheet: sheet.id});
+          setReceivingId(null);
           if (err) {
             app.setBanner({title: 'Not received', text: err});
             return;
@@ -229,9 +233,12 @@ export const InboxScreen = ({navigation, route}: Props) => {
           </Text>
         </Pressable>
         <Pressable
-          onPress={() => void receiveSheet(sheet)}
+          onPress={receivingId ? undefined : () => void receiveSheet(sheet)}
+          disabled={!!receivingId}
           style={styles.receivedBtn}>
-          <Text style={styles.receivedTxt}>RECEIVED</Text>
+          <Text style={styles.receivedTxt}>
+            {receivingId === sheet.id ? '…' : 'RECEIVED'}
+          </Text>
         </Pressable>
       </View>
     );
@@ -388,6 +395,8 @@ const ResolvePanel = ({
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [newRackId, setNewRackId] = useState<string | null>(null);
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
 
   const sheet = app.sheets.find(s => s.id === issue.sheetId);
   const line = lineById(app.sheets, issue.lineId);
@@ -449,6 +458,7 @@ const ResolvePanel = ({
         {
           text: 'CONFIRM',
           onPress: async () => {
+            if (busyRef.current) return;
             setBusy(true);
             const err = await app.resolveIssue({
               issue: issue.id,
@@ -482,7 +492,7 @@ const ResolvePanel = ({
       disabled={busy || disabled}
       style={[styles.card, (busy || disabled) && styles.cardOff]}>
       <Text style={[styles.cardTitle, (busy || disabled) && styles.cardOffTxt]}>
-        {title}
+        {busy ? 'WORKING…' : title}
       </Text>
       <Text style={styles.cardSub}>{consequence}</Text>
     </Pressable>

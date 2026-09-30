@@ -524,7 +524,7 @@ const makeStyles = (color: Colors) => ({
   dark: {backgroundColor: color.scanBg},
   light: {backgroundColor: color.ground},
   back: {
-    minHeight: 48,
+    minHeight: 64,
     justifyContent: 'center' as const,
     paddingHorizontal: 18,
   },
@@ -552,7 +552,7 @@ const makeStyles = (color: Colors) => ({
     right: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: 'rgba(46,158,91,0.25)',
+    backgroundColor: `${color.fill.green}40`,
   },
   verified: {paddingHorizontal: 18, paddingVertical: 12, gap: 12},
   verifiedStrip: {height: 8},
@@ -565,7 +565,7 @@ const makeStyles = (color: Colors) => ({
   },
   devInput: {flex: 1},
   devGo: {
-    minHeight: 48,
+    minHeight: 64,
     minWidth: 64,
     borderWidth: 1,
     borderColor: color.white,

@@ -305,6 +305,8 @@ const makeStyles = (color: Colors) => ({
   out: {
     borderWidth: 1,
     borderColor: color.divider,
+    minHeight: 48,
+    justifyContent: 'center' as const,
     paddingVertical: 7,
     paddingHorizontal: 10,
   },

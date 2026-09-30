@@ -404,8 +404,8 @@ const makeStyles = (color: Colors) => {
       backgroundColor: color.ground,
     },
     back: {
-      width: 34,
-      height: 34,
+      width: 48,
+      height: 48,
       borderWidth: 1,
       borderColor: color.divider,
       alignItems: 'center' as const,
@@ -421,8 +421,8 @@ const makeStyles = (color: Colors) => {
       transform: [{rotate: '-45deg'}],
     },
     bell: {
-      width: 34,
-      height: 34,
+      width: 48,
+      height: 48,
       borderWidth: 1,
       borderColor: color.divider,
       alignItems: 'center' as const,
@@ -450,7 +450,7 @@ const makeStyles = (color: Colors) => {
     navStale: {borderBottomColor: color.accent},
     reload: {
       minWidth: 72,
-      height: 34,
+      minHeight: 48,
       paddingHorizontal: 10,
       borderWidth: 1,
       borderColor: color.ink,
@@ -460,7 +460,7 @@ const makeStyles = (color: Colors) => {
     },
     reloadStacked: {
       height: undefined,
-      minHeight: 34,
+      minHeight: 48,
       paddingVertical: 6,
       alignItems: 'flex-end' as const,
       gap: 1,
@@ -575,7 +575,13 @@ const makeStyles = (color: Colors) => {
     kickerPad: {paddingHorizontal: 18, paddingTop: 14, paddingBottom: 8},
     hair: {height: 1, backgroundColor: color.divider},
     hairThick: {height: 2},
-    chip: {borderWidth: 1, paddingVertical: 7, paddingHorizontal: 12},
+    chip: {
+      borderWidth: 1,
+      minHeight: 48,
+      justifyContent: 'center' as const,
+      paddingVertical: 7,
+      paddingHorizontal: 12,
+    },
     chipText: {fontFamily: font.regular, fontSize: 12, color: color.ink},
     warn: {
       margin: 18,

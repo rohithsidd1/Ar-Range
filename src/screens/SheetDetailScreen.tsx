@@ -142,6 +142,8 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
 
   const appRef = useRef(app);
   appRef.current = app;
+  const busyRef = useRef(busy);
+  busyRef.current = busy;
   const sheetId = route.params.id;
   const sheet = app.sheetById(sheetId);
 
@@ -184,7 +186,8 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
   );
 
   const afterAction = async () => {
-    await appRef.current.refreshSheets();
+    const err = await appRef.current.refreshSheets();
+    if (err) appRef.current.say(err);
     await loadEvents();
   };
 
@@ -210,9 +213,11 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     a.setActionSheet({
       title: `Who takes ${sheet.number}?`,
       body:
-        mode === 'assign'
-          ? 'Free pickers are ready now.'
-          : 'Done lines stay done; pending lines move over.',
+        a.pickers.filter(p => p.userId !== sheet.assignedTo).length === 0
+          ? 'No pickers yet. Ask your manager to create one.'
+          : mode === 'assign'
+            ? 'Free pickers are ready now.'
+            : 'Done lines stay done; pending lines move over.',
       actions: a.pickers
         .filter(p => p.userId !== sheet.assignedTo)
         .map(p => {
@@ -259,6 +264,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
             text: 'TAKE BACK',
             style: 'destructive',
             onPress: () => {
+              if (busyRef.current) return;
               void (async () => {
                 setBusy(true);
                 const err = await a.unassignSheet({sheet: sheet.id});
@@ -289,6 +295,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
           {
             text: 'RECEIVED',
             onPress: () => {
+              if (busyRef.current) return;
               void (async () => {
                 setBusy(true);
                 const err = await a.confirmReceipt({sheet: sheet.id});
@@ -309,6 +316,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
 
   const confirmCancel = (reason: string) => {
     const a = appRef.current;
+    if (busyRef.current) return;
     void (async () => {
       setBusy(true);
       const err = await a.cancelSheet({sheet: sheet.id, reason});
@@ -411,6 +419,9 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
       </View>
 
       <Kicker pad>Lines</Kicker>
+      {sheet.lines.length === 0 ? (
+        <Text style={styles.emptyLines}>No lines yet.</Text>
+      ) : null}
       {sheet.lines.map(l => {
         const movedTo = posOf(l.replacedByLineId);
         const sku = app.skuByCode(l.skuCode);
@@ -521,7 +532,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
                       styles.secTxt,
                       (busy || a.disabled) && styles.secTxtOff,
                     ]}>
-                    {ACTION_LABEL[a.key]}
+                    {busy ? 'WORKING…' : ACTION_LABEL[a.key]}
                   </Text>
                 </Pressable>
               ))}
@@ -654,6 +665,13 @@ const makeStyles = (color: Colors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: 10,
+  },
+  emptyLines: {
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
   },
   pos: {
     fontFamily: font.regular,

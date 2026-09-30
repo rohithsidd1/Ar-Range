@@ -111,7 +111,7 @@ const makeStyles = (color: Colors) => ({
   shot: {flex: 1, backgroundColor: color.ground},
   list: {alignItems: 'center' as const, paddingVertical: 18, gap: 18},
   cardWrap: {
-    backgroundColor: '#ffffff',
+    backgroundColor: '#ffffff', // white print card, intentional
   },
   pad: {paddingHorizontal: 18, paddingVertical: 12},
 });
