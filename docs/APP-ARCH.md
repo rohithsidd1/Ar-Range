@@ -1,18 +1,23 @@
-# AR Range — App Architecture (after Prompt 3)
+# AR Range — App Architecture (after Prompt 7)
 
 ## File map of `src/`
 
-- `lib/supabase.ts` — the single Supabase client. Imported only by `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx`.
-- `lib/cloud.ts` — reads + mappers. `loadGodown()` (full snapshot), `loadSheets()` (cheap poll: sheets + issues + requests + notifications + views, no user/rack/sku queries), `loadInventory()` (views + movements), `loadPeople()`. Row mappers shared with `api.ts`.
+- `lib/supabase.ts` — the single Supabase client. Imported only by `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx`, `store/actions/admin.ts`.
+- `lib/cloud.ts` — reads + mappers. `loadGodown()` (full snapshot), `loadSheets()` (cheap poll: sheets + issues + requests + notifications + views, no user/rack/sku queries), `loadInventory()` (views + movements), `loadPeople()`, `loadSheetEvents(sheetId)` (timeline, asc). Row mappers shared with `api.ts`.
 - `lib/api.ts` — writes. One camelCase wrapper per SPEC §18 RPC. Returns `{ok, data} | {ok, error}` with `friendlyError()`. Never imported by screens directly — only the store calls it.
 - `lib/env.ts`, `lib/env.example.ts` — Supabase URL/anon key.
-- `store/types.ts` — all shared types. `Permission` (20 keys), `RoleTemplate` + `ROLE_LABEL`, `Rack` (fill/QR), `Sku` (imagePath), `StockCell`/`StockMap` (keyed by rack code → sku code), `Sheet`/`SheetLine`/`SheetIssue`/`CatalogRequest`/`AppNotification`/`PickerStatus`, `ActionSheet` (UI overlay, ex-`Sheet`).
-- `store/selectors.ts` — pure helpers: `sheetDerived`, `activeSheets`, `recentSheets`, `myDrafts`, `myActiveSheet`, `freePickers`, `openIssues`, `pendingRequests`, `isPickerOnly`, `availableOn`, `racksHolding`, `rackFillColor`, `qtyCell`, `incomingUnits`, `reservedUnits`.
-- `store/AppStore.tsx` — React Context provider (`AppStoreProvider`, `useApp`). Owns all state, merges RPC results via `snap` + setters, then `refreshSheets()`.
+- `store/types.ts` — all shared types, including the `AppStore` public-surface interface. `Permission` (20 keys), `RoleTemplate` + `ROLE_LABEL`, `Rack` (fill/QR), `Sku` (imagePath), `StockCell`/`StockMap` (keyed by rack code → sku code), `Sheet`/`SheetLine`/`SheetIssue`/`SheetEvent`/`CatalogRequest`/`AppNotification`/`PickerStatus`, `ActionSheet` (UI overlay, ex-`Sheet`).
+- `store/selectors.ts` — pure helpers: `sheetDerived`, `activeSheets`, `recentSheets`, `myDrafts`, `myActiveSheet`, `freePickers`, `openIssues`, `pendingRequests`, `isPickerOnly`, `availableOn`, `racksHolding`, `rackFillColor`, `qtyCell`, `incomingUnits`, `reservedUnits`, `sheetActions(sheet, me, can)` (status → allowed-actions table for SheetDetail).
+- `store/AppStore.tsx` — React Context provider (`AppStoreProvider`, `useApp`; re-exports the `AppStore` type). Owns all state, refresh, auth and selectors; composes write actions from `actions/` into the same public surface.
+- `store/actions/ctx.ts` — shared action context (`snap`, `setters`, `refreshSheets`, `say`) plus `Snapshot`, `upsertById`, perm/api contexts, row mergers, `sheetResult`, `refreshPeople`, `refreshInventory`.
+- `store/actions/sheets.ts` — `makeSheetActions`: the 13 sheet RPC actions + `fetchSheetEvents(sheetId)` (uncached timeline read).
+- `store/actions/catalog.ts` — `makeCatalogActions`: request/approve/reject catalog actions.
+- `store/actions/misc.ts` — `makeMiscActions`: `setRackFill`, `rotateRackQr`, notification + device-token actions.
+- `store/actions/admin.ts` — `makeAdminActions`: legacy table writes (racks, users, SKUs, templates, perms).
 - `store/useCloudRefresh.ts` — `useCloudRefresh(enabled, mode)` (focus + foreground + 20s interval) and `useLiveReload(enabled, mode)` (adds pull-to-reload + sync bit). `Screen live` keeps working; `mode="full"` only on Home.
 - `store/persist.ts` — prefs + time labels.
 - `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `Inbox`, `Notifications`, `RackQr`.
-- `screens/` — one file per route. Shells (`Built in Prompt N`) for StockIn (5), StockOut (6), Sheets/SheetDetail (7), PickerHome (8), Inbox (9), RackQr (10), Notifications (11). Surviving v1 screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7). Shells (`Built in Prompt N`) for PickerHome (8), Inbox (9), RackQr (10), Notifications (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
 - `scan/` — camera source + hardware ingress (untouched). `theme/`, `ui/` — design system + `Screen` + `GlobalOverlays` (untouched except `Screen mode` prop and the `actionSheet` rename). `utils/` — `search.ts`, `haptics.ts` only.
 - `types/images.d.ts` — image module declarations.
 

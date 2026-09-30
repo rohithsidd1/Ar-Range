@@ -8,6 +8,7 @@ import type {
   Rack,
   RoleTemplate,
   Sheet,
+  SheetEvent,
   SheetIssue,
   SheetLine,
   Sku,
@@ -171,7 +172,9 @@ type SheetRow = {
   started_at: string | null;
   picked_at: string | null;
   completed_at: string | null;
+  completed_by: string | null;
   cancelled_at: string | null;
+  cancelled_by: string | null;
   cancel_reason: string | null;
   note: string | null;
   created_at: string;
@@ -445,6 +448,12 @@ export const mapSheet = (
   const assignedTo = row.assigned_to
     ? users.find(u => u.id === row.assigned_to)
     : undefined;
+  const completedBy = row.completed_by
+    ? users.find(u => u.id === row.completed_by)
+    : undefined;
+  const cancelledBy = row.cancelled_by
+    ? users.find(u => u.id === row.cancelled_by)
+    : undefined;
   return {
     id: row.id,
     type: row.type,
@@ -458,7 +467,11 @@ export const mapSheet = (
     startedAt: row.started_at,
     pickedAt: row.picked_at,
     completedAt: row.completed_at,
+    completedBy: row.completed_by,
+    completedByName: completedBy?.name || null,
     cancelledAt: row.cancelled_at,
+    cancelledBy: row.cancelled_by,
+    cancelledByName: cancelledBy?.name || null,
     cancelReason: row.cancel_reason,
     note: row.note || '',
     createdAt: row.created_at,
@@ -466,6 +479,45 @@ export const mapSheet = (
     lines,
   };
 };
+
+type SheetEventRow = {
+  id: number;
+  sheet_id: string;
+  line_id: string | null;
+  actor_id: string;
+  kind: SheetEvent['kind'];
+  payload: Record<string, unknown> | null;
+  created_at: string;
+};
+
+export const mapSheetEvent = (
+  row: SheetEventRow,
+  users: User[],
+): SheetEvent => ({
+  id: Number(row.id),
+  kind: row.kind,
+  actorName: users.find(u => u.id === row.actor_id)?.name || 'Someone',
+  payload: row.payload || {},
+  createdAt: row.created_at,
+});
+
+export async function loadSheetEvents(args: {
+  sheetId: string;
+  users: User[];
+}): Promise<SheetEvent[] | {error: string}> {
+  const {data, error} = await supabase
+    .from('sheet_events')
+    .select('id, sheet_id, line_id, actor_id, kind, payload, created_at')
+    .eq('sheet_id', args.sheetId)
+    .order('created_at', {ascending: true})
+    .limit(300);
+  if (error) {
+    return {error: friendlyError(error, 'Could not load history.')};
+  }
+  return ((data || []) as SheetEventRow[]).map(row =>
+    mapSheetEvent(row, args.users),
+  );
+}
 
 export const mapSheetIssue = (
   row: IssueRow,

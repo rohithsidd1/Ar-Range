@@ -1,5 +1,6 @@
 import type {
   CatalogRequest,
+  Permission,
   Rack,
   Sheet,
   SheetDerived,
@@ -114,3 +115,78 @@ export const reservedUnits = (stock: StockMap): number =>
       n + Object.values(row).reduce((a, c) => a + (c?.reserved || 0), 0),
     0,
   );
+
+export type SheetActionKey =
+  | 'continue'
+  | 'addLines'
+  | 'assign'
+  | 'reassign'
+  | 'takeBack'
+  | 'cancel'
+  | 'received';
+
+export interface SheetActionDef {
+  key: SheetActionKey;
+  primary: boolean;
+  disabled?: boolean;
+  caption?: string;
+}
+
+export const sheetActions = (
+  sheet: Sheet,
+  me: User | null,
+  can: (p: Permission) => boolean,
+): SheetActionDef[] => {
+  const meId = me?.id ?? null;
+  const isCreator = !!meId && sheet.createdBy === meId;
+  const managerish = can('manage_users') || can('approve_catalog');
+  switch (sheet.status) {
+    case 'draft': {
+      if (!isCreator && !managerish) return [];
+      return [
+        {key: 'continue', primary: true},
+        {key: 'cancel', primary: false},
+      ];
+    }
+    case 'open': {
+      const actions: SheetActionDef[] = [];
+      if (can('assign_sheet')) actions.push({key: 'assign', primary: true});
+      if (isCreator || managerish) {
+        actions.push({key: 'addLines', primary: actions.length === 0});
+        actions.push({key: 'cancel', primary: false});
+      }
+      return actions;
+    }
+    case 'assigned': {
+      if (!can('assign_sheet')) return [];
+      return [
+        {key: 'reassign', primary: false},
+        {key: 'takeBack', primary: false},
+        {key: 'cancel', primary: false},
+      ];
+    }
+    case 'in_progress': {
+      if (!can('assign_sheet')) return [];
+      const done = sheetDerived(sheet).doneLines;
+      return [
+        {key: 'reassign', primary: false},
+        {key: 'takeBack', primary: false},
+        {
+          key: 'cancel',
+          primary: false,
+          disabled: done > 0,
+          caption:
+            done > 0
+              ? `${done} ${done === 1 ? 'line' : 'lines'} already moved stock`
+              : undefined,
+        },
+      ];
+    }
+    case 'picked': {
+      if (sheet.type !== 'out' || !can('confirm_receipt')) return [];
+      return [{key: 'received', primary: true}];
+    }
+    default:
+      return [];
+  }
+};

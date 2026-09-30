@@ -1,0 +1,148 @@
+import * as api from '../../lib/api';
+import {loadSheetEvents} from '../../lib/cloud';
+import type {
+  IssueKind,
+  IssueResolution,
+  SheetEvent,
+  SheetType,
+} from '../types';
+import {
+  apiCtxOf,
+  makeMergers,
+  permOf,
+  sheetResult,
+  type ActionCtx,
+} from './ctx';
+import type {Permission} from '../types';
+
+export const makeSheetActions = (ctx: ActionCtx) => {
+  const {snap, setters, refreshSheets} = ctx;
+  const {mergeSheetRow, mergeLineRow, mergeIssueRow} = makeMergers(
+    snap,
+    setters,
+  );
+  const apiCtx = () => apiCtxOf(snap.current);
+  const perm = (p: Permission) => permOf(snap.current, p);
+
+  return {
+    createSheet: async (input: {
+      type: SheetType;
+      note?: string;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.createSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    addSheetLine: async (input: {
+      sheet: string;
+      sku: string;
+      rack: string;
+      qtyUnits: number;
+      packMode: boolean;
+      packQty: number;
+      boxCount: number | null;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.addSheetLine(input, apiCtx()), mergeLineRow, refreshSheets);
+    },
+    removeSheetLine: async (input: {
+      line: string;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.removeSheetLine(input), mergeLineRow, refreshSheets);
+    },
+    openSheet: async (input: {
+      sheet: string;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.openSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    assignSheet: async (input: {
+      sheet: string;
+      picker: string;
+    }): Promise<string | null> => {
+      const blocked = perm('assign_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.assignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    reassignSheet: async (input: {
+      sheet: string;
+      picker: string;
+    }): Promise<string | null> => {
+      const blocked = perm('assign_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.reassignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    unassignSheet: async (input: {
+      sheet: string;
+    }): Promise<string | null> => {
+      const blocked = perm('assign_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.unassignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    cancelSheet: async (input: {
+      sheet: string;
+      reason: string;
+    }): Promise<string | null> => {
+      const s = snap.current;
+      const actor = s.users.find(u => u.id === s.meId);
+      if (!actor?.perms.create_sheet && !actor?.perms.assign_sheet) {
+        return 'Missing assign_sheet.';
+      }
+      return sheetResult(await api.cancelSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    confirmReceipt: async (input: {
+      sheet: string;
+    }): Promise<string | null> => {
+      const blocked = perm('confirm_receipt');
+      if (blocked) return blocked;
+      return sheetResult(await api.confirmReceipt(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    confirmLine: async (input: {
+      line: string;
+      rackToken: string;
+      countedQty: number;
+      fillLevel: number;
+      itemBarcode?: string | null;
+    }): Promise<string | null> => {
+      const blocked = perm('pick_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.confirmLine(input), mergeLineRow, refreshSheets);
+    },
+    raiseIssue: async (input: {
+      line: string;
+      kind: IssueKind;
+      note?: string;
+      voicePath?: string | null;
+      countedQty?: number | null;
+    }): Promise<string | null> => {
+      const blocked = perm('pick_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.raiseIssue(input, apiCtx()), mergeIssueRow, refreshSheets);
+    },
+    resolveIssue: async (input: {
+      issue: string;
+      resolution: IssueResolution;
+      newRack?: string | null;
+      note?: string;
+      fillLevel?: number | null;
+    }): Promise<string | null> => {
+      const blocked = perm('resolve_issue');
+      if (blocked) return blocked;
+      return sheetResult(await api.resolveIssue(input, apiCtx()), mergeIssueRow, refreshSheets);
+    },
+    fetchSheetEvents: async (
+      sheetId: string,
+    ): Promise<SheetEvent[] | string> => {
+      const loaded = await loadSheetEvents({
+        sheetId,
+        users: snap.current.users,
+      });
+      if ('error' in loaded) return loaded.error;
+      return loaded;
+    },
+  };
+};

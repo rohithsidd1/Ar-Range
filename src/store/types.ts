@@ -1,3 +1,5 @@
+import type {CountMode} from './persist';
+
 export type Permission =
   | 'stock_in'
   | 'stock_out'
@@ -173,12 +175,39 @@ export interface Sheet {
   startedAt: string | null;
   pickedAt: string | null;
   completedAt: string | null;
+  completedBy: string | null;
+  completedByName: string | null;
   cancelledAt: string | null;
+  cancelledBy: string | null;
+  cancelledByName: string | null;
   cancelReason: string | null;
   note: string;
   createdAt: string;
   updatedAt: string;
   lines: SheetLine[];
+}
+
+export type SheetEventKind =
+  | 'created'
+  | 'line_added'
+  | 'line_removed'
+  | 'opened'
+  | 'assigned'
+  | 'reassigned'
+  | 'line_confirmed'
+  | 'line_escalated'
+  | 'issue_resolved'
+  | 'line_cancelled'
+  | 'picked'
+  | 'completed'
+  | 'cancelled';
+
+export interface SheetEvent {
+  id: number;
+  kind: SheetEventKind;
+  actorName: string;
+  payload: Record<string, unknown>;
+  createdAt: string;
 }
 
 export interface SheetDerived {
@@ -259,4 +288,153 @@ export interface ActionSheet {
   title: string;
   body: string;
   actions: SheetAction[];
+}
+
+export interface AppStore {
+  ready: boolean;
+  godownName: string;
+  meId: string | null;
+  users: User[];
+  racks: Rack[];
+  skus: Sku[];
+  stock: StockMap;
+  movements: Movement[];
+  sheets: Sheet[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  notifications: AppNotification[];
+  pickers: PickerStatus[];
+  incomingUnits: number;
+  reservedUnits: number;
+  unreadCount: number;
+  banner: Banner | null;
+  actionSheet: ActionSheet | null;
+  toast: string | null;
+  audit: string;
+  lastUsedRack: string;
+  setLastUsedRack: (code: string) => void;
+  countMode: CountMode;
+  setCountMode: (mode: CountMode) => void;
+  me: User | null;
+  can: (p: Permission) => boolean;
+  cloudBusy: boolean;
+  cloudSyncedAt: number | null;
+  cloudError: string | null;
+  refreshCloud: () => Promise<string | null>;
+  refreshSheets: () => Promise<string | null>;
+  liveSummary: () => string;
+  login: (email: string, password: string) => Promise<string | null>;
+  logout: () => Promise<void>;
+  setGodownName: (name: string) => Promise<string | null>;
+  qty: (rack: string, code: string) => StockCell;
+  rackUnits: (code: string) => number;
+  rackSkus: (code: string) => number;
+  totalOf: (code: string) => number;
+  racksWith: (code: string) => Rack[];
+  skuByCode: (code: string) => Sku | undefined;
+  skuByBar: (barcode: string) => Sku | undefined;
+  sheetById: (id: string) => Sheet | undefined;
+  linesFor: (sheet: Sheet) => Sheet['lines'];
+  derived: (sheet: Sheet) => SheetDerived;
+  activeSheets: () => Sheet[];
+  recentSheets: () => Sheet[];
+  myDrafts: () => Sheet[];
+  myActiveSheet: () => Sheet | null;
+  freePickers: () => PickerStatus[];
+  openIssues: () => SheetIssue[];
+  pendingRequests: () => CatalogRequest[];
+  isPickerOnly: () => boolean;
+  availableOn: (rackCode: string, skuCode: string) => number;
+  racksHolding: (skuCode: string) => Rack[];
+  rackFillColor: (level: number) => 'green' | 'orange' | 'red';
+  setBanner: (b: Banner | null) => void;
+  setActionSheet: (s: ActionSheet | null) => void;
+  say: (t: string) => void;
+  addRack: (code: string, zone: string, note: string) => Promise<string | null>;
+  updateRack: (code: string, zone: string, note: string) => Promise<string | null>;
+  archiveRack: (code: string) => Promise<string | null>;
+  addUser: (
+    name: string,
+    email: string,
+    password: string,
+    template: RoleTemplate,
+  ) => Promise<string | null>;
+  setUserActive: (userId: string, active: boolean) => Promise<string | null>;
+  resetPassword: (userId: string, password: string) => Promise<string | null>;
+  addSku: (input: {
+    barcode: string;
+    name: string;
+    code: string;
+    pack: number;
+    applyScan?: boolean;
+  }) => Promise<string | null>;
+  updateSku: (input: {
+    id: string;
+    name: string;
+    pack: number;
+  }) => Promise<string | null>;
+  applyTemplate: (userId: string, template: RoleTemplate) => Promise<string | null>;
+  togglePerm: (userId: string, key: Permission) => Promise<string | null>;
+  createSheet: (input: {type: SheetType; note?: string}) => Promise<string | null>;
+  addSheetLine: (input: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+  }) => Promise<string | null>;
+  removeSheetLine: (input: {line: string}) => Promise<string | null>;
+  openSheet: (input: {sheet: string}) => Promise<string | null>;
+  assignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  reassignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  unassignSheet: (input: {sheet: string}) => Promise<string | null>;
+  cancelSheet: (input: {sheet: string; reason: string}) => Promise<string | null>;
+  confirmReceipt: (input: {sheet: string}) => Promise<string | null>;
+  confirmLine: (input: {
+    line: string;
+    rackToken: string;
+    countedQty: number;
+    fillLevel: number;
+    itemBarcode?: string | null;
+  }) => Promise<string | null>;
+  raiseIssue: (input: {
+    line: string;
+    kind: IssueKind;
+    note?: string;
+    voicePath?: string | null;
+    countedQty?: number | null;
+  }) => Promise<string | null>;
+  resolveIssue: (input: {
+    issue: string;
+    resolution: IssueResolution;
+    newRack?: string | null;
+    note?: string;
+    fillLevel?: number | null;
+  }) => Promise<string | null>;
+  requestCatalogItem: (input: {
+    barcode: string;
+    name: string;
+    skuCode?: string | null;
+    packQty?: number;
+    note?: string;
+  }) => Promise<string | null>;
+  approveCatalogRequest: (input: {
+    request: string;
+    name?: string | null;
+    skuCode?: string | null;
+    packQty?: number | null;
+  }) => Promise<string | null>;
+  rejectCatalogRequest: (input: {
+    request: string;
+    reason: string;
+  }) => Promise<string | null>;
+  setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
+  rotateRackQr: (input: {rack: string}) => Promise<string | null>;
+  markNotificationsRead: (input?: {ids?: number[] | null}) => Promise<string | null>;
+  registerDeviceToken: (input: {token: string; platform: string}) => Promise<string | null>;
+  unregisterDeviceToken: (input: {token: string}) => Promise<string | null>;
+  fetchSheetEvents: (sheetId: string) => Promise<SheetEvent[] | string>;
+  now: () => string;
 }
