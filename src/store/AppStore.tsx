@@ -33,6 +33,7 @@ import {
   clockLabel,
   stamp,
   todayLabel,
+  type CountMode,
 } from './persist';
 import {
   activeSheets,
@@ -135,6 +136,9 @@ export interface AppStore {
   toast: string | null;
   audit: string;
   lastUsedRack: string;
+  setLastUsedRack: (code: string) => void;
+  countMode: CountMode;
+  setCountMode: (mode: CountMode) => void;
   me: User | null;
   can: (p: Permission) => boolean;
   cloudBusy: boolean;
@@ -290,6 +294,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [toast, setToast] = useState<string | null>(null);
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
+  const [countMode, setCountMode] = useState<CountMode>('unit');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -472,6 +477,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       const prefs = await loadPrefs();
       if (!live) return;
       setLastUsedRack(prefs.lastUsedRack);
+      setCountMode(prefs.countMode);
       const {data} = await supabase.auth.getSession();
       if (data.session) {
         const loaded = await loadGodown();
@@ -491,8 +497,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   useEffect(() => {
     if (!ready) return;
-    savePrefs({lastUsedRack});
-  }, [ready, lastUsedRack]);
+    savePrefs({lastUsedRack, countMode});
+  }, [ready, lastUsedRack, countMode]);
 
   const value = useMemo<AppStore>(() => {
     const me = users.find(u => u.id === meId) ?? null;
@@ -625,6 +631,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       toast,
       audit,
       lastUsedRack,
+      setLastUsedRack,
+      countMode,
+      setCountMode,
       me,
       can,
       cloudBusy,
@@ -1082,6 +1091,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       toast,
       audit,
       lastUsedRack,
+      countMode,
       cloudBusy,
       cloudSyncedAt,
       cloudError,

@@ -3,8 +3,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 export const LEGACY_STORAGE_KEY = '@arrange/local/v1';
 const PREFS_KEY = '@arrange/prefs';
 
+export type CountMode = 'unit' | 'box';
+
 export type Prefs = {
   lastUsedRack: string;
+  countMode: CountMode;
 };
 
 export async function clearLegacyInventory(): Promise<void> {
@@ -18,14 +21,15 @@ export async function clearLegacyInventory(): Promise<void> {
 export async function loadPrefs(): Promise<Prefs> {
   try {
     const raw = await AsyncStorage.getItem(PREFS_KEY);
-    if (!raw) return {lastUsedRack: ''};
+    if (!raw) return {lastUsedRack: '', countMode: 'unit'};
     const parsed = JSON.parse(raw) as Partial<Prefs>;
     return {
       lastUsedRack:
         typeof parsed.lastUsedRack === 'string' ? parsed.lastUsedRack : '',
+      countMode: parsed.countMode === 'box' ? 'box' : 'unit',
     };
   } catch {
-    return {lastUsedRack: ''};
+    return {lastUsedRack: '', countMode: 'unit'};
   }
 }
 

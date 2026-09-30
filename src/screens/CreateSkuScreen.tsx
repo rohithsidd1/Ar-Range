@@ -14,11 +14,12 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const applyScan = !!route.params?.applyScan;
-  const editCode = route.params?.editCode;
+  const isRequest = route.params?.mode === 'request';
+  const editCode = isRequest ? undefined : route.params?.editCode;
   const existing = editCode ? app.skuByCode(editCode) : undefined;
+  const passedBarcode = route.params?.barcode;
   const [barcode, setBarcode] = useState(
-    existing?.barcode || route.params?.barcode || '',
+    existing?.barcode || passedBarcode || '',
   );
   const [name, setName] = useState(existing?.name || '');
   const [code, setCode] = useState(existing?.code || '');
@@ -27,14 +28,68 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    const next = route.params?.barcode;
-    if (existing || !next) return;
-    setBarcode(next);
+    if (existing || !passedBarcode) {
+      return;
+    }
+    setBarcode(passedBarcode);
     setError('');
-  }, [existing, route.params?.barcode]);
+  }, [existing, passedBarcode]);
+
+  if (isRequest && !app.can('request_catalog') && !app.can('create_sku')) {
+    return (
+      <Screen
+        title="Request item"
+        sub="Sent to your manager"
+        onBack={() => navigation.goBack()}>
+        <EmptyWarn text="You cannot request items." />
+      </Screen>
+    );
+  }
+  if (!isRequest && existing && !app.can('edit_sku')) {
+    return (
+      <Screen
+        title="Edit item"
+        sub="Catalog"
+        onBack={() => navigation.goBack()}>
+        <EmptyWarn text="You cannot edit items." />
+      </Screen>
+    );
+  }
+  if (!isRequest && !existing && !app.can('create_sku')) {
+    return (
+      <Screen
+        title="Create item"
+        sub="Catalog"
+        onBack={() => navigation.goBack()}>
+        <EmptyWarn text="You cannot create items." />
+      </Screen>
+    );
+  }
+
+  const sendRequest = async () => {
+    if (busy) {
+      return;
+    }
+    setBusy(true);
+    const err = await app.requestCatalogItem({
+      barcode,
+      name,
+      skuCode: code.trim() ? code.trim() : null,
+      packQty: parseInt(pack, 10) || 1,
+    });
+    setBusy(false);
+    if (err) {
+      setError(err);
+      return;
+    }
+    app.say("Sent. You'll be told when it's approved.");
+    navigation.goBack();
+  };
 
   const save = async () => {
-    if (busy) return;
+    if (busy) {
+      return;
+    }
     setBusy(true);
     const err = existing
       ? await app.updateSku({
@@ -47,7 +102,6 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           name,
           code,
           pack: parseInt(pack, 10) || 0,
-          applyScan,
         });
     setBusy(false);
     if (err) {
@@ -57,10 +111,12 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
     navigation.goBack();
   };
 
+  const barcodeEditable = isRequest ? !passedBarcode : !existing;
+
   return (
     <Screen
-      title={existing ? 'Edit item' : 'Create item'}
-      sub="Catalog"
+      title={isRequest ? 'Request item' : existing ? 'Edit item' : 'Create item'}
+      sub={isRequest ? 'Sent to your manager' : 'Catalog'}
       onBack={() => navigation.goBack()}>
       <View style={styles.pad}>
         <Field
@@ -72,9 +128,9 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           }}
           autoCapitalize="none"
           autoCorrect={false}
-          editable={!existing}
+          editable={barcodeEditable}
           aside={
-            existing ? undefined : (
+            barcodeEditable ? (
               <Pressable
                 onPress={() => {
                   vibrateLight();
@@ -89,7 +145,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                 ]}>
                 <ScanMark size={18} />
               </Pressable>
-            )
+            ) : undefined
           }
         />
         <View style={{height: 18}} />
@@ -113,9 +169,11 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           editable={!existing}
         />
         <Text style={styles.hint}>
-          {existing
-            ? 'Barcode and SKU code stay. Name and pack write to the catalog.'
-            : 'Your own short name, like ARIEL-1KG. Leave blank to use the barcode.'}
+          {isRequest
+            ? 'Your manager approves it into the catalog. The barcode stays blocked until then.'
+            : existing
+              ? 'Barcode and SKU code stay. Name and pack write to the catalog.'
+              : 'Your own short name, like ARIEL-1KG. Leave blank to use the barcode.'}
         </Text>
         <View style={{height: 18}} />
         <Field
@@ -130,8 +188,16 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
         {error ? <EmptyWarn text={error} /> : null}
         <View style={{height: 26}} />
         <PrimaryButton
-          label={busy ? 'SAVING…' : existing ? 'SAVE ITEM' : 'SAVE ITEM'}
-          onPress={save}
+          label={
+            busy
+              ? 'SAVING…'
+              : isRequest
+                ? 'SEND REQUEST'
+                : existing
+                  ? 'SAVE ITEM'
+                  : 'SAVE ITEM'
+          }
+          onPress={isRequest ? sendRequest : save}
           disabled={busy}
         />
       </View>

@@ -369,6 +369,17 @@ export const mapSku = (row: SkuRow): Sku => ({
   imagePath: row.image_path,
 });
 
+export const skuPhotoUrl = (path: string | null): string | null => {
+  if (!path) return null;
+  if (/^https?:\/\//i.test(path)) return path;
+  try {
+    return supabase.storage.from('sku-photos').getPublicUrl(path).data
+      .publicUrl;
+  } catch {
+    return null;
+  }
+};
+
 export const mapMovement = (
   row: MoveRow,
   sheets?: Pick<Sheet, 'id' | 'number'>[],
