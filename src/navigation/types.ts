@@ -1,0 +1,24 @@
+export type RootStackParamList = {
+  Login: undefined;
+  Home: undefined;
+  OutStart: undefined;
+  RackPick: undefined;
+  Scan: undefined;
+  Done: undefined;
+  Racks: undefined;
+  RackDetail: {code: string};
+  Find: {q?: string};
+  FindScan: {fill?: 'CreateSku'};
+  Catalog: undefined;
+  Sku: {code: string};
+  History: undefined;
+  MoveDetail: {id: number};
+  Settings: undefined;
+  Users: undefined;
+  UserDetail: {id: string};
+  CreateRack: undefined;
+  CreateUser: undefined;
+  CreateSku: {barcode?: string; rack?: string; applyScan?: boolean; editCode?: string};
+  EditGodown: undefined;
+  EditRack: {code: string};
+};

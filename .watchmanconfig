@@ -1,0 +1,6 @@
+# Dirs to exclude from watchman
+/android/app/build
+/android/build
+/node_modules
+/ios/Pods
+/tmp

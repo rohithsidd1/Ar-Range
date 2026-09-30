@@ -1,0 +1,284 @@
+import React, {useState} from 'react';
+import {Alert, Pressable, Text, View} from 'react-native';
+import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+
+import type {RootStackParamList} from '../navigation/types';
+import {moveQtyLabel, moveTypeLabel, useApp} from '../store/AppStore';
+import {font, useTheme, useThemedStyles, type Colors} from '../theme';
+import {Kicker, Screen, SearchBar} from '../ui/primitives';
+import {hit} from '../utils/search';
+
+type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
+
+export const RackDetailScreen = ({navigation, route}: Props) => {
+  const app = useApp();
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const rack = app.racks.find(r => r.code === route.params.code);
+  const code = route.params.code;
+  const [q, setQ] = useState('');
+  const contents = Object.entries(app.stock[code] || {})
+    .filter(([, qty]) => qty > 0)
+    .map(([skuCode, qty]) => {
+      const sku = app.skuByCode(skuCode);
+      return {
+        code: skuCode,
+        name: sku?.name || skuCode,
+        barcode: sku?.barcode || '',
+        qty,
+      };
+    })
+    .filter(c => hit(q, c.name, c.barcode, c.code));
+  const moves = app.movements
+    .filter(m => m.rack === code)
+    .filter(m => hit(q, m.name, m.barcode, m.actor, moveTypeLabel(m.type)))
+    .slice(0, q ? 20 : 5);
+  const sub = `${rack?.zone || 'No zone'}${rack?.note ? ` · ${rack.note}` : ''}`;
+
+  const goIn = async () => {
+    const err = await app.startSession('in', code);
+    if (err) {
+      app.say(err);
+      return;
+    }
+    navigation.navigate('Scan');
+  };
+  const goOut = async () => {
+    const err = await app.startSession('out', code);
+    if (err) {
+      app.say(err);
+      return;
+    }
+    navigation.navigate('Scan');
+  };
+
+  return (
+    <Screen title={code} sub={sub} live onBack={() => navigation.goBack()}>
+      <View style={styles.stats}>
+        <View style={[styles.stat, styles.statRule]}>
+          <Text style={styles.num}>{app.rackUnits(code)}</Text>
+          <Text style={styles.statLabel}>Units</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.num}>{app.rackSkus(code)}</Text>
+          <Text style={styles.statLabel}>SKUs</Text>
+        </View>
+      </View>
+      <View style={styles.actions}>
+        {app.can('stock_in') ? (
+          <Pressable onPress={goIn} style={[styles.act, styles.actIn]}>
+            <Text style={styles.actInText}>STOCK IN HERE</Text>
+          </Pressable>
+        ) : null}
+        {app.can('stock_out') ? (
+          <Pressable onPress={goOut} style={[styles.act, styles.actOut]}>
+            <Text style={styles.actOutText}>STOCK OUT FROM HERE</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {app.can('edit_rack') || app.can('archive_rack') ? (
+        <View style={styles.metaActs}>
+          {app.can('edit_rack') ? (
+            <Pressable
+              onPress={() => navigation.navigate('EditRack', {code})}
+              style={styles.metaBtn}>
+              <Text style={styles.metaTxt}>EDIT ZONE / NOTE</Text>
+            </Pressable>
+          ) : null}
+          {app.can('archive_rack') ? (
+            <Pressable
+              onPress={() => {
+                Alert.alert(
+                  `Archive ${code}?`,
+                  'Only empty racks can be archived. Stock history stays.',
+                  [
+                    {text: 'CANCEL', style: 'cancel'},
+                    {
+                      text: 'ARCHIVE',
+                      style: 'destructive',
+                      onPress: async () => {
+                        const err = await app.archiveRack(code);
+                        if (err) {
+                          app.say(err);
+                          return;
+                        }
+                        navigation.goBack();
+                      },
+                    },
+                  ],
+                );
+              }}
+              style={styles.metaBtn}>
+              <Text style={styles.metaTxt}>ARCHIVE</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+      <SearchBar
+        value={q}
+        onChangeText={setQ}
+        placeholder="Search item, barcode or movement"
+      />
+      <Kicker pad>On this rack</Kicker>
+      {contents.map(c => (
+        <Pressable
+          key={c.code}
+          onPress={() => navigation.navigate('Sku', {code: c.code})}
+          style={({pressed}) => [
+            styles.row,
+            pressed && {backgroundColor: color.n200},
+          ]}>
+          <View style={{flex: 1, minWidth: 0}}>
+            <Text style={styles.name}>{c.name}</Text>
+            <Text style={styles.bar}>{c.barcode}</Text>
+          </View>
+          <Text style={styles.qty}>{c.qty}</Text>
+        </Pressable>
+      ))}
+      {contents.length === 0 ? (
+        <Text style={styles.empty}>
+          {q
+            ? 'No items on this rack match.'
+            : 'Rack is empty. Valid, but nothing to dispatch.'}
+        </Text>
+      ) : null}
+      <Kicker pad>Recent movements here</Kicker>
+      {moves.map(m => (
+        <Pressable
+          key={m.id}
+          onPress={() => navigation.navigate('MoveDetail', {id: m.id})}
+          style={({pressed}) => [
+            styles.move,
+            pressed && {backgroundColor: color.n200},
+          ]}>
+          <Text
+            style={[
+              styles.kind,
+              {color: m.type === 'out' ? color.accent : color.ink},
+            ]}>
+            {moveTypeLabel(m.type)}
+          </Text>
+          <Text style={styles.moveName} numberOfLines={1}>
+            {m.name}
+          </Text>
+          <Text style={styles.moveMeta}>
+            {moveQtyLabel(m)} · {m.time}
+          </Text>
+        </Pressable>
+      ))}
+    </Screen>
+  );
+};
+
+const makeStyles = (color: Colors) => ({
+  stats: {
+    flexDirection: 'row',
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+  },
+  stat: {flex: 1, paddingVertical: 14, paddingHorizontal: 18},
+  statRule: {borderRightWidth: 1, borderRightColor: color.divider},
+  num: {
+    fontFamily: font.extraBold,
+    fontSize: 24,
+    lineHeight: 24,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  statLabel: {
+    fontFamily: font.regular,
+    fontSize: 10,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase',
+    color: color.n700,
+  },
+  actions: {
+    flexDirection: 'row',
+    backgroundColor: color.divider,
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+  },
+  act: {flex: 1, paddingVertical: 16, paddingHorizontal: 14},
+  actIn: {backgroundColor: color.accent, marginRight: 1},
+  actOut: {backgroundColor: color.ground},
+  actInText: {
+    fontFamily: font.extraBold,
+    fontSize: 14,
+    color: color.white,
+  },
+  actOutText: {
+    fontFamily: font.extraBold,
+    fontSize: 14,
+    color: color.ink,
+  },
+  metaActs: {
+    flexDirection: 'row',
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+  },
+  metaBtn: {
+    flex: 1,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    borderRightWidth: 1,
+    borderRightColor: color.divider,
+  },
+  metaTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    color: color.ink,
+  },
+  row: {
+    minHeight: 48,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  name: {fontFamily: font.semibold, fontSize: 14, color: color.ink},
+  bar: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: color.n700,
+    fontVariant: ['tabular-nums'],
+  },
+  qty: {
+    fontFamily: font.extraBold,
+    fontSize: 18,
+    color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  empty: {
+    padding: 18,
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
+  },
+  move: {
+    minHeight: 48,
+    paddingVertical: 12,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+  },
+  kind: {
+    fontFamily: font.extraBold,
+    fontSize: 11,
+    letterSpacing: 0.88,
+    width: 34,
+  },
+  moveName: {flex: 1, fontFamily: font.regular, fontSize: 13, color: color.ink},
+  moveMeta: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.n700,
+    fontVariant: ['tabular-nums'],
+  },
+});
