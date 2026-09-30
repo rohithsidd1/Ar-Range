@@ -438,5 +438,21 @@ export interface AppStore {
   registerDeviceToken: (input: {token: string; platform: string}) => Promise<string | null>;
   unregisterDeviceToken: (input: {token: string}) => Promise<string | null>;
   fetchSheetEvents: (sheetId: string) => Promise<SheetEvent[] | string>;
+  pendingRoute: {
+    kind: string;
+    sheetId?: string;
+    lineId?: string;
+    issueId?: string;
+    requestId?: string;
+  } | null;
+  setPendingRoute: (
+    r: {
+      kind: string;
+      sheetId?: string;
+      lineId?: string;
+      issueId?: string;
+      requestId?: string;
+    } | null,
+  ) => void;
   now: () => string;
 }

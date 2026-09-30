@@ -20,7 +20,10 @@
 - `store/useCloudRefresh.ts` — `useCloudRefresh(enabled, mode)` (focus + foreground + 20s interval) and `useLiveReload(enabled, mode)` (adds pull-to-reload + sync bit). `Screen live` keeps working; `mode="full"` only on Home.
 - `store/persist.ts` — prefs + time labels.
 - `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels`.
-- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7), PickerHome/PickerLine (8), Inbox (9), RackQr/RackLabels + photos/voice (10). Shell: Notifications (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `push/push.ts` — Android-only FCM client (`initPush`, `clearToken`); every export is a no-op returning `false` on iOS, Firebase required lazily.
+- `push/routing.ts` — `routeForPush(app, data)` + `PushTarget` union: the kind → screen table shared by the centre and push taps.
+- `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
+- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7), PickerHome/PickerLine (8), Inbox (9), RackQr/RackLabels + photos/voice (10), Notifications centre (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
 - `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
 - `ui/VoiceNotePlayer.tsx` — `{path}` ▶/■ + duration over signed URLs; stops on unmount; one active player at a time.
 - `scan/` — camera source + hardware ingress (untouched). `theme/`, `ui/` — design system + `Screen` + `GlobalOverlays` (untouched except `Screen mode` prop and the `actionSheet` rename). `utils/` — `search.ts`, `haptics.ts` only.

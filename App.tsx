@@ -1,12 +1,16 @@
 import React, {useEffect} from 'react';
 import {Platform, StatusBar, View} from 'react-native';
-import {NavigationContainer} from '@react-navigation/native';
-import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {NavigationContainer, useNavigation} from '@react-navigation/native';
+import {
+  createNativeStackNavigator,
+  type NativeStackNavigationProp,
+} from '@react-navigation/native-stack';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import {Camera} from 'react-native-vision-camera';
 
 import type {RootStackParamList} from './src/navigation/types';
+import {routeForPush} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useApp} from './src/store/AppStore';
 import {isPickerOnly} from './src/store/selectors';
@@ -119,6 +123,41 @@ function RootNavigator() {
   );
 }
 
+function PendingRouteGate() {
+  const app = useApp();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const pending = app.pendingRoute;
+  const ready = app.ready;
+  useEffect(() => {
+    if (!pending || !ready) return;
+    const target = routeForPush(app, pending);
+    app.setPendingRoute(null);
+    if (!target) return;
+    switch (target.screen) {
+      case 'PickerHome':
+        navigation.navigate('PickerHome');
+        break;
+      case 'PickerLine':
+        navigation.navigate('PickerLine', target.params);
+        break;
+      case 'SheetDetail':
+        navigation.navigate('SheetDetail', target.params);
+        break;
+      case 'Inbox':
+        navigation.navigate('Inbox', target.params);
+        break;
+      case 'Sku':
+        navigation.navigate('Sku', target.params);
+        break;
+      case 'Catalog':
+        navigation.navigate('Catalog');
+        break;
+    }
+  }, [pending, ready, app, navigation]);
+  return null;
+}
+
 function AppContent() {
   const {ready: storeReady} = useApp();
   const {ready: themeReady} = useTheme();
@@ -150,6 +189,7 @@ function AppContent() {
     <SplashGate ready={ready}>
       <View style={styles.root}>
         <RootNavigator />
+        <PendingRouteGate />
         <GlobalOverlays />
       </View>
     </SplashGate>

@@ -10,7 +10,11 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useNavigation} from '@react-navigation/native';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
+import type {RootStackParamList} from '../navigation/types';
+import {useApp} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {font, typeFor, useTheme, useThemedStyles, type Colors} from '../theme';
 import {BrandMark} from './BrandMark';
@@ -26,13 +30,25 @@ export const Screen: React.FC<{
   mark?: boolean;
   mode?: RefreshMode;
   footer?: React.ReactNode;
-  bell?: {count: number; onPress: () => void};
+  bell?: {count: number; onPress: () => void} | false;
 }> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const liveOn = !!live;
   const {onReload, busy, failed, clock, syncBit} = useLiveReload(liveOn, mode);
+  const app = useApp();
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const autoBell =
+    liveOn && bell === undefined
+      ? {
+          count: app.unreadCount,
+          onPress: () => navigation.navigate('Notifications'),
+        }
+      : bell === false
+        ? undefined
+        : bell;
   const [pulling, setPulling] = useState(false);
   const bg = dark ? color.scanBg : color.ground;
   const navSub = mark
@@ -84,8 +100,8 @@ export const Screen: React.FC<{
               ) : null}
             </View>
           </View>
-          {bell && bell.count > 0 ? (
-            <BellControl count={bell.count} onPress={bell.onPress} />
+          {autoBell && autoBell.count > 0 ? (
+            <BellControl count={autoBell.count} onPress={autoBell.onPress} />
           ) : null}
           {liveOn ? (
             <ReloadControl

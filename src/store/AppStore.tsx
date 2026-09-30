@@ -18,6 +18,9 @@ import {
   type GodownSnapshot,
 } from '../lib/cloud';
 import {supabase} from '../lib/supabase';
+import {clearToken, initPush} from '../push/push';
+import type {PushData} from '../push/routing';
+import {vibrateLight} from '../utils/haptics';
 import {
   clearLegacyInventory,
   loadPrefs,
@@ -127,6 +130,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const sheetsGen = useRef(0);
   const sheetsInflight = useRef<Promise<string | null> | null>(null);
   const pendingPushToken = useRef<string | null>(null);
+  const [pendingRoute, setPendingRoute] = useState<PushData | null>(null);
+  const pushTokenRef = useRef<string | null>(null);
 
   const snap = useRef<Snapshot>(null as unknown as Snapshot);
   snap.current = {
@@ -190,6 +195,35 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     });
   };
 
+  const hasSyncedOnce = useRef(false);
+
+  const sayToast = useCallback((t: string) => {
+    setToast(t);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+
+  const announceNewNotifications = useCallback(
+    (next: AppNotification[]) => {
+      const prevIds = new Set(snap.current.notifications.map(n => n.id));
+      const fresh = next.filter(n => !n.readAt && !prevIds.has(n.id));
+      const firstSync = !hasSyncedOnce.current;
+      hasSyncedOnce.current = true;
+      if (firstSync || fresh.length === 0) return;
+      vibrateLight();
+      if (fresh.length === 1) {
+        sayToast(
+          fresh[0].body
+            ? `${fresh[0].title} · ${fresh[0].body}`
+            : fresh[0].title,
+        );
+      } else {
+        sayToast(`${fresh.length} new notifications`);
+      }
+    },
+    [sayToast],
+  );
+
   const refreshCloud = useCallback(async () => {
     if (!snap.current.meId) return 'Not signed in.';
     if (refreshInflight.current) return refreshInflight.current;
@@ -204,6 +238,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           setCloudError(loaded.error);
           return loaded.error;
         }
+        announceNewNotifications(loaded.data.notifications);
         applyRef.current(loaded.data);
         setCloudSyncedAt(Date.now());
         setCloudError(null);
@@ -222,7 +257,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     })();
     refreshInflight.current = run;
     return run;
-  }, []);
+  }, [announceNewNotifications]);
 
   const refreshSheets = useCallback(async () => {
     const s = snap.current;
@@ -240,6 +275,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         });
         if (gen !== sheetsGen.current) return null;
         if ('error' in loaded) return loaded.error;
+        announceNewNotifications(loaded.notifications);
         setSheets(loaded.sheets);
         setIssues(loaded.issues);
         setRequests(loaded.requests);
@@ -266,7 +302,28 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     })();
     sheetsInflight.current = run;
     return run;
-  }, []);
+  }, [announceNewNotifications]);
+
+  const startPush = useCallback(() => {
+    void initPush({
+      onToken: token => {
+        pushTokenRef.current = token;
+        void api.registerDeviceToken({token, platform: 'android'});
+      },
+      onMessage: () => {
+        void refreshSheets();
+      },
+      onOpen: data => {
+        setPendingRoute({
+          kind: data.kind ?? '',
+          sheetId: data.sheetId,
+          lineId: data.lineId,
+          issueId: data.issueId,
+          requestId: data.requestId,
+        });
+      },
+    });
+  }, [refreshSheets]);
 
   const resetLocal = () => {
     setMeId(null);
@@ -285,10 +342,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setBanner(null);
     setActionSheet(null);
     setAudit('No permission changes yet.');
+    setPendingRoute(null);
+    pushTokenRef.current = null;
     setLastUsedRack('');
     setCloudBusy(false);
     setCloudSyncedAt(null);
     setCloudError(null);
+    hasSyncedOnce.current = false;
     liveSummaryRef.current = 'Live. No snapshot yet.';
   };
 
@@ -308,6 +368,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           applySnapshot(loaded.data);
           setCloudSyncedAt(Date.now());
           maybeRegisterPushToken();
+          startPush();
         } else if (loaded.signOut) await supabase.auth.signOut();
       }
       if (live) setReady(true);
@@ -315,7 +376,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     return () => {
       live = false;
     };
-  }, []);
+  }, [startPush]);
 
   useEffect(() => {
     if (!ready) return;
@@ -387,6 +448,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       actionSheet,
       toast,
       audit,
+      pendingRoute,
+      setPendingRoute,
       lastUsedRack,
       setLastUsedRack,
       countMode,
@@ -417,6 +480,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setCloudSyncedAt(Date.now());
         setCloudError(null);
         maybeRegisterPushToken();
+        startPush();
         void supabase
           .from('profiles')
           .update({last_seen_at: new Date().toISOString()})
@@ -424,6 +488,12 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         return null;
       },
       logout: async () => {
+        const token = pushTokenRef.current;
+        pushTokenRef.current = null;
+        if (token) {
+          await api.unregisterDeviceToken({token});
+          await clearToken();
+        }
         await supabase.auth.signOut();
         resetLocal();
       },
@@ -489,6 +559,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       actionSheet,
       toast,
       audit,
+      pendingRoute,
       lastUsedRack,
       countMode,
       cloudBusy,
@@ -496,6 +567,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudError,
       refreshCloud,
       refreshSheets,
+      startPush,
     ],
   );
 

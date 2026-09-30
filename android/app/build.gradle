@@ -2,6 +2,15 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+if (!file('google-services.json').exists()) {
+    throw new GradleException(
+        'Missing android/app/google-services.json. ' +
+        'Ask whoever owns the Firebase project for it (docs/PUSH-SETUP.md step 1), ' +
+        'or copy google-services.json.example as a placeholder that cannot send push.'
+    )
+}
+apply plugin: "com.google.gms.google-services"
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.

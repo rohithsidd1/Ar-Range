@@ -1,6 +1,9 @@
 package com.arrangescanner
 
 import android.app.Application
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.os.Build
 import com.facebook.react.PackageList
 import com.facebook.react.ReactApplication
 import com.facebook.react.ReactHost
@@ -38,5 +41,18 @@ class MainApplication : Application(), ReactApplication {
       // If you opted-in for the New Architecture, we load the native entry point for this app.
       load()
     }
+    createDefaultNotificationChannel()
+  }
+
+  private fun createDefaultNotificationChannel() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+    val channel = NotificationChannel(
+      "arrange-default",
+      "AR Range",
+      NotificationManager.IMPORTANCE_HIGH,
+    )
+    channel.enableVibration(true)
+    getSystemService(NotificationManager::class.java)
+      ?.createNotificationChannel(channel)
   }
 }

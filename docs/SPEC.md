@@ -156,3 +156,26 @@ One row per public RPC in `006_rpcs.sql`. Prompt 3 builds the store from this ta
 | `mark_notifications_read(p_ids=null)` → integer | — (own rows only) | Signed in | Sets `read_at = now()` on caller's unread rows (all, or the given ids); returns count | `Not signed in` |
 | `register_device_token(p_token, p_platform)` → void | — (own row) | Token non-empty; platform `android`/`ios` | Upserts `(token, godown_id, user_id, platform, updated_at)` | `Not signed in` · `Token is required` · `Platform must be android or ios` |
 | `unregister_device_token(p_token)` → void | — (own row) | Signed in | Deletes the caller's row for that token, if any | `Not signed in` |
+
+## 19. Push
+
+Six-link chain: `notifications` row → DB webhook → Edge Function
+(`supabase/functions/push`) → FCM HTTP v1 → device → tap handling.
+Polling (§12) stays the source of truth; push is additive, Android first.
+
+Data payload on every push (all strings): `kind`, `sheetId`, `lineId`,
+`issueId`, `requestId` (empty when absent). Android uses channel
+`arrange-default`, high priority. Stale tokens (`UNREGISTERED`,
+`INVALID_ARGUMENT`) are deleted server-side.
+
+Routing table (shared by the in-app centre and push taps):
+
+| kind | picker | staff |
+|---|---|---|
+| `sheet_assigned`, `sheet_reassigned`, `sheet_cancelled`, `sheet_completed`, `sheet_picked`, `issue_resolved` | `PickerHome`, or `PickerLine` when the sheet is mine and the line is pending | `SheetDetail {sheetId}` |
+| `line_escalated` | `PickerHome` (stack has no Inbox) | `Inbox {issueId}` |
+| `catalog_request` | `PickerHome` (stack has no Inbox) | `Inbox {requestId}` |
+| `catalog_approved`, `catalog_rejected` | `PickerHome` (stack has no Sku) | `Sku {code}` if the SKU exists, else `Catalog` |
+
+iOS: in-app centre only until APNs is set up. The Firebase packages are
+excluded from the iOS build (`react-native.config.js`).

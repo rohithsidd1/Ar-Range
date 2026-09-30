@@ -1,0 +1,24 @@
+{
+  "comment": "PLACEHOLDER — cannot send push. The human copies the real file from the Firebase console here (docs/PUSH-SETUP.md step 1).",
+  "project_info": {
+    "project_number": "000000000000",
+    "project_id": "ar-range-placeholder",
+    "storage_bucket": "ar-range-placeholder.appspot.com"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:000000000000:android:0000000000000000000000",
+        "android_client_info": {
+          "package_name": "com.arrangescanner"
+        }
+      },
+      "api_key": [
+        {
+          "current_key": "PLACEHOLDER"
+        }
+      ]
+    }
+  ],
+  "configuration_version": "1"
+}
