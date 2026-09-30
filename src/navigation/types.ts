@@ -7,7 +7,9 @@ export type RootStackParamList = {
   SheetDetail: {id: string};
   PickerHome: undefined;
   PickerLine: {lineId: string};
-  Inbox: {issueId?: string} | undefined;
+  Inbox:
+    | {issueId?: string; requestId?: string; tab?: 'problems' | 'requests' | 'desk'}
+    | undefined;
   Notifications: undefined;
   RackQr: {code: string};
   Racks: undefined;

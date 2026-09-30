@@ -5,6 +5,7 @@ import type {
   Sheet,
   SheetDerived,
   SheetIssue,
+  SheetLine,
   StockCell,
   StockMap,
   User,
@@ -86,6 +87,72 @@ export const freePickers = <T extends {activeSheetId: string | null}>(
 
 export const openIssues = (issues: SheetIssue[]): SheetIssue[] =>
   issues.filter(i => i.status === 'open');
+
+export const issueById = (
+  issues: SheetIssue[],
+  id: string,
+): SheetIssue | undefined => issues.find(i => i.id === id);
+
+export const requestById = (
+  requests: CatalogRequest[],
+  id: string,
+): CatalogRequest | undefined => requests.find(r => r.id === id);
+
+export const lineById = (
+  sheets: Sheet[],
+  id: string,
+): SheetLine | undefined => {
+  for (const s of sheets) {
+    const l = s.lines.find(x => x.id === id);
+    if (l) return l;
+  }
+  return undefined;
+};
+
+export const pickedOutSheets = (sheets: Sheet[]): Sheet[] =>
+  sheets.filter(s => s.type === 'out' && s.status === 'picked');
+
+const withinDays = (iso: string | null, nowMs: number, days: number) => {
+  if (iso == null) return false;
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return false;
+  return nowMs - ms >= 0 && nowMs - ms < days * 24 * 3600 * 1000;
+};
+
+export const recentResolved = (
+  issues: SheetIssue[],
+  nowMs: number = Date.now(),
+): SheetIssue[] =>
+  issues
+    .filter(
+      i => i.status === 'resolved' && withinDays(i.resolvedAt, nowMs, 7),
+    )
+    .sort((a, b) => (b.resolvedAt || '').localeCompare(a.resolvedAt || ''));
+
+export const recentReviewed = (
+  requests: CatalogRequest[],
+  nowMs: number = Date.now(),
+): CatalogRequest[] =>
+  requests
+    .filter(
+      r =>
+        (r.status === 'approved' || r.status === 'rejected') &&
+        withinDays(r.reviewedAt, nowMs, 7),
+    )
+    .sort((a, b) => (b.reviewedAt || '').localeCompare(a.reviewedAt || ''));
+
+export const recentReceived = (
+  sheets: Sheet[],
+  nowMs: number = Date.now(),
+): Sheet[] =>
+  sheets
+    .filter(
+      s =>
+        s.type === 'out' &&
+        s.status === 'completed' &&
+        withinDays(s.completedAt, nowMs, 7),
+    )
+    .sort((a, b) => (b.completedAt || '').localeCompare(a.completedAt || ''));
 
 export const pendingRequests = (
   requests: CatalogRequest[],

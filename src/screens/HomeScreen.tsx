@@ -61,19 +61,19 @@ export const HomeScreen = ({navigation}: Props) => {
   if (app.can('resolve_issue') && openIssues.length > 0) {
     attention.push({
       text: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need${openIssues.length === 1 ? 's' : ''} you`,
-      go: () => navigation.navigate('Inbox'),
+      go: () => navigation.navigate('Inbox', {tab: 'problems'}),
     });
   }
   if (app.can('approve_catalog') && pendingRequests.length > 0) {
     attention.push({
       text: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
-      go: () => navigation.navigate('Inbox'),
+      go: () => navigation.navigate('Inbox', {tab: 'requests'}),
     });
   }
   if (app.can('confirm_receipt') && trolleys.length > 0) {
     attention.push({
       text: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
-      go: () => navigation.navigate('Sheets', {filter: 'out'}),
+      go: () => navigation.navigate('Inbox', {tab: 'desk'}),
     });
   }
   if (app.can('assign_sheet') && unassigned.length > 0) {

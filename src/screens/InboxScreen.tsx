@@ -1,14 +1,1044 @@
-import React from 'react';
-import {Text} from 'react-native';
+import React, {useState} from 'react';
+import {Alert, Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
+import {useSkuPhoto} from '../media/useSkuPhoto';
 import type {RootStackParamList} from '../navigation/types';
-import {Screen} from '../ui/primitives';
+import {clockLabel, useApp} from '../store/AppStore';
+import {
+  lineById,
+  openIssues,
+  pendingRequests,
+  pickedOutSheets,
+  recentReceived,
+  recentResolved,
+  recentReviewed,
+} from '../store/selectors';
+import type {
+  CatalogRequest,
+  IssueKind,
+  IssueResolution,
+  Rack,
+  Sheet,
+  SheetIssue,
+} from '../store/types';
+import {font, useTheme, useThemedStyles, type Colors} from '../theme';
+import {
+  Chip,
+  EmptyWarn,
+  Field,
+  Kicker,
+  PrimaryButton,
+  Screen,
+} from '../ui/primitives';
+import {ReasonSheet} from '../ui/ReasonSheet';
+import {useVoiceNote} from '../media/useVoiceNote';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
-export const InboxScreen = ({navigation}: Props) => (
-  <Screen title="Inbox" onBack={() => navigation.goBack()}>
-    <Text style={{padding: 18}}>Built in Prompt 9</Text>
-  </Screen>
-);
+type Tab = 'problems' | 'requests' | 'desk';
+
+const KIND_LABEL: Record<IssueKind, string> = {
+  rack_full: 'Rack full',
+  short_stock: 'Short stock',
+  wrong_item: 'Wrong item',
+  damaged: 'Damaged',
+  other: 'Other',
+};
+
+const RES_LABEL: Record<IssueResolution, string> = {
+  accepted_count: 'Accepted count',
+  rack_changed: 'Rack changed',
+  sent_back: 'Sent back',
+  dismissed: 'Dismissed',
+};
+
+const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'];
+
+const atTime = (iso: string | null): string => {
+  if (iso == null) {
+    return '';
+  }
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) {
+    return '';
+  }
+  return clockLabel(ms);
+};
+
+const userNameOf = (app: ReturnType<typeof useApp>, id: string | null) =>
+  (id != null && app.users.find(u => u.id === id)?.name) || 'Someone';
+
+export const InboxScreen = ({navigation, route}: Props) => {
+  const app = useApp();
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const voice = useVoiceNote();
+
+  const problems = openIssues(app.issues);
+  const requests = pendingRequests(app.requests);
+  const desk = pickedOutSheets(app.sheets);
+
+  const permitted: Tab[] = [
+    ...(app.can('resolve_issue') ? (['problems'] as Tab[]) : []),
+    ...(app.can('approve_catalog') ? (['requests'] as Tab[]) : []),
+    ...(app.can('confirm_receipt') ? (['desk'] as Tab[]) : []),
+  ];
+  const counts: Record<Tab, number> = {
+    problems: problems.length,
+    requests: requests.length,
+    desk: desk.length,
+  };
+  const defaultTab = (): Tab => {
+    const p = route.params;
+    if (p?.issueId) {
+      return 'problems';
+    }
+    if (p?.requestId) {
+      return 'requests';
+    }
+    if (p?.tab && permitted.includes(p.tab)) {
+      return p.tab;
+    }
+    return permitted.find(t => counts[t] > 0) ?? permitted[0];
+  };
+
+  const [tab, setTab] = useState<Tab>(defaultTab);
+  const [panelIssueId, setPanelIssueId] = useState<string | null>(
+    route.params?.issueId ?? null,
+  );
+  const [panelRequestId, setPanelRequestId] = useState<string | null>(
+    route.params?.requestId ?? null,
+  );
+  const [showRecent, setShowRecent] = useState(false);
+
+  if (permitted.length === 0) {
+    return (
+      <Screen title="Inbox" live onBack={() => navigation.goBack()}>
+        <EmptyWarn text="Nothing here needs you." />
+      </Screen>
+    );
+  }
+  const activeTab = permitted.includes(tab) ? tab : permitted[0];
+  const waiting =
+    (permitted.includes('problems') ? problems.length : 0) +
+    (permitted.includes('requests') ? requests.length : 0) +
+    (permitted.includes('desk') ? desk.length : 0);
+
+  const panelIssue =
+    panelIssueId != null
+      ? (app.issues.find(i => i.id === panelIssueId) ?? null)
+      : null;
+  const panelRequest =
+    panelRequestId != null
+      ? (app.requests.find(r => r.id === panelRequestId) ?? null)
+      : null;
+
+  const receiveSheet = async (sheet: Sheet) => {
+    Alert.alert('Trolley received?', `This closes ${sheet.number}.`, [
+      {text: 'NOT YET', style: 'cancel'},
+      {
+        text: 'RECEIVED',
+        onPress: async () => {
+          const err = await app.confirmReceipt({sheet: sheet.id});
+          if (err) {
+            app.setBanner({title: 'Not received', text: err});
+            return;
+          }
+          app.say(`${sheet.number} received.`);
+        },
+      },
+    ]);
+  };
+
+  const renderProblemRow = (issue: SheetIssue) => {
+    const sheet = app.sheets.find(s => s.id === issue.sheetId);
+    const line = lineById(app.sheets, issue.lineId);
+    return (
+      <Pressable
+        key={issue.id}
+        onPress={() => setPanelIssueId(issue.id)}
+        style={({pressed}) => [
+          styles.row,
+          pressed && {backgroundColor: color.n200},
+        ]}>
+        <View style={styles.rowMain}>
+          <Text style={styles.kicker}>
+            {sheet?.number ?? '…'} · line {line?.position ?? '—'}
+          </Text>
+          <Text style={styles.name} numberOfLines={1}>
+            {line?.skuName ?? 'Item'}
+          </Text>
+          <Text style={styles.meta}>
+            {line ? `${line.qtyUnits} → ${line.rackCode}` : ''}
+            {issue.countedQty != null ? ` · counted ${issue.countedQty}` : ''}
+          </Text>
+          <Text style={styles.meta}>
+            by {issue.raisedByName} · {atTime(issue.createdAt)}
+            {issue.voicePath ? ' · voice note' : ''}
+          </Text>
+        </View>
+        <View style={styles.rowSide}>
+          <View style={styles.kindPill}>
+            <Text style={styles.kindTxt}>
+              {KIND_LABEL[issue.kind] ?? issue.kind}
+            </Text>
+          </View>
+          {issue.voicePath ? (
+            <Pressable
+              disabled={!voice.supported}
+              accessibilityLabel="Voice note playback coming soon"
+              style={styles.playBtn}>
+              <Text style={styles.playTxt}>▶</Text>
+            </Pressable>
+          ) : null}
+        </View>
+      </Pressable>
+    );
+  };
+
+  const renderRequestRow = (request: CatalogRequest) => (
+    <Pressable
+      key={request.id}
+      onPress={() => setPanelRequestId(request.id)}
+      style={({pressed}) => [
+        styles.row,
+        pressed && {backgroundColor: color.n200},
+      ]}>
+      <View style={styles.rowMain}>
+        <Text style={styles.barcode}>{request.barcode}</Text>
+        <Text style={styles.name} numberOfLines={1}>
+          {request.name}
+        </Text>
+        <Text style={styles.meta}>
+          SKU {request.skuCode} · pack {request.packQty}
+        </Text>
+        <Text style={styles.meta}>
+          by {request.requestedByName} · {atTime(request.createdAt)}
+        </Text>
+      </View>
+      <Text style={styles.chev}>›</Text>
+    </Pressable>
+  );
+
+  const renderDeskRow = (sheet: Sheet) => {
+    const d = app.derived(sheet);
+    return (
+      <View key={sheet.id} style={styles.row}>
+        <Pressable
+          onPress={() => navigation.navigate('SheetDetail', {id: sheet.id})}
+          style={styles.rowMain}>
+          <Text style={styles.sheetNo}>{sheet.number}</Text>
+          <Text style={styles.meta}>
+            {d.totalLines} {d.totalLines === 1 ? 'line' : 'lines'} ·{' '}
+            {d.totalUnits} units
+          </Text>
+          <Text style={styles.meta}>
+            picked by {sheet.assignedToName ?? 'picker'} ·{' '}
+            {atTime(sheet.pickedAt)}
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => void receiveSheet(sheet)}
+          style={styles.receivedBtn}>
+          <Text style={styles.receivedTxt}>RECEIVED</Text>
+        </Pressable>
+      </View>
+    );
+  };
+
+  return (
+    <Screen
+      title="Inbox"
+      live
+      sub={`${waiting} waiting`}
+      onBack={() => navigation.goBack()}>
+      {app.banner ? (
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
+          <Text style={styles.bannerText}>{app.banner.text}</Text>
+        </View>
+      ) : null}
+      {panelIssue != null ? (
+        <ResolvePanel
+          issue={panelIssue}
+          onClose={() => setPanelIssueId(null)}
+        />
+      ) : panelRequest != null ? (
+        <ReviewPanel
+          request={panelRequest}
+          onClose={() => setPanelRequestId(null)}
+        />
+      ) : (
+        <>
+          <View style={styles.chips}>
+            {permitted.includes('problems') ? (
+              <Chip
+                label={`Problems · ${problems.length}`}
+                on={activeTab === 'problems'}
+                onPress={() => setTab('problems')}
+              />
+            ) : null}
+            {permitted.includes('requests') ? (
+              <Chip
+                label={`Item requests · ${requests.length}`}
+                on={activeTab === 'requests'}
+                onPress={() => setTab('requests')}
+              />
+            ) : null}
+            {permitted.includes('desk') ? (
+              <Chip
+                label={`At the desk · ${desk.length}`}
+                on={activeTab === 'desk'}
+                onPress={() => setTab('desk')}
+              />
+            ) : null}
+            <Chip
+              label="Recent"
+              on={showRecent}
+              onPress={() => setShowRecent(v => !v)}
+            />
+          </View>
+          {activeTab === 'problems' ? (
+            <>
+              <Kicker pad>{`Problems · ${problems.length}`}</Kicker>
+              {problems.map(renderProblemRow)}
+              {problems.length === 0 ? (
+                <Text style={styles.empty}>No open problems.</Text>
+              ) : null}
+            </>
+          ) : null}
+          {activeTab === 'requests' ? (
+            <>
+              <Kicker pad>{`Item requests · ${requests.length}`}</Kicker>
+              {requests.map(renderRequestRow)}
+              {requests.length === 0 ? (
+                <Text style={styles.empty}>No pending requests.</Text>
+              ) : null}
+            </>
+          ) : null}
+          {activeTab === 'desk' ? (
+            <>
+              <Kicker pad>{`At the desk · ${desk.length}`}</Kicker>
+              {desk.map(renderDeskRow)}
+              {desk.length === 0 ? (
+                <Text style={styles.empty}>No trolleys waiting.</Text>
+              ) : null}
+            </>
+          ) : null}
+          {showRecent ? <RecentSection /> : null}
+        </>
+      )}
+    </Screen>
+  );
+};
+
+const RecentSection = () => {
+  const app = useApp();
+  const styles = useThemedStyles(makeStyles);
+  const resolved = recentResolved(app.issues);
+  const reviewed = recentReviewed(app.requests);
+  const received = recentReceived(app.sheets);
+  if (
+    resolved.length === 0 &&
+    reviewed.length === 0 &&
+    received.length === 0
+  ) {
+    return <Text style={styles.empty}>Nothing in the last 7 days.</Text>;
+  }
+  return (
+    <>
+      <Kicker pad>Recent · 7 days</Kicker>
+      {resolved.map(i => {
+        const sheet = app.sheets.find(s => s.id === i.sheetId);
+        return (
+          <View key={`res-${i.id}`} style={styles.recentRow}>
+            <Text style={styles.recentTxt}>
+              {i.resolution ? RES_LABEL[i.resolution] : 'Resolved'}
+              {sheet ? ` · ${sheet.number}` : ''} by{' '}
+              {userNameOf(app, i.resolvedBy)} · {atTime(i.resolvedAt)}
+            </Text>
+          </View>
+        );
+      })}
+      {reviewed.map(r => (
+        <View key={`rev-${r.id}`} style={styles.recentRow}>
+          <Text style={styles.recentTxt}>
+            {r.status === 'approved'
+              ? `Approved · ${r.name}`
+              : `Rejected: ${r.rejectReason ?? ''}`}{' '}
+            · {atTime(r.reviewedAt)}
+          </Text>
+        </View>
+      ))}
+      {received.map(s => {
+        const d = app.derived(s);
+        return (
+          <View key={`rec-${s.id}`} style={styles.recentRow}>
+            <Text style={styles.recentTxt}>
+              {s.number} · {d.totalUnits} units · {atTime(s.completedAt)}
+            </Text>
+          </View>
+        );
+      })}
+    </>
+  );
+};
+
+const ResolvePanel = ({
+  issue,
+  onClose,
+}: {
+  issue: SheetIssue;
+  onClose: () => void;
+}) => {
+  const app = useApp();
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const voice = useVoiceNote();
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [newRackId, setNewRackId] = useState<string | null>(null);
+
+  const sheet = app.sheets.find(s => s.id === issue.sheetId);
+  const line = lineById(app.sheets, issue.lineId);
+  const rack = line
+    ? (app.racks.find(r => r.id === line.rackId) ?? null)
+    : null;
+  const [fillLevel, setFillLevel] = useState<number>(rack?.fillLevel ?? 0);
+
+  if (sheet == null || line == null) {
+    return (
+      <>
+        <BackRow onBack={onClose} />
+        <EmptyWarn text="That line is no longer on this sheet." />
+      </>
+    );
+  }
+
+  const isOut = sheet.type === 'out';
+  const counted = issue.countedQty;
+  const shortfall = counted != null ? line.qtyUnits - counted : 0;
+
+  const acceptVisible =
+    counted != null && !(isOut && counted > line.qtyUnits);
+
+  const acceptConsequence =
+    counted == null
+      ? ''
+      : counted === 0
+        ? 'Cancels this line. Nothing moves.'
+        : isOut
+          ? `Takes ${counted} from ${line.rackCode} and releases the rest of the reservation.`
+          : `Writes ${counted} onto ${line.rackCode}. Shortfall ${shortfall} is recorded.`;
+
+  const rackOptions: Rack[] = (
+    isOut
+      ? app.racks.filter(
+          r =>
+            r.id !== line.rackId &&
+            app.availableOn(r.code, line.skuCode) >= line.qtyUnits,
+        )
+      : app.racks.filter(r => r.id !== line.rackId)
+  ).sort((a, b) => a.code.localeCompare(b.code));
+  const newRack = newRackId
+    ? (app.racks.find(r => r.id === newRackId) ?? null)
+    : null;
+
+  const run = async (
+    resolution: IssueResolution,
+    consequence: string,
+    opts?: {rackId?: string | null; fill?: number | null},
+  ) => {
+    Alert.alert(
+      {accepted_count: 'Accept count?', rack_changed: 'Change rack?', sent_back: 'Send back?', dismissed: 'Dismiss line?'}[
+        resolution
+      ],
+      consequence,
+      [
+        {text: 'CANCEL', style: 'cancel'},
+        {
+          text: 'CONFIRM',
+          onPress: async () => {
+            setBusy(true);
+            const err = await app.resolveIssue({
+              issue: issue.id,
+              resolution,
+              newRack: opts?.rackId ?? null,
+              note,
+              fillLevel: opts?.fill ?? null,
+            });
+            setBusy(false);
+            if (err) {
+              app.setBanner({title: 'Not resolved', text: err});
+              return;
+            }
+            app.say(`${RES_LABEL[resolution]}.`);
+            onClose();
+          },
+        },
+      ],
+    );
+  };
+
+  const card = (
+    title: string,
+    consequence: string,
+    onPress: () => void,
+    disabled?: boolean,
+  ) => (
+    <Pressable
+      key={title}
+      onPress={busy || disabled ? undefined : onPress}
+      disabled={busy || disabled}
+      style={[styles.card, (busy || disabled) && styles.cardOff]}>
+      <Text style={[styles.cardTitle, (busy || disabled) && styles.cardOffTxt]}>
+        {title}
+      </Text>
+      <Text style={styles.cardSub}>{consequence}</Text>
+    </Pressable>
+  );
+
+  return (
+    <>
+      <BackRow onBack={onClose} />
+      {app.banner ? (
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
+          <Text style={styles.bannerText}>{app.banner.text}</Text>
+        </View>
+      ) : null}
+      <View style={styles.panelHead}>
+        <Text style={styles.kicker}>
+          {sheet.number} · line {line.position}
+        </Text>
+        <Text style={styles.name}>{line.skuName}</Text>
+        <Text style={styles.meta}>
+          {line.qtyUnits} → {line.rackCode} ·{' '}
+          {KIND_LABEL[issue.kind] ?? issue.kind}
+        </Text>
+        <Text style={[styles.meta, counted != null && counted !== line.qtyUnits && styles.diff]}>
+          Sheet says {line.qtyUnits}
+          {counted != null ? ` · picker counted ${counted}` : ' · no count given'}
+        </Text>
+        {issue.note ? <Text style={styles.note}>{issue.note}</Text> : null}
+        <Text style={styles.meta}>
+          by {issue.raisedByName} · {atTime(issue.createdAt)}
+          {issue.voicePath ? ' · voice note' : ''}
+        </Text>
+        {issue.voicePath ? (
+          <Pressable
+            disabled={!voice.supported}
+            accessibilityLabel="Voice note playback coming soon"
+            style={styles.playBtn}>
+            <Text style={styles.playTxt}>▶</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      {acceptVisible && counted != null ? (
+        <>
+          {card(`ACCEPT COUNT ${counted}`, acceptConsequence, () =>
+            void run('accepted_count', acceptConsequence, {fill: fillLevel}),
+          )}
+          {counted > 0 ? (
+            <>
+              <Text style={styles.fillLabel}>
+                Fill of {line.rackCode} after this
+              </Text>
+              <View style={styles.fills}>
+                {FILL_LABELS.map((label, level) => (
+                  <Pressable
+                    key={label}
+                    onPress={() => setFillLevel(level)}
+                    style={[
+                      styles.fill,
+                      fillLevel === level && styles.fillOn,
+                    ]}>
+                    <Text
+                      style={[
+                        styles.fillTxt,
+                        fillLevel === level && styles.fillOnTxt,
+                      ]}>
+                      {label}
+                    </Text>
+                  </Pressable>
+                ))}
+              </View>
+            </>
+          ) : null}
+        </>
+      ) : null}
+      {card(
+        'CHANGE RACK',
+        newRack
+          ? `Cancels this line and creates a new one on ${newRack.code} for the same picker.`
+          : 'Pick a rack below first.',
+        () => {
+          if (newRack == null) {
+            return;
+          }
+          void run(
+            'rack_changed',
+            `Cancels this line and creates a new one on ${newRack.code} for the same picker.`,
+            {rackId: newRack.id},
+          );
+        },
+        newRack == null,
+      )}
+      <View style={styles.rackList}>
+        {rackOptions.map(r => {
+          const selected = r.id === newRackId;
+          const stat = isOut
+            ? `available ${app.availableOn(r.code, line.skuCode)}`
+            : `on hand ${app.rackUnits(r.code)}`;
+          return (
+            <Pressable
+              key={r.id}
+              onPress={() => setNewRackId(selected ? null : r.id)}
+              style={[styles.rackRow, selected && styles.rackRowOn]}>
+              <View
+                style={[
+                  styles.dot,
+                  {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]},
+                ]}
+              />
+              <Text style={styles.rackCode}>{r.code}</Text>
+              <Text style={styles.meta}>{stat}</Text>
+            </Pressable>
+          );
+        })}
+        {rackOptions.length === 0 ? (
+          <Text style={styles.empty}>
+            {isOut
+              ? 'No other rack holds enough available stock.'
+              : 'No other rack to move to.'}
+          </Text>
+        ) : null}
+      </View>
+      {card('SEND BACK', 'Picker retries the same line.', () =>
+        void run('sent_back', 'Picker retries the same line.'),
+      )}
+      {card(
+        'DISMISS LINE',
+        isOut
+          ? 'Cancels the line. Nothing moves. Reservation released.'
+          : 'Cancels the line. Nothing moves.',
+        () =>
+          void run(
+            'dismissed',
+            isOut
+              ? 'Cancels the line. Nothing moves. Reservation released.'
+              : 'Cancels the line. Nothing moves.',
+          ),
+      )}
+      <View style={styles.noteWrap}>
+        <Field
+          label="Note (optional)"
+          value={note}
+          onChangeText={setNote}
+          placeholder="Told the picker…"
+        />
+      </View>
+    </>
+  );
+};
+
+const ReviewPanel = ({
+  request,
+  onClose,
+}: {
+  request: CatalogRequest;
+  onClose: () => void;
+}) => {
+  const app = useApp();
+  const styles = useThemedStyles(makeStyles);
+  const photo = useSkuPhoto();
+  const [name, setName] = useState(request.name);
+  const [skuCode, setSkuCode] = useState(request.skuCode);
+  const [pack, setPack] = useState(String(request.packQty));
+  const [skuError, setSkuError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [rejecting, setRejecting] = useState(false);
+
+  const approve = () => {
+    const packQty = parseInt(pack, 10) || 0;
+    Alert.alert('Approve?', `Create ${name.trim() || request.name} in the catalog?`, [
+      {text: 'CANCEL', style: 'cancel'},
+      {
+        text: 'APPROVE',
+        onPress: async () => {
+          setBusy(true);
+          setSkuError('');
+          const err = await app.approveCatalogRequest({
+            request: request.id,
+            name: name.trim() || null,
+            skuCode: skuCode.trim() || null,
+            packQty: packQty || null,
+          });
+          setBusy(false);
+          if (err) {
+            if (/sku code/i.test(err)) {
+              setSkuError(err);
+            } else {
+              app.setBanner({title: 'Not approved', text: err});
+            }
+            return;
+          }
+          app.say(
+            `${name.trim() || request.name} added. ${request.requestedByName} has been told.`,
+          );
+          onClose();
+        },
+      },
+    ]);
+  };
+
+  const reject = (reason: string) => {
+    void (async () => {
+      setBusy(true);
+      const err = await app.rejectCatalogRequest({
+        request: request.id,
+        reason,
+      });
+      setBusy(false);
+      if (err) {
+        app.setBanner({title: 'Not rejected', text: err});
+        return;
+      }
+      app.say('Request rejected.');
+      onClose();
+    })();
+  };
+
+  return (
+    <>
+      <BackRow onBack={onClose} />
+      {app.banner ? (
+        <View style={styles.banner}>
+          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
+          <Text style={styles.bannerText}>{app.banner.text}</Text>
+        </View>
+      ) : null}
+      <View style={styles.panelHead}>
+        <Text style={styles.barcode}>{request.barcode}</Text>
+        <Text style={styles.meta}>
+          by {request.requestedByName} · {atTime(request.createdAt)}
+        </Text>
+        {request.note ? <Text style={styles.note}>{request.note}</Text> : null}
+      </View>
+      <View style={styles.form}>
+        <Field label="Name" value={name} onChangeText={setName} />
+        <View style={{height: 14}} />
+        <Field
+          label="SKU code"
+          value={skuCode}
+          onChangeText={t => {
+            setSkuCode(t.toUpperCase());
+            setSkuError('');
+          }}
+          autoCapitalize="characters"
+        />
+        {skuError ? <Text style={styles.skuError}>{skuError}</Text> : null}
+        <View style={{height: 14}} />
+        <Field
+          label="Units in each box"
+          value={pack}
+          onChangeText={t => setPack(t.replace(/[^0-9]/g, ''))}
+          keyboardType="number-pad"
+        />
+        <View style={{height: 14}} />
+        <Pressable disabled style={styles.photoBtn}>
+          <Text style={styles.photoTxt}>
+            {photo.supported ? 'ADD PHOTO' : 'PHOTO · SOON'}
+          </Text>
+        </Pressable>
+        <View style={{height: 14}} />
+        <PrimaryButton
+          label={busy ? 'WORKING…' : 'APPROVE'}
+          onPress={approve}
+          disabled={busy}
+        />
+        <View style={{height: 8}} />
+        <Pressable
+          onPress={busy ? undefined : () => setRejecting(true)}
+          disabled={busy}
+          style={styles.rejectBtn}>
+          <Text style={styles.rejectTxt}>REJECT</Text>
+        </Pressable>
+      </View>
+      {rejecting ? (
+        <ReasonSheet
+          title="Reject request?"
+          body={`${request.name} stays out of the catalog. The requester is told why.`}
+          confirmLabel="REJECT REQUEST"
+          busy={busy}
+          onConfirm={reject}
+          onKeep={() => setRejecting(false)}
+        />
+      ) : null}
+    </>
+  );
+};
+
+const BackRow = ({onBack}: {onBack: () => void}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable onPress={onBack} style={styles.back}>
+      <Text style={styles.backTxt}>‹ Back</Text>
+    </Pressable>
+  );
+};
+
+const makeStyles = (color: Colors) => ({
+  banner: {
+    backgroundColor: color.accent,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+  },
+  bannerTitle: {
+    fontFamily: font.extraBold,
+    fontSize: 14,
+    letterSpacing: 0.28,
+    color: color.white,
+  },
+  bannerText: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.white,
+    marginTop: 2,
+  },
+  chips: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 12,
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+  },
+  back: {
+    minHeight: 48,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+  },
+  backTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 14,
+    letterSpacing: 0.6,
+    color: color.ink,
+  },
+  row: {
+    minHeight: 48,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+  },
+  rowMain: {flex: 1, minWidth: 0},
+  rowSide: {alignItems: 'flex-end' as const, gap: 6},
+  kicker: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase' as const,
+    color: color.n700,
+    fontVariant: ['tabular-nums' as const],
+  },
+  name: {fontFamily: font.semibold, fontSize: 15, color: color.ink},
+  meta: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.n700,
+    fontVariant: ['tabular-nums' as const],
+  },
+  diff: {color: color.accent700},
+  barcode: {
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
+    fontVariant: ['tabular-nums' as const],
+  },
+  note: {fontFamily: font.regular, fontSize: 13, color: color.ink, marginTop: 4},
+  kindPill: {
+    backgroundColor: color.accent,
+    paddingVertical: 4,
+    paddingHorizontal: 8,
+  },
+  kindTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    color: color.white,
+  },
+  playBtn: {
+    borderWidth: 1,
+    borderColor: color.divider,
+    minWidth: 48,
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    opacity: 0.55,
+  },
+  playTxt: {fontFamily: font.extraBold, fontSize: 14, color: color.n700},
+  chev: {fontFamily: font.regular, fontSize: 16, color: color.n600},
+  sheetNo: {
+    fontFamily: font.extraBold,
+    fontSize: 20,
+    letterSpacing: -0.4,
+    color: color.ink,
+    fontVariant: ['tabular-nums' as const],
+  },
+  receivedBtn: {
+    backgroundColor: color.accent,
+    minHeight: 48,
+    minWidth: 96,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 12,
+  },
+  receivedTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    color: color.white,
+  },
+  empty: {
+    padding: 18,
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
+  },
+  panelHead: {
+    paddingHorizontal: 18,
+    paddingVertical: 14,
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+    gap: 4,
+  },
+  card: {
+    minHeight: 64,
+    marginHorizontal: 18,
+    marginTop: 12,
+    borderWidth: 1,
+    borderColor: color.ink,
+    paddingVertical: 12,
+    paddingHorizontal: 14,
+    gap: 4,
+  },
+  cardOff: {borderColor: color.n400, opacity: 0.55},
+  cardTitle: {
+    fontFamily: font.extraBold,
+    fontSize: 16,
+    letterSpacing: -0.1,
+    color: color.ink,
+    fontVariant: ['tabular-nums' as const],
+  },
+  cardOffTxt: {color: color.n600},
+  cardSub: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.n700,
+    fontVariant: ['tabular-nums' as const],
+  },
+  fillLabel: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase' as const,
+    color: color.n700,
+    marginTop: 12,
+    marginBottom: 6,
+    paddingHorizontal: 18,
+  },
+  fills: {
+    flexDirection: 'row' as const,
+    gap: 6,
+    paddingHorizontal: 18,
+  },
+  fill: {
+    flex: 1,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: color.divider,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 2,
+  },
+  fillOn: {borderColor: color.ink, backgroundColor: color.ink},
+  fillTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 11,
+    color: color.ink,
+    textAlign: 'center' as const,
+  },
+  fillOnTxt: {color: color.onInk},
+  rackList: {paddingHorizontal: 18, paddingTop: 8, gap: 6},
+  rackRow: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: color.divider,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 10,
+    paddingHorizontal: 12,
+  },
+  rackRowOn: {borderColor: color.ink, backgroundColor: color.n200},
+  dot: {width: 8, height: 8},
+  rackCode: {
+    fontFamily: font.extraBold,
+    fontSize: 15,
+    color: color.ink,
+    fontVariant: ['tabular-nums' as const],
+  },
+  noteWrap: {paddingHorizontal: 18, paddingTop: 14},
+  form: {paddingHorizontal: 18, paddingTop: 16},
+  skuError: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.accent700,
+    marginTop: 6,
+  },
+  photoBtn: {
+    borderWidth: 2,
+    borderColor: color.ink,
+    minHeight: 56,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    opacity: 0.55,
+  },
+  photoTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    color: color.ink,
+  },
+  rejectBtn: {
+    minHeight: 48,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  rejectTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    color: color.accent700,
+  },
+  recentRow: {
+    minHeight: 48,
+    paddingVertical: 11,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+  },
+  recentTxt: {
+    fontFamily: font.regular,
+    fontSize: 13,
+    color: color.n700,
+    fontVariant: ['tabular-nums' as const],
+  },
+});
