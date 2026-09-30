@@ -3,7 +3,7 @@ export type RootStackParamList = {
   Home: undefined;
   StockIn: {rack?: string; sheetId?: string};
   StockOut: {rack?: string; sku?: string; sheetId?: string};
-  Sheets: undefined;
+  Sheets: {filter?: 'in' | 'out' | 'mine'} | undefined;
   SheetDetail: {id: string};
   PickerHome: undefined;
   Inbox: undefined;
@@ -22,7 +22,7 @@ export type RootStackParamList = {
   UserDetail: {id: string};
   CreateRack: undefined;
   CreateUser: undefined;
-  CreateSku: {barcode?: string; rack?: string; applyScan?: boolean; editCode?: string};
+  CreateSku: {barcode?: string; rack?: string; applyScan?: boolean; editCode?: string; mode?: 'request'};
   EditGodown: undefined;
   EditRack: {code: string};
 };

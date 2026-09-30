@@ -26,7 +26,8 @@ export const Screen: React.FC<{
   mark?: boolean;
   mode?: RefreshMode;
   footer?: React.ReactNode;
-}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer}) => {
+  bell?: {count: number; onPress: () => void};
+}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -83,6 +84,9 @@ export const Screen: React.FC<{
               ) : null}
             </View>
           </View>
+          {bell && bell.count > 0 ? (
+            <BellControl count={bell.count} onPress={bell.onPress} />
+          ) : null}
           {liveOn ? (
             <ReloadControl
               busy={busy}
@@ -121,6 +125,23 @@ export const Screen: React.FC<{
       {footer}
       <View style={{height: Math.max(insets.bottom, 8)}} />
     </View>
+  );
+};
+
+const BellControl: React.FC<{count: number; onPress: () => void}> = ({
+  count,
+  onPress,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={`${count} unread notifications`}
+      style={({pressed}) => [styles.bell, pressed && {opacity: 0.72}]}>
+      <Text style={styles.bellText}>{count > 99 ? '99+' : String(count)}</Text>
+    </Pressable>
   );
 };
 
@@ -382,6 +403,20 @@ const makeStyles = (color: Colors) => {
       borderLeftWidth: 1.5,
       borderColor: color.ink,
       transform: [{rotate: '-45deg'}],
+    },
+    bell: {
+      width: 34,
+      height: 34,
+      borderWidth: 1,
+      borderColor: color.divider,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    bellText: {
+      fontFamily: font.extraBold,
+      fontSize: 13,
+      color: color.ink,
+      fontVariant: ['tabular-nums' as const],
     },
     navLead: {
       flex: 1,

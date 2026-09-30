@@ -4,14 +4,57 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {PERMS, useApp} from '../store/AppStore';
-import {ROLE_LABEL, type RoleTemplate} from '../store/types';
+import {ROLE_LABEL, type Permission, type RoleTemplate} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, EmptyWarn, Field, PrimaryButton, Screen, SearchBar} from '../ui/primitives';
+import {
+  Chip,
+  EmptyWarn,
+  Field,
+  Kicker,
+  PrimaryButton,
+  Screen,
+  SearchBar,
+} from '../ui/primitives';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
 const TEMPS: RoleTemplate[] = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
+
+const GROUPS: Array<{title: string; keys: Permission[]}> = [
+  {
+    title: 'Sheets',
+    keys: [
+      'create_sheet',
+      'assign_sheet',
+      'pick_sheet',
+      'confirm_receipt',
+      'resolve_issue',
+    ],
+  },
+  {
+    title: 'Catalog & racks',
+    keys: [
+      'request_catalog',
+      'approve_catalog',
+      'create_sku',
+      'edit_sku',
+      'create_rack',
+      'edit_rack',
+      'archive_rack',
+    ],
+  },
+  {
+    title: 'Reading & admin',
+    keys: ['find_stock', 'view_history', 'manage_users', 'manage_permissions'],
+  },
+  {
+    title: 'Legacy',
+    keys: ['stock_in', 'stock_out', 'undo_own', 'undo_any'],
+  },
+];
+
+const LEGACY_SUB = 'Not used by sheets';
 
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useApp();
@@ -23,7 +66,13 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   if (!u) return null;
-  const perms = PERMS.filter(([key, label]) => hit(q, key, label));
+  const labelOf = (key: Permission) =>
+    PERMS.find(([k]) => k === key)?.[1] || key;
+  const groups = GROUPS.map(g => ({
+    title: g.title,
+    keys: g.keys.filter(key => hit(q, key, labelOf(key))),
+  })).filter(g => g.keys.length > 0);
+  const matchCount = groups.reduce((n, g) => n + g.keys.length, 0);
   const adminTools = app.can('manage_users') && u.id !== app.me?.id;
 
   return (
@@ -49,34 +98,45 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
         onChangeText={setQ}
         placeholder="Search a permission"
       />
-      {perms.map(([key, label]) => {
-        const on = !!u.perms[key];
-        const locked =
-          u.template === 'Admin' || (u.id === app.me?.id && key === 'manage_users');
-        return (
-          <View key={key} style={styles.row}>
-            <View style={{flex: 1, minWidth: 0}}>
-              <Text style={styles.key}>{key}</Text>
-              <Text style={styles.label}>{label}</Text>
-            </View>
-            <Pressable
-              onPress={() => void app.togglePerm(u.id, key)}
-              style={[
-                styles.tick,
-                {
-                  backgroundColor: on ? color.ink : color.ground,
-                  borderColor: color.ink,
-                  opacity: locked ? 0.55 : 1,
-                },
-              ]}>
-              <Text style={[styles.tickTxt, {color: on ? color.onInk : color.ink}]}>
-                {on ? 'ON' : 'OFF'}
-              </Text>
-            </Pressable>
-          </View>
-        );
-      })}
-      {perms.length === 0 ? (
+      {groups.map(g => (
+        <View key={g.title}>
+          <Kicker pad>{g.title}</Kicker>
+          {g.keys.map(key => {
+            const on = !!u.perms[key];
+            const locked =
+              u.template === 'Admin' ||
+              (u.id === app.me?.id && key === 'manage_users');
+            const legacy = g.title === 'Legacy';
+            return (
+              <View key={key} style={styles.row}>
+                <View style={{flex: 1, minWidth: 0}}>
+                  <Text style={styles.key}>{key}</Text>
+                  <Text style={styles.label}>
+                    {labelOf(key)}
+                    {legacy ? ` · ${LEGACY_SUB}` : ''}
+                  </Text>
+                </View>
+                <Pressable
+                  onPress={() => void app.togglePerm(u.id, key)}
+                  style={[
+                    styles.tick,
+                    {
+                      backgroundColor: on ? color.ink : color.ground,
+                      borderColor: color.ink,
+                      opacity: locked ? 0.55 : 1,
+                    },
+                  ]}>
+                  <Text
+                    style={[styles.tickTxt, {color: on ? color.onInk : color.ink}]}>
+                    {on ? 'ON' : 'OFF'}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      ))}
+      {matchCount === 0 ? (
         <Text style={styles.empty}>No permissions match.</Text>
       ) : null}
       {adminTools ? (

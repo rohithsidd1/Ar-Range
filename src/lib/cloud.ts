@@ -119,6 +119,8 @@ type MoveRow = {
   actor_name: string;
   created_at: string;
   pack_mode: boolean;
+  sheet_id: string | null;
+  sheet_line_id: number | string | null;
 };
 
 type PermRow = {
@@ -367,8 +369,16 @@ export const mapSku = (row: SkuRow): Sku => ({
   imagePath: row.image_path,
 });
 
-export const mapMovement = (row: MoveRow): Movement => {
+export const mapMovement = (
+  row: MoveRow,
+  sheets?: Pick<Sheet, 'id' | 'number'>[],
+): Movement => {
   const when = stamp(new Date(row.created_at));
+  const sheetId = (row.sheet_id as string | null) ?? null;
+  const sheetNumber =
+    sheetId && sheets
+      ? (sheets.find(s => s.id === sheetId)?.number ?? null)
+      : null;
   return {
     id: Number(row.id),
     type: row.type,
@@ -382,6 +392,8 @@ export const mapMovement = (row: MoveRow): Movement => {
     time: when.time,
     day: when.day,
     box: !!row.pack_mode,
+    sheetId,
+    sheetNumber,
   };
 };
 
@@ -726,7 +738,7 @@ export async function loadGodown(): Promise<
     supabase
       .from('movements')
       .select(
-        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode',
+        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id',
       )
       .eq('godown_id', me.godown_id)
       .order('created_at', {ascending: false})
@@ -779,7 +791,9 @@ export async function loadGodown(): Promise<
       racks,
       skus,
       stock: sheetsPart.stock,
-      movements: ((movesRes.data || []) as MoveRow[]).map(mapMovement),
+      movements: ((movesRes.data || []) as MoveRow[]).map(mrow =>
+        mapMovement(mrow, sheetsPart.sheets),
+      ),
       sheets: sheetsPart.sheets,
       issues: sheetsPart.issues,
       requests: sheetsPart.requests,
@@ -794,6 +808,7 @@ export async function loadInventory(
   godownId: string,
   racks: Rack[],
   skus: Sku[],
+  sheets?: Pick<Sheet, 'id' | 'number'>[],
 ): Promise<{stock: StockMap; movements: Movement[]} | {error: string}> {
   const [availRes, incomingRes, movesRes] = await Promise.all([
     supabase
@@ -804,7 +819,7 @@ export async function loadInventory(
     supabase
       .from('movements')
       .select(
-        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode',
+        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id',
       )
       .eq('godown_id', godownId)
       .order('created_at', {ascending: false})
@@ -825,7 +840,9 @@ export async function loadInventory(
       racks,
       skus,
     ),
-    movements: ((movesRes.data || []) as MoveRow[]).map(mapMovement),
+    movements: ((movesRes.data || []) as MoveRow[]).map(mrow =>
+      mapMovement(mrow, sheets),
+    ),
   };
 }
 

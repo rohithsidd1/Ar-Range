@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Pressable, Text} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -23,22 +23,39 @@ export const RacksScreen = ({navigation}: Props) => {
         onChangeText={setQ}
         placeholder="Search rack code, zone or note"
       />
-      {rows.map(r => (
-        <Pressable
-          key={r.code}
-          onPress={() => navigation.navigate('RackDetail', {code: r.code})}
-          style={({pressed}) => [
-            styles.row,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <Text style={styles.code}>{r.code}</Text>
-          <Text style={styles.meta}>
-            {r.zone || 'No zone'} · {app.rackSkus(r.code)} SKUs
-            {r.note ? ` · ${r.note}` : ''}
-          </Text>
-          <Text style={styles.units}>{app.rackUnits(r.code)}</Text>
-        </Pressable>
-      ))}
+      {rows.map(r => {
+        const reserved = Object.values(app.stock[r.code] || {}).reduce(
+          (n, cell) => n + (cell?.reserved || 0),
+          0,
+        );
+        return (
+          <Pressable
+            key={r.code}
+            onPress={() => navigation.navigate('RackDetail', {code: r.code})}
+            style={({pressed}) => [
+              styles.row,
+              pressed && {backgroundColor: color.n200},
+            ]}>
+            <View
+              style={[
+                styles.dot,
+                {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]},
+              ]}
+            />
+            <Text style={styles.code}>{r.code}</Text>
+            <Text style={styles.meta}>
+              {r.zone || 'No zone'} · {app.rackSkus(r.code)} SKUs
+              {r.note ? ` · ${r.note}` : ''}
+            </Text>
+            <View style={styles.right}>
+              <Text style={styles.units}>{app.rackUnits(r.code)}</Text>
+              {reserved > 0 ? (
+                <Text style={styles.reserved}>−{reserved} reserved</Text>
+              ) : null}
+            </View>
+          </Pressable>
+        );
+      })}
       {rows.length === 0 ? (
         <Text style={styles.empty}>
           {q ? 'No racks match.' : 'No racks yet.'}
@@ -67,6 +84,10 @@ const makeStyles = (color: Colors) => ({
     alignItems: 'center',
     gap: 12,
   },
+  dot: {
+    width: 10,
+    height: 10,
+  },
   code: {
     fontFamily: font.extraBold,
     fontSize: 22,
@@ -75,10 +96,17 @@ const makeStyles = (color: Colors) => ({
     width: 78,
   },
   meta: {flex: 1, fontFamily: font.regular, fontSize: 12, color: color.n700},
+  right: {alignItems: 'flex-end' as const},
   units: {
     fontFamily: font.extraBold,
     fontSize: 16,
     color: color.ink,
+    fontVariant: ['tabular-nums'],
+  },
+  reserved: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: color.n700,
     fontVariant: ['tabular-nums'],
   },
   empty: {

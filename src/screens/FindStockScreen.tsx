@@ -39,17 +39,45 @@ export const FindStockScreen = ({navigation, route}: Props) => {
     ? app.users.find(u => hit(q, u.name, u.email))
     : undefined;
   const loc = found
-    ? app.racksWith(found.code).map(r => ({
-        rack: r.code,
-        zone: r.zone,
-        qty: app.qty(r.code, found.code).onHand,
-      }))
+    ? app.racks
+        .filter(r => {
+          const cell = app.qty(r.code, found.code);
+          return cell.onHand > 0 || cell.incoming > 0;
+        })
+        .sort((a, b) => {
+          const ca = app.qty(a.code, found.code);
+          const cb = app.qty(b.code, found.code);
+          return cb.onHand - ca.onHand || cb.incoming - ca.incoming;
+        })
+        .map(r => {
+          const cell = app.qty(r.code, found.code);
+          return {
+            rack: r.code,
+            zone: r.zone,
+            qty: cell.onHand,
+            avail: cell.available,
+            res: cell.reserved,
+            inc: cell.incoming,
+          };
+        })
     : foundRack
       ? [
           {
             rack: foundRack.code,
             zone: foundRack.zone,
             qty: app.rackUnits(foundRack.code),
+            avail: Object.values(app.stock[foundRack.code] || {}).reduce(
+              (n, cell) => n + (cell?.available || 0),
+              0,
+            ),
+            res: Object.values(app.stock[foundRack.code] || {}).reduce(
+              (n, cell) => n + (cell?.reserved || 0),
+              0,
+            ),
+            inc: Object.values(app.stock[foundRack.code] || {}).reduce(
+              (n, cell) => n + (cell?.incoming || 0),
+              0,
+            ),
           },
         ]
       : [];
@@ -58,6 +86,37 @@ export const FindStockScreen = ({navigation, route}: Props) => {
     : foundRack
       ? app.rackUnits(foundRack.code)
       : 0;
+  const availTotal = found
+    ? app.racks.reduce(
+        (n, r) => n + (app.stock[r.code]?.[found.code]?.available || 0),
+        0,
+      )
+    : foundRack
+      ? Object.values(app.stock[foundRack.code] || {}).reduce(
+          (n, cell) => n + (cell?.available || 0),
+          0,
+        )
+      : 0;
+  const incomingTotal = found
+    ? app.racks.reduce(
+        (n, r) => n + (app.stock[r.code]?.[found.code]?.incoming || 0),
+        0,
+      )
+    : 0;
+  const incomingSheet = found
+    ? (
+        app.sheets.filter(
+          s =>
+            s.type === 'in' &&
+            (s.status === 'open' ||
+              s.status === 'assigned' ||
+              s.status === 'in_progress') &&
+            s.lines.some(
+              l => l.skuCode === found.code && l.status === 'pending',
+            ),
+        )[0]?.number || null
+      )
+    : null;
   const moves = app.movements.filter(m => {
     if (findType !== 'any' && m.type !== findType) return false;
     if (today && m.day !== todayLabel()) return false;
@@ -99,27 +158,55 @@ export const FindStockScreen = ({navigation, route}: Props) => {
               ? `${found.name} · ${found.barcode}`
               : `Rack ${foundRack?.code}`}
           </Text>
-          {loc.map(l => (
-            <Pressable
-              key={l.rack}
-              onPress={() => navigation.navigate('RackDetail', {code: l.rack})}
-              style={({pressed}) => [
-                styles.loc,
-                pressed && {backgroundColor: color.n200},
-              ]}>
-              <Text style={styles.rack}>{l.rack}</Text>
-              <Text style={styles.zone}>{l.zone}</Text>
-              <Text style={styles.qty}>{l.qty}</Text>
-            </Pressable>
-          ))}
+          {loc.map(l => {
+            const parts: string[] = [];
+            if (l.avail > 0 || l.qty > 0) {
+              parts.push(`avail ${l.avail}`);
+            }
+            if (l.res > 0) {
+              parts.push(`res ${l.res}`);
+            }
+            if (l.inc > 0) {
+              parts.push(`in ${l.inc}`);
+            }
+            return (
+              <Pressable
+                key={l.rack}
+                onPress={() => navigation.navigate('RackDetail', {code: l.rack})}
+                style={({pressed}) => [
+                  styles.loc,
+                  pressed && {backgroundColor: color.n200},
+                ]}>
+                <View style={{flex: 1, minWidth: 0}}>
+                  <Text style={styles.rack}>{l.rack}</Text>
+                  <Text style={styles.zone}>{l.zone}</Text>
+                  {parts.length > 0 ? (
+                    <Text style={styles.locSub}>{parts.join(' · ')}</Text>
+                  ) : null}
+                </View>
+                <Text style={styles.qty}>{l.qty}</Text>
+              </Pressable>
+            );
+          })}
           <View style={styles.total}>
             <Text style={styles.totalK}>Total</Text>
-            <Text style={styles.totalV}>{total}</Text>
+            <Text style={styles.totalV}>
+              on hand {total} · available {availTotal}
+            </Text>
           </View>
         </View>
       ) : null}
 
-      {found && total === 0 ? <EmptyWarn text="Not on any rack." /> : null}
+      {found && total === 0 && incomingTotal === 0 ? (
+        <EmptyWarn text="Not on any rack." />
+      ) : null}
+      {found && total === 0 && incomingTotal > 0 ? (
+        <EmptyWarn
+          text={`Not on any rack yet. ${incomingTotal} units arriving${
+            incomingSheet ? ` on ${incomingSheet}` : ''
+          }.`}
+        />
+      ) : null}
       {emptyState ? <EmptyWarn text={emptyText} /> : null}
 
       <Kicker pad>When it moved</Kicker>
@@ -198,10 +285,15 @@ const makeStyles = (color: Colors) => ({
   rack: {
     fontFamily: font.extraBold,
     fontSize: 18,
-    width: 70,
     color: color.ink,
   },
-  zone: {flex: 1, fontFamily: font.regular, fontSize: 12, color: color.n700},
+  zone: {fontFamily: font.regular, fontSize: 12, color: color.n700},
+  locSub: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: color.n700,
+    fontVariant: ['tabular-nums'],
+  },
   qty: {
     fontFamily: font.extraBold,
     fontSize: 18,

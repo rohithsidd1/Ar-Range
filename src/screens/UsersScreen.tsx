@@ -4,6 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useApp} from '../store/AppStore';
+import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {PrimaryButton, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
@@ -23,7 +24,14 @@ export const UsersScreen = ({navigation}: Props) => {
     );
   }
   const rows = app.users.filter(u =>
-    hit(q, u.name, u.email, u.template, u.active ? 'active' : 'disabled'),
+    hit(
+      q,
+      u.name,
+      u.email,
+      u.template,
+      ROLE_LABEL[u.template],
+      u.active ? 'active' : 'disabled',
+    ),
   );
   return (
     <Screen
@@ -36,29 +44,33 @@ export const UsersScreen = ({navigation}: Props) => {
         onChangeText={setQ}
         placeholder="Search name, email or role"
       />
-      {rows.map(u => (
-        <Pressable
-          key={u.id}
-          onPress={() => navigation.navigate('UserDetail', {id: u.id})}
-          style={({pressed}) => [
-            styles.row,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <View style={{flex: 1, minWidth: 0}}>
-            <Text style={styles.name}>{u.name}</Text>
-            <Text style={styles.sub}>
-              {u.email} · {u.template} · {u.last}
-            </Text>
-          </View>
-          <Text
-            style={[
-              styles.state,
-              {color: u.active ? color.n700 : color.accent700},
+      {rows.map(u => {
+        const activeSheet = app.pickers.find(p => p.userId === u.id)?.activeSheetNumber;
+        return (
+          <Pressable
+            key={u.id}
+            onPress={() => navigation.navigate('UserDetail', {id: u.id})}
+            style={({pressed}) => [
+              styles.row,
+              pressed && {backgroundColor: color.n200},
             ]}>
-            {u.active ? 'Active' : 'Disabled'}
-          </Text>
-        </Pressable>
-      ))}
+            <View style={{flex: 1, minWidth: 0}}>
+              <Text style={styles.name}>{u.name}</Text>
+              <Text style={styles.sub}>
+                {u.email} · {ROLE_LABEL[u.template]} · {u.last}
+                {activeSheet ? ` · on ${activeSheet}` : ''}
+              </Text>
+            </View>
+            <Text
+              style={[
+                styles.state,
+                {color: u.active ? color.n700 : color.accent700},
+              ]}>
+              {u.active ? 'Active' : 'Disabled'}
+            </Text>
+          </Pressable>
+        );
+      })}
       {rows.length === 0 ? (
         <Text style={styles.empty}>{q ? 'No people match.' : 'No users yet.'}</Text>
       ) : null}

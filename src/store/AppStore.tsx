@@ -587,7 +587,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     const refreshInventory = async () => {
       const s = snap.current;
       if (!s.godownId) return;
-      const inv = await loadInventory(s.godownId, s.racks, s.skus);
+      const inv = await loadInventory(s.godownId, s.racks, s.skus, s.sheets);
       if ('error' in inv) return;
       setStock(inv.stock);
       setMovements(inv.movements);

@@ -26,7 +26,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
       setError(err);
       return;
     }
-    navigation.goBack();
+    navigation.navigate('RackQr', {code: code.trim().toUpperCase()});
   };
 
   return (

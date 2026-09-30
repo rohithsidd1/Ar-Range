@@ -9,6 +9,7 @@ import {Camera} from 'react-native-vision-camera';
 import type {RootStackParamList} from './src/navigation/types';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useApp} from './src/store/AppStore';
+import {isPickerOnly} from './src/store/selectors';
 import {
   ThemeProvider,
   useTheme,
@@ -49,58 +50,67 @@ const Stack = createNativeStackNavigator<RootStackParamList>();
 function RootNavigator() {
   const {me} = useApp();
   const {color, scheme} = useTheme();
-  return (
-    <Stack.Navigator
-      screenOptions={{
-        headerShown: false,
-        contentStyle: {backgroundColor: color.ground},
-        animation: 'none',
-        navigationBarColor: color.ground,
-        statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
-        statusBarColor: color.ground,
-        statusBarAnimation: 'none',
-      }}
-      initialRouteName={me ? 'Home' : 'Login'}>
-      {!me ? (
+  const baseOptions = {
+    headerShown: false,
+    contentStyle: {backgroundColor: color.ground},
+    animation: 'none',
+    navigationBarColor: color.ground,
+    statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
+    statusBarColor: color.ground,
+    statusBarAnimation: 'none',
+  } as const;
+  if (!me) {
+    return (
+      <Stack.Navigator screenOptions={baseOptions} initialRouteName="Login">
         <Stack.Screen name="Login" component={LoginScreen} />
-      ) : (
-        <>
-          <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="StockIn" component={StockInScreen} />
-          <Stack.Screen name="StockOut" component={StockOutScreen} />
-          <Stack.Screen name="Sheets" component={SheetsScreen} />
-          <Stack.Screen name="SheetDetail" component={SheetDetailScreen} />
-          <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
-          <Stack.Screen name="Inbox" component={InboxScreen} />
-          <Stack.Screen name="Notifications" component={NotificationsScreen} />
-          <Stack.Screen name="RackQr" component={RackQrScreen} />
-          <Stack.Screen name="Racks" component={RacksScreen} />
-          <Stack.Screen name="RackDetail" component={RackDetailScreen} />
-          <Stack.Screen name="Find" component={FindStockScreen} />
-          <Stack.Screen
-            name="FindScan"
-            component={FindScanScreen}
-            options={{
-              contentStyle: {backgroundColor: color.scanBg},
-              navigationBarColor: color.scanBg,
-              statusBarStyle: 'light',
-              statusBarColor: color.scanBg,
-            }}
-          />
-          <Stack.Screen name="Catalog" component={CatalogScreen} />
-          <Stack.Screen name="Sku" component={SkuDetailScreen} />
-          <Stack.Screen name="History" component={HistoryScreen} />
-          <Stack.Screen name="MoveDetail" component={MovementDetailScreen} />
-          <Stack.Screen name="Settings" component={SettingsScreen} />
-          <Stack.Screen name="Users" component={UsersScreen} />
-          <Stack.Screen name="UserDetail" component={UserDetailScreen} />
-          <Stack.Screen name="CreateRack" component={CreateRackScreen} />
-          <Stack.Screen name="CreateUser" component={CreateUserScreen} />
-          <Stack.Screen name="CreateSku" component={CreateSkuScreen} />
-          <Stack.Screen name="EditGodown" component={EditGodownScreen} />
-          <Stack.Screen name="EditRack" component={EditRackScreen} />
-        </>
-      )}
+      </Stack.Navigator>
+    );
+  }
+  if (isPickerOnly(me)) {
+    return (
+      <Stack.Navigator screenOptions={baseOptions} initialRouteName="PickerHome">
+        <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
+        <Stack.Screen name="Notifications" component={NotificationsScreen} />
+        <Stack.Screen name="Settings" component={SettingsScreen} />
+      </Stack.Navigator>
+    );
+  }
+  return (
+    <Stack.Navigator screenOptions={baseOptions} initialRouteName="Home">
+      <Stack.Screen name="Home" component={HomeScreen} />
+      <Stack.Screen name="StockIn" component={StockInScreen} />
+      <Stack.Screen name="StockOut" component={StockOutScreen} />
+      <Stack.Screen name="Sheets" component={SheetsScreen} />
+      <Stack.Screen name="SheetDetail" component={SheetDetailScreen} />
+      <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
+      <Stack.Screen name="Inbox" component={InboxScreen} />
+      <Stack.Screen name="Notifications" component={NotificationsScreen} />
+      <Stack.Screen name="RackQr" component={RackQrScreen} />
+      <Stack.Screen name="Racks" component={RacksScreen} />
+      <Stack.Screen name="RackDetail" component={RackDetailScreen} />
+      <Stack.Screen name="Find" component={FindStockScreen} />
+      <Stack.Screen
+        name="FindScan"
+        component={FindScanScreen}
+        options={{
+          contentStyle: {backgroundColor: color.scanBg},
+          navigationBarColor: color.scanBg,
+          statusBarStyle: 'light',
+          statusBarColor: color.scanBg,
+        }}
+      />
+      <Stack.Screen name="Catalog" component={CatalogScreen} />
+      <Stack.Screen name="Sku" component={SkuDetailScreen} />
+      <Stack.Screen name="History" component={HistoryScreen} />
+      <Stack.Screen name="MoveDetail" component={MovementDetailScreen} />
+      <Stack.Screen name="Settings" component={SettingsScreen} />
+      <Stack.Screen name="Users" component={UsersScreen} />
+      <Stack.Screen name="UserDetail" component={UserDetailScreen} />
+      <Stack.Screen name="CreateRack" component={CreateRackScreen} />
+      <Stack.Screen name="CreateUser" component={CreateUserScreen} />
+      <Stack.Screen name="CreateSku" component={CreateSkuScreen} />
+      <Stack.Screen name="EditGodown" component={EditGodownScreen} />
+      <Stack.Screen name="EditRack" component={EditRackScreen} />
     </Stack.Navigator>
   );
 }

@@ -1,5 +1,5 @@
 import React from 'react';
-import {Text, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -15,6 +15,9 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const m = app.movements.find(x => x.id === route.params.id);
   if (!m) return null;
+  const sheetNumber =
+    m.sheetNumber ||
+    (m.sheetId ? (app.sheetById(m.sheetId)?.number ?? null) : null);
   const rows = [
     {k: 'Barcode', v: m.barcode},
     {k: 'Rack', v: m.rack},
@@ -50,6 +53,19 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
             <Text style={styles.v}>{r.v}</Text>
           </View>
         ))}
+        {m.sheetId && sheetNumber ? (
+          <Pressable
+            onPress={() =>
+              navigation.navigate('SheetDetail', {id: m.sheetId as string})
+            }
+            style={({pressed}) => [
+              styles.row,
+              pressed && {backgroundColor: color.n200},
+            ]}>
+            <Text style={styles.k}>Sheet</Text>
+            <Text style={styles.v}>{sheetNumber}</Text>
+          </Pressable>
+        ) : null}
         <Text style={styles.note}>
           Movements are append-only. No edit, no delete — corrections are written
           as a reversing row.

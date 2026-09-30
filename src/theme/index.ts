@@ -35,6 +35,11 @@ export const light = {
   n600: '#7d7979',
   n700: '#605d5d',
   n800: '#444141',
+  fill: {
+    green: '#2e9e5b',
+    orange: '#e0861a',
+    red: '#ec3013',
+  },
 };
 
 export const dark = {
@@ -61,6 +66,11 @@ export const dark = {
   n600: '#a39f9e',
   n700: '#c4c0bf',
   n800: '#ddd9d8',
+  fill: {
+    green: '#2e9e5b',
+    orange: '#e0861a',
+    red: '#ec3013',
+  },
 };
 
 export type Colors = typeof light;

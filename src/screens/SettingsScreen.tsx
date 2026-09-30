@@ -5,6 +5,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {useScanSource} from '../scan/ScanSourceProvider';
 import {useApp} from '../store/AppStore';
+import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Screen, SearchBar} from '../ui/primitives';
 import {BrandMark} from '../ui/BrandMark';
@@ -20,22 +21,25 @@ export const SettingsScreen = ({navigation}: Props) => {
   const [q, setQ] = useState('');
   const me = app.me;
   if (!me) return null;
+  const pickerOnly = app.isPickerOnly();
   const rows = [
     {
       label: 'Profile',
-      sub: `${me.email} · ${me.template}`,
+      sub: `${me.email} · ${ROLE_LABEL[me.template]}`,
       fg: color.ink,
       onPress: () => app.say('Name and password are managed by admin.'),
     },
-    {
-      label: 'Godown',
-      sub: app.godownName || 'Godown',
-      fg: color.ink,
-      onPress: () =>
-        app.can('manage_users')
-          ? navigation.navigate('EditGodown')
-          : app.say('Admin only.'),
-    },
+    pickerOnly
+      ? null
+      : {
+          label: 'Godown',
+          sub: app.godownName || 'Godown',
+          fg: color.ink,
+          onPress: () =>
+            app.can('manage_users')
+              ? navigation.navigate('EditGodown')
+              : app.say('Admin only.'),
+        },
     app.can('manage_users')
       ? {
           label: 'Users & permissions',
@@ -99,7 +103,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         <View style={{flex: 1, minWidth: 0}}>
           <Text style={styles.name}>{me.name}</Text>
           <Text style={styles.meta}>
-            {me.email} · {me.template}
+            {me.email} · {ROLE_LABEL[me.template]}
           </Text>
         </View>
       </View>

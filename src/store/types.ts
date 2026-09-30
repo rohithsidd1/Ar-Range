@@ -92,6 +92,8 @@ export interface Movement {
   time: string;
   day: string;
   box: boolean;
+  sheetId: string | null;
+  sheetNumber: string | null;
 }
 
 export type SheetType = 'in' | 'out';

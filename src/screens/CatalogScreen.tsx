@@ -31,6 +31,10 @@ export const CatalogScreen = ({navigation}: Props) => {
       {rows.map(s => {
         const total = app.totalOf(s.code);
         const racks = app.racksWith(s.code).length;
+        const incoming = app.racks.reduce(
+          (n, r) => n + (app.stock[r.code]?.[s.code]?.incoming || 0),
+          0,
+        );
         return (
           <Pressable
             key={s.code}
@@ -43,6 +47,7 @@ export const CatalogScreen = ({navigation}: Props) => {
               <Text style={styles.name}>{s.name}</Text>
               <Text style={styles.sub}>
                 {s.barcode} · {s.code} · pack {s.pack}
+                {incoming > 0 ? ` · ${incoming} incoming` : ''}
               </Text>
             </View>
             <View style={{alignItems: 'flex-end'}}>
@@ -65,6 +70,13 @@ export const CatalogScreen = ({navigation}: Props) => {
           ink
           size="md"
           onPress={() => navigation.navigate('CreateSku', {})}
+        />
+      ) : app.can('request_catalog') ? (
+        <PrimaryButton
+          label="+ REQUEST ITEM"
+          ink
+          size="md"
+          onPress={() => navigation.navigate('CreateSku', {mode: 'request'})}
         />
       ) : null}
     </Screen>

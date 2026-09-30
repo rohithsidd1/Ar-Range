@@ -10,6 +10,8 @@ import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
 
+const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+
 export const RackDetailScreen = ({navigation, route}: Props) => {
   const app = useApp();
   const {color} = useTheme();
@@ -26,6 +28,8 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         name: sku?.name || skuCode,
         barcode: sku?.barcode || '',
         qty: cell?.onHand || 0,
+        avail: cell?.available || 0,
+        res: cell?.reserved || 0,
       };
     })
     .filter(c => hit(q, c.name, c.barcode, c.code));
@@ -33,13 +37,41 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     .filter(m => m.rack === code)
     .filter(m => hit(q, m.name, m.barcode, m.actor, moveTypeLabel(m.type)))
     .slice(0, q ? 20 : 5);
-  const sub = `${rack?.zone || 'No zone'}${rack?.note ? ` · ${rack.note}` : ''}`;
+  const fillLabel = rack ? FILL_LABELS[rack.fillLevel] : 'Empty';
+  const sub = `${rack?.zone || 'No zone'}${rack?.note ? ` · ${rack.note}` : ''} · Fill: ${fillLabel}`;
+  const reserved = Object.values(app.stock[code] || {}).reduce(
+    (n, cell) => n + (cell?.reserved || 0),
+    0,
+  );
+  const incoming = Object.values(app.stock[code] || {}).reduce(
+    (n, cell) => n + (cell?.incoming || 0),
+    0,
+  );
 
   const goIn = () => {
     navigation.navigate('StockIn', {rack: code});
   };
   const goOut = () => {
     navigation.navigate('StockOut', {rack: code});
+  };
+
+  const openFillSheet = () => {
+    if (!rack) return;
+    app.setActionSheet({
+      title: `Set fill · ${code}`,
+      body: `Now: ${fillLabel}. Eyes, not numbers.`,
+      actions: FILL_LABELS.map((label, level) => ({
+        label: `${level} · ${label}`,
+        kind: level === rack.fillLevel ? 'accent' : 'plain',
+        onPress: () => {
+          app.setActionSheet(null);
+          void (async () => {
+            const err = await app.setRackFill({rack: rack.id, level});
+            app.say(err || `Fill set to ${label}.`);
+          })();
+        },
+      })),
+    });
   };
 
   return (
@@ -49,22 +81,42 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           <Text style={styles.num}>{app.rackUnits(code)}</Text>
           <Text style={styles.statLabel}>Units</Text>
         </View>
-        <View style={styles.stat}>
+        <View style={[styles.stat, styles.statRule]}>
           <Text style={styles.num}>{app.rackSkus(code)}</Text>
           <Text style={styles.statLabel}>SKUs</Text>
         </View>
+        <View style={[styles.stat, styles.statRule]}>
+          <Text style={styles.num}>{reserved}</Text>
+          <Text style={styles.statLabel}>Reserved</Text>
+        </View>
+        <View style={styles.stat}>
+          <Text style={styles.num}>{incoming}</Text>
+          <Text style={styles.statLabel}>Incoming</Text>
+        </View>
       </View>
       <View style={styles.actions}>
-        {app.can('stock_in') ? (
+        {app.can('create_sheet') ? (
           <Pressable onPress={goIn} style={[styles.act, styles.actIn]}>
             <Text style={styles.actInText}>STOCK IN HERE</Text>
           </Pressable>
         ) : null}
-        {app.can('stock_out') ? (
+        {app.can('create_sheet') ? (
           <Pressable onPress={goOut} style={[styles.act, styles.actOut]}>
             <Text style={styles.actOutText}>STOCK OUT FROM HERE</Text>
           </Pressable>
         ) : null}
+      </View>
+      <View style={styles.metaActs}>
+        {app.can('edit_rack') ? (
+          <Pressable onPress={openFillSheet} style={styles.metaBtn}>
+            <Text style={styles.metaTxt}>SET FILL</Text>
+          </Pressable>
+        ) : null}
+        <Pressable
+          onPress={() => navigation.navigate('RackQr', {code})}
+          style={styles.metaBtn}>
+          <Text style={styles.metaTxt}>QR LABEL</Text>
+        </Pressable>
       </View>
       {app.can('edit_rack') || app.can('archive_rack') ? (
         <View style={styles.metaActs}>
@@ -121,6 +173,11 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           <View style={{flex: 1, minWidth: 0}}>
             <Text style={styles.name}>{c.name}</Text>
             <Text style={styles.bar}>{c.barcode}</Text>
+            {c.res > 0 ? (
+              <Text style={styles.cellSub}>
+                avail {c.avail} · res {c.res}
+              </Text>
+            ) : null}
           </View>
           <Text style={styles.qty}>{c.qty}</Text>
         </Pressable>
@@ -231,6 +288,12 @@ const makeStyles = (color: Colors) => ({
   },
   name: {fontFamily: font.semibold, fontSize: 14, color: color.ink},
   bar: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    color: color.n700,
+    fontVariant: ['tabular-nums'],
+  },
+  cellSub: {
     fontFamily: font.regular,
     fontSize: 11,
     color: color.n700,

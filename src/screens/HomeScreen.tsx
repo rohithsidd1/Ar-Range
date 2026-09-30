@@ -4,8 +4,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {todayLabel, useApp} from '../store/AppStore';
+import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {DashedNote, PrimaryButton, Screen} from '../ui/primitives';
+import {DashedNote, Hairline, PrimaryButton, Screen} from '../ui/primitives';
 import {vibrateLight} from '../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
@@ -22,6 +23,31 @@ export const HomeScreen = ({navigation}: Props) => {
   const todayMoves = app.movements.filter(m => m.day === todayLabel()).length;
   const dark = scheme === 'dark';
 
+  const inSheets = app.sheets.filter(
+    s =>
+      s.type === 'in' &&
+      (s.status === 'open' ||
+        s.status === 'assigned' ||
+        s.status === 'in_progress' ||
+        s.status === 'draft'),
+  );
+  const outSheets = app.sheets.filter(
+    s =>
+      s.type === 'out' &&
+      (s.status === 'open' ||
+        s.status === 'assigned' ||
+        s.status === 'in_progress' ||
+        s.status === 'picked' ||
+        s.status === 'draft'),
+  );
+  const openIssues = app.openIssues();
+  const pendingRequests = app.pendingRequests();
+  const trolleys = app.sheets.filter(
+    s => s.type === 'out' && s.status === 'picked',
+  );
+  const unassigned = app.sheets.filter(s => s.status === 'open');
+  const activeCount = app.activeSheets().length;
+
   const goIn = () => {
     if (!app.can('create_sheet')) return;
     navigation.navigate('StockIn', {});
@@ -31,20 +57,96 @@ export const HomeScreen = ({navigation}: Props) => {
     navigation.navigate('StockOut', {});
   };
 
-  const secondary = [
-    app.can('find_stock')
-      ? {label: 'FIND STOCK', sub: 'Where is this barcode?', go: () => navigation.navigate('Find', {})}
-      : null,
-    {label: 'RACKS', sub: `${app.racks.length} racks`, go: () => navigation.navigate('Racks')},
-    {label: 'CATALOG', sub: `${app.skus.length} SKUs`, go: () => navigation.navigate('Catalog')},
-    app.can('view_history')
-      ? {label: 'HISTORY', sub: 'Full ledger', go: () => navigation.navigate('History')}
-      : null,
-    {label: 'SETTINGS', sub: me.template, go: () => navigation.navigate('Settings')},
-  ].filter(Boolean) as Array<{label: string; sub: string; go: () => void}>;
+  const attention: Array<{text: string; go: () => void}> = [];
+  if (app.can('resolve_issue') && openIssues.length > 0) {
+    attention.push({
+      text: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need${openIssues.length === 1 ? 's' : ''} you`,
+      go: () => navigation.navigate('Inbox'),
+    });
+  }
+  if (app.can('approve_catalog') && pendingRequests.length > 0) {
+    attention.push({
+      text: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
+      go: () => navigation.navigate('Inbox'),
+    });
+  }
+  if (app.can('confirm_receipt') && trolleys.length > 0) {
+    attention.push({
+      text: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
+      go: () => navigation.navigate('Sheets', {filter: 'out'}),
+    });
+  }
+  if (app.can('assign_sheet') && unassigned.length > 0) {
+    attention.push({
+      text: `${unassigned.length} ${unassigned.length === 1 ? 'sheet' : 'sheets'} not assigned`,
+      go: () => navigation.navigate('Sheets'),
+    });
+  }
+
+  const secondary: Array<{label: string; sub: string; go: () => void}> = [
+    {
+      label: 'SHEETS',
+      sub: `${activeCount} active`,
+      go: () => navigation.navigate('Sheets'),
+    },
+  ];
+  if (app.can('find_stock')) {
+    secondary.push({
+      label: 'FIND STOCK',
+      sub: 'Where is this barcode?',
+      go: () => navigation.navigate('Find', {}),
+    });
+  }
+  secondary.push({
+    label: 'CATALOG',
+    sub: `${app.skus.length} SKUs`,
+    go: () => navigation.navigate('Catalog'),
+  });
+  if (app.can('create_rack') || app.can('edit_rack') || app.can('archive_rack')) {
+    secondary.push({
+      label: 'RACKS',
+      sub: `${app.racks.length} racks`,
+      go: () => navigation.navigate('Racks'),
+    });
+  }
+  if (app.can('view_history')) {
+    secondary.push({
+      label: 'HISTORY',
+      sub: 'Full ledger',
+      go: () => navigation.navigate('History'),
+    });
+  }
+  if (app.can('resolve_issue') || app.can('approve_catalog')) {
+    secondary.push({
+      label: 'INBOX',
+      sub: `${openIssues.length + pendingRequests.length} waiting`,
+      go: () => navigation.navigate('Inbox'),
+    });
+  }
+  if (app.can('manage_users')) {
+    secondary.push({
+      label: 'USERS',
+      sub: `${app.users.length} people`,
+      go: () => navigation.navigate('Users'),
+    });
+  }
+  secondary.push({
+    label: 'SETTINGS',
+    sub: ROLE_LABEL[me.template],
+    go: () => navigation.navigate('Settings'),
+  });
+  const needPad = (secondary.length + 1) % 2 === 1;
 
   return (
-    <Screen title="Home" live mark mode="full">
+    <Screen
+      title="Home"
+      live
+      mark
+      mode="full"
+      bell={{
+        count: app.unreadCount,
+        onPress: () => navigation.navigate('Notifications'),
+      }}>
       <View style={styles.pulse}>
         <View style={styles.plate}>
           <Text style={styles.godown} numberOfLines={1}>
@@ -54,7 +156,7 @@ export const HomeScreen = ({navigation}: Props) => {
             <Text style={styles.whoName} numberOfLines={1}>
               {me.name}
             </Text>
-            <Text style={styles.whoRole}>{me.template}</Text>
+            <Text style={styles.whoRole}>{ROLE_LABEL[me.template]}</Text>
           </View>
         </View>
         <View style={styles.stats}>
@@ -75,13 +177,65 @@ export const HomeScreen = ({navigation}: Props) => {
         </View>
       </View>
 
+      {app.incomingUnits > 0 || app.reservedUnits > 0 ? (
+        <View style={styles.flow}>
+          {app.incomingUnits > 0 ? (
+            <>
+              <Pressable
+                onPress={() => navigation.navigate('Sheets', {filter: 'in'})}
+                style={({pressed}) => [
+                  styles.flowRow,
+                  pressed && {backgroundColor: color.n200},
+                ]}>
+                <Text style={styles.flowNum}>{app.incomingUnits}</Text>
+                <View style={styles.flowText}>
+                  <Text style={styles.flowKicker}>Incoming · not shelved</Text>
+                  <Text style={styles.flowSub}>
+                    {inSheets.length} IN {inSheets.length === 1 ? 'sheet' : 'sheets'}
+                  </Text>
+                </View>
+              </Pressable>
+              {app.reservedUnits > 0 ? <Hairline /> : null}
+            </>
+          ) : null}
+          {app.reservedUnits > 0 ? (
+            <Pressable
+              onPress={() => navigation.navigate('Sheets', {filter: 'out'})}
+              style={({pressed}) => [
+                styles.flowRow,
+                pressed && {backgroundColor: color.n200},
+              ]}>
+              <Text style={styles.flowNum}>{app.reservedUnits}</Text>
+              <View style={styles.flowText}>
+                <Text style={styles.flowKicker}>Reserved for dispatch</Text>
+                <Text style={styles.flowSub}>
+                  {outSheets.length} OUT {outSheets.length === 1 ? 'sheet' : 'sheets'}
+                </Text>
+              </View>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
+
+      {attention.map(a => (
+        <Pressable
+          key={a.text}
+          onPress={a.go}
+          style={({pressed}) => [
+            styles.attn,
+            pressed && {opacity: 0.72},
+          ]}>
+          <Text style={styles.attnText}>{a.text}</Text>
+        </Pressable>
+      ))}
+
       {noRacks ? (
         <>
           <DashedNote
             text={
               app.can('create_rack')
                 ? 'Create racks before you can receive a truck.'
-                : 'Ask admin to create racks.'
+                : 'Ask your manager to create racks.'
             }
           />
           {app.can('create_rack') ? (
@@ -135,6 +289,7 @@ export const HomeScreen = ({navigation}: Props) => {
             <Text style={styles.cellSub}>{s.sub}</Text>
           </Pressable>
         ))}
+        {needPad ? <View style={[styles.cell, styles.padCell]} /> : null}
         <Pressable
           onPress={() => {
             const next = dark ? 'light' : 'dark';
@@ -221,6 +376,50 @@ const makeStyles = (color: Colors) => ({
     color: color.n700,
     marginTop: 2,
   },
+  flow: {
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+  },
+  flowRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    gap: 14,
+  },
+  flowNum: {
+    fontFamily: font.extraBold,
+    fontSize: 26,
+    lineHeight: 26,
+    color: color.ink,
+    fontVariant: ['tabular-nums' as const],
+    minWidth: 56,
+  },
+  flowText: {flex: 1, alignItems: 'flex-end' as const},
+  flowKicker: {
+    fontFamily: font.regular,
+    fontSize: 11,
+    letterSpacing: 0.9,
+    textTransform: 'uppercase' as const,
+    color: color.n700,
+    textAlign: 'right' as const,
+  },
+  flowSub: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.n700,
+    marginTop: 2,
+    fontVariant: ['tabular-nums' as const],
+  },
+  attn: {
+    marginHorizontal: 18,
+    marginTop: 12,
+    borderLeftWidth: 4,
+    borderLeftColor: color.accent,
+    backgroundColor: color.accent100,
+    padding: 14,
+  },
+  attnText: {fontFamily: font.regular, fontSize: 13, color: color.accent800},
   actions: {paddingHorizontal: 18, paddingTop: 18, gap: 12},
   inBtn: {
     backgroundColor: color.accent,
@@ -284,6 +483,9 @@ const makeStyles = (color: Colors) => ({
     borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: color.divider,
+  },
+  padCell: {
+    backgroundColor: color.ground,
   },
   themeCell: {
     backgroundColor: color.paper,
