@@ -65,16 +65,11 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
         <View key={r.code} style={styles.live}>
           <Text style={styles.rack}>{r.code}</Text>
           <Text style={styles.zone}>{r.zone}</Text>
-          <Text style={styles.qty}>{app.qty(r.code, sku.code)}</Text>
+          <Text style={styles.qty}>{app.qty(r.code, sku.code).onHand}</Text>
           {app.can('stock_out') ? (
             <Pressable
-              onPress={async () => {
-                const err = await app.startSession('out', r.code);
-                if (err) {
-                  app.say(err);
-                  return;
-                }
-                navigation.navigate('Scan');
+              onPress={() => {
+                navigation.navigate('StockOut', {sku: sku.code, rack: r.code});
               }}
               style={styles.out}>
               <Text style={styles.outTxt}>OUT</Text>

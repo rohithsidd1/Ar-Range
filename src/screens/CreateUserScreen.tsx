@@ -4,19 +4,19 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useApp} from '../store/AppStore';
-import type {RoleTemplate} from '../store/types';
+import {ROLE_LABEL, type RoleTemplate} from '../store/types';
 import {Chip, EmptyWarn, Field, PrimaryButton, Screen} from '../ui/primitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateUser'>;
 
-const TEMPS: RoleTemplate[] = ['Floor', 'Supervisor', 'Admin', 'Custom'];
+const TEMPS: RoleTemplate[] = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
 
 export const CreateUserScreen = ({navigation}: Props) => {
   const app = useApp();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [template, setTemplate] = useState<RoleTemplate>('Floor');
+  const [template, setTemplate] = useState<RoleTemplate>('Picker');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -70,7 +70,7 @@ export const CreateUserScreen = ({navigation}: Props) => {
           {TEMPS.map(t => (
             <Chip
               key={t}
-              label={t}
+              label={ROLE_LABEL[t]}
               on={template === t}
               onPress={() => setTemplate(t)}
             />

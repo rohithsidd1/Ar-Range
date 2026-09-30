@@ -19,10 +19,14 @@ import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
 import {LoginScreen} from './src/screens/LoginScreen';
 import {HomeScreen} from './src/screens/HomeScreen';
-import {OutStartScreen} from './src/screens/OutStartScreen';
-import {RackPickScreen} from './src/screens/RackPickScreen';
-import {ScanSessionScreen} from './src/screens/ScanSessionScreen';
-import {SessionDoneScreen} from './src/screens/SessionDoneScreen';
+import {StockInScreen} from './src/screens/StockInScreen';
+import {StockOutScreen} from './src/screens/StockOutScreen';
+import {SheetsScreen} from './src/screens/SheetsScreen';
+import {SheetDetailScreen} from './src/screens/SheetDetailScreen';
+import {PickerHomeScreen} from './src/screens/PickerHomeScreen';
+import {InboxScreen} from './src/screens/InboxScreen';
+import {NotificationsScreen} from './src/screens/NotificationsScreen';
+import {RackQrScreen} from './src/screens/RackQrScreen';
 import {RacksScreen} from './src/screens/RacksScreen';
 import {RackDetailScreen} from './src/screens/RackDetailScreen';
 import {FindStockScreen} from './src/screens/FindStockScreen';
@@ -62,19 +66,14 @@ function RootNavigator() {
       ) : (
         <>
           <Stack.Screen name="Home" component={HomeScreen} />
-          <Stack.Screen name="OutStart" component={OutStartScreen} />
-          <Stack.Screen name="RackPick" component={RackPickScreen} />
-          <Stack.Screen
-            name="Scan"
-            component={ScanSessionScreen}
-            options={{
-              contentStyle: {backgroundColor: color.scanBg},
-              navigationBarColor: color.scanBg,
-              statusBarStyle: 'light',
-              statusBarColor: color.scanBg,
-            }}
-          />
-          <Stack.Screen name="Done" component={SessionDoneScreen} />
+          <Stack.Screen name="StockIn" component={StockInScreen} />
+          <Stack.Screen name="StockOut" component={StockOutScreen} />
+          <Stack.Screen name="Sheets" component={SheetsScreen} />
+          <Stack.Screen name="SheetDetail" component={SheetDetailScreen} />
+          <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
+          <Stack.Screen name="Inbox" component={InboxScreen} />
+          <Stack.Screen name="Notifications" component={NotificationsScreen} />
+          <Stack.Screen name="RackQr" component={RackQrScreen} />
           <Stack.Screen name="Racks" component={RacksScreen} />
           <Stack.Screen name="RackDetail" component={RackDetailScreen} />
           <Stack.Screen name="Find" component={FindStockScreen} />

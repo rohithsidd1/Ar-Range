@@ -10,13 +10,6 @@ import {vibrateLight} from '../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-export const formatShort = (ts: number) => {
-  const d = new Date(ts);
-  const hh = `${d.getHours()}`.padStart(2, '0');
-  const mm = `${d.getMinutes()}`.padStart(2, '0');
-  return `${hh}:${mm}`;
-};
-
 export const HomeScreen = ({navigation}: Props) => {
   const app = useApp();
   const {color, scheme, toggleTheme} = useTheme();
@@ -30,14 +23,12 @@ export const HomeScreen = ({navigation}: Props) => {
   const dark = scheme === 'dark';
 
   const goIn = () => {
-    if (!app.can('stock_in')) return;
-    app.prepareSession('in');
-    navigation.navigate('RackPick');
+    if (!app.can('create_sheet')) return;
+    navigation.navigate('StockIn', {});
   };
   const goOut = () => {
-    if (!app.can('stock_out')) return;
-    app.prepareSession('out');
-    navigation.navigate('OutStart');
+    if (!app.can('create_sheet')) return;
+    navigation.navigate('StockOut', {});
   };
 
   const secondary = [
@@ -53,7 +44,7 @@ export const HomeScreen = ({navigation}: Props) => {
   ].filter(Boolean) as Array<{label: string; sub: string; go: () => void}>;
 
   return (
-    <Screen title="Home" live mark>
+    <Screen title="Home" live mark mode="full">
       <View style={styles.pulse}>
         <View style={styles.plate}>
           <Text style={styles.godown} numberOfLines={1}>
@@ -107,7 +98,7 @@ export const HomeScreen = ({navigation}: Props) => {
       ) : null}
 
       <View style={styles.actions}>
-        {app.can('stock_in') ? (
+        {app.can('create_sheet') ? (
           <Pressable
             onPress={goIn}
             style={({pressed}) => [
@@ -118,7 +109,7 @@ export const HomeScreen = ({navigation}: Props) => {
             <Text style={styles.inMeta}>Receive truck</Text>
           </Pressable>
         ) : null}
-        {app.can('stock_out') ? (
+        {app.can('create_sheet') ? (
           <Pressable
             onPress={goOut}
             style={({pressed}) => [
@@ -165,9 +156,6 @@ export const HomeScreen = ({navigation}: Props) => {
     </Screen>
   );
 };
-
-export const movementColor = (kind: string) =>
-  kind === 'out' ? '#ec3013' : '#201e1d';
 
 const makeStyles = (color: Colors) => ({
   pulse: {

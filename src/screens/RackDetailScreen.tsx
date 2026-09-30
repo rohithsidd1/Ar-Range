@@ -18,14 +18,14 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
   const code = route.params.code;
   const [q, setQ] = useState('');
   const contents = Object.entries(app.stock[code] || {})
-    .filter(([, qty]) => qty > 0)
-    .map(([skuCode, qty]) => {
+    .filter(([, cell]) => (cell?.onHand || 0) > 0)
+    .map(([skuCode, cell]) => {
       const sku = app.skuByCode(skuCode);
       return {
         code: skuCode,
         name: sku?.name || skuCode,
         barcode: sku?.barcode || '',
-        qty,
+        qty: cell?.onHand || 0,
       };
     })
     .filter(c => hit(q, c.name, c.barcode, c.code));
@@ -35,21 +35,11 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     .slice(0, q ? 20 : 5);
   const sub = `${rack?.zone || 'No zone'}${rack?.note ? ` · ${rack.note}` : ''}`;
 
-  const goIn = async () => {
-    const err = await app.startSession('in', code);
-    if (err) {
-      app.say(err);
-      return;
-    }
-    navigation.navigate('Scan');
+  const goIn = () => {
+    navigation.navigate('StockIn', {rack: code});
   };
-  const goOut = async () => {
-    const err = await app.startSession('out', code);
-    if (err) {
-      app.say(err);
-      return;
-    }
-    navigation.navigate('Scan');
+  const goOut = () => {
+    navigation.navigate('StockOut', {rack: code});
   };
 
   return (

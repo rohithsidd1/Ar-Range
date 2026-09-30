@@ -1,10 +1,14 @@
 export type RootStackParamList = {
   Login: undefined;
   Home: undefined;
-  OutStart: undefined;
-  RackPick: undefined;
-  Scan: undefined;
-  Done: undefined;
+  StockIn: {rack?: string; sheetId?: string};
+  StockOut: {rack?: string; sku?: string; sheetId?: string};
+  Sheets: undefined;
+  SheetDetail: {id: string};
+  PickerHome: undefined;
+  Inbox: undefined;
+  Notifications: undefined;
+  RackQr: {code: string};
   Racks: undefined;
   RackDetail: {code: string};
   Find: {q?: string};

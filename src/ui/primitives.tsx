@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {useLiveReload} from '../store/useCloudRefresh';
+import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {font, typeFor, useTheme, useThemedStyles, type Colors} from '../theme';
 import {BrandMark} from './BrandMark';
 
@@ -24,13 +24,14 @@ export const Screen: React.FC<{
   scroll?: boolean;
   live?: boolean;
   mark?: boolean;
+  mode?: RefreshMode;
   footer?: React.ReactNode;
-}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, footer}) => {
+}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const liveOn = !!live;
-  const {onReload, busy, failed, clock, syncBit} = useLiveReload(liveOn);
+  const {onReload, busy, failed, clock, syncBit} = useLiveReload(liveOn, mode);
   const [pulling, setPulling] = useState(false);
   const bg = dark ? color.scanBg : color.ground;
   const navSub = mark

@@ -5,19 +5,19 @@ import {useApp} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 
 export const GlobalOverlays = () => {
-  const {toast, sheet, setSheet} = useApp();
+  const {toast, actionSheet, setActionSheet} = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
     <>
-      {sheet ? (
+      {actionSheet ? (
         <View style={styles.sheetRoot}>
-          <Pressable style={styles.sheetDim} onPress={() => setSheet(null)} />
+          <Pressable style={styles.sheetDim} onPress={() => setActionSheet(null)} />
           <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>{sheet.title}</Text>
-            <Text style={styles.sheetBody}>{sheet.body}</Text>
+            <Text style={styles.sheetTitle}>{actionSheet.title}</Text>
+            <Text style={styles.sheetBody}>{actionSheet.body}</Text>
             <View style={styles.sheetActions}>
-              {sheet.actions.map(a => (
+              {actionSheet.actions.map(a => (
                 <Pressable
                   key={a.label}
                   onPress={a.onPress}

@@ -208,5 +208,5 @@ export const useColors = () => useTheme().color;
 
 export function useThemedStyles(factory: (c: Colors) => Record<string, object>) {
   const c = useColors();
-  return useMemo(() => StyleSheet.create(factory(c)), [c]);
+  return useMemo(() => StyleSheet.create(factory(c)), [c, factory]);
 }

@@ -13,14 +13,14 @@ export const useScanIngress = (
   useEffect(() => {
     src.setListening(enabled);
     return () => src.setListening(false);
-  }, [enabled, src.setListening]);
+  }, [enabled, src]);
 
   useEffect(() => {
     if (!enabled) return;
     return src.subscribe(code => {
       cb.current(code);
     });
-  }, [enabled, src.subscribe]);
+  }, [enabled, src]);
 
   return {
     useCamera: src.useCamera,

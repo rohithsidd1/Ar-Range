@@ -1,5 +1,5 @@
 import React from 'react';
-import {Image, View, type StyleProp, type ViewStyle} from 'react-native';
+import {Image, View, type ImageStyle, type StyleProp, type ViewStyle} from 'react-native';
 
 import {useTheme} from '../theme';
 
@@ -26,7 +26,12 @@ export const BrandMark = ({size = 40, tight, style}: Props) => {
     accessibilityLabel: 'AR Range',
   };
   if (!tight) {
-    return <Image {...imgProps} style={[{width: size, height: size}, style]} />;
+    return (
+      <Image
+        {...imgProps}
+        style={[{width: size, height: size}, style] as StyleProp<ImageStyle>}
+      />
+    );
   }
   const glyphH = 1 - INSET.top - INSET.bottom;
   const glyphW = 1 - INSET.left - INSET.right;

@@ -1,16 +1,23 @@
 import {stamp, todayLabel} from '../store/persist';
 import type {
+  AppNotification,
+  CatalogRequest,
   Movement,
   Permission,
+  PickerStatus,
   Rack,
   RoleTemplate,
+  Sheet,
+  SheetIssue,
+  SheetLine,
   Sku,
   User,
 } from '../store/types';
+import type {StockMap} from '../store/types';
+
+export type {StockMap};
 
 import {supabase} from './supabase';
-
-export type StockMap = Record<string, Record<string, number>>;
 
 export type GodownSnapshot = {
   meId: string;
@@ -21,13 +28,29 @@ export type GodownSnapshot = {
   skus: Sku[];
   stock: StockMap;
   movements: Movement[];
+  sheets: Sheet[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  notifications: AppNotification[];
+  pickers: PickerStatus[];
   audit: string;
+};
+
+export type SheetsSnapshot = {
+  sheets: Sheet[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  notifications: AppNotification[];
+  pickers: PickerStatus[];
+  stock: StockMap;
 };
 
 export function snapshotSummary(data: GodownSnapshot): string {
   const units = data.racks.reduce((n, r) => {
     const row = data.stock[r.code] || {};
-    return n + Object.values(row).reduce((a, b) => a + b, 0);
+    return (
+      n + Object.values(row).reduce((a, b) => a + (b?.onHand || 0), 0)
+    );
   }, 0);
   const today = data.movements.filter(m => m.day === todayLabel()).length;
   const people = data.users.filter(u => u.active).length;
@@ -40,7 +63,14 @@ type ProfileRow = {
   godown_id: string;
   full_name: string;
   email: string;
-  role_template: 'admin' | 'supervisor' | 'floor' | 'custom';
+  role_template:
+    | 'admin'
+    | 'manager'
+    | 'floor_manager'
+    | 'picker'
+    | 'supervisor'
+    | 'floor'
+    | 'custom';
   active: boolean;
   last_seen_at: string | null;
 };
@@ -50,6 +80,9 @@ type RackRow = {
   code: string;
   zone: string | null;
   note: string | null;
+  fill_level: number;
+  qr_token: string;
+  fill_updated_at: string | null;
 };
 
 type SkuRow = {
@@ -58,12 +91,20 @@ type SkuRow = {
   sku_code: string;
   name: string;
   pack_qty: number;
+  image_path: string | null;
 };
 
 type StockRow = {
   qty_on_hand: number;
+  qty_reserved: number;
   rack_id: string;
   sku_id: string;
+};
+
+type IncomingRow = {
+  rack_id: string;
+  sku_id: string;
+  qty_incoming: number;
 };
 
 type MoveRow = {
@@ -95,6 +136,100 @@ type AuditRow = {
   target_user_id: string;
 };
 
+type SheetLineRow = {
+  id: string;
+  sheet_id: string;
+  position: number;
+  sku_id: string;
+  barcode: string;
+  sku_name: string;
+  rack_id: string;
+  rack_code: string;
+  qty_units: number;
+  pack_mode: boolean;
+  pack_qty: number;
+  box_count: number | null;
+  status: SheetLine['status'];
+  picked_qty: number | null;
+  confirmed_at: string | null;
+  confirmed_by: string | null;
+  movement_id: number | null;
+  replaced_by_line_id: string | null;
+};
+
+type SheetRow = {
+  id: string;
+  godown_id: string;
+  type: Sheet['type'];
+  number: string;
+  status: Sheet['status'];
+  created_by: string;
+  assigned_to: string | null;
+  assigned_at: string | null;
+  started_at: string | null;
+  picked_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  cancel_reason: string | null;
+  note: string | null;
+  created_at: string;
+  updated_at: string;
+  sheet_lines: SheetLineRow[] | null;
+};
+
+type IssueRow = {
+  id: string;
+  sheet_id: string;
+  line_id: string;
+  raised_by: string;
+  kind: SheetIssue['kind'];
+  note: string | null;
+  voice_path: string | null;
+  counted_qty: number | null;
+  status: SheetIssue['status'];
+  resolution: SheetIssue['resolution'];
+  resolved_by: string | null;
+  resolved_at: string | null;
+  resolution_note: string | null;
+  created_at: string;
+};
+
+type RequestRow = {
+  id: string;
+  requested_by: string;
+  barcode: string;
+  name: string;
+  sku_code: string;
+  pack_qty: number;
+  note: string | null;
+  status: CatalogRequest['status'];
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  reject_reason: string | null;
+  created_sku_id: string | null;
+  created_at: string;
+};
+
+type NotifRow = {
+  id: number;
+  kind: AppNotification['kind'];
+  title: string;
+  body: string | null;
+  sheet_id: string | null;
+  line_id: string | null;
+  issue_id: string | null;
+  request_id: string | null;
+  read_at: string | null;
+  created_at: string;
+};
+
+type PickerRow = {
+  user_id: string;
+  full_name: string;
+  active_sheet_id: string | null;
+  active_sheet_number: string | null;
+};
+
 const PERM_KEYS: Permission[] = [
   'stock_in',
   'stock_out',
@@ -109,6 +244,13 @@ const PERM_KEYS: Permission[] = [
   'undo_any',
   'manage_users',
   'manage_permissions',
+  'create_sheet',
+  'assign_sheet',
+  'pick_sheet',
+  'confirm_receipt',
+  'approve_catalog',
+  'resolve_issue',
+  'request_catalog',
 ];
 
 const emptyPerms = (): User['perms'] => {
@@ -123,6 +265,9 @@ export const toAppTemplate = (
   t: ProfileRow['role_template'],
 ): RoleTemplate => {
   if (t === 'admin') return 'Admin';
+  if (t === 'manager') return 'Manager';
+  if (t === 'floor_manager') return 'FloorManager';
+  if (t === 'picker') return 'Picker';
   if (t === 'supervisor') return 'Supervisor';
   if (t === 'floor') return 'Floor';
   return 'Custom';
@@ -132,6 +277,9 @@ export const toDbTemplate = (
   t: RoleTemplate,
 ): ProfileRow['role_template'] => {
   if (t === 'Admin') return 'admin';
+  if (t === 'Manager') return 'manager';
+  if (t === 'FloorManager') return 'floor_manager';
+  if (t === 'Picker') return 'picker';
   if (t === 'Supervisor') return 'supervisor';
   if (t === 'Floor') return 'floor';
   return 'custom';
@@ -202,6 +350,12 @@ export const mapRack = (row: RackRow): Rack => ({
   code: row.code,
   zone: row.zone || '',
   note: row.note || '',
+  fillLevel:
+    row.fill_level >= 0 && row.fill_level <= 4
+      ? (row.fill_level as Rack['fillLevel'])
+      : 0,
+  qrToken: row.qr_token || '',
+  fillUpdatedAt: row.fill_updated_at,
 });
 
 export const mapSku = (row: SkuRow): Sku => ({
@@ -210,6 +364,7 @@ export const mapSku = (row: SkuRow): Sku => ({
   code: row.sku_code,
   name: row.name,
   pack: row.pack_qty,
+  imagePath: row.image_path,
 });
 
 export const mapMovement = (row: MoveRow): Movement => {
@@ -230,20 +385,157 @@ export const mapMovement = (row: MoveRow): Movement => {
   };
 };
 
+export const mapSheetLine = (
+  row: SheetLineRow,
+  skuCode: string,
+): SheetLine => ({
+  id: row.id,
+  sheetId: row.sheet_id,
+  position: row.position,
+  skuId: row.sku_id,
+  skuCode,
+  skuName: row.sku_name,
+  barcode: row.barcode,
+  rackId: row.rack_id,
+  rackCode: row.rack_code,
+  qtyUnits: row.qty_units,
+  packMode: !!row.pack_mode,
+  packQty: row.pack_qty,
+  boxCount: row.box_count,
+  status: row.status,
+  pickedQty: row.picked_qty,
+  confirmedAt: row.confirmed_at,
+  confirmedBy: row.confirmed_by,
+  movementId: row.movement_id == null ? null : Number(row.movement_id),
+  replacedByLineId: row.replaced_by_line_id,
+});
+
+export const mapSheet = (
+  row: SheetRow,
+  users: User[],
+  skuById: Record<string, string>,
+): Sheet => {
+  const lines = [...(row.sheet_lines || [])]
+    .sort((a, b) => a.position - b.position)
+    .map(l => mapSheetLine(l, skuById[l.sku_id] || ''));
+  const createdBy = users.find(u => u.id === row.created_by);
+  const assignedTo = row.assigned_to
+    ? users.find(u => u.id === row.assigned_to)
+    : undefined;
+  return {
+    id: row.id,
+    type: row.type,
+    number: row.number,
+    status: row.status,
+    createdBy: row.created_by,
+    createdByName: createdBy?.name || 'Someone',
+    assignedTo: row.assigned_to,
+    assignedToName: assignedTo?.name || null,
+    assignedAt: row.assigned_at,
+    startedAt: row.started_at,
+    pickedAt: row.picked_at,
+    completedAt: row.completed_at,
+    cancelledAt: row.cancelled_at,
+    cancelReason: row.cancel_reason,
+    note: row.note || '',
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+    lines,
+  };
+};
+
+export const mapSheetIssue = (
+  row: IssueRow,
+  users: User[],
+): SheetIssue => ({
+  id: row.id,
+  sheetId: row.sheet_id,
+  lineId: row.line_id,
+  raisedBy: row.raised_by,
+  raisedByName: users.find(u => u.id === row.raised_by)?.name || 'Someone',
+  kind: row.kind,
+  note: row.note || '',
+  voicePath: row.voice_path,
+  countedQty: row.counted_qty,
+  status: row.status,
+  resolution: row.resolution,
+  resolvedBy: row.resolved_by,
+  resolvedAt: row.resolved_at,
+  resolutionNote: row.resolution_note || '',
+  createdAt: row.created_at,
+});
+
+export const mapCatalogRequest = (
+  row: RequestRow,
+  users: User[],
+): CatalogRequest => ({
+  id: row.id,
+  requestedBy: row.requested_by,
+  requestedByName:
+    users.find(u => u.id === row.requested_by)?.name || 'Someone',
+  barcode: row.barcode,
+  name: row.name,
+  skuCode: row.sku_code,
+  packQty: row.pack_qty,
+  note: row.note || '',
+  status: row.status,
+  reviewedBy: row.reviewed_by,
+  reviewedAt: row.reviewed_at,
+  rejectReason: row.reject_reason,
+  createdSkuId: row.created_sku_id,
+  createdAt: row.created_at,
+});
+
+export const mapNotification = (row: NotifRow): AppNotification => ({
+  id: Number(row.id),
+  kind: row.kind,
+  title: row.title,
+  body: row.body || '',
+  sheetId: row.sheet_id,
+  lineId: row.line_id,
+  issueId: row.issue_id,
+  requestId: row.request_id,
+  readAt: row.read_at,
+  createdAt: row.created_at,
+});
+
+export const mapPicker = (row: PickerRow): PickerStatus => ({
+  userId: row.user_id,
+  name: row.full_name,
+  activeSheetId: row.active_sheet_id,
+  activeSheetNumber: row.active_sheet_number,
+});
+
+const ZERO_CELL = {onHand: 0, reserved: 0, available: 0, incoming: 0};
+
 const buildStock = (
   rows: StockRow[],
+  incoming: IncomingRow[],
   racks: Rack[],
   skus: Sku[],
 ): StockMap => {
   const rackById = Object.fromEntries(racks.map(r => [r.id, r.code]));
   const skuById = Object.fromEntries(skus.map(s => [s.id, s.code]));
   const stock: StockMap = {};
+  const put = (rack: string, sku: string) => {
+    if (!stock[rack]) stock[rack] = {};
+    if (!stock[rack][sku]) stock[rack][sku] = {...ZERO_CELL};
+    return stock[rack][sku];
+  };
   rows.forEach(row => {
     const rack = rackById[row.rack_id];
     const sku = skuById[row.sku_id];
     if (!rack || !sku) return;
-    if (!stock[rack]) stock[rack] = {};
-    stock[rack][sku] = row.qty_on_hand;
+    const cell = put(rack, sku);
+    cell.onHand = row.qty_on_hand;
+    cell.reserved = row.qty_reserved || 0;
+    cell.available = row.qty_on_hand - (row.qty_reserved || 0);
+  });
+  incoming.forEach(row => {
+    const rack = rackById[row.rack_id];
+    const sku = skuById[row.sku_id];
+    if (!rack || !sku) return;
+    put(rack, sku).incoming = row.qty_incoming;
   });
   return stock;
 };
@@ -260,6 +552,111 @@ const formatAudit = (
     row.new_value ? 'true' : 'false'
   } on ${target} at ${when.time}.`;
 };
+
+const weekAgoIso = () => new Date(Date.now() - 7 * 86400000).toISOString();
+
+async function loadSheetQueries(godownId: string, meId: string) {
+  const week = weekAgoIso();
+  return Promise.all([
+    supabase
+      .from('sheets')
+      .select('*, sheet_lines(*)')
+      .eq('godown_id', godownId)
+      .or(
+        `status.in.(draft,open,assigned,in_progress,picked),completed_at.gt.${week},cancelled_at.gt.${week}`,
+      )
+      .order('created_at', {ascending: false})
+      .limit(200),
+    supabase
+      .from('sheet_issues')
+      .select(
+        'id, sheet_id, line_id, raised_by, kind, note, voice_path, counted_qty, status, resolution, resolved_by, resolved_at, resolution_note, created_at',
+      )
+      .eq('godown_id', godownId)
+      .or(`status.eq.open,created_at.gt.${week}`)
+      .order('created_at', {ascending: false})
+      .limit(200),
+    supabase
+      .from('catalog_requests')
+      .select(
+        'id, requested_by, barcode, name, sku_code, pack_qty, note, status, reviewed_by, reviewed_at, reject_reason, created_sku_id, created_at',
+      )
+      .eq('godown_id', godownId)
+      .or(`status.eq.pending,created_at.gt.${week}`)
+      .order('created_at', {ascending: false})
+      .limit(100),
+    supabase
+      .from('notifications')
+      .select(
+        'id, kind, title, body, sheet_id, line_id, issue_id, request_id, read_at, created_at',
+      )
+      .eq('user_id', meId)
+      .order('created_at', {ascending: false})
+      .limit(100),
+    supabase.from('v_stock_available').select('*').eq('godown_id', godownId),
+    supabase.from('v_incoming').select('*').eq('godown_id', godownId),
+    supabase.from('v_picker_status').select('*').eq('godown_id', godownId),
+  ]);
+}
+
+function mapSheetResults(
+  results: Awaited<ReturnType<typeof loadSheetQueries>>,
+  users: User[],
+  racks: Rack[],
+  skus: Sku[],
+): SheetsSnapshot | {error: string} {
+  const [
+    sheetsRes,
+    issuesRes,
+    requestsRes,
+    notifsRes,
+    availRes,
+    incomingRes,
+    pickersRes,
+  ] = results;
+  const firstErr =
+    sheetsRes.error ||
+    issuesRes.error ||
+    requestsRes.error ||
+    notifsRes.error ||
+    availRes.error ||
+    incomingRes.error ||
+    pickersRes.error;
+  if (firstErr) {
+    return {error: friendlyError(firstErr, 'Could not load sheets.')};
+  }
+  const skuById = Object.fromEntries(skus.map(s => [s.id, s.code]));
+  return {
+    sheets: ((sheetsRes.data || []) as SheetRow[]).map(row =>
+      mapSheet(row, users, skuById),
+    ),
+    issues: ((issuesRes.data || []) as IssueRow[]).map(row =>
+      mapSheetIssue(row, users),
+    ),
+    requests: ((requestsRes.data || []) as RequestRow[]).map(row =>
+      mapCatalogRequest(row, users),
+    ),
+    notifications: ((notifsRes.data || []) as NotifRow[]).map(mapNotification),
+    pickers: ((pickersRes.data || []) as PickerRow[]).map(mapPicker),
+    stock: buildStock(
+      (availRes.data || []) as StockRow[],
+      (incomingRes.data || []) as IncomingRow[],
+      racks,
+      skus,
+    ),
+  };
+}
+
+export async function loadSheets(args: {
+  godownId: string;
+  meId: string;
+  users: User[];
+  racks: Rack[];
+  skus: Sku[];
+}): Promise<SheetsSnapshot | {error: string}> {
+  const results = await loadSheetQueries(args.godownId, args.meId);
+  return mapSheetResults(results, args.users, args.racks, args.skus);
+}
 
 export async function loadGodown(): Promise<
   {ok: true; data: GodownSnapshot} | {ok: false; error: string; signOut?: boolean}
@@ -302,9 +699,9 @@ export async function loadGodown(): Promise<
     permsRes,
     racksRes,
     skusRes,
-    stockRes,
     movesRes,
     auditRes,
+    sheetResults,
   ] = await Promise.all([
     supabase.from('godowns').select('id, name').eq('id', me.godown_id).single(),
     supabase
@@ -317,19 +714,15 @@ export async function loadGodown(): Promise<
     supabase.from('user_permissions').select('user_id, permission, granted'),
     supabase
       .from('racks')
-      .select('id, code, zone, note')
+      .select('id, code, zone, note, fill_level, qr_token, fill_updated_at')
       .eq('godown_id', me.godown_id)
       .is('archived_at', null)
       .order('code'),
     supabase
       .from('skus')
-      .select('id, barcode, sku_code, name, pack_qty')
+      .select('id, barcode, sku_code, name, pack_qty, image_path')
       .eq('godown_id', me.godown_id)
       .order('name'),
-    supabase
-      .from('rack_stock')
-      .select('qty_on_hand, rack_id, sku_id')
-      .eq('godown_id', me.godown_id),
     supabase
       .from('movements')
       .select(
@@ -346,6 +739,7 @@ export async function loadGodown(): Promise<
       .eq('godown_id', me.godown_id)
       .order('created_at', {ascending: false})
       .limit(1),
+    loadSheetQueries(me.godown_id, me.id),
   ]);
 
   const firstErr =
@@ -354,7 +748,6 @@ export async function loadGodown(): Promise<
     permsRes.error ||
     racksRes.error ||
     skusRes.error ||
-    stockRes.error ||
     movesRes.error ||
     auditRes.error;
   if (firstErr) {
@@ -371,6 +764,10 @@ export async function loadGodown(): Promise<
     ((auditRes.data || [])[0] as AuditRow | undefined) || null,
     users,
   );
+  const sheetsPart = mapSheetResults(sheetResults, users, racks, skus);
+  if ('error' in sheetsPart) {
+    return {ok: false, error: sheetsPart.error};
+  }
 
   return {
     ok: true,
@@ -381,8 +778,13 @@ export async function loadGodown(): Promise<
       users,
       racks,
       skus,
-      stock: buildStock((stockRes.data || []) as StockRow[], racks, skus),
+      stock: sheetsPart.stock,
       movements: ((movesRes.data || []) as MoveRow[]).map(mapMovement),
+      sheets: sheetsPart.sheets,
+      issues: sheetsPart.issues,
+      requests: sheetsPart.requests,
+      notifications: sheetsPart.notifications,
+      pickers: sheetsPart.pickers,
       audit,
     },
   };
@@ -393,11 +795,12 @@ export async function loadInventory(
   racks: Rack[],
   skus: Sku[],
 ): Promise<{stock: StockMap; movements: Movement[]} | {error: string}> {
-  const [stockRes, movesRes] = await Promise.all([
+  const [availRes, incomingRes, movesRes] = await Promise.all([
     supabase
-      .from('rack_stock')
-      .select('qty_on_hand, rack_id, sku_id')
+      .from('v_stock_available')
+      .select('*')
       .eq('godown_id', godownId),
+    supabase.from('v_incoming').select('*').eq('godown_id', godownId),
     supabase
       .from('movements')
       .select(
@@ -407,16 +810,21 @@ export async function loadInventory(
       .order('created_at', {ascending: false})
       .limit(300),
   ]);
-  if (stockRes.error || movesRes.error) {
+  if (availRes.error || incomingRes.error || movesRes.error) {
     return {
       error: friendlyError(
-        stockRes.error || movesRes.error,
+        availRes.error || incomingRes.error || movesRes.error,
         'Could not refresh stock.',
       ),
     };
   }
   return {
-    stock: buildStock((stockRes.data || []) as StockRow[], racks, skus),
+    stock: buildStock(
+      (availRes.data || []) as StockRow[],
+      (incomingRes.data || []) as IncomingRow[],
+      racks,
+      skus,
+    ),
     movements: ((movesRes.data || []) as MoveRow[]).map(mapMovement),
   };
 }

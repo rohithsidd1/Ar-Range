@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -42,7 +42,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
     ? app.racksWith(found.code).map(r => ({
         rack: r.code,
         zone: r.zone,
-        qty: app.qty(r.code, found.code),
+        qty: app.qty(r.code, found.code).onHand,
       }))
     : foundRack
       ? [

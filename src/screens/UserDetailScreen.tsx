@@ -4,14 +4,14 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {PERMS, useApp} from '../store/AppStore';
-import type {RoleTemplate} from '../store/types';
+import {ROLE_LABEL, type RoleTemplate} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, EmptyWarn, Field, PrimaryButton, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
-const TEMPS: RoleTemplate[] = ['Admin', 'Supervisor', 'Floor', 'Custom'];
+const TEMPS: RoleTemplate[] = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
 
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useApp();
@@ -37,7 +37,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
           {TEMPS.map(t => (
             <Chip
               key={t}
-              label={t}
+              label={ROLE_LABEL[t]}
               on={u.template === t}
               onPress={() => void app.applyTemplate(u.id, t)}
             />

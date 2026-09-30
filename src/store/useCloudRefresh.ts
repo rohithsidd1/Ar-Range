@@ -1,26 +1,43 @@
 import {useCallback} from 'react';
+import {AppState} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {clockLabel, useApp} from './AppStore';
 import {vibrateError, vibrateLight, vibrateSuccess} from '../utils/haptics';
 
-export function useCloudRefresh(enabled = true) {
-  const refreshCloud = useApp().refreshCloud;
+export type RefreshMode = 'full' | 'sheets';
+
+export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
+  const {refreshCloud, refreshSheets} = useApp();
+  const refresh = mode === 'full' ? refreshCloud : refreshSheets;
   useFocusEffect(
     useCallback(() => {
       if (!enabled) return;
-      void refreshCloud();
-    }, [enabled, refreshCloud]),
+      void refresh();
+      const sub = AppState.addEventListener('change', next => {
+        if (next === 'active') void refresh();
+      });
+      const timer = setInterval(() => {
+        void refresh();
+      }, 20000);
+      return () => {
+        sub.remove();
+        clearInterval(timer);
+      };
+    }, [enabled, refresh]),
   );
 }
 
-export function useLiveReload(enabled = true) {
+export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
   const app = useApp();
-  useCloudRefresh(enabled);
+  useCloudRefresh(enabled, mode);
   const onReload = useCallback(async () => {
     if (!enabled) return;
     vibrateLight();
-    const err = await app.refreshCloud();
+    const err =
+      mode === 'full'
+        ? await app.refreshCloud()
+        : await app.refreshSheets();
     if (err) {
       vibrateError();
       app.say(err);
@@ -28,7 +45,7 @@ export function useLiveReload(enabled = true) {
     }
     vibrateSuccess();
     app.say(app.liveSummary());
-  }, [app, enabled]);
+  }, [app, enabled, mode]);
   const syncBit = !enabled
     ? ''
     : app.cloudBusy

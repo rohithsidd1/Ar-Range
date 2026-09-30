@@ -7,13 +7,16 @@ import React, {
   useRef,
   useState,
 } from 'react';
-import {AppState} from 'react-native';
+import {Platform} from 'react-native';
 
+import * as api from '../lib/api';
+import type {ApiResult} from '../lib/api';
 import {
   friendlyError,
   loadGodown,
   loadInventory,
   loadPeople,
+  loadSheets,
   mapRack,
   mapSku,
   snapshotSummary,
@@ -22,7 +25,7 @@ import {
   type StockMap,
 } from '../lib/cloud';
 import {supabase} from '../lib/supabase';
-import {vibrateError, vibrateLight, vibrateSuccess} from '../utils/haptics';
+import {vibrateSuccess} from '../utils/haptics';
 import {
   clearLegacyInventory,
   loadPrefs,
@@ -31,17 +34,41 @@ import {
   stamp,
   todayLabel,
 } from './persist';
+import {
+  activeSheets,
+  availableOn,
+  freePickers as selFreePickers,
+  incomingUnits,
+  isPickerOnly as selIsPickerOnly,
+  myActiveSheet as selMyActiveSheet,
+  myDrafts as selMyDrafts,
+  openIssues as selOpenIssues,
+  pendingRequests as selPendingRequests,
+  qtyCell,
+  rackFillColor as selRackFillColor,
+  racksHolding as selRacksHolding,
+  recentSheets,
+  reservedUnits,
+  sheetDerived,
+} from './selectors';
 import type {
+  ActionSheet,
+  AppNotification,
   Banner,
+  CatalogRequest,
+  IssueKind,
+  IssueResolution,
   Movement,
   Permission,
+  PickerStatus,
   Rack,
   RoleTemplate,
-  ScanDraft,
-  Session,
-  SessionType,
   Sheet,
+  SheetDerived,
+  SheetIssue,
+  SheetType,
   Sku,
+  StockCell,
   User,
 } from './types';
 
@@ -61,34 +88,14 @@ export const PERMS: Array<[Permission, string]> = [
   ['undo_any', 'Undo another user’s movement'],
   ['manage_users', 'Create users, reset password, disable'],
   ['manage_permissions', 'Give and take permission ticks'],
+  ['create_sheet', 'Create inward / outward sheets'],
+  ['assign_sheet', 'Assign, reassign, cancel sheets'],
+  ['pick_sheet', 'Execute sheets at the rack (picker)'],
+  ['confirm_receipt', 'Confirm outward trolley received'],
+  ['approve_catalog', 'Approve or reject item requests'],
+  ['resolve_issue', 'Resolve picker problems'],
+  ['request_catalog', 'Request a new catalog item'],
 ];
-
-const ALL = Object.fromEntries(PERMS.map(([k]) => [k, true])) as User['perms'];
-const SUP = {
-  stock_in: true,
-  stock_out: true,
-  find_stock: true,
-  view_history: true,
-  create_sku: true,
-  edit_sku: true,
-  create_rack: true,
-  edit_rack: true,
-  undo_own: true,
-} as User['perms'];
-const FLOOR = {
-  stock_in: true,
-  stock_out: true,
-  find_stock: true,
-  view_history: true,
-  undo_own: true,
-} as User['perms'];
-
-export const TEMPLATES: Record<RoleTemplate, Partial<User['perms']>> = {
-  Admin: ALL,
-  Supervisor: SUP,
-  Floor: FLOOR,
-  Custom: {},
-};
 
 interface Snapshot {
   meId: string | null;
@@ -98,12 +105,13 @@ interface Snapshot {
   skus: Sku[];
   stock: StockMap;
   movements: Movement[];
-  session: Session | null;
-  mode: 'unit' | 'box';
+  sheets: Sheet[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  notifications: AppNotification[];
+  pickers: PickerStatus[];
   lastUsedRack: string;
 }
-
-export type PendingCreate = {barcode: string; rack: string};
 
 export interface AppStore {
   ready: boolean;
@@ -114,44 +122,53 @@ export interface AppStore {
   skus: Sku[];
   stock: StockMap;
   movements: Movement[];
-  session: Session | null;
-  mode: 'unit' | 'box';
-  torch: boolean;
+  sheets: Sheet[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  notifications: AppNotification[];
+  pickers: PickerStatus[];
+  incomingUnits: number;
+  reservedUnits: number;
+  unreadCount: number;
   banner: Banner | null;
-  sheet: Sheet | null;
+  actionSheet: ActionSheet | null;
   toast: string | null;
   audit: string;
   lastUsedRack: string;
-  pendingCreate: PendingCreate | null;
   me: User | null;
   can: (p: Permission) => boolean;
   cloudBusy: boolean;
   cloudSyncedAt: number | null;
   cloudError: string | null;
   refreshCloud: () => Promise<string | null>;
+  refreshSheets: () => Promise<string | null>;
   liveSummary: () => string;
   login: (email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
   setGodownName: (name: string) => Promise<string | null>;
-  qty: (rack: string, code: string) => number;
+  qty: (rack: string, code: string) => StockCell;
   rackUnits: (code: string) => number;
   rackSkus: (code: string) => number;
   totalOf: (code: string) => number;
   racksWith: (code: string) => Rack[];
   skuByCode: (code: string) => Sku | undefined;
   skuByBar: (barcode: string) => Sku | undefined;
-  prepareSession: (type: SessionType) => void;
-  startSession: (type: SessionType, rack: string | null) => Promise<string | null>;
-  scan: (barcode: string) => void;
-  updateDraft: (patch: Partial<ScanDraft>) => void;
-  discardDraft: () => void;
-  confirmDraft: () => Promise<string | null>;
-  setMode: (mode: 'unit' | 'box') => void;
-  toggleTorch: () => void;
-  undoLast: () => Promise<void>;
-  clearSession: () => void;
+  sheetById: (id: string) => Sheet | undefined;
+  linesFor: (sheet: Sheet) => Sheet['lines'];
+  derived: (sheet: Sheet) => SheetDerived;
+  activeSheets: () => Sheet[];
+  recentSheets: () => Sheet[];
+  myDrafts: () => Sheet[];
+  myActiveSheet: () => Sheet | null;
+  freePickers: () => PickerStatus[];
+  openIssues: () => SheetIssue[];
+  pendingRequests: () => CatalogRequest[];
+  isPickerOnly: () => boolean;
+  availableOn: (rackCode: string, skuCode: string) => number;
+  racksHolding: (skuCode: string) => Rack[];
+  rackFillColor: (level: number) => 'green' | 'orange' | 'red';
   setBanner: (b: Banner | null) => void;
-  setSheet: (s: Sheet | null) => void;
+  setActionSheet: (s: ActionSheet | null) => void;
   say: (t: string) => void;
   addRack: (code: string, zone: string, note: string) => Promise<string | null>;
   updateRack: (code: string, zone: string, note: string) => Promise<string | null>;
@@ -176,13 +193,80 @@ export interface AppStore {
     name: string;
     pack: number;
   }) => Promise<string | null>;
-  clearPendingCreate: () => void;
   applyTemplate: (userId: string, template: RoleTemplate) => Promise<string | null>;
   togglePerm: (userId: string, key: Permission) => Promise<string | null>;
+  createSheet: (input: {type: SheetType; note?: string}) => Promise<string | null>;
+  addSheetLine: (input: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+  }) => Promise<string | null>;
+  removeSheetLine: (input: {line: string}) => Promise<string | null>;
+  openSheet: (input: {sheet: string}) => Promise<string | null>;
+  assignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  reassignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  unassignSheet: (input: {sheet: string}) => Promise<string | null>;
+  cancelSheet: (input: {sheet: string; reason: string}) => Promise<string | null>;
+  confirmReceipt: (input: {sheet: string}) => Promise<string | null>;
+  confirmLine: (input: {
+    line: string;
+    rackToken: string;
+    countedQty: number;
+    fillLevel: number;
+    itemBarcode?: string | null;
+  }) => Promise<string | null>;
+  raiseIssue: (input: {
+    line: string;
+    kind: IssueKind;
+    note?: string;
+    voicePath?: string | null;
+    countedQty?: number | null;
+  }) => Promise<string | null>;
+  resolveIssue: (input: {
+    issue: string;
+    resolution: IssueResolution;
+    newRack?: string | null;
+    note?: string;
+    fillLevel?: number | null;
+  }) => Promise<string | null>;
+  requestCatalogItem: (input: {
+    barcode: string;
+    name: string;
+    skuCode?: string | null;
+    packQty?: number;
+    note?: string;
+  }) => Promise<string | null>;
+  approveCatalogRequest: (input: {
+    request: string;
+    name?: string | null;
+    skuCode?: string | null;
+    packQty?: number | null;
+  }) => Promise<string | null>;
+  rejectCatalogRequest: (input: {
+    request: string;
+    reason: string;
+  }) => Promise<string | null>;
+  setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
+  rotateRackQr: (input: {rack: string}) => Promise<string | null>;
+  markNotificationsRead: (input?: {ids?: number[] | null}) => Promise<string | null>;
+  registerDeviceToken: (input: {token: string; platform: string}) => Promise<string | null>;
+  unregisterDeviceToken: (input: {token: string}) => Promise<string | null>;
   now: () => string;
 }
 
 const Ctx = createContext<AppStore | null>(null);
+
+const upsertById = <T extends {id: string | number}>(prev: T[], row: T): T[] => {
+  const i = prev.findIndex(x => x.id === row.id);
+  if (i < 0) return [...prev, row];
+  const next = [...prev];
+  next[i] = row;
+  return next;
+};
 
 export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   children,
@@ -196,23 +280,26 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [skus, setSkus] = useState<Sku[]>([]);
   const [stock, setStock] = useState<StockMap>({});
   const [movements, setMovements] = useState<Movement[]>([]);
-  const [session, setSession] = useState<Session | null>(null);
-  const [mode, setMode] = useState<'unit' | 'box'>('unit');
-  const [torch, setTorch] = useState(false);
+  const [sheets, setSheets] = useState<Sheet[]>([]);
+  const [issues, setIssues] = useState<SheetIssue[]>([]);
+  const [requests, setRequests] = useState<CatalogRequest[]>([]);
+  const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [pickers, setPickers] = useState<PickerStatus[]>([]);
   const [banner, setBanner] = useState<Banner | null>(null);
-  const [sheet, setSheet] = useState<Sheet | null>(null);
+  const [actionSheet, setActionSheet] = useState<ActionSheet | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
-  const [pendingCreate, setPendingCreate] = useState<PendingCreate | null>(null);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const writing = useRef(false);
   const liveSummaryRef = useRef('Live. No snapshot yet.');
   const refreshGen = useRef(0);
   const refreshInflight = useRef<Promise<string | null> | null>(null);
+  const sheetsGen = useRef(0);
+  const sheetsInflight = useRef<Promise<string | null> | null>(null);
+  const pendingPushToken = useRef<string | null>(null);
 
   const snap = useRef<Snapshot>(null as unknown as Snapshot);
   snap.current = {
@@ -223,8 +310,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     skus,
     stock,
     movements,
-    session,
-    mode,
+    sheets,
+    issues,
+    requests,
+    notifications,
+    pickers,
     lastUsedRack,
   };
 
@@ -237,6 +327,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setSkus(data.skus);
     setStock(data.stock);
     setMovements(data.movements);
+    setSheets(data.sheets);
+    setIssues(data.issues);
+    setRequests(data.requests);
+    setNotifications(data.notifications);
+    setPickers(data.pickers);
     setAudit(data.audit);
     liveSummaryRef.current = snapshotSummary(data);
     snap.current = {
@@ -248,17 +343,24 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       skus: data.skus,
       stock: data.stock,
       movements: data.movements,
+      sheets: data.sheets,
+      issues: data.issues,
+      requests: data.requests,
+      notifications: data.notifications,
+      pickers: data.pickers,
     };
   };
   const applyRef = useRef(applySnapshot);
   applyRef.current = applySnapshot;
 
-  const endCloudSession = (id: string | null | undefined) => {
-    if (!id) return;
-    void supabase
-      .from('scan_sessions')
-      .update({ended_at: new Date().toISOString()})
-      .eq('id', id);
+  const maybeRegisterPushToken = () => {
+    const t = pendingPushToken.current;
+    if (!t || !snap.current.meId) return;
+    pendingPushToken.current = null;
+    void api.registerDeviceToken({
+      token: t,
+      platform: Platform.OS === 'ios' ? 'ios' : 'android',
+    });
   };
 
   const refreshCloud = useCallback(async () => {
@@ -295,6 +397,50 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     return run;
   }, []);
 
+  const refreshSheets = useCallback(async () => {
+    const s = snap.current;
+    if (!s.meId || !s.godownId) return 'Not signed in.';
+    if (sheetsInflight.current) return sheetsInflight.current;
+    const gen = ++sheetsGen.current;
+    const run = (async () => {
+      try {
+        const loaded = await loadSheets({
+          godownId: s.godownId as string,
+          meId: s.meId as string,
+          users: s.users,
+          racks: s.racks,
+          skus: s.skus,
+        });
+        if (gen !== sheetsGen.current) return null;
+        if ('error' in loaded) return loaded.error;
+        setSheets(loaded.sheets);
+        setIssues(loaded.issues);
+        setRequests(loaded.requests);
+        setNotifications(loaded.notifications);
+        setPickers(loaded.pickers);
+        setStock(loaded.stock);
+        snap.current = {
+          ...snap.current,
+          sheets: loaded.sheets,
+          issues: loaded.issues,
+          requests: loaded.requests,
+          notifications: loaded.notifications,
+          pickers: loaded.pickers,
+          stock: loaded.stock,
+        };
+        setCloudSyncedAt(Date.now());
+        return null;
+      } catch {
+        if (gen !== sheetsGen.current) return null;
+        return 'Could not reach the godown.';
+      } finally {
+        if (gen === sheetsGen.current) sheetsInflight.current = null;
+      }
+    })();
+    sheetsInflight.current = run;
+    return run;
+  }, []);
+
   const resetLocal = () => {
     setMeId(null);
     setGodownId(null);
@@ -304,10 +450,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setSkus([]);
     setStock({});
     setMovements([]);
-    setSession(null);
+    setSheets([]);
+    setIssues([]);
+    setRequests([]);
+    setNotifications([]);
+    setPickers([]);
     setBanner(null);
-    setSheet(null);
-    setPendingCreate(null);
+    setActionSheet(null);
     setAudit('No permission changes yet.');
     setLastUsedRack('');
     setCloudBusy(false);
@@ -330,6 +479,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         if (loaded.ok) {
           applySnapshot(loaded.data);
           setCloudSyncedAt(Date.now());
+          maybeRegisterPushToken();
         } else if (loaded.signOut) await supabase.auth.signOut();
       }
       if (live) setReady(true);
@@ -340,166 +490,120 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   }, []);
 
   useEffect(() => {
-    const sub = AppState.addEventListener('change', next => {
-      if (next === 'active') void refreshCloud();
-    });
-    return () => sub.remove();
-  }, [refreshCloud]);
-
-  useEffect(() => {
     if (!ready) return;
     savePrefs({lastUsedRack});
   }, [ready, lastUsedRack]);
 
-  const me = users.find(u => u.id === meId) ?? null;
-  const can = (p: Permission) => !!(me && me.perms[p]);
-  const now = () => stamp().time;
-  const qty = (rack: string, code: string) => stock[rack]?.[code] || 0;
-  const rackUnits = (code: string) =>
-    Object.values(stock[code] || {}).reduce((a, b) => a + b, 0);
-  const rackSkus = (code: string) =>
-    Object.values(stock[code] || {}).filter(v => v > 0).length;
-  const totalOf = (code: string) =>
-    racks.reduce((n, r) => n + qty(r.code, code), 0);
-  const racksWith = (code: string) => racks.filter(r => qty(r.code, code) > 0);
-  const skuByCode = (code: string) => skus.find(s => s.code === code);
-  const skuByBar = (barcode: string) => skus.find(s => s.barcode === barcode);
-
-  const say = (t: string) => {
+  const value = useMemo<AppStore>(() => {
+    const me = users.find(u => u.id === meId) ?? null;
+    const can = (p: Permission) => !!(me && me.perms[p]);
+    const qty = (rack: string, code: string) => qtyCell(stock, rack, code);
+    const rackUnits = (code: string) =>
+      Object.values(stock[code] || {}).reduce((a, b) => a + (b?.onHand || 0), 0);
+    const rackSkus = (code: string) =>
+      Object.values(stock[code] || {}).filter(v => (v?.onHand || 0) > 0).length;
+    const totalOf = (code: string) =>
+      racks.reduce((n, r) => n + (stock[r.code]?.[code]?.onHand || 0), 0);
+    const racksWith = (code: string) =>
+      racks.filter(r => (stock[r.code]?.[code]?.onHand || 0) > 0);
+    const skuByCode = (code: string) => skus.find(s => s.code === code);
+    const skuByBar = (barcode: string) => skus.find(s => s.barcode === barcode);
+    const sheetResult = async <
+      T extends Sheet | Sheet['lines'][number] | SheetIssue | CatalogRequest,
+    >(
+      res: ApiResult<T>,
+      merge: (row: T) => void,
+    ): Promise<string | null> => {
+      if (!res.ok) return res.error;
+      merge(res.data);
+      void refreshSheets();
+      return null;
+    };
+    const say = (t: string) => {
     setToast(t);
     if (toastTimer.current) clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => setToast(null), 2600);
-  };
-
-  const refuse = (title: string, text: string) => {
-    setBanner({title, text});
-    vibrateError();
-    say(`${title}. ${text}`);
-  };
-
-  const refreshInventory = async () => {
-    const s = snap.current;
-    if (!s.godownId) return;
-    const inv = await loadInventory(s.godownId, s.racks, s.skus);
-    if ('error' in inv) return;
-    setStock(inv.stock);
-    setMovements(inv.movements);
-    snap.current = {...snap.current, stock: inv.stock, movements: inv.movements};
-  };
-
-  const refreshPeople = async () => {
-    const people = await loadPeople();
-    if ('error' in people) return people.error;
-    setUsers(people.users);
-    setAudit(people.audit);
-    snap.current = {...snap.current, users: people.users};
-    return null;
-  };
-
-  const makeDraft = (sku: Sku, rack: string | null): ScanDraft => {
-    const s = snap.current;
-    const onHand = rack ? s.stock[rack]?.[sku.code] || 0 : 0;
-    const box = s.mode === 'box';
-    return {
-      barcode: sku.barcode,
-      skuCode: sku.code,
-      name: sku.name,
-      qty: 1,
-      pack: box && sku.pack <= 1 ? 0 : sku.pack,
-      onHand,
-      rack,
     };
-  };
+    const now = () => stamp().time;
 
-  const placeDraft = (sku: Sku, rack: string | null) => {
-    setBanner(null);
-    setSession(prev =>
-      prev
-        ? {...prev, rack: rack ?? prev.rack, draft: makeDraft(sku, rack ?? prev.rack)}
-        : prev,
-    );
-    if (rack) setLastUsedRack(rack);
-    vibrateLight();
-    say(
-      snap.current.mode === 'box'
-        ? `Scanned ${sku.name}. How many boxes, and how many units in each box?`
-        : `Scanned ${sku.name}. How many units? Then confirm.`,
-    );
-  };
+    const apiCtx = () => {
+      const s = snap.current;
+      return {
+        users: s.users,
+        skuById: Object.fromEntries(s.skus.map(x => [x.id, x.code])),
+      };
+    };
+    const permOf = (p: Permission): string | null => {
+      const s = snap.current;
+      const actor = s.users.find(u => u.id === s.meId);
+      if (!actor?.perms[p]) return `Missing ${p}.`;
+      return null;
+    };
+    const mergeSheetRow = (row: Sheet) => {
+      const merge = (prev: Sheet[]) => {
+        const i = prev.findIndex(x => x.id === row.id);
+        const kept =
+          row.lines.length > 0
+            ? row
+            : {...row, lines: prev[i]?.lines || []};
+        if (i < 0) return [...prev, kept];
+        const next = [...prev];
+        next[i] = kept;
+        return next;
+      };
+      setSheets(merge);
+      snap.current = {...snap.current, sheets: merge(snap.current.sheets)};
+    };
+    const mergeLineRow = (row: Sheet['lines'][number]) => {
+      const merge = (prev: Sheet[]) =>
+        prev.map(s =>
+          s.id === row.sheetId
+            ? {...s, lines: upsertById(s.lines, row)}
+            : s,
+        );
+      setSheets(merge);
+      snap.current = {...snap.current, sheets: merge(snap.current.sheets)};
+    };
+    const mergeIssueRow = (row: SheetIssue) => {
+      setIssues(prev => upsertById(prev, row));
+      snap.current = {...snap.current, issues: upsertById(snap.current.issues, row)};
+    };
+    const mergeRequestRow = (row: CatalogRequest) => {
+      setRequests(prev => upsertById(prev, row));
+      snap.current = {
+        ...snap.current,
+        requests: upsertById(snap.current.requests, row),
+      };
+    };
+    const mergeRackRow = (row: Rack) => {
+      setRacks(prev => upsertById(prev, row));
+      snap.current = {...snap.current, racks: upsertById(snap.current.racks, row)};
+    };
+    const mergeSkuRow = (row: Sku) => {
+      setSkus(prev => upsertById(prev, row));
+      snap.current = {...snap.current, skus: upsertById(snap.current.skus, row)};
+    };
 
-  const finishWrite = (
-    type: 'in' | 'out' | 'adjust',
-    rack: string,
-    sku: Sku,
-    q: number,
-    box: boolean,
-    boxCount: number | undefined,
-    after: number,
-  ) => {
-    const sign = type === 'out' ? '−' : type === 'adjust' ? '' : '+';
-    const boxBit =
-      box && boxCount
-        ? `${boxCount} ${boxCount === 1 ? 'box' : 'boxes'}`
-        : '';
-    setBanner(null);
-    setLastUsedRack(rack);
-    setSession(prev =>
-      prev
-        ? {
-            ...prev,
-            rack,
-            draft: type === 'adjust' ? prev.draft : null,
-            lines:
-              type === 'adjust'
-                ? prev.lines.slice(0, -1)
-                : [
-                    ...prev.lines,
-                    {
-                      name: sku.name,
-                      code: sku.code,
-                      qty: q,
-                      skuId: sku.id,
-                      rackId:
-                        snap.current.racks.find(r => r.code === rack)?.id || '',
-                      rackCode: rack,
-                      type: prev.type,
-                    },
-                  ],
-            last:
-              type === 'adjust'
-                ? {
-                    name: sku.name,
-                    barcode: sku.barcode,
-                    delta: 'reversed',
-                    onRack: `${after} on ${rack}`,
-                  }
-                : {
-                    name: sku.name,
-                    barcode: sku.barcode,
-                    delta: boxBit ? `${sign}${q} · ${boxBit}` : `${sign}${q}`,
-                    onRack: `${after} on ${rack}`,
-                  },
-          }
-        : prev,
-    );
-    vibrateSuccess();
-    if (type === 'adjust') {
-      say('Reversing movement written. The original row stays in history.');
-      return;
-    }
-    say(
-      type === 'out'
-        ? boxBit
-          ? `Took ${boxBit} (${q} units) of ${sku.name} from ${rack}. Now ${after} on this rack.`
-          : `Took ${q} units of ${sku.name} from ${rack}. Now ${after} on this rack.`
-        : boxBit
-          ? `Added ${boxBit} (${q} units) of ${sku.name} to ${rack}. Now ${after} on this rack.`
-          : `Added ${q} units of ${sku.name} to ${rack}. Now ${after} on this rack.`,
-    );
-  };
+    const refreshInventory = async () => {
+      const s = snap.current;
+      if (!s.godownId) return;
+      const inv = await loadInventory(s.godownId, s.racks, s.skus);
+      if ('error' in inv) return;
+      setStock(inv.stock);
+      setMovements(inv.movements);
+      snap.current = {...snap.current, stock: inv.stock, movements: inv.movements};
+    };
 
-  const value = useMemo<AppStore>(
-    () => ({
+    const refreshPeople = async () => {
+      const people = await loadPeople();
+      if ('error' in people) return people.error;
+      setUsers(people.users);
+      setAudit(people.audit);
+      snap.current = {...snap.current, users: people.users};
+      return null;
+    };
+
+    return {
       ready,
       godownName,
       meId,
@@ -508,21 +612,26 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       skus,
       stock,
       movements,
-      session,
-      mode,
-      torch,
+      sheets,
+      issues,
+      requests,
+      notifications,
+      pickers,
+      incomingUnits: incomingUnits(stock),
+      reservedUnits: reservedUnits(stock),
+      unreadCount: notifications.filter(n => !n.readAt).length,
       banner,
-      sheet,
+      actionSheet,
       toast,
       audit,
       lastUsedRack,
-      pendingCreate,
       me,
       can,
       cloudBusy,
       cloudSyncedAt,
       cloudError,
       refreshCloud,
+      refreshSheets,
       liveSummary: () => liveSummaryRef.current,
       login: async (email, password) => {
         const e = email.trim().toLowerCase();
@@ -541,6 +650,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         applySnapshot(loaded.data);
         setCloudSyncedAt(Date.now());
         setCloudError(null);
+        maybeRegisterPushToken();
         void supabase
           .from('profiles')
           .update({last_seen_at: new Date().toISOString()})
@@ -548,7 +658,6 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         return null;
       },
       logout: async () => {
-        endCloudSession(snap.current.session?.cloudId);
         await supabase.auth.signOut();
         resetLocal();
       },
@@ -571,413 +680,22 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       racksWith,
       skuByCode,
       skuByBar,
-      prepareSession: type => {
-        endCloudSession(snap.current.session?.cloudId);
-        setSession({
-          type,
-          rack: null,
-          cloudId: null,
-          lines: [],
-          last: null,
-          started: now(),
-          draft: null,
-        });
-        setBanner(null);
-      },
-      startSession: async (type, rack) => {
-        const rackRow = rack
-          ? snap.current.racks.find(r => r.code === rack)
-          : null;
-        if (rack && !rackRow) return 'Unknown rack.';
-        const {data, error} = await supabase.rpc('start_scan_session', {
-          p_type: type,
-          p_rack_id: rackRow?.id ?? null,
-        });
-        if (error) return friendlyError(error, 'Could not start session.');
-        const rec = Array.isArray(data) ? data[0] : data;
-        if (!rec?.id) return 'Could not start session.';
-        endCloudSession(snap.current.session?.cloudId);
-        setSession({
-          type,
-          rack,
-          cloudId: rec.id,
-          lines: [],
-          last: null,
-          started: now(),
-          draft: null,
-        });
-        if (rack) setLastUsedRack(rack);
-        setBanner(null);
-        return null;
-      },
-      scan: barcode => {
-        const s = snap.current;
-        if (!s.session) return;
-        const existing = s.session.draft;
-        if (existing) {
-          if (existing.barcode === barcode) {
-            vibrateLight();
-            say('This scan is waiting. Edit it below, then confirm.');
-            return;
-          }
-          setSheet({
-            title: 'Unconfirmed scan',
-            body: `${existing.name} is waiting. Confirm it first, or replace it with this new barcode.`,
-            actions: [
-              {
-                label: 'KEEP CURRENT',
-                kind: 'plain',
-                onPress: () => setSheet(null),
-              },
-              {
-                label: 'REPLACE',
-                kind: 'accent',
-                onPress: () => {
-                  setSheet(null);
-                  const found = snap.current.skus.find(x => x.barcode === barcode);
-                  if (!found) {
-                    setSession(prev => (prev ? {...prev, draft: null} : prev));
-                    if (snap.current.session?.type === 'out') {
-                      refuse(
-                        'Refused · unknown code',
-                        `${barcode} was never received. Items are not created on the way out.`,
-                      );
-                      return;
-                    }
-                    setPendingCreate({
-                      barcode,
-                      rack: snap.current.session?.rack || '',
-                    });
-                    return;
-                  }
-                  placeDraft(found, snap.current.session?.rack || null);
-                },
-              },
-            ],
-          });
-          vibrateLight();
-          return;
-        }
-        const sku = s.skus.find(x => x.barcode === barcode);
-        const actor = s.users.find(u => u.id === s.meId);
-        if (s.session.type === 'in') {
-          if (!sku) {
-            vibrateError();
-            setSheet({
-              title: 'Unknown barcode',
-              body: `${barcode} is not in the catalog. Create it now. Nothing is added until you confirm.`,
-              actions: actor?.perms.create_sku
-                ? [
-                    {
-                      label: 'CREATE ITEM',
-                      kind: 'accent',
-                      onPress: () => {
-                        setSheet(null);
-                        setPendingCreate({
-                          barcode,
-                          rack: s.session?.rack || '',
-                        });
-                      },
-                    },
-                    {
-                      label: 'IGNORE',
-                      kind: 'plain',
-                      onPress: () => setSheet(null),
-                    },
-                  ]
-                : [
-                    {
-                      label: 'IGNORE',
-                      kind: 'plain',
-                      onPress: () => setSheet(null),
-                    },
-                  ],
-            });
-            say('Unknown barcode. Create the item or ignore.');
-            return;
-          }
-          placeDraft(sku, s.session.rack);
-          return;
-        }
-        if (!sku) {
-          refuse(
-            'Refused · unknown code',
-            `${barcode} was never received. Items are not created on the way out.`,
-          );
-          return;
-        }
-        if (!s.session.rack) {
-          const holders = s.racks.filter(
-            r => (s.stock[r.code]?.[sku.code] || 0) > 0,
-          );
-          if (!holders.length) {
-            refuse(
-              'Refused · not on any rack',
-              `${sku.name} is in the catalog but has zero on hand.`,
-            );
-            return;
-          }
-          if (holders.length === 1) {
-            placeDraft(sku, holders[0].code);
-            return;
-          }
-          setSheet({
-            title: 'Which rack?',
-            body: `${sku.name} is on more than one rack. Pick where this dispatch comes from. Nothing is deducted yet.`,
-            actions: holders.map(r => ({
-              label: `${r.code}  ·  ${s.stock[r.code]?.[sku.code] || 0} on hand`,
-              kind: 'plain' as const,
-              onPress: () => {
-                setSheet(null);
-                placeDraft(sku, r.code);
-              },
-            })),
-          });
-          vibrateLight();
-          say('This item is on more than one rack. Pick one.');
-          return;
-        }
-        const have = s.stock[s.session.rack]?.[sku.code] || 0;
-        if (have === 0) {
-          const other = s.racks.filter(
-            r => (s.stock[r.code]?.[sku.code] || 0) > 0,
-          );
-          const where = other.length
-            ? other
-                .map(r => `${r.code} (${s.stock[r.code]?.[sku.code] || 0})`)
-                .join(', ')
-            : 'nowhere';
-          refuse(`Not on ${s.session.rack}`, `${sku.name} is on ${where}.`);
-          return;
-        }
-        placeDraft(sku, s.session.rack);
-      },
-      updateDraft: patch => {
-        setSession(prev =>
-          prev?.draft ? {...prev, draft: {...prev.draft, ...patch}} : prev,
-        );
-      },
-      discardDraft: () => {
-        setSession(prev => (prev ? {...prev, draft: null} : prev));
-        vibrateLight();
-        say('Scan discarded. Ready for the next barcode.');
-      },
-      confirmDraft: async () => {
-        const s = snap.current;
-        const draft = s.session?.draft;
-        if (!s.session || !draft) return 'Nothing to confirm.';
-        if (writing.current) return 'Already writing.';
-        const count = Math.floor(Number(draft.qty));
-        const box = s.mode === 'box';
-        if (!count || count < 1) {
-          return box ? 'How many boxes?' : 'How many units?';
-        }
-        const rackCode = draft.rack || s.session.rack;
-        if (!rackCode) return 'Pick a rack first.';
-        const name = draft.name.trim();
-        if (!name) return 'Name is required.';
-        const old = s.skus.find(x => x.barcode === draft.barcode);
-        if (!old) return 'Item is missing from the catalog.';
-        const skuCode = (draft.skuCode.trim() || old.code).toUpperCase();
-        if (skuCode !== old.code && s.skus.some(x => x.code === skuCode)) {
-          return 'That SKU code already exists.';
-        }
-        const packIn = Math.floor(Number(draft.pack));
-        let units = count;
-        let pack = old.pack;
-        if (box) {
-          if (!packIn || packIn < 1) {
-            return 'How many units are in each box?';
-          }
-          units = count * packIn;
-          pack = packIn;
-        }
-        if (s.session.type === 'out') {
-          const have = s.stock[rackCode]?.[old.code] || 0;
-          if (have < units) {
-            refuse(
-              `Only ${have} on ${rackCode}`,
-              box
-                ? `${count} ${count === 1 ? 'box' : 'boxes'} is ${units} units.`
-                : `You asked to take ${units} units.`,
-            );
-            return `Only ${have} on ${rackCode}.`;
-          }
-        }
-        const rackRow = s.racks.find(r => r.code === rackCode);
-        if (!rackRow) return 'Unknown rack.';
-        let cloudId = s.session.cloudId;
-        if (!cloudId) {
-          const started = await supabase.rpc('start_scan_session', {
-            p_type: s.session.type,
-            p_rack_id: rackRow.id,
-          });
-          if (started.error) {
-            return friendlyError(started.error, 'Could not start session.');
-          }
-          const rec = Array.isArray(started.data) ? started.data[0] : started.data;
-          cloudId = rec?.id || null;
-          if (!cloudId) return 'Could not start session.';
-          setSession(prev => (prev ? {...prev, cloudId, rack: rackCode} : prev));
-          snap.current.session = {
-            ...s.session,
-            cloudId,
-            rack: rackCode,
-          };
-        }
-        const sku: Sku = {
-          id: old.id,
-          barcode: old.barcode,
-          code: skuCode,
-          name,
-          pack,
-        };
-        writing.current = true;
-        try {
-          const changed =
-            name !== old.name || skuCode !== old.code || pack !== old.pack;
-          const actor = s.users.find(u => u.id === s.meId);
-          if (changed && actor?.perms.edit_sku) {
-            const {error} = await supabase
-              .from('skus')
-              .update({name, sku_code: skuCode, pack_qty: pack})
-              .eq('id', old.id);
-            if (error) return friendlyError(error, 'Could not update item.');
-            const nextSkus = s.skus.map(x => (x.id === old.id ? sku : x));
-            snap.current.skus = nextSkus;
-            setSkus(nextSkus);
-          } else if (changed && (name !== old.name || skuCode !== old.code)) {
-            return 'You cannot rename this item.';
-          }
-          const {data, error} = await supabase.rpc('apply_movement', {
-            p_session_id: cloudId,
-            p_rack_id: rackRow.id,
-            p_sku_id: sku.id,
-            p_type: s.session.type,
-            p_qty: units,
-            p_pack_mode: box,
-            p_adjust_add: true,
-          });
-          if (error) return friendlyError(error, 'Could not write movement.');
-          const rec = Array.isArray(data) ? data[0] : data;
-          await refreshInventory();
-          finishWrite(
-            s.session.type,
-            rackCode,
-            sku,
-            units,
-            box,
-            box ? count : undefined,
-            rec?.qty_after ??
-              (s.session.type === 'out'
-                ? (s.stock[rackCode]?.[sku.code] || 0) - units
-                : (s.stock[rackCode]?.[sku.code] || 0) + units),
-          );
-          return null;
-        } finally {
-          writing.current = false;
-        }
-      },
-      setMode: next => {
-        const prev = snap.current.mode;
-        if (prev === next) return;
-        setMode(next);
-        setSession(sess => {
-          if (!sess?.draft) return sess;
-          const d = sess.draft;
-          if (next === 'box') {
-            return {
-              ...sess,
-              draft: {
-                ...d,
-                qty: 1,
-                pack: d.pack > 1 ? d.pack : 0,
-              },
-            };
-          }
-          const units =
-            d.pack > 1 ? Math.max(1, d.qty * d.pack) : Math.max(1, d.qty);
-          return {...sess, draft: {...d, qty: units}};
-        });
-        vibrateLight();
-        say(
-          next === 'box'
-            ? 'Box mode. Enter how many boxes, and how many units are in each box.'
-            : 'Unit mode. Enter how many pieces. Pack size is not needed.',
-        );
-      },
-      toggleTorch: () => {
-        setTorch(v => {
-          const on = !v;
-          vibrateLight();
-          say(on ? 'Torch on.' : 'Torch off.');
-          return on;
-        });
-      },
-      undoLast: async () => {
-        const s = snap.current;
-        const sess = s.session;
-        const actor = s.users.find(u => u.id === s.meId);
-        if (!sess?.lines.length) {
-          say('Nothing to undo in this session.');
-          return;
-        }
-        if (!actor?.perms.undo_own) {
-          say('You do not have undo_own.');
-          return;
-        }
-        const last = sess.lines[sess.lines.length - 1];
-        const sku = s.skus.find(x => x.id === last.skuId || x.code === last.code);
-        const rackRow = s.racks.find(
-          r => r.id === last.rackId || r.code === last.rackCode || r.code === sess.rack,
-        );
-        if (!sku || !rackRow || !sess.cloudId) {
-          say('Could not undo this line.');
-          return;
-        }
-        if (writing.current) return;
-        writing.current = true;
-        try {
-          const {data, error} = await supabase.rpc('apply_movement', {
-            p_session_id: sess.cloudId,
-            p_rack_id: rackRow.id,
-            p_sku_id: sku.id,
-            p_type: 'adjust',
-            p_qty: last.qty,
-            p_pack_mode: false,
-            p_adjust_add: last.type === 'out',
-          });
-          if (error) {
-            say(friendlyError(error, 'Could not undo.'));
-            return;
-          }
-          const rec = Array.isArray(data) ? data[0] : data;
-          await refreshInventory();
-          finishWrite(
-            'adjust',
-            rackRow.code,
-            sku,
-            last.qty,
-            false,
-            undefined,
-            rec?.qty_after ??
-              (last.type === 'out'
-                ? (s.stock[rackRow.code]?.[sku.code] || 0) + last.qty
-                : (s.stock[rackRow.code]?.[sku.code] || 0) - last.qty),
-          );
-        } finally {
-          writing.current = false;
-        }
-      },
-      clearSession: () => {
-        endCloudSession(snap.current.session?.cloudId);
-        setSession(null);
-        setBanner(null);
-        setSheet(null);
-        setPendingCreate(null);
-      },
+      sheetById: id => sheets.find(s => s.id === id),
+      linesFor: sheet => sheet.lines,
+      derived: sheet => sheetDerived(sheet),
+      activeSheets: () => activeSheets(sheets),
+      recentSheets: () => recentSheets(sheets),
+      myDrafts: () => selMyDrafts(sheets, meId),
+      myActiveSheet: () => selMyActiveSheet(sheets, meId),
+      freePickers: () => selFreePickers(pickers),
+      openIssues: () => selOpenIssues(issues),
+      pendingRequests: () => selPendingRequests(requests),
+      isPickerOnly: () => selIsPickerOnly(me),
+      availableOn: (rackCode, skuCode) => availableOn(stock, rackCode, skuCode),
+      racksHolding: skuCode => selRacksHolding(racks, stock, skuCode),
+      rackFillColor: level => selRackFillColor(level),
       setBanner,
-      setSheet,
+      setActionSheet,
       say,
       addRack: async (code, zone, note) => {
         const actor = snap.current.users.find(u => u.id === snap.current.meId);
@@ -988,8 +706,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           return 'That rack code already exists.';
         }
         const id = snap.current.godownId;
-        const meId = snap.current.meId;
-        if (!id || !meId) return 'Not signed in.';
+        const owner = snap.current.meId;
+        if (!id || !owner) return 'Not signed in.';
         const {data, error} = await supabase
           .from('racks')
           .insert({
@@ -997,9 +715,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
             code: c,
             zone: zone.trim(),
             note: note.trim(),
-            created_by: meId,
+            created_by: owner,
           })
-          .select('id, code, zone, note')
+          .select('id, code, zone, note, fill_level, qr_token, fill_updated_at')
           .single();
         if (error) return friendlyError(error, 'Could not create rack.');
         const rack = mapRack(data);
@@ -1036,7 +754,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         const rack = snap.current.racks.find(r => r.code === code);
         if (!rack) return 'Unknown rack.';
         const held = Object.values(snap.current.stock[code] || {}).reduce(
-          (n, q) => n + q,
+          (n, q) => n + (q?.onHand || 0),
           0,
         );
         if (held > 0) {
@@ -1101,7 +819,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         if (error) return friendlyError(error, 'Could not reset password.');
         return null;
       },
-      addSku: async ({barcode, name, code, pack, applyScan}) => {
+      addSku: async ({barcode, name, code, pack}) => {
         const actor = snap.current.users.find(u => u.id === snap.current.meId);
         if (!actor?.perms.create_sku) return 'Missing create_sku.';
         const b = barcode.trim();
@@ -1128,19 +846,15 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
             pack_qty: pack,
             created_by: s.meId,
           })
-          .select('id, barcode, sku_code, name, pack_qty')
+          .select('id, barcode, sku_code, name, pack_qty, image_path')
           .single();
         if (error) return friendlyError(error, 'Could not create item.');
         const sku = mapSku(data);
         const next = [...s.skus, sku];
         snap.current.skus = next;
         setSkus(next);
-        if (applyScan) {
-          placeDraft(sku, s.session?.rack || null);
-        } else {
-          vibrateSuccess();
-          say(`${n} saved to catalog.`);
-        }
+        vibrateSuccess();
+        say(`${n} saved to catalog.`);
         return null;
       },
       updateSku: async ({id, name, pack}) => {
@@ -1163,7 +877,6 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         say(`${n} saved.`);
         return null;
       },
-      clearPendingCreate: () => setPendingCreate(null),
       applyTemplate: async (userId, template) => {
         const s = snap.current;
         const actor = s.users.find(u => u.id === s.meId);
@@ -1215,8 +928,141 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         }
         return refreshPeople();
       },
+      createSheet: async input => {
+        const blocked = permOf('create_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.createSheet(input, apiCtx()), mergeSheetRow);
+      },
+      addSheetLine: async input => {
+        const blocked = permOf('create_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.addSheetLine(input, apiCtx()), mergeLineRow);
+      },
+      removeSheetLine: async input => {
+        const blocked = permOf('create_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.removeSheetLine(input), mergeLineRow);
+      },
+      openSheet: async input => {
+        const blocked = permOf('create_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.openSheet(input, apiCtx()), mergeSheetRow);
+      },
+      assignSheet: async input => {
+        const blocked = permOf('assign_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.assignSheet(input, apiCtx()), mergeSheetRow);
+      },
+      reassignSheet: async input => {
+        const blocked = permOf('assign_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.reassignSheet(input, apiCtx()), mergeSheetRow);
+      },
+      unassignSheet: async input => {
+        const blocked = permOf('assign_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.unassignSheet(input, apiCtx()), mergeSheetRow);
+      },
+      cancelSheet: async input => {
+        const s = snap.current;
+        const actor = s.users.find(u => u.id === s.meId);
+        if (!actor?.perms.create_sheet && !actor?.perms.assign_sheet) {
+          return 'Missing assign_sheet.';
+        }
+        return sheetResult(await api.cancelSheet(input, apiCtx()), mergeSheetRow);
+      },
+      confirmReceipt: async input => {
+        const blocked = permOf('confirm_receipt');
+        if (blocked) return blocked;
+        return sheetResult(await api.confirmReceipt(input, apiCtx()), mergeSheetRow);
+      },
+      confirmLine: async input => {
+        const blocked = permOf('pick_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.confirmLine(input), mergeLineRow);
+      },
+      raiseIssue: async input => {
+        const blocked = permOf('pick_sheet');
+        if (blocked) return blocked;
+        return sheetResult(await api.raiseIssue(input, apiCtx()), mergeIssueRow);
+      },
+      resolveIssue: async input => {
+        const blocked = permOf('resolve_issue');
+        if (blocked) return blocked;
+        return sheetResult(await api.resolveIssue(input, apiCtx()), mergeIssueRow);
+      },
+      requestCatalogItem: async input => {
+        const s = snap.current;
+        const actor = s.users.find(u => u.id === s.meId);
+        if (!actor?.perms.request_catalog && !actor?.perms.create_sku) {
+          return 'Missing request_catalog.';
+        }
+        return sheetResult(
+          await api.requestCatalogItem(input, apiCtx()),
+          mergeRequestRow,
+        );
+      },
+      approveCatalogRequest: async input => {
+        const blocked = permOf('approve_catalog');
+        if (blocked) return blocked;
+        const res = await api.approveCatalogRequest(input);
+        if (!res.ok) return res.error;
+        mergeSkuRow(res.data);
+        void refreshSheets();
+        void refreshInventory();
+        return null;
+      },
+      rejectCatalogRequest: async input => {
+        const blocked = permOf('approve_catalog');
+        if (blocked) return blocked;
+        return sheetResult(
+          await api.rejectCatalogRequest(input, apiCtx()),
+          mergeRequestRow,
+        );
+      },
+      setRackFill: async input => {
+        const blocked = permOf('edit_rack');
+        if (blocked) return blocked;
+        const res = await api.setRackFill(input);
+        if (!res.ok) return res.error;
+        mergeRackRow(res.data);
+        return null;
+      },
+      rotateRackQr: async input => {
+        const blocked = permOf('edit_rack');
+        if (blocked) return blocked;
+        const res = await api.rotateRackQr(input);
+        if (!res.ok) return res.error;
+        mergeRackRow(res.data);
+        return null;
+      },
+      markNotificationsRead: async (input = {}) => {
+        const res = await api.markNotificationsRead(input);
+        if (!res.ok) return res.error;
+        const at = new Date().toISOString();
+        const mark = (prev: AppNotification[]) =>
+          prev.map(n =>
+            !n.readAt && (input.ids == null || input.ids.includes(n.id))
+              ? {...n, readAt: at}
+              : n,
+          );
+        setNotifications(mark);
+        snap.current = {...snap.current, notifications: mark(snap.current.notifications)};
+        return null;
+      },
+      registerDeviceToken: async input => {
+        const res = await api.registerDeviceToken(input);
+        if (!res.ok) return res.error;
+        return null;
+      },
+      unregisterDeviceToken: async input => {
+        const res = await api.unregisterDeviceToken(input);
+        if (!res.ok) return res.error;
+        return null;
+      },
       now,
-    }),
+    };
+  },
     [
       ready,
       godownName,
@@ -1226,20 +1072,21 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       skus,
       stock,
       movements,
-      session,
-      mode,
-      torch,
+      sheets,
+      issues,
+      requests,
+      notifications,
+      pickers,
       banner,
-      sheet,
+      actionSheet,
       toast,
       audit,
       lastUsedRack,
-      pendingCreate,
-      me,
       cloudBusy,
       cloudSyncedAt,
       cloudError,
       refreshCloud,
+      refreshSheets,
     ],
   );
 
