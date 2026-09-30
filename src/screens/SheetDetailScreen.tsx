@@ -18,7 +18,8 @@ import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Kicker, PrimaryButton, Screen} from '../ui/primitives';
 import {ReasonSheet} from '../ui/ReasonSheet';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
-import {skuPhotoUrl} from '../lib/cloud';
+import {SkuPhoto} from '../ui/SkuPhoto';
+import {VoiceNotePlayer} from '../ui/VoiceNotePlayer';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'SheetDetail'>;
 
@@ -412,16 +413,15 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
       <Kicker pad>Lines</Kicker>
       {sheet.lines.map(l => {
         const movedTo = posOf(l.replacedByLineId);
+        const sku = app.skuByCode(l.skuCode);
         return (
           <View key={l.id} style={styles.line}>
             <Text style={styles.pos}>#{l.position}</Text>
-            <SkuThumb
-              uri={skuPhotoUrl(
-                app.skus.find(s => s.id === l.skuId)?.imagePath || null,
-              )}
-              name={l.skuName}
-              size={40}
-            />
+            {sku ? (
+              <SkuPhoto sku={sku} size={40} />
+            ) : (
+              <SkuThumb uri={null} name={l.skuName} size={40} />
+            )}
             <View style={styles.lineMain}>
               <Text
                 style={[
@@ -470,14 +470,10 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
         <>
           <Kicker pad>Problems</Kicker>
           {openIssues.map(i => (
-            <Pressable
-              key={i.id}
-              onPress={() => navigation.navigate('Inbox', {issueId: i.id})}
-              style={({pressed}) => [
-                styles.issue,
-                pressed && {backgroundColor: color.n200},
-              ]}>
-              <View style={styles.issueMain}>
+            <View key={i.id} style={styles.issue}>
+              <Pressable
+                onPress={() => navigation.navigate('Inbox', {issueId: i.id})}
+                style={styles.issueNav}>
                 <Text style={styles.issueKind}>
                   {ISSUE_KIND_LABEL[i.kind] || i.kind}
                   {i.countedQty != null ? ` · counted ${i.countedQty}` : ''}
@@ -489,9 +485,13 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
                   {i.raisedByName} · {atTime(i.createdAt)}
                   {i.voicePath ? ' · voice note' : ''}
                 </Text>
-              </View>
-              <Text style={styles.issueChev}>›</Text>
-            </Pressable>
+              </Pressable>
+              {i.voicePath ? (
+                <VoiceNotePlayer path={i.voicePath} />
+              ) : (
+                <Text style={styles.issueChev}>›</Text>
+              )}
+            </View>
           ))}
         </>
       ) : null}
@@ -727,6 +727,7 @@ const makeStyles = (color: Colors) => ({
     gap: 12,
   },
   issueMain: {flex: 1, minWidth: 0},
+  issueNav: {flex: 1, minWidth: 0},
   issueKind: {fontFamily: font.extraBold, fontSize: 15, color: color.ink},
   issueNote: {
     fontFamily: font.regular,

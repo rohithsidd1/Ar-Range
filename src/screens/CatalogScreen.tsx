@@ -6,6 +6,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {useApp} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {PrimaryButton, Screen, SearchBar} from '../ui/primitives';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
@@ -43,6 +44,7 @@ export const CatalogScreen = ({navigation}: Props) => {
               styles.row,
               pressed && {backgroundColor: color.n200},
             ]}>
+            <SkuPhoto sku={s} size={40} />
             <View style={{flex: 1, minWidth: 0}}>
               <Text style={styles.name}>{s.name}</Text>
               <Text style={styles.sub}>

@@ -12,6 +12,7 @@ export type RootStackParamList = {
     | undefined;
   Notifications: undefined;
   RackQr: {code: string};
+  RackLabels: undefined;
   Racks: undefined;
   RackDetail: {code: string};
   Find: {q?: string};

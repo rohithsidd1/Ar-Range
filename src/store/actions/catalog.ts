@@ -1,4 +1,5 @@
 import * as api from '../../lib/api';
+import type {Sku} from '../types';
 import {
   apiCtxOf,
   makeMergers,
@@ -37,14 +38,25 @@ export const makeCatalogActions = (ctx: ActionCtx) => {
       name?: string | null;
       skuCode?: string | null;
       packQty?: number | null;
-    }): Promise<string | null> => {
+    }): Promise<{sku?: Sku; error?: string}> => {
       const blocked = permOf(snap.current, 'approve_catalog');
-      if (blocked) return blocked;
+      if (blocked) return {error: blocked};
       const res = await api.approveCatalogRequest(input);
-      if (!res.ok) return res.error;
+      if (!res.ok) return {error: res.error};
       mergeSkuRow(res.data);
       void refreshSheets();
       void refreshInventory(snap, setters);
+      return {sku: res.data};
+    },
+    setSkuPhoto: async (input: {
+      sku: string;
+      path: string;
+    }): Promise<string | null> => {
+      const blocked = permOf(snap.current, 'edit_sku');
+      if (blocked) return blocked;
+      const res = await api.updateSkuImage(input);
+      if (!res.ok) return res.error;
+      mergeSkuRow(res.data);
       return null;
     },
     rejectCatalogRequest: async (input: {

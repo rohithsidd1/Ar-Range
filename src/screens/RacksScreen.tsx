@@ -69,6 +69,13 @@ export const RacksScreen = ({navigation}: Props) => {
           onPress={() => navigation.navigate('CreateRack')}
         />
       ) : null}
+      {app.can('edit_rack') && app.racks.length > 0 ? (
+        <Pressable
+          onPress={() => navigation.navigate('RackLabels')}
+          style={styles.printAll}>
+          <Text style={styles.printAllTxt}>PRINT ALL LABELS</Text>
+        </Pressable>
+      ) : null}
     </Screen>
   );
 };
@@ -114,5 +121,20 @@ const makeStyles = (color: Colors) => ({
     fontFamily: font.regular,
     fontSize: 13,
     color: color.n700,
+  },
+  printAll: {
+    marginHorizontal: 18,
+    marginTop: 8,
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: color.ink,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  printAllTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 12,
+    letterSpacing: 0.8,
+    color: color.ink,
   },
 });

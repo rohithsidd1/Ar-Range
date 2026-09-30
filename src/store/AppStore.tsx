@@ -368,6 +368,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     return {
       ready,
       godownName,
+      godownId,
       meId,
       users,
       racks,
@@ -472,6 +473,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     [
       ready,
       godownName,
+      godownId,
       meId,
       users,
       racks,

@@ -18,7 +18,8 @@ import {clockLabel, useApp} from '../store/AppStore';
 import type {Sheet, Sku} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen, SearchBar} from '../ui/primitives';
-import {CatalogPicker, SkuThumb} from '../ui/scan/CatalogPicker';
+import {CatalogPicker} from '../ui/scan/CatalogPicker';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {LinesList} from '../ui/scan/LinesList';
 import {QtyEditor} from '../ui/scan/QtyEditor';
 import {ScanChrome} from '../ui/scan/ScanChrome';
@@ -490,11 +491,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
               </View>
             ) : null}
             <View style={styles.editorHead}>
-              <SkuThumb
-                uri={skuPhotoUrl(editorSku.imagePath)}
-                name={editorSku.name}
-                size={64}
-              />
+              <SkuPhoto sku={editorSku} size={64} />
               <View style={styles.editorHeadText}>
                 <Text style={styles.editorName} numberOfLines={2}>
                   {editorSku.name}

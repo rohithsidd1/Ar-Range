@@ -49,12 +49,12 @@
 		5DCACB8F33CDC322A6C60F78 /* libPods-ARRangeScanner.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = ARRangeScanner/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		89C6BE57DB24E9ADA2F236DE /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; sourceTree = "<group>"; };
-		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = ARRangeScanner/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A11F0A011000000000000011 /* Archivo-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-Regular.ttf"; path = "ARRangeScanner/Fonts/Archivo-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000012 /* Archivo-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-SemiBold.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-ExtraBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-ExtraBold.ttf"; sourceTree = "<group>"; };
 		A11F0A041000000000000021 /* HardwareScanner.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = HardwareScanner.mm; path = ARRangeScanner/HardwareScanner.mm; sourceTree = "<group>"; };
+		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
+		F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = ARRangeScanner/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */

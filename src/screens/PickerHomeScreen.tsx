@@ -2,13 +2,13 @@ import React, {useEffect, useRef, useState} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
-import {skuPhotoUrl} from '../lib/cloud';
 import type {RootStackParamList} from '../navigation/types';
 import {clockLabel, useApp} from '../store/AppStore';
 import type {SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Screen} from '../ui/primitives';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {ProblemPanel} from '../ui/picker/ProblemPanel';
 import {makePickerType} from '../ui/picker/type';
 import {vibrateLight, vibrateSuccess} from '../utils/haptics';
@@ -22,10 +22,14 @@ type Finished = {
   units: number;
 };
 
-const photoOf = (app: ReturnType<typeof useApp>, line: SheetLine) =>
-  skuPhotoUrl(
-    app.skus.find(s => s.id === line.skuId)?.imagePath || null,
-  );
+const LinePhoto = ({line}: {line: SheetLine}) => {
+  const app = useApp();
+  const sku = app.skuByCode(line.skuCode);
+  if (!sku) {
+    return <SkuThumb uri={null} name={line.skuName} size={96} />;
+  }
+  return <SkuPhoto sku={sku} size={96} />;
+};
 
 export const PickerHomeScreen = ({navigation}: Props) => {
   const app = useApp();
@@ -221,7 +225,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         disabled={dead}
         style={[styles.card, dead && styles.cardDead]}>
         <View style={[styles.edge, {backgroundColor: stripColor}]} />
-        <SkuThumb uri={photoOf(app, l)} name={l.skuName} size={96} />
+        <LinePhoto line={l} />
         <View style={styles.cardMid}>
           <Text style={t.big} numberOfLines={2}>
             {l.skuName}

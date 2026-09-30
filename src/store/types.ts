@@ -293,6 +293,7 @@ export interface ActionSheet {
 export interface AppStore {
   ready: boolean;
   godownName: string;
+  godownId: string | null;
   meId: string | null;
   users: User[];
   racks: Rack[];
@@ -425,7 +426,8 @@ export interface AppStore {
     name?: string | null;
     skuCode?: string | null;
     packQty?: number | null;
-  }) => Promise<string | null>;
+  }) => Promise<{sku?: Sku; error?: string}>;
+  setSkuPhoto: (input: {sku: string; path: string}) => Promise<string | null>;
   rejectCatalogRequest: (input: {
     request: string;
     reason: string;

@@ -35,13 +35,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>$(PRODUCT_NAME) needs camera access to scan barcodes and QR codes.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>$(PRODUCT_NAME) needs microphone access (optional — not required for scanning).</string>
-	<key>NSPhotoLibraryAddUsageDescription</key>
-	<string>$(PRODUCT_NAME) needs photo library access to save scanned images.</string>
+	<string>AR Range records short voice notes when a picker reports a problem.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>$(PRODUCT_NAME) needs photo library access to pick images for offline scanning.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string></string>
+	<string>AR Range lets managers add a photo to a catalog item.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>Archivo-Regular.ttf</string>

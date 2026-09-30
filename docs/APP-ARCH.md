@@ -1,8 +1,11 @@
-# AR Range — App Architecture (after Prompt 7)
+# AR Range — App Architecture (after Prompt 10)
 
 ## File map of `src/`
 
-- `lib/supabase.ts` — the single Supabase client. Imported only by `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx`, `store/actions/admin.ts`.
+- `lib/supabase.ts` — the single Supabase client. Imported only by `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx`, `store/actions/admin.ts`, `src/media/storage.ts`.
+- `media/storage.ts` — uploads (`uploadFile` with 30 s timeout + one network retry), URL helpers (`publicUrl` for `sku-photos`, cached `signedUrl` for `voice-notes`), path builders (`skuPhotoPath`, `voicePath` as `<godown>/<entity>/<timestamp>.<ext>`).
+- `media/useSkuPhoto.ts` — `{supported, state, pick, upload}`; ActionSheet camera/gallery choice, 1024 px cap, JPEG upload.
+- `media/useVoiceNote.ts` — `{supported, state, seconds, duration, playing, localUri, start, stop, discard, upload, play, stopPlay}`; AAC `.m4a` mono 32 kbps, 30 s auto-stop, shared recorder/player singletons.
 - `lib/cloud.ts` — reads + mappers. `loadGodown()` (full snapshot), `loadSheets()` (cheap poll: sheets + issues + requests + notifications + views, no user/rack/sku queries), `loadInventory()` (views + movements), `loadPeople()`, `loadSheetEvents(sheetId)` (timeline, asc). Row mappers shared with `api.ts`.
 - `lib/api.ts` — writes. One camelCase wrapper per SPEC §18 RPC. Returns `{ok, data} | {ok, error}` with `friendlyError()`. Never imported by screens directly — only the store calls it.
 - `lib/env.ts`, `lib/env.example.ts` — Supabase URL/anon key.
@@ -16,8 +19,10 @@
 - `store/actions/admin.ts` — `makeAdminActions`: legacy table writes (racks, users, SKUs, templates, perms).
 - `store/useCloudRefresh.ts` — `useCloudRefresh(enabled, mode)` (focus + foreground + 20s interval) and `useLiveReload(enabled, mode)` (adds pull-to-reload + sync bit). `Screen live` keeps working; `mode="full"` only on Home.
 - `store/persist.ts` — prefs + time labels.
-- `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `Inbox`, `Notifications`, `RackQr`.
-- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7). Shells (`Built in Prompt N`) for PickerHome (8), Inbox (9), RackQr (10), Notifications (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels`.
+- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7), PickerHome/PickerLine (8), Inbox (9), RackQr/RackLabels + photos/voice (10). Shell: Notifications (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
+- `ui/VoiceNotePlayer.tsx` — `{path}` ▶/■ + duration over signed URLs; stops on unmount; one active player at a time.
 - `scan/` — camera source + hardware ingress (untouched). `theme/`, `ui/` — design system + `Screen` + `GlobalOverlays` (untouched except `Screen mode` prop and the `actionSheet` rename). `utils/` — `search.ts`, `haptics.ts` only.
 - `types/images.d.ts` — image module declarations.
 
@@ -36,7 +41,19 @@ No Realtime. `useCloudRefresh(enabled, mode)` refreshes on screen focus, on app 
 
 ## Rules
 
-- Screens never import `supabase`. Only `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx` (auth + legacy table writes) may.
+- Screens never import `supabase`. Only `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx` (auth + legacy table writes), `store/actions/admin.ts`, and `media/storage.ts` may.
+- Native permissions: iOS `NSCameraUsageDescription` (kept), `NSMicrophoneUsageDescription` (voice notes), `NSPhotoLibraryUsageDescription` (catalog photos); no location key. Android `CAMERA`, `RECORD_AUDIO`, `READ_MEDIA_IMAGES`, minSdk 24.
 - Screens never call RPCs directly. All writes go through store actions, which return `Promise<string | null>` (null = success).
 - RPC error strings are UI copy; screens show them via `say()`/`setBanner()`.
 - `stock` cells carry `onHand` (truth), `reserved` (OUT promises), `available` (onHand − reserved), `incoming` (unshelved IN lines). Never render a bare cell as a number — use `.onHand` / `.available`.
+
+## Building after Prompt 10
+
+New native modules (camera picker, filesystem, audio, SVG/QR, view-shot, share):
+
+```
+npm install
+cd ios && pod install && cd ..
+```
+
+Android `minSdkVersion` is 24 (`android/build.gradle`). iOS deployment target 15.5 unchanged; all pods build under Old Architecture (`RCT_NEW_ARCH_ENABLED = 0`).

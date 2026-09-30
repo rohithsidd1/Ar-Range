@@ -6,6 +6,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useApp} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Kicker, Screen, SearchBar} from '../ui/primitives';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
@@ -46,6 +47,9 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
       sub={`${sku.code} · pack ${sku.pack}`}
       live
       onBack={() => navigation.goBack()}>
+      <View style={styles.photoHead}>
+        <SkuPhoto sku={sku} size={120} editable={app.can('edit_sku')} />
+      </View>
       <View style={styles.id}>
         {identity.map(i => (
           <View key={i.k} style={styles.idRow}>
@@ -139,6 +143,10 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
+  photoHead: {
+    paddingHorizontal: 18,
+    paddingTop: 16,
+  },
   id: {
     paddingHorizontal: 18,
     paddingVertical: 16,

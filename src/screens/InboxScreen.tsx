@@ -32,7 +32,7 @@ import {
   Screen,
 } from '../ui/primitives';
 import {ReasonSheet} from '../ui/ReasonSheet';
-import {useVoiceNote} from '../media/useVoiceNote';
+import {VoiceNotePlayer} from '../ui/VoiceNotePlayer';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
@@ -73,7 +73,6 @@ export const InboxScreen = ({navigation, route}: Props) => {
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const voice = useVoiceNote();
 
   const problems = openIssues(app.issues);
   const requests = pendingRequests(app.requests);
@@ -155,14 +154,10 @@ export const InboxScreen = ({navigation, route}: Props) => {
     const sheet = app.sheets.find(s => s.id === issue.sheetId);
     const line = lineById(app.sheets, issue.lineId);
     return (
-      <Pressable
-        key={issue.id}
-        onPress={() => setPanelIssueId(issue.id)}
-        style={({pressed}) => [
-          styles.row,
-          pressed && {backgroundColor: color.n200},
-        ]}>
-        <View style={styles.rowMain}>
+      <View key={issue.id} style={styles.row}>
+        <Pressable
+          onPress={() => setPanelIssueId(issue.id)}
+          style={styles.rowNav}>
           <Text style={styles.kicker}>
             {sheet?.number ?? '…'} · line {line?.position ?? '—'}
           </Text>
@@ -177,7 +172,7 @@ export const InboxScreen = ({navigation, route}: Props) => {
             by {issue.raisedByName} · {atTime(issue.createdAt)}
             {issue.voicePath ? ' · voice note' : ''}
           </Text>
-        </View>
+        </Pressable>
         <View style={styles.rowSide}>
           <View style={styles.kindPill}>
             <Text style={styles.kindTxt}>
@@ -185,15 +180,10 @@ export const InboxScreen = ({navigation, route}: Props) => {
             </Text>
           </View>
           {issue.voicePath ? (
-            <Pressable
-              disabled={!voice.supported}
-              accessibilityLabel="Voice note playback coming soon"
-              style={styles.playBtn}>
-              <Text style={styles.playTxt}>▶</Text>
-            </Pressable>
+            <VoiceNotePlayer path={issue.voicePath} />
           ) : null}
         </View>
-      </Pressable>
+      </View>
     );
   };
 
@@ -395,7 +385,6 @@ const ResolvePanel = ({
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const voice = useVoiceNote();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [newRackId, setNewRackId] = useState<string | null>(null);
@@ -527,12 +516,7 @@ const ResolvePanel = ({
           {issue.voicePath ? ' · voice note' : ''}
         </Text>
         {issue.voicePath ? (
-          <Pressable
-            disabled={!voice.supported}
-            accessibilityLabel="Voice note playback coming soon"
-            style={styles.playBtn}>
-            <Text style={styles.playTxt}>▶</Text>
-          </Pressable>
+          <VoiceNotePlayer path={issue.voicePath} />
         ) : null}
       </View>
       {acceptVisible && counted != null ? (
@@ -659,6 +643,7 @@ const ReviewPanel = ({
   const [skuError, setSkuError] = useState('');
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const approve = () => {
     const packQty = parseInt(pack, 10) || 0;
@@ -669,20 +654,37 @@ const ReviewPanel = ({
         onPress: async () => {
           setBusy(true);
           setSkuError('');
-          const err = await app.approveCatalogRequest({
+          const res = await app.approveCatalogRequest({
             request: request.id,
             name: name.trim() || null,
             skuCode: skuCode.trim() || null,
             packQty: packQty || null,
           });
           setBusy(false);
-          if (err) {
-            if (/sku code/i.test(err)) {
-              setSkuError(err);
+          if (res.error) {
+            if (/sku code/i.test(res.error)) {
+              setSkuError(res.error);
             } else {
-              app.setBanner({title: 'Not approved', text: err});
+              app.setBanner({title: 'Not approved', text: res.error});
             }
             return;
+          }
+          if (res.sku && photoUri) {
+            const up = await photo.upload(res.sku.id, photoUri);
+            if (!up.ok) {
+              app.say(`Added, but the photo failed: ${up.error}`);
+              onClose();
+              return;
+            }
+            const photoErr = await app.setSkuPhoto({
+              sku: res.sku.id,
+              path: up.path,
+            });
+            if (photoErr) {
+              app.say(`Added, but the photo failed: ${photoErr}`);
+              onClose();
+              return;
+            }
           }
           app.say(
             `${name.trim() || request.name} added. ${request.requestedByName} has been told.`,
@@ -747,9 +749,14 @@ const ReviewPanel = ({
           keyboardType="number-pad"
         />
         <View style={{height: 14}} />
-        <Pressable disabled style={styles.photoBtn}>
+        <Pressable
+          onPress={async () => {
+            const uri = await photo.pick();
+            if (uri) setPhotoUri(uri);
+          }}
+          style={styles.photoBtn}>
           <Text style={styles.photoTxt}>
-            {photo.supported ? 'ADD PHOTO' : 'PHOTO · SOON'}
+            {photoUri ? 'CHANGE PHOTO' : 'ADD PHOTO'}
           </Text>
         </Pressable>
         <View style={{height: 14}} />
@@ -840,6 +847,7 @@ const makeStyles = (color: Colors) => ({
     gap: 12,
   },
   rowMain: {flex: 1, minWidth: 0},
+  rowNav: {flex: 1, minWidth: 0},
   rowSide: {alignItems: 'flex-end' as const, gap: 6},
   kicker: {
     fontFamily: font.regular,
@@ -875,16 +883,6 @@ const makeStyles = (color: Colors) => ({
     letterSpacing: 0.6,
     color: color.white,
   },
-  playBtn: {
-    borderWidth: 1,
-    borderColor: color.divider,
-    minWidth: 48,
-    minHeight: 48,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    opacity: 0.55,
-  },
-  playTxt: {fontFamily: font.extraBold, fontSize: 14, color: color.n700},
   chev: {fontFamily: font.regular, fontSize: 16, color: color.n600},
   sheetNo: {
     fontFamily: font.extraBold,

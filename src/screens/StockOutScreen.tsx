@@ -18,6 +18,7 @@ import type {Sheet, Sku} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen} from '../ui/primitives';
 import {CatalogPicker, SkuThumb} from '../ui/scan/CatalogPicker';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {LinesList} from '../ui/scan/LinesList';
 import {QtyEditor} from '../ui/scan/QtyEditor';
 import {ScanChrome} from '../ui/scan/ScanChrome';
@@ -517,11 +518,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
             <Text style={styles.takeFrom}>Take from {editor.rackCode}</Text>
             <Text style={styles.takeAvail}>Available {editorAvail}</Text>
             <View style={styles.editorHead}>
-              <SkuThumb
-                uri={skuPhotoUrl(editor.sku.imagePath)}
-                name={editor.sku.name}
-                size={40}
-              />
+              <SkuPhoto sku={editor.sku} size={64} />
               <View style={styles.editorHeadText}>
                 <Text style={styles.editorName} numberOfLines={2}>
                   {editor.sku.name}

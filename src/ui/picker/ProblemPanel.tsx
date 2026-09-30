@@ -1,7 +1,7 @@
 import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
-import {useVoiceNote} from '../../media/useVoiceNote';
+import {formatVoiceSeconds, useVoiceNote} from '../../media/useVoiceNote';
 import {useApp} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
@@ -52,8 +52,9 @@ export const ProblemPanel: React.FC<{
   const showCount = kind != null && NEEDS_COUNT.includes(kind);
   const ready = line != null && kind != null && !busy;
 
-  const send = async () => {
-    if (!line || !kind || busy) {
+  const sendWithVoice = async (voicePath: string | null) => {
+    if (!line || !kind) {
+      setBusy(false);
       return;
     }
     setBusy(true);
@@ -61,7 +62,7 @@ export const ProblemPanel: React.FC<{
       line: line.id,
       kind,
       note,
-      voicePath: null,
+      voicePath,
       countedQty: showCount ? Math.max(0, counted) : null,
     });
     setBusy(false);
@@ -72,6 +73,50 @@ export const ProblemPanel: React.FC<{
     vibrateSuccess();
     app.say('Sent. Carry on with the next line.');
     onSent();
+  };
+
+  const send = async () => {
+    if (!line || !kind || busy) {
+      return;
+    }
+    setBusy(true);
+    if (voice.localUri) {
+      const path = await voice.upload(line.id);
+      if (!path) {
+        setBusy(false);
+        app.setActionSheet({
+          title: 'Voice note failed',
+          body: 'The recording did not upload. Send the problem without it, or try again.',
+          actions: [
+            {
+              label: 'SEND WITHOUT VOICE',
+              kind: 'accent',
+              onPress: () => {
+                app.setActionSheet(null);
+                void sendWithVoice(null);
+              },
+            },
+            {
+              label: 'TRY AGAIN',
+              kind: 'plain',
+              onPress: () => {
+                app.setActionSheet(null);
+                void send();
+              },
+            },
+            {
+              label: 'CANCEL',
+              kind: 'plain',
+              onPress: () => app.setActionSheet(null),
+            },
+          ],
+        });
+        return;
+      }
+      await sendWithVoice(path);
+      return;
+    }
+    await sendWithVoice(null);
   };
 
   const bump = (delta: number) => {
@@ -151,13 +196,46 @@ export const ProblemPanel: React.FC<{
                 </View>
               </>
             ) : null}
-            <Pressable
-              disabled
-              style={[styles.voiceBtn, styles.voiceOff]}>
-              <Text style={styles.voiceTxt}>
-                {voice.supported ? 'HOLD TO RECORD' : 'VOICE · SOON'}
-              </Text>
-            </Pressable>
+            {voice.state === 'recording' ? (
+              <Pressable
+                onPressOut={() => void voice.stop()}
+                style={[styles.voiceBtn, styles.voiceLive]}>
+                <Text style={[styles.voiceTxt, styles.voiceLiveTxt]}>
+                  RECORDING · {formatVoiceSeconds(voice.seconds)}
+                </Text>
+              </Pressable>
+            ) : voice.localUri ? (
+              <View style={styles.previewRow}>
+                <Pressable
+                  onPress={() => {
+                    if (voice.playing) {
+                      void voice.stopPlay();
+                    } else if (voice.localUri) {
+                      void voice.play(voice.localUri);
+                    }
+                  }}
+                  style={styles.playBtn}>
+                  <Text style={styles.voiceTxt}>
+                    {voice.playing
+                      ? '■ STOP'
+                      : `▶ PLAY ${formatVoiceSeconds(voice.seconds)}`}
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => voice.discard()}
+                  accessibilityLabel="Discard recording"
+                  style={styles.discardBtn}>
+                  <Text style={styles.voiceTxt}>✕</Text>
+                </Pressable>
+              </View>
+            ) : (
+              <Pressable
+                onPressIn={() => void voice.start()}
+                onPressOut={() => void voice.stop()}
+                style={styles.voiceBtn}>
+                <Text style={styles.voiceTxt}>HOLD TO RECORD</Text>
+              </Pressable>
+            )}
             <Field
               label="Type a note (optional)"
               value={note}
@@ -265,10 +343,29 @@ const makeStyles = (color: Colors) => ({
   voiceBtn: {
     minHeight: 64,
     borderWidth: 2,
+    borderColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  voiceOff: {borderColor: color.n400, opacity: 0.6},
+  voiceLive: {backgroundColor: color.accent, borderColor: color.accent},
+  voiceLiveTxt: {color: color.white},
+  previewRow: {flexDirection: 'row' as const, gap: 8},
+  playBtn: {
+    flex: 1,
+    minHeight: 64,
+    borderWidth: 2,
+    borderColor: color.ink,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  discardBtn: {
+    width: 64,
+    minHeight: 64,
+    borderWidth: 2,
+    borderColor: color.ink,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
   voiceTxt: {
     fontFamily: font.extraBold,
     fontSize: 20,

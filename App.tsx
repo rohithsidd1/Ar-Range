@@ -29,6 +29,7 @@ import {PickerLineScreen} from './src/screens/PickerLineScreen';
 import {InboxScreen} from './src/screens/InboxScreen';
 import {NotificationsScreen} from './src/screens/NotificationsScreen';
 import {RackQrScreen} from './src/screens/RackQrScreen';
+import {RackLabelsScreen} from './src/screens/RackLabelsScreen';
 import {RacksScreen} from './src/screens/RacksScreen';
 import {RackDetailScreen} from './src/screens/RackDetailScreen';
 import {FindStockScreen} from './src/screens/FindStockScreen';
@@ -88,6 +89,7 @@ function RootNavigator() {
       <Stack.Screen name="Inbox" component={InboxScreen} />
       <Stack.Screen name="Notifications" component={NotificationsScreen} />
       <Stack.Screen name="RackQr" component={RackQrScreen} />
+      <Stack.Screen name="RackLabels" component={RackLabelsScreen} />
       <Stack.Screen name="Racks" component={RacksScreen} />
       <Stack.Screen name="RackDetail" component={RackDetailScreen} />
       <Stack.Screen name="Find" component={FindStockScreen} />

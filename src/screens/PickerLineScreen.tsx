@@ -9,7 +9,6 @@ import {
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {skuPhotoUrl} from '../lib/cloud';
 import type {RootStackParamList} from '../navigation/types';
 import {useApp} from '../store/AppStore';
 import {useCloudRefresh} from '../store/useCloudRefresh';
@@ -17,6 +16,7 @@ import type {IssueKind, SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Field} from '../ui/primitives';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
+import {SkuPhoto} from '../ui/SkuPhoto';
 import {ScanChrome} from '../ui/scan/ScanChrome';
 import {ProblemPanel} from '../ui/picker/ProblemPanel';
 import {makePickerType} from '../ui/picker/type';
@@ -264,13 +264,14 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         <Text style={[t.label, {color: ink}]}>Back</Text>
       </Pressable>
       <View style={styles.itemHead}>
-        <SkuThumb
-          uri={skuPhotoUrl(
-            app.skus.find(s => s.id === line.skuId)?.imagePath || null,
-          )}
-          name={line.skuName}
-          size={64}
-        />
+        {(() => {
+          const sku = app.skuByCode(line.skuCode);
+          return sku ? (
+            <SkuPhoto sku={sku} size={64} />
+          ) : (
+            <SkuThumb uri={null} name={line.skuName} size={64} />
+          );
+        })()}
         <View style={styles.itemMid}>
           <Text style={[t.big, {color: ink}]} numberOfLines={2}>
             {line.skuName}

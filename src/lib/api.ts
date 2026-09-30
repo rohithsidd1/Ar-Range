@@ -331,6 +331,20 @@ export async function rotateRackQr(
   return {ok: true, data: mapRack(rec)};
 }
 
+export async function updateSkuImage(
+  input: {sku: string; path: string},
+): Promise<ApiResult<Sku>> {
+  const {data, error} = await supabase
+    .from('skus')
+    .update({image_path: input.path})
+    .eq('id', input.sku)
+    .select('id, barcode, sku_code, name, pack_qty, image_path')
+    .single();
+  if (error) return {ok: false, error: rpcError(error, 'Could not save photo.')};
+  if (!data) return {ok: false, error: 'Could not save photo.'};
+  return {ok: true, data: mapSku(data)};
+}
+
 export async function markNotificationsRead(
   input: {ids?: number[] | null} = {},
 ): Promise<ApiResult<number>> {
