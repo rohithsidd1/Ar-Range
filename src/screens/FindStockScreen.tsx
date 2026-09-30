@@ -170,22 +170,35 @@ export const FindStockScreen = ({navigation, route}: Props) => {
               parts.push(`in ${l.inc}`);
             }
             return (
-              <Pressable
-                key={l.rack}
-                onPress={() => navigation.navigate('RackDetail', {code: l.rack})}
-                style={({pressed}) => [
-                  styles.loc,
-                  pressed && {backgroundColor: color.n200},
-                ]}>
-                <View style={{flex: 1, minWidth: 0}}>
-                  <Text style={styles.rack}>{l.rack}</Text>
-                  <Text style={styles.zone}>{l.zone}</Text>
-                  {parts.length > 0 ? (
-                    <Text style={styles.locSub}>{parts.join(' · ')}</Text>
-                  ) : null}
-                </View>
-                <Text style={styles.qty}>{l.qty}</Text>
-              </Pressable>
+              <View key={l.rack} style={styles.loc}>
+                <Pressable
+                  onPress={() => navigation.navigate('RackDetail', {code: l.rack})}
+                  style={({pressed}) => [
+                    styles.locMain,
+                    pressed && {backgroundColor: color.n200},
+                  ]}>
+                  <View style={{flex: 1, minWidth: 0}}>
+                    <Text style={styles.rack}>{l.rack}</Text>
+                    <Text style={styles.zone}>{l.zone}</Text>
+                    {parts.length > 0 ? (
+                      <Text style={styles.locSub}>{parts.join(' · ')}</Text>
+                    ) : null}
+                  </View>
+                  <Text style={styles.qty}>{l.qty}</Text>
+                </Pressable>
+                {found && app.can('create_sheet') ? (
+                  <Pressable
+                    onPress={() => {
+                      navigation.navigate('StockOut', {
+                        sku: found.code,
+                        rack: l.rack,
+                      });
+                    }}
+                    style={styles.out}>
+                    <Text style={styles.outTxt}>OUT</Text>
+                  </Pressable>
+                ) : null}
+              </View>
             );
           })}
           <View style={styles.total}>
@@ -282,6 +295,20 @@ const makeStyles = (color: Colors) => ({
     alignItems: 'center',
     gap: 12,
   },
+  locMain: {
+    flex: 1,
+    minWidth: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  out: {
+    borderWidth: 1,
+    borderColor: color.divider,
+    paddingVertical: 7,
+    paddingHorizontal: 10,
+  },
+  outTxt: {fontFamily: font.extraBold, fontSize: 11, color: color.ink},
   rack: {
     fontFamily: font.extraBold,
     fontSize: 18,
