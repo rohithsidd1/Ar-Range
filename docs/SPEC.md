@@ -1,0 +1,132 @@
+# AR Range — Product Spec v2 (Sheets)
+
+## 1. One paragraph
+A godown runs on sheets. A Floor Manager receives goods and writes an Inward Sheet (what arrived, how many, which rack each line goes to) or writes an Outward Sheet (what must leave, from which racks). The sheet is assigned to exactly one Picker. The Picker walks to each rack, scans the rack's QR, counts the goods, confirms the line. Stock moves at that confirmation and nowhere else. Outward sheets get one more step: the Floor Manager confirms receipt of the trolley. Nothing is ever deleted; sheets, lines, issues and movements are permanent records.
+
+## 2. Roles and permissions
+Permissions are the truth; roles are templates that pre-tick permissions. Admin can retick anything per user. Existing keys: stock_in, stock_out, find_stock, view_history, create_sku, edit_sku, create_rack, edit_rack, archive_rack, undo_own, undo_any, manage_users, manage_permissions. New keys: create_sheet, assign_sheet, pick_sheet, confirm_receipt, approve_catalog, resolve_issue, request_catalog.
+
+| Template | Ticks |
+|---|---|
+| Admin | every key, always, display-only |
+| Manager | every key except manage_permissions and pick_sheet |
+| Floor Manager | create_sheet, assign_sheet, confirm_receipt, resolve_issue, request_catalog, find_stock |
+| Picker | pick_sheet |
+| Custom | none until Admin ticks |
+| Supervisor, Floor (legacy) | unchanged; existing users on these templates are migrated: supervisor → manager, floor → floor_manager, and they receive the new keys their new template grants; their existing ticks are not touched |
+
+Manager has everything the Floor Manager has and can act in the Floor Manager's place at any step. Assignable pickers = active users with an explicit pick_sheet tick, never Admin. Admin may tick pick_sheet on a Manager to make them assignable. Floor Manager's Home shows only: Stock In, Stock Out, Sheets board, Find Stock, Catalog (read-only). Picker's Home is one screen: the sheet assigned to them, or "Nothing assigned."
+
+## 3. Entities and numbering
+- Sheet: type in|out, number IN-0001 / OUT-0001 per godown (monotonic, never reused, cancelled numbers stay consumed), status, created_by, assigned_to (one picker or null), timestamps.
+- Sheet line: one SKU, one rack, qty_units, pack_mode, pack_qty, box_count, status, picked_qty, movement_id. A sheet has many lines across many SKUs and racks.
+- Sheet issue: raised by the picker on a line; kind, note, voice note path, counted_qty; resolved by FM/Manager with a resolution.
+- Sheet event: append-only log of every transition on a sheet (who, what, when).
+- Catalog request: FM asks Manager/Admin to create a SKU (barcode, name, sku_code, pack_qty). Pending → approved (creates SKU) | rejected (reason).
+- Notification: per-user in-app row; read_at.
+- Device token: FCM token per user per device (Android first).
+
+## 4. Stock In flow
+1. FM taps Stock In. Screen shows catalog list + search + scanner.
+2. FM scans a box. Known barcode → line editor: units OR boxes × units-per-box (both manual, pre-filled from catalog pack_qty, editable), pick target rack. Save line → sheet is created in DB as `draft` on the FIRST line; later lines append. Killing the app loses nothing.
+3. Unknown barcode → FM cannot add a line for it. FM taps "Request item": barcode (auto), name, SKU code, units per box. Request goes to Manager/Admin. FM may continue with other known boxes. That barcode stays blocked until approved.
+4. FM taps Done → sheet `draft` → `open`. It appears on the Sheets board as unassigned.
+5. FM (or Manager) assigns it to a free Picker → `assigned`. Picker is notified. A picker with an active sheet cannot be assigned; the UI refuses and names the sheet they are on.
+6. Picker opens the sheet. For each line: walks to the rack, scans the rack QR. Wrong rack → refused, shows the expected rack code. Correct rack → line unlocks. Picker counts, enters the count. Count equals sheet qty → picker sets the rack fill level (one tap, pre-selected to current) → confirm. Stock moves now: `rack_stock.qty_on_hand += qty`, one `movements` row type `in`, line `done`, sheet `in_progress` on first confirm.
+7. Count differs → picker escalates (kind short_stock or other, counted_qty, optional voice note). Line `escalated`. Other lines continue.
+8. All lines done or cancelled → sheet `completed`. Creator is notified. Picker is free.
+
+## 5. Stock Out flow
+1. FM/Manager taps Stock Out. Search or scan an item → screen shows every rack holding it as squares: rack code, available qty, fill colour (green/orange/red from fill_level).
+2. FM taps a rack square → enters units or boxes to take from that rack. Available = on_hand − reserved. Cannot exceed available. One item may pull from several racks (several lines).
+3. First saved line creates the sheet as `draft` and RESERVES the quantity on that rack (`rack_stock.qty_reserved += qty`). Reservation is what stops two FMs selling the same box.
+4. Done → `open` → assign → `assigned`, same as inward.
+5. Picker: scan rack QR → count → confirm. Stock moves now: `qty_on_hand −= qty`, `qty_reserved −= qty`, one `movements` row type `out`, line `done`.
+6. All lines done or cancelled → sheet `picked`. Picker is free. Picker brings the trolley to the FM.
+7. FM or Manager taps Received → `completed`. This closes the sheet; it does not move stock.
+
+## 6. State machines
+Sheet: draft → open → assigned → in_progress → completed (IN) | picked → completed (OUT). Any non-terminal state → cancelled, EXCEPT once any line is `done` — then cancel is refused for both IN and OUT (goods already moved). Reassign is allowed in assigned and in_progress: assigned_to changes to another free picker, done lines stay done, pending lines go to the new picker, both pickers notified.
+Line: pending → done | escalated | cancelled. escalated → pending (sent back) | done (count accepted) | cancelled (dismissed or rack changed; a replacement line is created and linked via replaced_by_line_id).
+Draft sheets are visible only to their creator and to Managers/Admin.
+
+## 7. Write points and invariants
+- `rack_stock.qty_on_hand` changes only inside the line-confirm RPC and the accept-count resolution RPC. Both write exactly one `movements` row with sheet_id and sheet_line_id.
+- `rack_stock.qty_reserved` changes only on: OUT line create (+), OUT line cancel/rack-change (−/move), OUT line confirm (−), OUT accept-count (− full reserved amount, even when picked_qty is smaller).
+- Invariant enforced by CHECK: 0 ≤ qty_reserved ≤ qty_on_hand.
+- Available (shown everywhere the UI shows a number for stock out) = qty_on_hand − qty_reserved.
+- Incoming (shown on Home as "Incoming · not shelved" and in Find Stock as "arriving at B-12 · IN-0042") = sum of qty_units of `pending` lines on IN sheets in open/assigned/in_progress.
+- Sheet counters line_count and unit_count are maintained by the RPCs, never by the app.
+
+## 8. Escalations and resolutions
+Picker raises an issue on a line with kind ∈ {rack_full, short_stock, wrong_item, damaged, other}, optional text note, optional voice note (Storage path), optional counted_qty. FM/Manager (resolve_issue) resolves with exactly one of:
+- accepted_count: line confirmed with picked_qty = counted_qty; movement written for that number; for OUT the whole line reservation is released; shortfall is recorded on the issue.
+- rack_changed: original line cancelled; a new pending line is created on the new rack with the same SKU/qty (OUT: reservation released on old rack and taken on new rack, must fit available); same picker; picker notified.
+- sent_back: issue resolved, line returns to pending, picker retries.
+- dismissed: line cancelled (OUT: reservation released). Sheet completes/picks if that was the last open line.
+
+## 9. Catalog requests
+Request fields: barcode, name, sku_code (optional, defaults to barcode uppercased), pack_qty (≥1), note. One pending request per barcode per godown. Manager/Admin with approve_catalog may edit any field then Approve → SKU is created in the same transaction, request → approved, created_sku_id set, requester notified. Reject requires a reason; requester notified. Photos are added by Manager/Admin on the SKU afterwards or during approval (Prompt 10).
+
+## 10. Rack QR and fill level
+- Every rack has `qr_token uuid` (not the rack id, so a leaked label can be rotated). QR payload string: `ARR-RACK:<qr_token>`. The scanner treats any code starting with `ARR-RACK:` as a rack, everything else as an item barcode.
+- `fill_level smallint 0–4` = Empty, Low, Half, High, Full. Set by the picker on every line confirm (pre-selected to current) and by Manager/Admin on Rack Detail. Colour: 0–1 green, 2–3 orange, 4 red. No capacity numbers anywhere; box sizes change, eyes don't.
+
+## 11. Notifications
+| Event | Recipient | Kind |
+|---|---|---|
+| Sheet assigned to picker | that picker | sheet_assigned |
+| Sheet reassigned | old picker and new picker | sheet_reassigned |
+| Sheet cancelled while assigned | that picker | sheet_cancelled |
+| IN sheet completed | sheet creator | sheet_completed |
+| OUT sheet picked (awaiting receipt) | sheet creator + all users with confirm_receipt | sheet_picked |
+| Line escalated | sheet creator + all users with resolve_issue | line_escalated |
+| Issue resolved | the picker assigned to the sheet | issue_resolved |
+| Catalog request created | all users with approve_catalog | catalog_request |
+| Catalog request approved / rejected | requester | catalog_approved / catalog_rejected |
+
+## 12. Sync model
+No Realtime subscriptions. Every list screen refreshes on focus, on app foreground, and on a 20-second interval while focused. Push: Android via FCM in Prompt 11 (Edge Function fired by a DB trigger on `notifications` insert). iOS push deferred. In-app notification centre always works without push.
+
+## 13. Picker UX rules
+Pickers are not comfortable with apps. Rules: one sheet, one screen. Item photo first, name second. Rack code ≥ 40pt, quantities ≥ 28pt. The only actions are: scan rack, enter count (big stepper), tap fill level, confirm, or "Problem" (five icon buttons + hold-to-record voice). No free text required anywhere. Scanning the item's own barcode at the rack is offered as a verify step and turns the line green; it is not mandatory.
+
+## 14. Media
+Supabase Storage buckets: `sku-photos` (public read; write by create_sku/edit_sku/approve_catalog), `voice-notes` (private; write by pick_sheet, read by resolve_issue or the uploader). Object paths are `<godown_id>/<entity_id>/<filename>` so RLS can check the godown folder.
+
+## 15. Retired
+Direct scan-to-stock writes, `scan_sessions` as the unit of work, session undo. `scan_sessions` table stays (history) but nothing new writes to it. `undo_own`/`undo_any` keys remain in the enum, unused by new flows.
+
+## 16. Glossary
+Godown = warehouse. Rack = a shelf unit with a code like B-12. Sheet = a work order for a picker. Line = one SKU on one rack within a sheet. Pick = the picker's physical execution of a line. Received = FM's acknowledgement that an outward trolley arrived.
+
+## 17. Schema map (this prompt)
+Every table, view, and RPC created in `004_enums.sql` / `005_sheets.sql`, and the SPEC section that justifies it. Later prompts implement the RPCs that write through these tables; this prompt only creates the storage, read paths, and internal helpers.
+
+| Object | Kind | Justifies SPEC section |
+|---|---|---|
+| `sheet_counters` | table | §3 numbering (IN-0001 / OUT-0001 per godown, monotonic, never reused) + §7 counters maintained by RPCs |
+| `sheets` | table | §3 Sheet entity + §6 sheet state machine + §4 steps 2/4/5 + §5 steps 3/4/6/7 |
+| `sheet_lines` | table | §3 Sheet line entity + §6 line state machine + §4 step 6 + §5 steps 2/5 + §8 rack_changed replacement link (`replaced_by_line_id`) |
+| `sheet_issues` | table | §3 Sheet issue entity + §8 escalations and resolutions (kind, note, voice path, counted_qty, resolution) |
+| `sheet_events` | table | §3 Sheet event entity (append-only who/what/when log of every transition) |
+| `catalog_requests` | table | §3 Catalog request entity + §9 catalog requests (pending → approved/rejected, one pending per barcode) |
+| `notifications` | table | §3 Notification entity + §11 notification matrix (all kinds, per-user rows, read_at) |
+| `device_tokens` | table | §3 Device token entity + §12 push via FCM (Android first; Edge Function reads tokens per user) |
+| `v_stock_available` | view | §7 Available = qty_on_hand − qty_reserved + §5 steps 1/2 (rack squares show available) |
+| `v_incoming` | view | §7 Incoming definition (pending IN lines in open/assigned/in_progress) shown on Home + Find Stock |
+| `v_picker_status` | view | §4 step 5 (a picker with an active sheet cannot be assigned; UI names the sheet they are on) + §6 reassign rule |
+| `next_sheet_number()` | helper RPC (internal) | §3 numbering (monotonic per godown per type via `sheet_counters`) |
+| `is_picker_free()` | helper RPC (internal) | §4 step 5 + §6 reassign (picker free = no sheet in assigned/in_progress) |
+| `notify_user()` | helper RPC (internal) | §11 notifications (single per-user insert used by all sheet RPCs in Prompt 2) |
+| `notify_perm_holders()` | helper RPC (internal) | §11 fan-out rows (sheet_picked, line_escalated, catalog_request to every holder of a permission) |
+| `log_sheet_event()` | helper RPC (internal) | §3 Sheet event entity (every transition logged by the Prompt 2 RPCs) |
+| `can_see_all_sheets()` | RLS helper RPC (internal) | §6 draft visibility (creator vs Managers/Admin) + Sheets board scoping |
+| `template_permissions()` | replaced helper RPC | §2 role/permission matrix (manager, floor_manager, picker templates; legacy supervisor/floor unchanged) |
+| `sku-photos` bucket | storage | §14 media (public read SKU photos) + §9 photos on SKU |
+| `voice-notes` bucket | storage | §14 media (private picker voice notes) + §8 escalation voice note + §13 hold-to-record |
+| Column `rack_stock.qty_reserved` | column | §5 step 3 + §7 reservation write points + CHECK invariant |
+| Column `racks.qr_token` | column | §10 rack QR (`ARR-RACK:<qr_token>`, rotatable, not the rack id) |
+| Column `racks.fill_level` (+ `fill_updated_at`, `fill_updated_by`) | columns | §10 fill level 0–4 + colours + §4 step 6 picker sets fill on confirm |
+| Column `skus.image_path` | column | §13 item photo first + §14 `sku-photos` object path |
+| Columns `movements.sheet_id`, `movements.sheet_line_id` | columns | §7 every stock change produces exactly one movements row through an RPC; sheets are a layer above movements |
