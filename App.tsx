@@ -25,6 +25,7 @@ import {StockOutScreen} from './src/screens/StockOutScreen';
 import {SheetsScreen} from './src/screens/SheetsScreen';
 import {SheetDetailScreen} from './src/screens/SheetDetailScreen';
 import {PickerHomeScreen} from './src/screens/PickerHomeScreen';
+import {PickerLineScreen} from './src/screens/PickerLineScreen';
 import {InboxScreen} from './src/screens/InboxScreen';
 import {NotificationsScreen} from './src/screens/NotificationsScreen';
 import {RackQrScreen} from './src/screens/RackQrScreen';
@@ -70,6 +71,7 @@ function RootNavigator() {
     return (
       <Stack.Navigator screenOptions={baseOptions} initialRouteName="PickerHome">
         <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
+        <Stack.Screen name="PickerLine" component={PickerLineScreen} />
         <Stack.Screen name="Notifications" component={NotificationsScreen} />
         <Stack.Screen name="Settings" component={SettingsScreen} />
       </Stack.Navigator>

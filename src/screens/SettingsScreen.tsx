@@ -16,7 +16,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 export const SettingsScreen = ({navigation}: Props) => {
   const app = useApp();
   const scan = useScanSource();
-  const {color} = useTheme();
+  const {color, scheme, toggleTheme} = useTheme();
+  const dark = scheme === 'dark';
   const styles = useThemedStyles(makeStyles);
   const [q, setQ] = useState('');
   const me = app.me;
@@ -25,7 +26,9 @@ export const SettingsScreen = ({navigation}: Props) => {
   const rows = [
     {
       label: 'Profile',
-      sub: `${me.email} · ${ROLE_LABEL[me.template]}`,
+      sub: pickerOnly
+        ? `${me.name} · ${ROLE_LABEL[me.template]}`
+        : `${me.email} · ${ROLE_LABEL[me.template]}`,
       fg: color.ink,
       onPress: () => app.say('Name and password are managed by admin.'),
     },
@@ -48,17 +51,21 @@ export const SettingsScreen = ({navigation}: Props) => {
           onPress: () => navigation.navigate('Users'),
         }
       : null,
-    {
-      label: 'Camera permission',
-      sub: scan.useCamera ? 'Used when the viewfinder is on' : 'Not used. Hardware is the source.',
-      fg: color.ink,
-      onPress: () =>
-        app.say(
-          scan.useCamera
-            ? 'Camera is the active scan source on this device.'
-            : `${scan.activeLabel} is the active source. Camera stays off.`,
-        ),
-    },
+    pickerOnly
+      ? null
+      : {
+          label: 'Camera permission',
+          sub: scan.useCamera
+            ? 'Used when the viewfinder is on'
+            : 'Not used. Hardware is the source.',
+          fg: color.ink,
+          onPress: () =>
+            app.say(
+              scan.useCamera
+                ? 'Camera is the active scan source on this device.'
+                : `${scan.activeLabel} is the active source. Camera stays off.`,
+            ),
+        },
     {
       label: 'Sign out',
       sub: 'Return to login',
@@ -67,6 +74,17 @@ export const SettingsScreen = ({navigation}: Props) => {
         await app.logout();
       },
     },
+    pickerOnly
+      ? {
+          label: 'Theme',
+          sub: dark ? 'Dark now · tap for light' : 'Light now · tap for dark',
+          fg: color.ink,
+          onPress: () => {
+            toggleTheme();
+            app.say(dark ? 'Light mode on.' : 'Dark mode on.');
+          },
+        }
+      : null,
   ].filter(Boolean) as Array<{
     label: string;
     sub: string;

@@ -22,7 +22,8 @@ export const ScanChrome: React.FC<{
   onClose: () => void;
   onCode: (code: string) => void;
   onRackLabel?: (code: string) => void;
-}> = ({title, sub, paused, hint, onClose, onCode, onRackLabel}) => {
+  bare?: boolean;
+}> = ({title, sub, paused, hint, onClose, onCode, onRackLabel, bare}) => {
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -111,6 +112,43 @@ export const ScanChrome: React.FC<{
     inputRange: [0, 1],
     outputRange: [-66, 66],
   });
+
+  if (bare) {
+    return (
+      <View style={styles.finder}>
+        {showCamera ? (
+          <Camera
+            style={StyleSheet.absoluteFill}
+            device={device}
+            isActive={focused && !paused}
+            codeScanner={scanner}
+          />
+        ) : ingress.useCamera ? (
+          <View style={styles.finderFallback} />
+        ) : (
+          <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
+        )}
+        {ingress.useCamera ? (
+          <>
+            <View style={styles.vignette} />
+            <View style={styles.reticle}>
+              <Animated.View
+                style={[
+                  styles.sweep,
+                  {backgroundColor: color.white, transform: [{translateY}]},
+                ]}
+              />
+            </View>
+            <Text style={styles.hint}>
+              {paused
+                ? 'Paused · camera resumes when the panel closes'
+                : hint}
+            </Text>
+          </>
+        ) : null}
+      </View>
+    );
+  }
 
   return (
     <>

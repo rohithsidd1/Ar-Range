@@ -6,6 +6,7 @@ export type RootStackParamList = {
   Sheets: {filter?: 'in' | 'out' | 'mine'} | undefined;
   SheetDetail: {id: string};
   PickerHome: undefined;
+  PickerLine: {lineId: string};
   Inbox: {issueId?: string} | undefined;
   Notifications: undefined;
   RackQr: {code: string};

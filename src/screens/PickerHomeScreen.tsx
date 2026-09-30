@@ -1,24 +1,254 @@
-import React from 'react';
-import {Text, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
+import {skuPhotoUrl} from '../lib/cloud';
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
-import {ROLE_LABEL} from '../store/types';
+import {clockLabel, useApp} from '../store/AppStore';
+import type {SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {OutlineButton, PrimaryButton, Screen} from '../ui/primitives';
-import {vibrateLight} from '../utils/haptics';
+import {Screen} from '../ui/primitives';
+import {SkuThumb} from '../ui/scan/CatalogPicker';
+import {ProblemPanel} from '../ui/picker/ProblemPanel';
+import {makePickerType} from '../ui/picker/type';
+import {vibrateLight, vibrateSuccess} from '../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PickerHome'>;
 
+type Finished = {
+  id: string;
+  number: string;
+  type: 'in' | 'out';
+  units: number;
+};
+
+const photoOf = (app: ReturnType<typeof useApp>, line: SheetLine) =>
+  skuPhotoUrl(
+    app.skus.find(s => s.id === line.skuId)?.imagePath || null,
+  );
+
 export const PickerHomeScreen = ({navigation}: Props) => {
   const app = useApp();
-  const {scheme, toggleTheme} = useTheme();
+  const {color, scheme, toggleTheme} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const me = app.me;
-  if (!me) return null;
-  const sheet = app.myActiveSheet();
+  const t = useThemedStyles(makePickerType);
+
+  const appRef = useRef(app);
+  appRef.current = app;
+  const active = app.myActiveSheet();
+  const activeId = active ? active.id : null;
+  const prevId = useRef<string | null>(null);
+  const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [finished, setFinished] = useState<Finished | null>(null);
+  const [problemOpen, setProblemOpen] = useState(false);
+  const [showDone, setShowDone] = useState(false);
   const dark = scheme === 'dark';
+
+  useEffect(() => {
+    if (activeId) {
+      prevId.current = activeId;
+      return;
+    }
+    const lastId = prevId.current;
+    prevId.current = null;
+    if (!lastId) {
+      return;
+    }
+    const s = appRef.current.sheetById(lastId);
+    if (
+      s &&
+      ((s.type === 'in' && s.status === 'completed') ||
+        (s.type === 'out' && s.status === 'picked'))
+    ) {
+      const units = s.lines
+        .filter(l => l.status !== 'cancelled')
+        .reduce((n, l) => n + l.qtyUnits, 0);
+      setFinished({id: s.id, number: s.number, type: s.type, units});
+      vibrateSuccess();
+      if (finishTimer.current) {
+        clearTimeout(finishTimer.current);
+      }
+      finishTimer.current = setTimeout(() => setFinished(null), 10000);
+    }
+  }, [activeId]);
+
+  useEffect(() => {
+    setShowDone(false);
+    setProblemOpen(false);
+  }, [activeId]);
+
+  useEffect(() => {
+    return () => {
+      if (finishTimer.current) {
+        clearTimeout(finishTimer.current);
+      }
+    };
+  }, []);
+
+  const me = app.me;
+  if (!me) {
+    return null;
+  }
+
+  const themeRow = (
+    <View style={styles.bottom}>
+      <Pressable
+        onPress={() => navigation.navigate('Settings')}
+        style={t.outlineBtn}>
+        <Text style={t.outlineTxt}>SETTINGS</Text>
+        <Text style={t.label}>Picker</Text>
+      </Pressable>
+      <View style={{height: 12}} />
+      <Pressable
+        onPress={() => {
+          const next = dark ? 'light' : 'dark';
+          toggleTheme();
+          vibrateLight();
+          app.say(next === 'dark' ? 'Dark mode on.' : 'Light mode on.');
+        }}
+        style={t.outlineBtn}>
+        <Text style={t.outlineTxt}>{dark ? 'LIGHT' : 'DARK'}</Text>
+        <Text style={t.label}>
+          {dark ? 'Dark now · tap for light' : 'Light now · tap for dark'}
+        </Text>
+      </Pressable>
+    </View>
+  );
+
+  if (finished && !active) {
+    const done = finished.type === 'in';
+    return (
+      <Screen
+        title="My work"
+        live
+        bell={{
+          count: app.unreadCount,
+          onPress: () => navigation.navigate('Notifications'),
+        }}>
+        <Pressable
+          onPress={() => {
+            if (finishTimer.current) {
+              clearTimeout(finishTimer.current);
+            }
+            setFinished(null);
+          }}
+          style={[
+            styles.finished,
+            {borderLeftColor: done ? color.fill.green : color.ink},
+          ]}>
+          <View
+            style={[
+              styles.strip,
+              {backgroundColor: done ? color.fill.green : color.ink},
+            ]}
+          />
+          <Text style={t.huge}>
+            {done ? 'All shelved' : 'Take the trolley to the desk'}
+          </Text>
+          <Text style={[t.big, styles.finishedSub]}>
+            {finished.number} · {finished.units} units
+          </Text>
+        </Pressable>
+      </Screen>
+    );
+  }
+
+  if (!active) {
+    return (
+      <Screen
+        title="My work"
+        live
+        bell={{
+          count: app.unreadCount,
+          onPress: () => navigation.navigate('Notifications'),
+        }}>
+        <View style={styles.empty}>
+          <Text style={t.huge}>Nothing yet</Text>
+          <Text style={[t.big, styles.emptyReg]}>Wait for a sheet.</Text>
+          <Text style={t.label}>
+            Checking every 20 seconds
+            {app.cloudSyncedAt
+              ? ` · last ${clockLabel(app.cloudSyncedAt)}`
+              : ''}
+          </Text>
+        </View>
+        {themeRow}
+      </Screen>
+    );
+  }
+
+  const d = app.derived(active);
+  const accent = active.type === 'in' ? color.accent : color.ink;
+  const progress =
+    d.totalLines > 0 ? Math.min(1, d.doneLines / d.totalLines) : 0;
+  const ordered = [...active.lines].sort((a, b) => a.position - b.position);
+  const pending = ordered.filter(l => l.status === 'pending');
+  const escalated = ordered.filter(l => l.status === 'escalated');
+  const doneLines = ordered.filter(l => l.status === 'done');
+  const cancelled = ordered.filter(l => l.status === 'cancelled');
+  const groups: Array<{rack: string; lines: SheetLine[]}> = [];
+  pending.forEach(l => {
+    const g = groups.find(gg => gg.rack === l.rackCode);
+    if (g) {
+      g.lines.push(l);
+    } else {
+      groups.push({rack: l.rackCode, lines: [l]});
+    }
+  });
+
+  const renderCard = (l: SheetLine) => {
+    const tappable = l.status === 'pending';
+    const done = l.status === 'done';
+    const waiting = l.status === 'escalated';
+    const dead = l.status === 'cancelled';
+    const stripColor = done
+      ? color.fill.green
+      : waiting
+        ? color.accent
+        : dead
+          ? color.n400
+          : 'transparent';
+    return (
+      <Pressable
+        key={l.id}
+        onPress={
+          tappable
+            ? () => navigation.navigate('PickerLine', {lineId: l.id})
+            : done || waiting
+              ? () => app.say('Manager is looking at this')
+              : undefined
+        }
+        disabled={dead}
+        style={[styles.card, dead && styles.cardDead]}>
+        <View style={[styles.edge, {backgroundColor: stripColor}]} />
+        <SkuThumb uri={photoOf(app, l)} name={l.skuName} size={96} />
+        <View style={styles.cardMid}>
+          <Text style={t.big} numberOfLines={2}>
+            {l.skuName}
+          </Text>
+          <Text style={t.barcode}>{l.barcode}</Text>
+          <Text style={t.huge}>{l.qtyUnits}</Text>
+          <Text style={t.label}>units</Text>
+          {l.packMode && l.boxCount ? (
+            <Text style={t.label}>
+              {l.boxCount} boxes × {l.packQty}
+            </Text>
+          ) : null}
+          {done ? (
+            <Text style={styles.doneQty}>✓ {l.pickedQty ?? l.qtyUnits}</Text>
+          ) : null}
+          {waiting ? (
+            <Text style={t.label}>Waiting for manager</Text>
+          ) : null}
+        </View>
+        <View style={styles.rackBox}>
+          <Text style={t.huge} numberOfLines={1}>
+            {l.rackCode}
+          </Text>
+        </View>
+      </Pressable>
+    );
+  };
 
   return (
     <Screen
@@ -29,124 +259,143 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         onPress: () => navigation.navigate('Notifications'),
       }}>
       <View style={styles.plate}>
-        <Text style={styles.name} numberOfLines={1}>
-          {me.name}
+        <Text style={t.huge} numberOfLines={1}>
+          {active.number}
         </Text>
-        <Text style={styles.role}>{ROLE_LABEL[me.template]}</Text>
-      </View>
-      {sheet ? (
-        <View style={styles.sheet}>
-          <Text style={styles.number} numberOfLines={1}>
-            {sheet.number}
-          </Text>
-          <Text style={styles.meta}>
-            {app.derived(sheet).totalLines} lines ·{' '}
-            {app.derived(sheet).totalUnits} units
-            {app.derived(sheet).firstRackCode
-              ? ` · starts at ${app.derived(sheet).firstRackCode}`
-              : ''}
-          </Text>
-          <View style={{height: 18}} />
-          <PrimaryButton
-            label="Open sheet"
-            onPress={() => app.say('Built in Prompt 8')}
+        <Text style={t.big}>
+          {d.totalLines} lines · {d.totalUnits} units
+        </Text>
+        <View style={styles.track}>
+          <View
+            style={[styles.bar, {backgroundColor: accent, width: `${progress * 100}%`}]}
           />
         </View>
-      ) : (
-        <View style={styles.empty}>
-          <Text style={styles.emptyTitle}>Nothing assigned yet</Text>
-          <Text style={styles.emptySub}>
-            Wait for a sheet. This screen refreshes on its own.
-          </Text>
+      </View>
+      {groups.map(g => (
+        <View key={g.rack}>
+          <Text style={[t.label, styles.groupHead]}>{g.rack}</Text>
+          {g.lines.map(renderCard)}
         </View>
+      ))}
+      {escalated.length > 0 ? (
+        <View>
+          <Text style={[t.label, styles.groupHead]}>Waiting</Text>
+          {escalated.map(renderCard)}
+        </View>
+      ) : null}
+      {showDone ? (
+        <View>
+          {doneLines.map(renderCard)}
+          {cancelled.map(renderCard)}
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => setShowDone(true)}
+          style={styles.showDone}>
+          <Text style={styles.showDoneTxt}>
+            SHOW DONE ({doneLines.length + cancelled.length})
+          </Text>
+        </Pressable>
       )}
       <View style={styles.bottom}>
-        <OutlineButton
-          label="SETTINGS"
-          meta={ROLE_LABEL[me.template]}
-          onPress={() => navigation.navigate('Settings')}
-        />
+        <Pressable
+          onPress={() => setProblemOpen(true)}
+          style={t.outlineBtn}>
+          <Text style={t.outlineTxt}>PROBLEM WITH THE SHEET?</Text>
+        </Pressable>
         <View style={{height: 12}} />
-        <OutlineButton
-          label={dark ? 'LIGHT' : 'DARK'}
-          meta={dark ? 'Dark now · tap for light' : 'Light now · tap for dark'}
-          onPress={() => {
-            const next = dark ? 'light' : 'dark';
-            toggleTheme();
-            vibrateLight();
-            app.say(next === 'dark' ? 'Dark mode on.' : 'Light mode on.');
-          }}
-        />
+        {themeRow}
       </View>
+      {problemOpen ? (
+        <ProblemPanel
+          sheetNumber={active.number}
+          lines={pending}
+          onClose={() => setProblemOpen(false)}
+          onSent={() => setProblemOpen(false)}
+        />
+      ) : null}
     </Screen>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  plate: {
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-  },
-  name: {
-    fontFamily: font.extraBold,
-    fontSize: 26,
-    lineHeight: 28,
-    letterSpacing: -0.5,
-    color: color.ink,
-  },
-  role: {
-    fontFamily: font.regular,
-    fontSize: 10,
-    lineHeight: 12,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-    marginTop: 2,
-  },
-  sheet: {
-    paddingHorizontal: 18,
-    paddingVertical: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  number: {
-    fontFamily: font.extraBold,
-    fontSize: 40,
-    lineHeight: 40,
-    letterSpacing: -1,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
-  },
-  meta: {
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-    marginTop: 6,
-    fontVariant: ['tabular-nums' as const],
-  },
   empty: {
     paddingHorizontal: 18,
-    paddingVertical: 24,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
+    paddingVertical: 48,
+    alignItems: 'center' as const,
+    gap: 12,
   },
-  emptyTitle: {
-    fontFamily: font.extraBold,
-    fontSize: 32,
-    lineHeight: 32,
-    letterSpacing: -0.8,
-    color: color.ink,
-  },
-  emptySub: {
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-    marginTop: 8,
-  },
+  emptyReg: {fontFamily: font.regular},
   bottom: {
     paddingHorizontal: 18,
-    paddingTop: 18,
+    paddingTop: 12,
+    paddingBottom: 8,
+  },
+  finished: {
+    margin: 18,
+    padding: 24,
+    backgroundColor: color.paper,
+    borderLeftWidth: 8,
+    gap: 12,
+  },
+  strip: {height: 8},
+  finishedSub: {marginTop: 4},
+  plate: {
+    paddingHorizontal: 18,
+    paddingVertical: 16,
+    borderBottomWidth: 2,
+    borderBottomColor: color.divider,
+    gap: 6,
+  },
+  track: {
+    height: 8,
+    backgroundColor: color.n200,
+    marginTop: 8,
+  },
+  bar: {height: 8},
+  groupHead: {paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6},
+  card: {
+    minHeight: 120,
+    marginHorizontal: 18,
+    marginBottom: 12,
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.divider,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    padding: 12,
+    gap: 12,
+  },
+  cardDead: {opacity: 0.55},
+  edge: {width: 6, alignSelf: 'stretch' as const},
+  cardMid: {flex: 1, minWidth: 0, gap: 2},
+  rackBox: {
+    borderWidth: 2,
+    borderColor: color.ink,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    maxWidth: 150,
+  },
+  doneQty: {
+    fontFamily: font.extraBold,
+    fontSize: 20,
+    color: color.fill.green,
+    fontVariant: ['tabular-nums' as const],
+  },
+  showDone: {
+    marginHorizontal: 18,
+    marginTop: 4,
+    marginBottom: 12,
+    borderWidth: 1,
+    borderColor: color.divider,
+    minHeight: 56,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  showDoneTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 16,
+    letterSpacing: 0.8,
+    color: color.ink,
   },
 });
