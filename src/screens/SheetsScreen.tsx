@@ -1,10 +1,20 @@
-import React, {useEffect, useState} from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {
+  Platform,
+  Pressable,
+  RefreshControl,
+  ScrollView,
+  SectionList,
+  Text,
+  View,
+} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {clockLabel, useApp} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
+import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Kicker, Screen, SearchBar} from '../ui/primitives';
@@ -54,7 +64,95 @@ export const SheetsScreen = ({navigation, route}: Props) => {
     setChip(chipForParam(route.params?.filter));
   }, [route.params?.filter]);
 
+  const live = useLiveReload(true, 'sheets');
+
   const me = app.me;
+
+  const renderSheetRow = useCallback(
+    (s: Sheet) => {
+      const d = app.derived(s);
+      const pendingRacks = [
+        ...new Set(
+          s.lines.filter(l => l.status === 'pending').map(l => l.rackCode),
+        ),
+      ];
+      const rackBit =
+        pendingRacks.slice(0, 3).join(', ') +
+        (pendingRacks.length > 3 ? ` +${pendingRacks.length - 3}` : '');
+      const hasIssue = app.issues.some(
+        i => i.sheetId === s.id && i.status === 'open',
+      );
+      const stale = isStaleDraft(s);
+      const age = draftAgeMinutes(s);
+      const pillFill =
+        s.status === 'picked'
+          ? color.accent
+          : s.status === 'in_progress'
+            ? color.ink
+            : 'transparent';
+      const pillText =
+        s.status === 'picked' || s.status === 'in_progress'
+          ? color.white
+          : color.ink;
+      return (
+        <Pressable
+          onPress={() => navigation.navigate('SheetDetail', {id: s.id})}
+          style={({pressed}) => [
+            styles.rowPress,
+            pressed && {backgroundColor: color.n200},
+          ]}>
+          <View
+            style={[
+              styles.numWrap,
+              {
+                borderLeftColor:
+                  s.type === 'out' ? color.accent : color.ink,
+              },
+            ]}>
+            <Text style={styles.num}>{s.number}</Text>
+            <Text style={styles.numSub}>
+              {d.totalLines} {d.totalLines === 1 ? 'line' : 'lines'} ·{' '}
+              {d.totalUnits} units{rackBit ? ` · ${rackBit}` : ''}
+            </Text>
+            <Text style={styles.numSub}>
+              by {s.createdByName} · {atTime(s.createdAt)} · started{' '}
+              {ageLabel(age)}
+            </Text>
+          </View>
+          <View style={styles.rowRight}>
+            <View style={styles.pillRow}>
+              <View
+                style={[
+                  styles.pill,
+                  {
+                    backgroundColor: pillFill,
+                    borderColor:
+                      s.status === 'picked' || s.status === 'in_progress'
+                        ? pillFill
+                        : color.divider,
+                  },
+                ]}>
+                <Text style={[styles.pillTxt, {color: pillText}]}>
+                  {statusLabel(s.status)}
+                </Text>
+              </View>
+              {stale ? (
+                <View style={styles.staleTag}>
+                  <Text style={styles.staleTxt}>STALE</Text>
+                </View>
+              ) : null}
+              {hasIssue ? <Text style={styles.issueBang}>!</Text> : null}
+            </View>
+            <Text style={styles.picker} numberOfLines={1}>
+              {s.assignedToName || '—'}
+            </Text>
+          </View>
+        </Pressable>
+      );
+    },
+    [app, color, navigation, styles],
+  );
+
   if (!me) return null;
 
   const today = stamp().day;
@@ -106,99 +204,50 @@ export const SheetsScreen = ({navigation, route}: Props) => {
         today,
   );
 
-  const renderRow = (s: Sheet) => {
-    const d = app.derived(s);
-    const pendingRacks = [
-      ...new Set(
-        s.lines.filter(l => l.status === 'pending').map(l => l.rackCode),
-      ),
-    ];
-    const rackBit =
-      pendingRacks.slice(0, 3).join(', ') +
-      (pendingRacks.length > 3 ? ` +${pendingRacks.length - 3}` : '');
-    const hasIssue = app.issues.some(
-      i => i.sheetId === s.id && i.status === 'open',
-    );
-    const pillFill =
-      s.status === 'picked'
-        ? color.accent
-        : s.status === 'in_progress'
-          ? color.ink
-          : 'transparent';
-    const pillText =
-      s.status === 'picked' || s.status === 'in_progress'
-        ? color.white
-        : color.ink;
-    return (
-      <Pressable
-        key={s.id}
-        onPress={() => navigation.navigate('SheetDetail', {id: s.id})}
-        style={({pressed}) => [
-          styles.row,
-          pressed && {backgroundColor: color.n200},
-        ]}>
-        <View
-          style={[
-            styles.numWrap,
-            {
-              borderLeftColor:
-                s.type === 'out' ? color.accent : color.ink,
-            },
-          ]}>
-          <Text style={styles.num}>{s.number}</Text>
-          <Text style={styles.numSub}>
-            {d.totalLines} {d.totalLines === 1 ? 'line' : 'lines'} ·{' '}
-            {d.totalUnits} units{rackBit ? ` · ${rackBit}` : ''}
-          </Text>
-          <Text style={styles.numSub}>
-            by {s.createdByName} · {atTime(s.createdAt)}
-          </Text>
-        </View>
-        <View style={styles.rowRight}>
-          <View style={styles.pillRow}>
-            <View
-              style={[
-                styles.pill,
-                {
-                  backgroundColor: pillFill,
-                  borderColor:
-                    s.status === 'picked' || s.status === 'in_progress'
-                      ? pillFill
-                      : color.divider,
-                },
-              ]}>
-              <Text style={[styles.pillTxt, {color: pillText}]}>
-                {statusLabel(s.status)}
-              </Text>
-            </View>
-            {hasIssue ? <Text style={styles.issueBang}>!</Text> : null}
-          </View>
-          <Text style={styles.picker} numberOfLines={1}>
-            {s.assignedToName || '—'}
-          </Text>
-        </View>
-      </Pressable>
-    );
+  type Row = Sheet | {toggle: true; count: number};
+
+  const sections: Array<{title: string; data: Row[]}> = [];
+  const push = (title: string, rows: Sheet[]) => {
+    if (rows.length > 0) {
+      sections.push({title: `${title} · ${rows.length}`, data: rows});
+    }
+  };
+  push('Drafts', drafts);
+  push('Needs a picker', open);
+  push('Assigned', assigned);
+  push('In progress', inProgress);
+  push('At the desk', atDesk);
+  push('Done today', doneToday);
+  push('Cancelled today', cancelledToday);
+  if (earlier.length > 0) {
+    sections.push({
+      title: `Earlier · ${earlier.length}`,
+      data: showEarlier ? earlier : [{toggle: true, count: earlier.length}],
+    });
+  }
+
+  const renderItem = ({item}: {item: Row}) => {
+    if ('toggle' in item) {
+      return (
+        <Pressable
+          onPress={() => setShowEarlier(true)}
+          style={styles.earlierBtn}>
+          <Text style={styles.earlierTxt}>SHOW {item.count} EARLIER</Text>
+        </Pressable>
+      );
+    }
+    return renderSheetRow(item);
   };
 
-  const section = (title: string, rows: Sheet[]) => {
-    if (rows.length === 0) return null;
-    return (
-      <View key={title}>
-        <Kicker pad>
-          {`${title} · ${rows.length}`}
-        </Kicker>
-        {rows.map(renderRow)}
-      </View>
-    );
-  };
+  const renderSectionHeader = ({section}: {section: {title: string}}) => (
+    <Kicker pad>{section.title}</Kicker>
+  );
 
-  return (
-    <Screen
-      title="Sheets"
-      sub={`${app.activeSheets().length} active`}
-      live
-      onBack={() => navigation.goBack()}>
+  const keyExtractor = (item: Row, index: number) =>
+    'toggle' in item ? `toggle-${index}` : item.id;
+
+  const header = (
+    <>
       {app.can('assign_sheet') ? (
         <View>
           <Kicker pad>Pickers</Kicker>
@@ -268,36 +317,46 @@ export const SheetsScreen = ({navigation, route}: Props) => {
           onPress={() => setChip('desk')}
         />
       </View>
-      {section('Drafts', drafts)}
-      {section('Needs a picker', open)}
-      {section('Assigned', assigned)}
-      {section('In progress', inProgress)}
-      {section('At the desk', atDesk)}
-      {section('Done today', doneToday)}
-      {section('Cancelled today', cancelledToday)}
-      {earlier.length > 0 ? (
-        <View>
-          <Kicker pad>{`Earlier · ${earlier.length}`}</Kicker>
-          {showEarlier ? (
-            earlier.map(renderRow)
-          ) : (
-            <Pressable
-              onPress={() => setShowEarlier(true)}
-              style={styles.earlierBtn}>
-              <Text style={styles.earlierTxt}>
-                SHOW {earlier.length} EARLIER
-              </Text>
-            </Pressable>
-          )}
-        </View>
-      ) : null}
-      {visible.length === 0 ? (
-        <Text style={styles.empty}>
-          {q || chip !== 'all'
-            ? 'No sheets match.'
-            : 'No sheets yet. Create one from Stock In or Stock Out.'}
-        </Text>
-      ) : null}
+    </>
+  );
+
+  return (
+    <Screen
+      title="Sheets"
+      sub={`${app.activeSheets().length} active`}
+      live
+      list
+      liveState={live}
+      onBack={() => navigation.goBack()}>
+      <SectionList
+        sections={sections}
+        renderItem={renderItem}
+        renderSectionHeader={renderSectionHeader}
+        keyExtractor={keyExtractor}
+        initialNumToRender={12}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Text style={styles.empty}>
+            {q || chip !== 'all'
+              ? 'No sheets match.'
+              : 'No sheets yet. Create one from Stock In or Stock Out.'}
+          </Text>
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+            tintColor={color.accent}
+            colors={[color.accent]}
+            progressBackgroundColor={color.ground}
+            title="Release for live stock"
+            titleColor={color.n700}
+          />
+        }
+      />
     </Screen>
   );
 };
@@ -349,6 +408,16 @@ const makeStyles = (color: Colors) => ({
     alignItems: 'center' as const,
     gap: 12,
   },
+  rowPress: {
+    minHeight: 48,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 12,
+  },
   numWrap: {
     flex: 1,
     minWidth: 0,
@@ -389,6 +458,17 @@ const makeStyles = (color: Colors) => ({
     fontFamily: font.extraBold,
     fontSize: 14,
     color: color.accent,
+  },
+  staleTag: {
+    backgroundColor: color.accent,
+    paddingVertical: 3,
+    paddingHorizontal: 6,
+  },
+  staleTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 9,
+    letterSpacing: 0.6,
+    color: color.white,
   },
   picker: {
     fontFamily: font.regular,

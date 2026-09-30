@@ -1,9 +1,10 @@
-import React from 'react';
+import React, {useEffect, useRef} from 'react';
 import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {todayLabel, useApp} from '../store/AppStore';
+import {todayLabel, useAppData} from '../store/AppStore';
+import {isStaleDraft} from '../store/selectors';
 import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {DashedNote, Hairline, PrimaryButton, Screen} from '../ui/primitives';
@@ -12,10 +13,17 @@ import {vibrateLight} from '../utils/haptics';
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
 export const HomeScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color, scheme, toggleTheme} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const me = app.me;
+  const renderCount = useRef(0);
+  useEffect(() => {
+    if (__DEV__) {
+      renderCount.current += 1;
+      console.log(`[HomeScreen] render #${renderCount.current}`);
+    }
+  });
   if (!me) return null;
 
   const unitsOnHand = app.racks.reduce((n, r) => n + app.rackUnits(r.code), 0);
@@ -82,6 +90,20 @@ export const HomeScreen = ({navigation}: Props) => {
       go: () => navigation.navigate('Sheets'),
     });
   }
+  if (app.can('assign_sheet')) {
+    const staleHolding = app.sheets.filter(
+      s =>
+        s.type === 'out' &&
+        isStaleDraft(s) &&
+        s.lines.some(l => l.status === 'pending'),
+    ).length;
+    if (staleHolding > 0) {
+      attention.push({
+        text: `${staleHolding} stale sheet${staleHolding === 1 ? '' : 's'} holding stock`,
+        go: () => navigation.navigate('Sheets'),
+      });
+    }
+  }
 
   const secondary: Array<{label: string; sub: string; go: () => void}> = [
     {
@@ -135,7 +157,7 @@ export const HomeScreen = ({navigation}: Props) => {
     sub: ROLE_LABEL[me.template],
     go: () => navigation.navigate('Settings'),
   });
-  const needPad = (secondary.length + 1) % 2 === 1;
+
 
   return (
     <Screen
@@ -289,7 +311,6 @@ export const HomeScreen = ({navigation}: Props) => {
             <Text style={styles.cellSub}>{s.sub}</Text>
           </Pressable>
         ))}
-        {needPad ? <View style={[styles.cell, styles.padCell]} /> : null}
         <Pressable
           onPress={() => {
             const next = dark ? 'light' : 'dark';
@@ -483,9 +504,6 @@ const makeStyles = (color: Colors) => ({
     borderRightWidth: 1,
     borderBottomWidth: 1,
     borderColor: color.divider,
-  },
-  padCell: {
-    backgroundColor: color.ground,
   },
   themeCell: {
     backgroundColor: color.paper,

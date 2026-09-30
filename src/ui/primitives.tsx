@@ -19,6 +19,14 @@ import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {font, typeFor, useTheme, useThemedStyles, type Colors} from '../theme';
 import {BrandMark} from './BrandMark';
 
+export type LiveState = {
+  onReload: () => void;
+  busy: boolean;
+  failed: boolean;
+  clock: string;
+  syncBit: string;
+};
+
 export const Screen: React.FC<{
   children: React.ReactNode;
   title?: string;
@@ -31,12 +39,15 @@ export const Screen: React.FC<{
   mode?: RefreshMode;
   footer?: React.ReactNode;
   bell?: {count: number; onPress: () => void} | false;
-}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell}) => {
+  list?: boolean;
+  liveState?: LiveState;
+}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell, list, liveState}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const liveOn = !!live;
-  const {onReload, busy, failed, clock, syncBit} = useLiveReload(liveOn, mode);
+  const internal = useLiveReload(liveOn && !list, mode);
+  const {onReload, busy, failed, clock, syncBit} = liveState ?? internal;
   const app = useApp();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -114,7 +125,7 @@ export const Screen: React.FC<{
           ) : null}
         </View>
       ) : null}
-      {scroll ? (
+      {scroll && !list ? (
         <ScrollView
           style={styles.body}
           contentContainerStyle={styles.bodyGrow}

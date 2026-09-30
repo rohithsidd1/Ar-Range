@@ -2,6 +2,7 @@ import React, {useState} from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../../media/useVoiceNote';
+import {isAlreadyDone} from '../../lib/idempotent';
 import {useApp} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
@@ -66,13 +67,20 @@ export const ProblemPanel: React.FC<{
       countedQty: showCount ? Math.max(0, counted) : null,
     });
     setBusy(false);
-    if (err) {
-      app.say(err);
+    if (!err) {
+      vibrateSuccess();
+      app.say('Sent. Carry on with the next line.');
+      onSent();
       return;
     }
-    vibrateSuccess();
-    app.say('Sent. Carry on with the next line.');
-    onSent();
+    if (isAlreadyDone(err)) {
+      vibrateSuccess();
+      void app.refreshSheets();
+      app.say('Already recorded');
+      onSent();
+      return;
+    }
+    app.say(err);
   };
 
   const send = async () => {

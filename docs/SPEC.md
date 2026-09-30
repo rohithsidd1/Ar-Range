@@ -15,7 +15,7 @@ Permissions are the truth; roles are templates that pre-tick permissions. Admin 
 | Custom | none until Admin ticks |
 | Supervisor, Floor (legacy) | unchanged; existing users on these templates are migrated: supervisor → manager, floor → floor_manager, and they receive the new keys their new template grants; their existing ticks are not touched |
 
-Manager has everything the Floor Manager has and can act in the Floor Manager's place at any step. Assignable pickers = active users with an explicit pick_sheet tick, never Admin. Admin may tick pick_sheet on a Manager to make them assignable. Floor Manager's Home shows only: Stock In, Stock Out, Sheets board, Find Stock, Catalog (read-only). Picker's Home is one screen: the sheet assigned to them, or "Nothing assigned."
+Manager has everything the Floor Manager has and can act in the Floor Manager's place at any step. Assignable pickers = active users with an explicit pick_sheet tick, never Admin. Admin may tick pick_sheet on a Manager to make them assignable. Floor Manager's Home shows only: Stock In, Stock Out, Sheets board, Find Stock, Catalog (read-only), Inbox, Settings. Picker's Home is one screen: the sheet assigned to them, or "Nothing assigned."
 
 ## 3. Entities and numbering
 - Sheet: type in|out, number IN-0001 / OUT-0001 per godown (monotonic, never reused, cancelled numbers stay consumed), status, created_by, assigned_to (one picker or null), timestamps.

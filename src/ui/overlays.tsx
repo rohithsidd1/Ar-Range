@@ -1,11 +1,11 @@
 import React from 'react';
 import {Pressable, StyleSheet, Text, View} from 'react-native';
 
-import {useApp} from '../store/AppStore';
+import {useAppUi} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 
 export const GlobalOverlays = () => {
-  const {toast, actionSheet, setActionSheet} = useApp();
+  const {toast, actionSheet, setActionSheet} = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (

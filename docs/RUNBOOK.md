@@ -59,6 +59,18 @@ stick the new label; the old token stops working.
 **Reservation stuck on a draft.** OUT drafts reserve stock. Close the draft
 and choose RELEASE & CANCEL — the reservation returns to available.
 
+**Stale sheets.** A draft, or an open sheet with no picker, older than 4 h is
+tagged STALE on the Sheets board and on Sheet Detail, and Home shows
+`N stale sheets holding stock`. Nothing is cancelled automatically — humans
+decide. If you want a nightly job instead, a small SQL `cron` can list
+candidates:
+
+```sql
+select number, status, created_at from public.sheets
+where (status = 'draft' or (status = 'open' and assigned_to is null))
+  and created_at < now() - interval '4 hours';
+```
+
 **Two FMs, same stock.** Reservations are atomic per line; the second
 `add_sheet_line` beyond available fails with `Only N available on <code>`.
 Run `npm run race` to prove it.

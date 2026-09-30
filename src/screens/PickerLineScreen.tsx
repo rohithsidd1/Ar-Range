@@ -6,11 +6,14 @@ import {
   Text,
   View,
 } from 'react-native';
+import {useCameraPermission} from 'react-native-vision-camera';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {RootStackParamList} from '../navigation/types';
+import {isAlreadyDone} from '../lib/idempotent';
 import {useApp} from '../store/AppStore';
+import {useScanSource} from '../scan/ScanSourceProvider';
 import {useCloudRefresh} from '../store/useCloudRefresh';
 import type {IssueKind, SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -41,6 +44,18 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   appRef.current = app;
   const lineId = route.params.lineId;
   const doneRef = useRef(false);
+  const scan = useScanSource();
+  const {
+    hasPermission: camPermission,
+    requestPermission: requestCamPermission,
+  } = useCameraPermission();
+
+  useEffect(() => {
+    if (!scan.useCamera || camPermission) {
+      return;
+    }
+    requestCamPermission();
+  }, [scan.useCamera, camPermission, requestCamPermission]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [verified, setVerified] = useState(false);
@@ -215,6 +230,14 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     if (!err) {
       vibrateSuccess();
       appRef.current.say(`${count} on ${line.rackCode} ✓`);
+      doneRef.current = true;
+      navigation.goBack();
+      return;
+    }
+    if (isAlreadyDone(err)) {
+      vibrateSuccess();
+      void appRef.current.refreshSheets();
+      appRef.current.say('Already recorded');
       doneRef.current = true;
       navigation.goBack();
       return;

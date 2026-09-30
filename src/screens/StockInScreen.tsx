@@ -14,7 +14,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {skuPhotoUrl} from '../lib/cloud';
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
+import {clockLabel, useAppData, useAppUi} from '../store/AppStore';
 import type {Sheet, Sku} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen, SearchBar} from '../ui/primitives';
@@ -45,7 +45,8 @@ const byCreatedDesc = (a: Sheet, b: Sheet) =>
   b.createdAt.localeCompare(a.createdAt);
 
 export const StockInScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -80,7 +81,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
   const lineUnits = liveLines.reduce((n, l) => n + l.qtyUnits, 0);
   const isBox = app.countMode === 'box';
 
-  const paused = editorSku !== null || !!app.actionSheet || !!app.banner;
+  const paused = editorSku !== null || !!ui.actionSheet || !!ui.banner;
 
   const flashBanner = (title: string, text: string) => {
     const a = appRef.current;
@@ -126,7 +127,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
 
   const accept = (code: string) => {
     const a = appRef.current;
-    if (editorRef.current || a.actionSheet) {
+    if (editorRef.current || ui.actionSheet) {
       return;
     }
     vibrateLight();
@@ -489,10 +490,10 @@ export const StockInScreen = ({navigation, route}: Props) => {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            {app.banner ? (
+            {ui.banner ? (
               <View style={styles.banner}>
-                <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-                <Text style={styles.bannerText}>{app.banner.text}</Text>
+                <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+                <Text style={styles.bannerText}>{ui.banner.text}</Text>
               </View>
             ) : null}
             <View style={styles.editorHead}>
@@ -590,24 +591,27 @@ export const StockInScreen = ({navigation, route}: Props) => {
         </View>
       ) : (
         <>
-          <ScrollView
-            style={styles.body}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            {app.banner ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-                <Text style={styles.bannerText}>{app.banner.text}</Text>
-              </View>
-            ) : null}
-            <LinesList lines={liveLines} onRemove={removeLine} busyLineId={removingId} />
-            <CatalogPicker
-              skus={app.skus}
-              photoOf={s => skuPhotoUrl(s.imagePath)}
-              onPick={s => accept(s.barcode)}
-              right={s => app.totalOf(s.code)}
-            />
-          </ScrollView>
+          <CatalogPicker
+            skus={app.skus}
+            photoOf={s => skuPhotoUrl(s.imagePath)}
+            onPick={s => accept(s.barcode)}
+            right={s => app.totalOf(s.code)}
+            ListHeaderComponent={
+              <>
+                {ui.banner ? (
+                  <View style={styles.banner}>
+                    <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+                    <Text style={styles.bannerText}>{ui.banner.text}</Text>
+                  </View>
+                ) : null}
+                <LinesList
+                  lines={liveLines}
+                  onRemove={removeLine}
+                  busyLineId={removingId}
+                />
+              </>
+            }
+          />
           <View style={styles.footer}>
             <PrimaryButton
               label={

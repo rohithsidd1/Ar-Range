@@ -7,11 +7,14 @@
 - `media/useSkuPhoto.ts` — `{supported, state, pick, upload}`; ActionSheet camera/gallery choice, 1024 px cap, JPEG upload.
 - `media/useVoiceNote.ts` — `{supported, state, seconds, duration, playing, localUri, start, stop, discard, upload, play, stopPlay}`; AAC `.m4a` mono 32 kbps, 30 s auto-stop, shared recorder/player singletons.
 - `lib/cloud.ts` — reads + mappers. `loadGodown()` (full snapshot), `loadSheets()` (cheap poll: sheets + issues + requests + notifications + views, no user/rack/sku queries), `loadInventory()` (views + movements), `loadPeople()`, `loadSheetEvents(sheetId)` (timeline, asc). Row mappers shared with `api.ts`.
-- `lib/api.ts` — writes. One camelCase wrapper per SPEC §18 RPC. Returns `{ok, data} | {ok, error}` with `friendlyError()`. Never imported by screens directly — only the store calls it.
+- `lib/api.ts` — writes. One camelCase wrapper per SPEC §18 RPC. Returns `{ok, data} | {ok, error}` with `friendlyError()`. Never imported by screens directly — only the store calls it. Every `supabase.rpc` call goes through one `rpc()` helper that adds a 15 s `Promise.race` timeout (a lost response can never hang a button) and, on a `^Not signed in` error, verifies the session and signs out so `AppStoreProvider` lands on Login.
+- `lib/idempotent.ts` — `isAlreadyDone(msg, chosenName?)`. Matches the SPEC §18 "already recorded" error strings (`^Line already (done|cancelled)`, `^Already raised`, `^Nothing to receive`, `^Sheet is already (completed|cancelled|picked)`, `^Request already (approved|rejected)`, and `^Already assigned to <name>` only when the name is the picker just chosen). Screens that match treat the error as success: refresh, haptic, toast `Already recorded`, navigate back. Call sites: `PickerLineScreen.doConfirm`, `ProblemPanel.sendWithVoice`, `SheetDetail` assign/receive/cancel, `Inbox` resolve/approve/reject/receive.
+- `lib/report.ts` — `reportError(error, {screen, meId})` (console.error in dev, no-op in release; `// hook Sentry/Crashlytics here`) plus `installGlobalHandler()`, wired in `App.tsx` to `ErrorUtils.setGlobalHandler`.
+- `ui/ErrorBoundary.tsx` — class `ErrorBoundary` + `withBoundary(Screen, name)` HOC. `App.tsx` wraps `AppContent` in one and every `Stack.Screen` in its own, so a broken screen never kills the app. Fallback: `Something broke on this screen.`, the message in a 12pt monospace box with COPY, GO HOME (reset to the role's home) and RELOAD DATA (`refreshCloud`).
 - `lib/env.ts`, `lib/env.example.ts` — Supabase URL/anon key.
 - `store/types.ts` — all shared types, including the `AppStore` public-surface interface. `Permission` (20 keys), `RoleTemplate` + `ROLE_LABEL`, `Rack` (fill/QR), `Sku` (imagePath), `StockCell`/`StockMap` (keyed by rack code → sku code), `Sheet`/`SheetLine`/`SheetIssue`/`SheetEvent`/`CatalogRequest`/`AppNotification`/`PickerStatus`, `ActionSheet` (UI overlay, ex-`Sheet`).
-- `store/selectors.ts` — pure helpers: `sheetDerived`, `activeSheets`, `recentSheets`, `myDrafts`, `myActiveSheet`, `freePickers`, `openIssues`, `pendingRequests`, `isPickerOnly`, `availableOn`, `racksHolding`, `rackFillColor`, `qtyCell`, `incomingUnits`, `reservedUnits`, `sheetActions(sheet, me, can)` (status → allowed-actions table for SheetDetail).
-- `store/AppStore.tsx` — React Context provider (`AppStoreProvider`, `useApp`; re-exports the `AppStore` type). Owns all state, refresh, auth and selectors; composes write actions from `actions/` into the same public surface.
+- `store/selectors.ts` — pure helpers: `sheetDerived`, `activeSheets`, `recentSheets`, `myDrafts`, `myActiveSheet`, `freePickers`, `openIssues`, `pendingRequests`, `isPickerOnly`, `availableOn`, `racksHolding`, `rackFillColor`, `qtyCell`, `incomingUnits`, `reservedUnits`, `draftAgeMinutes` / `isStaleDraft` / `ageLabel` (a draft or unassigned open sheet older than 4 h — tagged STALE on the Sheets board and Sheet Detail, and counted in Home's `N stale sheets holding stock`), `sheetActions(sheet, me, can)` (status → allowed-actions table for SheetDetail).
+- `store/AppStore.tsx` — React Context provider (`AppStoreProvider`, `useApp`, `useAppData`, `useAppUi`; re-exports the `AppStore` type). Owns all state, refresh, auth and selectors; composes write actions from `actions/` into the same public surface. Two contexts (data + UI) so a toast does not re-render data consumers — see "Store contexts" below. `supabase.auth.onAuthStateChange` drives `resetLocal()` on `SIGNED_OUT` (setting `sessionExpired` unless the sign-out was manual) and `refreshCloud()` on `SIGNED_IN`; Login shows `Session expired. Sign in again.` when that flag is set.
 - `store/actions/ctx.ts` — shared action context (`snap`, `setters`, `refreshSheets`, `say`) plus `Snapshot`, `upsertById`, perm/api contexts, row mergers, `sheetResult`, `refreshPeople`, `refreshInventory`.
 - `store/actions/sheets.ts` — `makeSheetActions`: the 13 sheet RPC actions + `fetchSheetEvents(sheetId)` (uncached timeline read).
 - `store/actions/catalog.ts` — `makeCatalogActions`: request/approve/reject catalog actions.
@@ -40,7 +43,23 @@ UI: `say(text)` (toast), `setBanner(b)` (banner), `setActionSheet(s)` (overlay).
 
 ## Polling model
 
-No Realtime. `useCloudRefresh(enabled, mode)` refreshes on screen focus, on app foreground, and every 20s while focused (cleared on blur). `mode='sheets'` calls `refreshSheets()` (default, every list screen); Home passes `mode='full'` via `<Screen live mode="full">` for `refreshCloud()`. Pull-to-reload on `Screen` uses the same mode.
+No Realtime. `useCloudRefresh(enabled, mode)` refreshes on screen focus, on app foreground, and every 20s while focused (cleared on blur). `mode='sheets'` calls `refreshSheets()` (default, every list screen); Home passes `mode='full'` via `<Screen live mode="full">` for `refreshCloud()`.
+
+A screen whose main content is a `FlatList`/`SectionList` calls `useLiveReload` itself and passes the result to `<Screen live list liveState={live}>`: the `list` prop stops `Screen` from wrapping children in its own `ScrollView` (and stops it from registering a second polling interval), and `liveState` still drives the STALE/RETRY pill. The list supplies the `RefreshControl` with `live.busy` / `live.onReload`. So the 20 s timer is never doubled on a screen.
+
+## Store contexts (two providers, one hook surface)
+
+`AppStoreProvider` provides two contexts, each with its own `useMemo` so a consumer only re-renders when its own slice changes:
+
+- `useAppData()` — all godown state, selectors, refresh, and every write action, plus the stable `say` / `setBanner` / `setActionSheet`. The memo deps exclude `toast`, `banner`, `actionSheet`, so a toast does not re-render a data consumer.
+- `useAppUi()` — `toast`, `banner`, `actionSheet` and their setters. `GlobalOverlays` and the four screens that render a banner (StockIn, StockOut, SheetDetail, Inbox) use this.
+- `useApp()` — `{...useAppData(), ...useAppUi()}`. Unchanged public surface, so any screen that was not touched keeps working.
+
+`say`, `setBanner` and `setActionSheet` are `useCallback`s with empty deps. The four `make*Actions` results are memoised on `actx` (itself memoised on `refreshSheets`), so action identities are stable across renders; they read the `snap` ref for fresh data. `HomeScreen` carries a `__DEV__` render counter (`console.log('[HomeScreen] render #n')`) to prove a toast does not re-render it.
+
+## Lists
+
+`CatalogScreen`, `HistoryScreen`, `SheetsScreen` (SectionList), `InboxScreen` (one FlatList per tab, wrapped in `InboxList`), `NotificationsScreen`, `UsersScreen`, `RacksScreen`, `PickerHomeScreen` (SectionList of rack groups), `CatalogPicker` (the list inside StockIn/StockOut) and `FindStockScreen` are `FlatList`/`SectionList` with `keyExtractor`, `initialNumToRender={12}`, `windowSize={7}`, `removeClippedSubviews` on Android, and `keyboardShouldPersistTaps="handled"` under a search bar. `getItemLayout` is used only where rows are a fixed height (Catalog 68, History 74, Users 78, Racks 80). Row bodies are `React.memo`. The remaining `ScrollView`s are deliberate: the StockIn/StockOut line editor panels (forms, not lists), the Sheets picker strip (horizontal), and `RackLabelsScreen` (a fixed print sheet that must be captured by `ViewShot`).
 
 ## Rules
 

@@ -1,10 +1,12 @@
 import React, {useRef, useState} from 'react';
-import {Alert, Pressable, Text, View} from 'react-native';
+import {Alert, FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
+import {isAlreadyDone} from '../lib/idempotent';
+import {clockLabel, useAppData, useAppUi} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
 import {
   lineById,
   openIssues,
@@ -33,6 +35,7 @@ import {
 } from '../ui/primitives';
 import {ReasonSheet} from '../ui/ReasonSheet';
 import {VoiceNotePlayer} from '../ui/VoiceNotePlayer';
+import {vibrateSuccess} from '../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
@@ -66,11 +69,12 @@ const atTime = (iso: string | null): string => {
   return clockLabel(ms);
 };
 
-const userNameOf = (app: ReturnType<typeof useApp>, id: string | null) =>
+const userNameOf = (app: ReturnType<typeof useAppData>, id: string | null) =>
   (id != null && app.users.find(u => u.id === id)?.name) || 'Someone';
 
 export const InboxScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
 
@@ -111,6 +115,7 @@ export const InboxScreen = ({navigation, route}: Props) => {
   );
   const [showRecent, setShowRecent] = useState(false);
   const [receivingId, setReceivingId] = useState<string | null>(null);
+  const live = useLiveReload(true, 'sheets');
 
   if (permitted.length === 0) {
     return (
@@ -145,6 +150,11 @@ export const InboxScreen = ({navigation, route}: Props) => {
           const err = await app.confirmReceipt({sheet: sheet.id});
           setReceivingId(null);
           if (err) {
+            if (isAlreadyDone(err)) {
+              vibrateSuccess();
+              app.say('Already recorded');
+              return;
+            }
             app.setBanner({title: 'Not received', text: err});
             return;
           }
@@ -248,12 +258,14 @@ export const InboxScreen = ({navigation, route}: Props) => {
     <Screen
       title="Inbox"
       live
+      list
+      liveState={live}
       sub={`${waiting} waiting`}
       onBack={() => navigation.goBack()}>
-      {app.banner ? (
+      {ui.banner ? (
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-          <Text style={styles.bannerText}>{app.banner.text}</Text>
+          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+          <Text style={styles.bannerText}>{ui.banner.text}</Text>
         </View>
       ) : null}
       {panelIssue != null ? (
@@ -267,71 +279,149 @@ export const InboxScreen = ({navigation, route}: Props) => {
           onClose={() => setPanelRequestId(null)}
         />
       ) : (
-        <>
-          <View style={styles.chips}>
-            {permitted.includes('problems') ? (
-              <Chip
-                label={`Problems · ${problems.length}`}
-                on={activeTab === 'problems'}
-                onPress={() => setTab('problems')}
-              />
-            ) : null}
-            {permitted.includes('requests') ? (
-              <Chip
-                label={`Item requests · ${requests.length}`}
-                on={activeTab === 'requests'}
-                onPress={() => setTab('requests')}
-              />
-            ) : null}
-            {permitted.includes('desk') ? (
-              <Chip
-                label={`At the desk · ${desk.length}`}
-                on={activeTab === 'desk'}
-                onPress={() => setTab('desk')}
-              />
-            ) : null}
-            <Chip
-              label="Recent"
-              on={showRecent}
-              onPress={() => setShowRecent(v => !v)}
-            />
-          </View>
-          {activeTab === 'problems' ? (
-            <>
-              <Kicker pad>{`Problems · ${problems.length}`}</Kicker>
-              {problems.map(renderProblemRow)}
-              {problems.length === 0 ? (
-                <Text style={styles.empty}>No open problems.</Text>
-              ) : null}
-            </>
-          ) : null}
-          {activeTab === 'requests' ? (
-            <>
-              <Kicker pad>{`Item requests · ${requests.length}`}</Kicker>
-              {requests.map(renderRequestRow)}
-              {requests.length === 0 ? (
-                <Text style={styles.empty}>No pending requests.</Text>
-              ) : null}
-            </>
-          ) : null}
-          {activeTab === 'desk' ? (
-            <>
-              <Kicker pad>{`At the desk · ${desk.length}`}</Kicker>
-              {desk.map(renderDeskRow)}
-              {desk.length === 0 ? (
-                <Text style={styles.empty}>No trolleys waiting.</Text>
-              ) : null}
-            </>
-          ) : null}
-          {showRecent ? <RecentSection /> : null}
-        </>
+        <InboxList
+          live={live}
+          activeTab={activeTab}
+          problems={problems}
+          requests={requests}
+          desk={desk}
+          showRecent={showRecent}
+          permitted={permitted}
+          onTab={setTab}
+          onToggleRecent={() => setShowRecent(v => !v)}
+          renderProblemRow={renderProblemRow}
+          renderRequestRow={renderRequestRow}
+          renderDeskRow={renderDeskRow}
+        />
       )}
     </Screen>
   );
 };
 
+type InboxRow = SheetIssue | CatalogRequest | Sheet;
+
+const InboxList: React.FC<{
+  live: ReturnType<typeof useLiveReload>;
+  activeTab: Tab;
+  problems: SheetIssue[];
+  requests: CatalogRequest[];
+  desk: Sheet[];
+  showRecent: boolean;
+  permitted: Tab[];
+  onTab: (t: Tab) => void;
+  onToggleRecent: () => void;
+  renderProblemRow: (issue: SheetIssue) => React.ReactElement;
+  renderRequestRow: (request: CatalogRequest) => React.ReactElement;
+  renderDeskRow: (sheet: Sheet) => React.ReactElement;
+}> = ({
+  live,
+  activeTab,
+  problems,
+  requests,
+  desk,
+  showRecent,
+  permitted,
+  onTab,
+  onToggleRecent,
+  renderProblemRow,
+  renderRequestRow,
+  renderDeskRow,
+}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+
+  const data: InboxRow[] =
+    activeTab === 'problems'
+      ? problems
+      : activeTab === 'requests'
+        ? requests
+        : desk;
+
+  const kicker =
+    activeTab === 'problems'
+      ? `Problems · ${problems.length}`
+      : activeTab === 'requests'
+        ? `Item requests · ${requests.length}`
+        : `At the desk · ${desk.length}`;
+
+  const emptyText =
+    activeTab === 'problems'
+      ? 'No open problems.'
+      : activeTab === 'requests'
+        ? 'No pending requests.'
+        : 'No trolleys waiting.';
+
+  const renderItem = ({item}: {item: InboxRow}): React.ReactElement | null => {
+    if (activeTab === 'problems') {
+      return renderProblemRow(item as SheetIssue);
+    }
+    if (activeTab === 'requests') {
+      return renderRequestRow(item as CatalogRequest);
+    }
+    return renderDeskRow(item as Sheet);
+  };
+
+  const header = (
+    <View style={styles.chips}>
+      {permitted.includes('problems') ? (
+        <Chip
+          label={`Problems · ${problems.length}`}
+          on={activeTab === 'problems'}
+          onPress={() => onTab('problems')}
+        />
+      ) : null}
+      {permitted.includes('requests') ? (
+        <Chip
+          label={`Item requests · ${requests.length}`}
+          on={activeTab === 'requests'}
+          onPress={() => onTab('requests')}
+        />
+      ) : null}
+      {permitted.includes('desk') ? (
+        <Chip
+          label={`At the desk · ${desk.length}`}
+          on={activeTab === 'desk'}
+          onPress={() => onTab('desk')}
+        />
+      ) : null}
+      <Chip label="Recent" on={showRecent} onPress={onToggleRecent} />
+    </View>
+  );
+
+  return (
+    <FlatList
+      data={data}
+      renderItem={renderItem}
+      keyExtractor={(item, index) => `${activeTab}-${index}`}
+      initialNumToRender={12}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={
+        <>
+          {header}
+          <Kicker pad>{kicker}</Kicker>
+        </>
+      }
+      ListEmptyComponent={<Text style={styles.empty}>{emptyText}</Text>}
+      ListFooterComponent={showRecent ? <RecentSection /> : null}
+      refreshControl={
+        <RefreshControl
+          refreshing={live.busy}
+          onRefresh={live.onReload}
+          tintColor={color.accent}
+          colors={[color.accent]}
+          progressBackgroundColor={color.ground}
+          title="Release for live stock"
+          titleColor={color.n700}
+        />
+      }
+    />
+  );
+};
+
 const RecentSection = () => {
-  const app = useApp();
+  const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const resolved = recentResolved(app.issues);
   const reviewed = recentReviewed(app.requests);
@@ -389,7 +479,8 @@ const ResolvePanel = ({
   issue: SheetIssue;
   onClose: () => void;
 }) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [note, setNote] = useState('');
@@ -469,6 +560,12 @@ const ResolvePanel = ({
             });
             setBusy(false);
             if (err) {
+              if (isAlreadyDone(err)) {
+                vibrateSuccess();
+                app.say('Already recorded');
+                onClose();
+                return;
+              }
               app.setBanner({title: 'Not resolved', text: err});
               return;
             }
@@ -501,10 +598,10 @@ const ResolvePanel = ({
   return (
     <>
       <BackRow onBack={onClose} />
-      {app.banner ? (
+      {ui.banner ? (
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-          <Text style={styles.bannerText}>{app.banner.text}</Text>
+          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+          <Text style={styles.bannerText}>{ui.banner.text}</Text>
         </View>
       ) : null}
       <View style={styles.panelHead}>
@@ -644,7 +741,8 @@ const ReviewPanel = ({
   request: CatalogRequest;
   onClose: () => void;
 }) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
   const photo = useSkuPhoto();
   const [name, setName] = useState(request.name);
@@ -672,6 +770,12 @@ const ReviewPanel = ({
           });
           setBusy(false);
           if (res.error) {
+            if (isAlreadyDone(res.error)) {
+              vibrateSuccess();
+              app.say('Already recorded');
+              onClose();
+              return;
+            }
             if (/sku code/i.test(res.error)) {
               setSkuError(res.error);
             } else {
@@ -714,6 +818,12 @@ const ReviewPanel = ({
       });
       setBusy(false);
       if (err) {
+        if (isAlreadyDone(err)) {
+          vibrateSuccess();
+          app.say('Already recorded');
+          onClose();
+          return;
+        }
         app.setBanner({title: 'Not rejected', text: err});
         return;
       }
@@ -725,10 +835,10 @@ const ReviewPanel = ({
   return (
     <>
       <BackRow onBack={onClose} />
-      {app.banner ? (
+      {ui.banner ? (
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-          <Text style={styles.bannerText}>{app.banner.text}</Text>
+          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+          <Text style={styles.bannerText}>{ui.banner.text}</Text>
         </View>
       ) : null}
       <View style={styles.panelHead}>

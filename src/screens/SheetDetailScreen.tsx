@@ -1,11 +1,19 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Alert, Pressable, Text, View} from 'react-native';
+import {Alert, FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
-import {sheetActions, type SheetActionDef} from '../store/selectors';
+import {isAlreadyDone} from '../lib/idempotent';
+import {clockLabel, useAppData, useAppUi} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
+import {
+  ageLabel,
+  draftAgeMinutes,
+  isStaleDraft,
+  sheetActions,
+  type SheetActionDef,
+} from '../store/selectors';
 import type {
   IssueKind,
   IssueResolution,
@@ -17,6 +25,7 @@ import type {
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Kicker, PrimaryButton, Screen} from '../ui/primitives';
 import {ReasonSheet} from '../ui/ReasonSheet';
+import {vibrateSuccess} from '../utils/haptics';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {VoiceNotePlayer} from '../ui/VoiceNotePlayer';
@@ -133,7 +142,8 @@ export const eventSentence = (
 };
 
 export const SheetDetailScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [events, setEvents] = useState<SheetEvent[] | null>(null);
@@ -165,6 +175,8 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
   useEffect(() => {
     setCancelOpen(false);
   }, [sheet?.status]);
+
+  const live = useLiveReload(true, 'sheets');
 
   if (!sheet) {
     return (
@@ -199,11 +211,17 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
         ? await a.assignSheet({sheet: sheet.id, picker: pickerId})
         : await a.reassignSheet({sheet: sheet.id, picker: pickerId});
     setBusy(false);
+    const name = a.users.find(u => u.id === pickerId)?.name || 'picker';
     if (err) {
+      if (isAlreadyDone(err, name)) {
+        vibrateSuccess();
+        a.say('Already recorded');
+        await afterAction();
+        return;
+      }
       a.setBanner({title: 'Not assigned', text: err});
       return;
     }
-    const name = a.users.find(u => u.id === pickerId)?.name || 'picker';
     a.say(`${sheet.number} → ${name}`);
     await afterAction();
   };
@@ -301,6 +319,12 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
                 const err = await a.confirmReceipt({sheet: sheet.id});
                 setBusy(false);
                 if (err) {
+                  if (isAlreadyDone(err)) {
+                    vibrateSuccess();
+                    a.say('Already recorded');
+                    await afterAction();
+                    return;
+                  }
                   a.setBanner({title: 'Not received', text: err});
                   return;
                 }
@@ -322,6 +346,13 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
       const err = await a.cancelSheet({sheet: sheet.id, reason});
       setBusy(false);
       if (err) {
+        if (isAlreadyDone(err)) {
+          vibrateSuccess();
+          setCancelOpen(false);
+          a.say('Already recorded');
+          await afterAction();
+          return;
+        }
         a.setBanner({title: 'Not cancelled', text: err});
         return;
       }
@@ -364,16 +395,68 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     return found ? found.position : null;
   };
 
-  return (
-    <Screen
-      title={sheet.number}
-      sub={statusLabel(sheet.status)}
-      live
-      onBack={() => navigation.goBack()}>
-      {app.banner ? (
+  const renderLine = (
+    l: (typeof sheet.lines)[number]) => {
+      const movedTo = posOf(l.replacedByLineId);
+      const sku = app.skuByCode(l.skuCode);
+      return (
+        <View style={styles.line}>
+          <Text style={styles.pos}>#{l.position}</Text>
+          {sku ? (
+            <SkuPhoto sku={sku} size={40} />
+          ) : (
+            <SkuThumb uri={null} name={l.skuName} size={40} />
+          )}
+          <View style={styles.lineMain}>
+            <Text
+              style={[
+                styles.lineName,
+                l.status === 'cancelled' && styles.lineCancelled,
+              ]}>
+              {l.skuName}
+            </Text>
+            <Text style={styles.lineSub}>
+              {l.packMode && l.boxCount
+                ? `${l.boxCount} × ${l.packQty} = ${l.qtyUnits}`
+                : `${l.qtyUnits} units`}
+            </Text>
+            {l.status === 'done' &&
+            l.pickedQty != null &&
+            l.pickedQty !== l.qtyUnits ? (
+              <Text style={styles.lineSub}>
+                picked {l.pickedQty} of {l.qtyUnits}
+              </Text>
+            ) : null}
+            {movedTo != null ? (
+              <Text style={styles.lineSub}>→ moved to #{movedTo}</Text>
+            ) : null}
+          </View>
+          <View style={styles.lineRight}>
+            <Text style={styles.lineRack}>→ {l.rackCode}</Text>
+            {l.status === 'pending' ? (
+              <View style={styles.outlinePill}>
+                <Text style={styles.outlinePillTxt}>PENDING</Text>
+              </View>
+            ) : l.status === 'done' ? (
+              <Text style={styles.doneTxt}>
+                ✓ {l.pickedQty ?? l.qtyUnits}
+              </Text>
+            ) : l.status === 'escalated' ? (
+              <Text style={styles.problemTxt}>! problem</Text>
+            ) : (
+              <Text style={styles.cancelledTxt}>cancelled</Text>
+            )}
+          </View>
+        </View>
+      );
+  };
+
+  const header = (
+    <>
+      {ui.banner ? (
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-          <Text style={styles.bannerText}>{app.banner.text}</Text>
+          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+          <Text style={styles.bannerText}>{ui.banner.text}</Text>
         </View>
       ) : null}
       <View style={styles.head}>
@@ -396,6 +479,13 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
             </Text>
           </View>
         </View>
+        {sheet.status === 'draft' ||
+        (sheet.status === 'open' && sheet.assignedTo == null) ? (
+          <Text style={styles.ageLine}>
+            started {ageLabel(draftAgeMinutes(sheet))}
+            {isStaleDraft(sheet) ? ' · STALE' : ''}
+          </Text>
+        ) : null}
         {meta.map(([k, v]) => (
           <View key={k} style={styles.metaRow}>
             <Text style={styles.metaK}>{k}</Text>
@@ -422,60 +512,6 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
       {sheet.lines.length === 0 ? (
         <Text style={styles.emptyLines}>No lines yet.</Text>
       ) : null}
-      {sheet.lines.map(l => {
-        const movedTo = posOf(l.replacedByLineId);
-        const sku = app.skuByCode(l.skuCode);
-        return (
-          <View key={l.id} style={styles.line}>
-            <Text style={styles.pos}>#{l.position}</Text>
-            {sku ? (
-              <SkuPhoto sku={sku} size={40} />
-            ) : (
-              <SkuThumb uri={null} name={l.skuName} size={40} />
-            )}
-            <View style={styles.lineMain}>
-              <Text
-                style={[
-                  styles.lineName,
-                  l.status === 'cancelled' && styles.lineCancelled,
-                ]}>
-                {l.skuName}
-              </Text>
-              <Text style={styles.lineSub}>
-                {l.packMode && l.boxCount
-                  ? `${l.boxCount} × ${l.packQty} = ${l.qtyUnits}`
-                  : `${l.qtyUnits} units`}
-              </Text>
-              {l.status === 'done' &&
-              l.pickedQty != null &&
-              l.pickedQty !== l.qtyUnits ? (
-                <Text style={styles.lineSub}>
-                  picked {l.pickedQty} of {l.qtyUnits}
-                </Text>
-              ) : null}
-              {movedTo != null ? (
-                <Text style={styles.lineSub}>→ moved to #{movedTo}</Text>
-              ) : null}
-            </View>
-            <View style={styles.lineRight}>
-              <Text style={styles.lineRack}>→ {l.rackCode}</Text>
-              {l.status === 'pending' ? (
-                <View style={styles.outlinePill}>
-                  <Text style={styles.outlinePillTxt}>PENDING</Text>
-                </View>
-              ) : l.status === 'done' ? (
-                <Text style={styles.doneTxt}>
-                  ✓ {l.pickedQty ?? l.qtyUnits}
-                </Text>
-              ) : l.status === 'escalated' ? (
-                <Text style={styles.problemTxt}>! problem</Text>
-              ) : (
-                <Text style={styles.cancelledTxt}>cancelled</Text>
-              )}
-            </View>
-          </View>
-        );
-      })}
 
       {openIssues.length > 0 ? (
         <>
@@ -558,7 +594,11 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
           onKeep={() => setCancelOpen(false)}
         />
       ) : null}
+    </>
+  );
 
+  const footer = (
+    <>
       <Kicker pad>History</Kicker>
       {events == null ? (
         <Text style={styles.timelineEmpty}>Loading history…</Text>
@@ -575,6 +615,40 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
         ))
       )}
       <View style={{height: 24}} />
+    </>
+  );
+
+  return (
+    <Screen
+      title={sheet.number}
+      sub={statusLabel(sheet.status)}
+      live
+      list
+      liveState={live}
+      onBack={() => navigation.goBack()}>
+      <FlatList
+        data={sheet.lines}
+        renderItem={({item}) => renderLine(item)}
+        keyExtractor={l => l.id}
+        initialNumToRender={12}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={null}
+        refreshControl={
+          <RefreshControl
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+            tintColor={color.accent}
+            colors={[color.accent]}
+            progressBackgroundColor={color.ground}
+            title="Release for live stock"
+            titleColor={color.n700}
+          />
+        }
+      />
     </Screen>
   );
 };
@@ -604,6 +678,12 @@ const makeStyles = (color: Colors) => ({
     borderBottomColor: color.divider,
   },
   badges: {flexDirection: 'row' as const, gap: 8, marginBottom: 12},
+  ageLine: {
+    fontFamily: font.regular,
+    fontSize: 12,
+    color: color.n700,
+    marginBottom: 12,
+  },
   typeBadge: {paddingVertical: 5, paddingHorizontal: 10},
   typeTxt: {
     fontFamily: font.extraBold,

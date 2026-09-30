@@ -7,7 +7,7 @@ import {BrandMark} from '../ui/BrandMark';
 import {Field, PrimaryButton, Screen} from '../ui/primitives';
 
 export const LoginScreen = () => {
-  const {login} = useApp();
+  const {login, sessionExpired} = useApp();
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -54,6 +54,11 @@ export const LoginScreen = () => {
         {error ? (
           <View style={styles.err}>
             <Text style={styles.errText}>{error}</Text>
+          </View>
+        ) : null}
+        {sessionExpired && !error ? (
+          <View style={styles.err}>
+            <Text style={styles.errText}>Session expired. Sign in again.</Text>
           </View>
         ) : null}
         <View style={{height: 26}} />

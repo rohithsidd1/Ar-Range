@@ -1,5 +1,5 @@
 import React, {useEffect, useRef} from 'react';
-import {Animated, Pressable, StyleSheet, Text, View} from 'react-native';
+import {Animated, Linking, Pressable, StyleSheet, Text, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -124,7 +124,7 @@ export const ScanChrome: React.FC<{
             codeScanner={scanner}
           />
         ) : ingress.useCamera ? (
-          <View style={styles.finderFallback} />
+          <CameraOff />
         ) : (
           <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
         )}
@@ -184,7 +184,7 @@ export const ScanChrome: React.FC<{
             codeScanner={scanner}
           />
         ) : ingress.useCamera ? (
-          <View style={styles.finderFallback} />
+          <CameraOff />
         ) : (
           <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
         )}
@@ -208,6 +208,22 @@ export const ScanChrome: React.FC<{
         ) : null}
       </View>
     </>
+  );
+};
+
+export const CameraOff: React.FC = () => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.permBox}>
+      <Text style={styles.permText}>
+        Camera is off for AR Range. Turn it on in Settings.
+      </Text>
+      <Pressable
+        onPress={() => Linking.openSettings()}
+        style={styles.permBtn}>
+        <Text style={styles.permBtnText}>OPEN SETTINGS</Text>
+      </Pressable>
+    </View>
   );
 };
 
@@ -273,6 +289,33 @@ const makeStyles = (color: Colors) => ({
   finderFallback: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: color.scanField,
+  },
+  permBox: {
+    ...StyleSheet.absoluteFillObject,
+    backgroundColor: color.scanField,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 24,
+    gap: 12,
+  },
+  permText: {
+    fontFamily: font.regular,
+    fontSize: 14,
+    color: color.white,
+    textAlign: 'center' as const,
+  },
+  permBtn: {
+    minHeight: 48,
+    borderWidth: 1,
+    borderColor: color.white,
+    paddingHorizontal: 18,
+    justifyContent: 'center' as const,
+  },
+  permBtnText: {
+    fontFamily: font.extraBold,
+    fontSize: 13,
+    letterSpacing: 0.6,
+    color: color.white,
   },
   vignette: {
     ...StyleSheet.absoluteFillObject,

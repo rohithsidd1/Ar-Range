@@ -28,26 +28,12 @@ export type ApiErr = {ok: false; error: string};
 export type ApiResult<T> = ApiOk<T> | ApiErr;
 export type ApiVoid = {ok: true} | ApiErr;
 
+const RPC_TIMEOUT_MS = 15000;
+
 const first = <T>(data: unknown): T | null => {
   const rec = (Array.isArray(data) ? data[0] : data) as T | null;
   return rec ?? null;
 };
-
-const rpcError = (error: {message?: string; code?: string} | null, fallback: string) =>
-  friendlyError(error, fallback);
-
-async function callRow<T>(
-  name: string,
-  params: Record<string, unknown>,
-  map: (rec: any) => T,
-  fallback: string,
-): Promise<ApiResult<T>> {
-  const {data, error} = await supabase.rpc(name, params);
-  if (error) return {ok: false, error: rpcError(error, fallback)};
-  const rec = first<any>(data);
-  if (!rec) return {ok: false, error: fallback};
-  return {ok: true, data: map(rec)};
-}
 
 type Ctx = {
   users: import('../store/types').User[];
@@ -55,6 +41,80 @@ type Ctx = {
 };
 
 export const emptyCtx: Ctx = {users: [], skuById: {}};
+
+// A lost response must never hang a button. Reject after 15 s; the message
+// maps to `No internet. Try again.` via friendlyError.
+const withRpcTimeout = <T>(p: PromiseLike<T>): Promise<T> =>
+  new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(
+      () => reject(new Error('Network timeout.')),
+      RPC_TIMEOUT_MS,
+    );
+    p.then(
+      v => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      e => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+
+// A `Not signed in` from any RPC means the session died between calls.
+// Confirm with the server, then sign out so the app lands on Login.
+const handleAuthError = async (message: string): Promise<void> => {
+  if (!/^not signed in/i.test(message)) {
+    return;
+  }
+  const {data} = await supabase.auth.getSession();
+  if (!data.session) {
+    await supabase.auth.signOut();
+  }
+};
+
+const rpc = async <T>(
+  name: string,
+  params: Record<string, unknown>,
+): Promise<{data: T | null; error: string | null}> => {
+  try {
+    const {data, error} = (await withRpcTimeout(
+      supabase.rpc(name, params) as PromiseLike<{
+        data: unknown;
+        error: {message?: string; code?: string} | null;
+      }>,
+    )) as {data: unknown; error: {message?: string; code?: string} | null};
+    if (error) {
+      void handleAuthError(error.message ?? '');
+      return {data: null, error: friendlyError(error, 'Request failed.')};
+    }
+    return {data: data as T | null, error: null};
+  } catch (e) {
+    const msg = e instanceof Error ? e.message : '';
+    if (/network|timeout|fetch|abort/i.test(msg)) {
+      return {data: null, error: 'No internet. Try again.'};
+    }
+    return {data: null, error: msg || 'Request failed.'};
+  }
+};
+
+const callRow = async <T>(
+  name: string,
+  params: Record<string, unknown>,
+  map: (rec: any) => T,
+  fallback: string,
+): Promise<ApiResult<T>> => {
+  const res = await rpc<unknown>(name, params);
+  if (res.error) {
+    return {ok: false, error: res.error};
+  }
+  const rec = first<any>(res.data);
+  if (!rec) {
+    return {ok: false, error: fallback};
+  }
+  return {ok: true, data: map(rec)};
+};
 
 export async function createSheet(
   input: {type: SheetType; note?: string},
@@ -99,13 +159,12 @@ export async function addSheetLine(
 export async function removeSheetLine(input: {
   line: string;
 }): Promise<ApiResult<SheetLine>> {
-  const {data, error} = await supabase.rpc('remove_sheet_line', {
-    p_line: input.line,
-  });
-  if (error) return {ok: false, error: rpcError(error, 'Could not remove line.')};
-  const rec = first<never>(data);
-  if (!rec) return {ok: false, error: 'Could not remove line.'};
-  return {ok: true, data: mapSheetLine(rec, '')};
+  return callRow(
+    'remove_sheet_line',
+    {p_line: input.line},
+    rec => mapSheetLine(rec, ''),
+    'Could not remove line.',
+  );
 }
 
 export async function openSheet(
@@ -189,17 +248,18 @@ export async function confirmLine(
     itemBarcode?: string | null;
   },
 ): Promise<ApiResult<SheetLine>> {
-  const {data, error} = await supabase.rpc('confirm_line', {
-    p_line: input.line,
-    p_rack_token: input.rackToken,
-    p_counted_qty: input.countedQty,
-    p_fill_level: input.fillLevel,
-    p_item_barcode: input.itemBarcode ?? null,
-  });
-  if (error) return {ok: false, error: rpcError(error, 'Could not confirm line.')};
-  const rec = first<never>(data);
-  if (!rec) return {ok: false, error: 'Could not confirm line.'};
-  return {ok: true, data: mapSheetLine(rec, '')};
+  return callRow(
+    'confirm_line',
+    {
+      p_line: input.line,
+      p_rack_token: input.rackToken,
+      p_counted_qty: input.countedQty,
+      p_fill_level: input.fillLevel,
+      p_item_barcode: input.itemBarcode ?? null,
+    },
+    rec => mapSheetLine(rec, ''),
+    'Could not confirm line.',
+  );
 }
 
 export async function raiseIssue(
@@ -282,16 +342,17 @@ export async function approveCatalogRequest(
     packQty?: number | null;
   },
 ): Promise<ApiResult<Sku>> {
-  const {data, error} = await supabase.rpc('approve_catalog_request', {
-    p_request: input.request,
-    p_name: input.name ?? null,
-    p_sku_code: input.skuCode ?? null,
-    p_pack_qty: input.packQty ?? null,
-  });
-  if (error) return {ok: false, error: rpcError(error, 'Could not approve item.')};
-  const rec = first<never>(data);
-  if (!rec) return {ok: false, error: 'Could not approve item.'};
-  return {ok: true, data: mapSku(rec)};
+  return callRow(
+    'approve_catalog_request',
+    {
+      p_request: input.request,
+      p_name: input.name ?? null,
+      p_sku_code: input.skuCode ?? null,
+      p_pack_qty: input.packQty ?? null,
+    },
+    rec => mapSku(rec),
+    'Could not approve item.',
+  );
 }
 
 export async function rejectCatalogRequest(
@@ -309,26 +370,23 @@ export async function rejectCatalogRequest(
 export async function setRackFill(
   input: {rack: string; level: number},
 ): Promise<ApiResult<Rack>> {
-  const {data, error} = await supabase.rpc('set_rack_fill', {
-    p_rack: input.rack,
-    p_level: input.level,
-  });
-  if (error) return {ok: false, error: rpcError(error, 'Could not set fill level.')};
-  const rec = first<never>(data);
-  if (!rec) return {ok: false, error: 'Could not set fill level.'};
-  return {ok: true, data: mapRack(rec)};
+  return callRow(
+    'set_rack_fill',
+    {p_rack: input.rack, p_level: input.level},
+    rec => mapRack(rec),
+    'Could not set fill level.',
+  );
 }
 
 export async function rotateRackQr(
   input: {rack: string},
 ): Promise<ApiResult<Rack>> {
-  const {data, error} = await supabase.rpc('rotate_rack_qr', {
-    p_rack: input.rack,
-  });
-  if (error) return {ok: false, error: rpcError(error, 'Could not rotate QR.')};
-  const rec = first<never>(data);
-  if (!rec) return {ok: false, error: 'Could not rotate QR.'};
-  return {ok: true, data: mapRack(rec)};
+  return callRow(
+    'rotate_rack_qr',
+    {p_rack: input.rack},
+    rec => mapRack(rec),
+    'Could not rotate QR.',
+  );
 }
 
 export async function updateSkuImage(
@@ -340,7 +398,7 @@ export async function updateSkuImage(
     .eq('id', input.sku)
     .select('id, barcode, sku_code, name, pack_qty, image_path')
     .single();
-  if (error) return {ok: false, error: rpcError(error, 'Could not save photo.')};
+  if (error) return {ok: false, error: friendlyError(error, 'Could not save photo.')};
   if (!data) return {ok: false, error: 'Could not save photo.'};
   return {ok: true, data: mapSku(data)};
 }
@@ -348,13 +406,13 @@ export async function updateSkuImage(
 export async function markNotificationsRead(
   input: {ids?: number[] | null} = {},
 ): Promise<ApiResult<number>> {
-  const {data, error} = await supabase.rpc('mark_notifications_read', {
+  const res = await rpc<number>('mark_notifications_read', {
     p_ids: input.ids ?? null,
   });
-  if (error) {
-    return {ok: false, error: rpcError(error, 'Could not mark notifications.')};
+  if (res.error) {
+    return {ok: false, error: res.error};
   }
-  const n = typeof data === 'number' ? data : 0;
+  const n = typeof res.data === 'number' ? res.data : 0;
   return {ok: true, data: n};
 }
 
@@ -362,22 +420,24 @@ export async function registerDeviceToken(input: {
   token: string;
   platform: string;
 }): Promise<ApiVoid> {
-  const {error} = await supabase.rpc('register_device_token', {
+  const res = await rpc<void>('register_device_token', {
     p_token: input.token,
     p_platform: input.platform,
   });
-  if (error) return {ok: false, error: rpcError(error, 'Could not register device.')};
+  if (res.error) {
+    return {ok: false, error: res.error};
+  }
   return {ok: true};
 }
 
 export async function unregisterDeviceToken(input: {
   token: string;
 }): Promise<ApiVoid> {
-  const {error} = await supabase.rpc('unregister_device_token', {
+  const res = await rpc<void>('unregister_device_token', {
     p_token: input.token,
   });
-  if (error) {
-    return {ok: false, error: rpcError(error, 'Could not unregister device.')};
+  if (res.error) {
+    return {ok: false, error: res.error};
   }
   return {ok: true};
 }

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Image, Pressable, Text, View} from 'react-native';
+import {FlatList, Image, Platform, Pressable, Text, View} from 'react-native';
 
 import type {Sku} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
@@ -46,6 +46,8 @@ export const CatalogPicker: React.FC<{
   rightSub?: (sku: Sku) => string | null;
   title?: string;
   emptyText?: string;
+  ListHeaderComponent?: React.ReactNode;
+  refreshControl?: React.ReactElement;
 }> = ({
   skus,
   photoOf,
@@ -54,50 +56,63 @@ export const CatalogPicker: React.FC<{
   rightSub,
   title,
   emptyText,
+  ListHeaderComponent,
+  refreshControl,
 }) => {
   const styles = useThemedStyles(makeStyles);
   const [query, setQuery] = useState('');
   const rows = skus.filter(s => hit(query, s.name, s.barcode, s.code));
+
+  const renderRow = ({item}: {item: Sku}) => {
+    const sub = rightSub ? rightSub(item) : null;
+    return (
+      <Pressable
+        onPress={() => onPick(item)}
+        style={({pressed}) => [styles.row, pressed && styles.rowPressed]}>
+        <SkuThumb uri={photoOf(item)} name={item.name} size={40} />
+        <View style={styles.main}>
+          <Text style={styles.name} numberOfLines={1}>
+            {item.name}
+          </Text>
+          <Text style={styles.sub}>
+            {item.barcode} · pack {item.pack}
+          </Text>
+        </View>
+        <View style={styles.right}>
+          <Text style={styles.total}>{right(item)}</Text>
+          {sub ? <Text style={styles.totalSub}>{sub}</Text> : null}
+        </View>
+      </Pressable>
+    );
+  };
+
   return (
-    <>
-      <Kicker pad>{title || 'Catalog'}</Kicker>
-      <SearchBar
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Search name, barcode or SKU"
-      />
-      {rows.map(s => {
-        const sub = rightSub ? rightSub(s) : null;
-        return (
-          <Pressable
-            key={s.id}
-            onPress={() => onPick(s)}
-            style={({pressed}) => [
-              styles.row,
-              pressed && styles.rowPressed,
-            ]}>
-            <SkuThumb uri={photoOf(s)} name={s.name} size={40} />
-            <View style={styles.main}>
-              <Text style={styles.name} numberOfLines={1}>
-                {s.name}
-              </Text>
-              <Text style={styles.sub}>
-                {s.barcode} · pack {s.pack}
-              </Text>
-            </View>
-            <View style={styles.right}>
-              <Text style={styles.total}>{right(s)}</Text>
-              {sub ? <Text style={styles.totalSub}>{sub}</Text> : null}
-            </View>
-          </Pressable>
-        );
-      })}
-      {rows.length === 0 ? (
+    <FlatList
+      data={rows}
+      renderItem={renderRow}
+      keyExtractor={s => s.id}
+      initialNumToRender={12}
+      windowSize={7}
+      removeClippedSubviews={Platform.OS === 'android'}
+      keyboardShouldPersistTaps="handled"
+      ListHeaderComponent={
+        <>
+          {ListHeaderComponent}
+          <Kicker pad>{title || 'Catalog'}</Kicker>
+          <SearchBar
+            value={query}
+            onChangeText={setQuery}
+            placeholder="Search name, barcode or SKU"
+          />
+        </>
+      }
+      ListEmptyComponent={
         <Text style={styles.empty}>
           {emptyText || 'No items match. Scan a box to add it.'}
         </Text>
-      ) : null}
-    </>
+      }
+      refreshControl={refreshControl}
+    />
   );
 };
 

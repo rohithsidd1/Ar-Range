@@ -158,6 +158,43 @@ export const pendingRequests = (
   requests: CatalogRequest[],
 ): CatalogRequest[] => requests.filter(r => r.status === 'pending');
 
+const STALE_MINUTES = 4 * 60;
+
+export const draftAgeMinutes = (
+  sheet: Sheet,
+  nowMs: number = Date.now(),
+): number => {
+  const ms = new Date(sheet.createdAt).getTime();
+  if (!Number.isFinite(ms)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((nowMs - ms) / 60000));
+};
+
+export const isStaleDraft = (
+  sheet: Sheet,
+  nowMs: number = Date.now(),
+): boolean => {
+  const unstarted =
+    sheet.status === 'draft' ||
+    (sheet.status === 'open' && sheet.assignedTo == null);
+  return unstarted && draftAgeMinutes(sheet, nowMs) > STALE_MINUTES;
+};
+
+export const ageLabel = (minutes: number): string => {
+  if (minutes < 1) {
+    return 'just now';
+  }
+  if (minutes < 60) {
+    return `${minutes}m ago`;
+  }
+  const h = Math.floor(minutes / 60);
+  if (h < 24) {
+    return `${h}h ago`;
+  }
+  return `${Math.floor(h / 24)}d ago`;
+};
+
 export const isPickerOnly = (me: User | null): boolean => {
   if (!me) return false;
   if (me.template === 'Picker') return true;

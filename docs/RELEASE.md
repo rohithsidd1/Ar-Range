@@ -19,14 +19,24 @@ commit it** — `.gitignore` already excludes `*.keystore`.
 Put these in `~/.gradle/gradle.properties` (never in the project):
 
 ```properties
-ARRANGE_STORE_FILE=/absolute/path/to/arrange-upload.keystore
-ARRANGE_STORE_PASSWORD=...
-ARRANGE_KEY_ALIAS=arrange-upload
-ARRANGE_KEY_PASSWORD=...
+ARRANGE_UPLOAD_STORE_FILE=/absolute/path/to/arrange-upload.keystore
+ARRANGE_UPLOAD_STORE_PASSWORD=...
+ARRANGE_UPLOAD_KEY_ALIAS=arrange-upload
+ARRANGE_UPLOAD_KEY_PASSWORD=...
 ```
 
-`android/app/build.gradle` reads them into `signingConfigs.release`. If a
-property is missing the build fails loudly — that is intended.
+`android/app/build.gradle` reads them via `project.hasProperty(...)` into
+`signingConfigs.release`. If any of the four is missing, the release build
+falls back to the debug keystore and prints
+`WARNING: release build signed with DEBUG keystore — do not distribute`.
+
+### Push (google-services.json)
+
+`com.google.gms.google-services` is applied only when
+`android/app/google-services.json` exists. Without it the build prints
+`Push disabled: android/app/google-services.json not found` and the app
+runs without push (in-app notifications still work). See
+`docs/PUSH-SETUP.md`.
 
 ### Build
 

@@ -7,13 +7,14 @@ import {
 } from '@react-navigation/native-stack';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
-import {Camera} from 'react-native-vision-camera';
 
 import type {RootStackParamList} from './src/navigation/types';
+import {installGlobalHandler} from './src/lib/report';
 import {routeForPush} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useApp} from './src/store/AppStore';
 import {isPickerOnly} from './src/store/selectors';
+import {ErrorBoundary, withBoundary} from './src/ui/ErrorBoundary';
 import {
   ThemeProvider,
   useTheme,
@@ -51,7 +52,37 @@ import {CreateSkuScreen} from './src/screens/CreateSkuScreen';
 import {EditGodownScreen} from './src/screens/EditGodownScreen';
 import {EditRackScreen} from './src/screens/EditRackScreen';
 
+installGlobalHandler();
+
 const Stack = createNativeStackNavigator<RootStackParamList>();
+
+const HomeB = withBoundary(HomeScreen, 'Home');
+const StockInB = withBoundary(StockInScreen, 'StockIn');
+const StockOutB = withBoundary(StockOutScreen, 'StockOut');
+const SheetsB = withBoundary(SheetsScreen, 'Sheets');
+const SheetDetailB = withBoundary(SheetDetailScreen, 'SheetDetail');
+const PickerHomeB = withBoundary(PickerHomeScreen, 'PickerHome');
+const PickerLineB = withBoundary(PickerLineScreen, 'PickerLine');
+const InboxB = withBoundary(InboxScreen, 'Inbox');
+const NotificationsB = withBoundary(NotificationsScreen, 'Notifications');
+const RackQrB = withBoundary(RackQrScreen, 'RackQr');
+const RackLabelsB = withBoundary(RackLabelsScreen, 'RackLabels');
+const RacksB = withBoundary(RacksScreen, 'Racks');
+const RackDetailB = withBoundary(RackDetailScreen, 'RackDetail');
+const FindB = withBoundary(FindStockScreen, 'Find');
+const FindScanB = withBoundary(FindScanScreen, 'FindScan');
+const CatalogB = withBoundary(CatalogScreen, 'Catalog');
+const SkuB = withBoundary(SkuDetailScreen, 'Sku');
+const HistoryB = withBoundary(HistoryScreen, 'History');
+const MoveDetailB = withBoundary(MovementDetailScreen, 'MoveDetail');
+const SettingsB = withBoundary(SettingsScreen, 'Settings');
+const UsersB = withBoundary(UsersScreen, 'Users');
+const UserDetailB = withBoundary(UserDetailScreen, 'UserDetail');
+const CreateRackB = withBoundary(CreateRackScreen, 'CreateRack');
+const CreateUserB = withBoundary(CreateUserScreen, 'CreateUser');
+const CreateSkuB = withBoundary(CreateSkuScreen, 'CreateSku');
+const EditGodownB = withBoundary(EditGodownScreen, 'EditGodown');
+const EditRackB = withBoundary(EditRackScreen, 'EditRack');
 
 function RootNavigator() {
   const {me} = useApp();
@@ -75,31 +106,31 @@ function RootNavigator() {
   if (isPickerOnly(me)) {
     return (
       <Stack.Navigator screenOptions={baseOptions} initialRouteName="PickerHome">
-        <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
-        <Stack.Screen name="PickerLine" component={PickerLineScreen} />
-        <Stack.Screen name="Notifications" component={NotificationsScreen} />
-        <Stack.Screen name="Settings" component={SettingsScreen} />
+        <Stack.Screen name="PickerHome" component={PickerHomeB} />
+        <Stack.Screen name="PickerLine" component={PickerLineB} />
+        <Stack.Screen name="Notifications" component={NotificationsB} />
+        <Stack.Screen name="Settings" component={SettingsB} />
       </Stack.Navigator>
     );
   }
   return (
     <Stack.Navigator screenOptions={baseOptions} initialRouteName="Home">
-      <Stack.Screen name="Home" component={HomeScreen} />
-      <Stack.Screen name="StockIn" component={StockInScreen} />
-      <Stack.Screen name="StockOut" component={StockOutScreen} />
-      <Stack.Screen name="Sheets" component={SheetsScreen} />
-      <Stack.Screen name="SheetDetail" component={SheetDetailScreen} />
-      <Stack.Screen name="PickerHome" component={PickerHomeScreen} />
-      <Stack.Screen name="Inbox" component={InboxScreen} />
-      <Stack.Screen name="Notifications" component={NotificationsScreen} />
-      <Stack.Screen name="RackQr" component={RackQrScreen} />
-      <Stack.Screen name="RackLabels" component={RackLabelsScreen} />
-      <Stack.Screen name="Racks" component={RacksScreen} />
-      <Stack.Screen name="RackDetail" component={RackDetailScreen} />
-      <Stack.Screen name="Find" component={FindStockScreen} />
+      <Stack.Screen name="Home" component={HomeB} />
+      <Stack.Screen name="StockIn" component={StockInB} />
+      <Stack.Screen name="StockOut" component={StockOutB} />
+      <Stack.Screen name="Sheets" component={SheetsB} />
+      <Stack.Screen name="SheetDetail" component={SheetDetailB} />
+      <Stack.Screen name="PickerHome" component={PickerHomeB} />
+      <Stack.Screen name="Inbox" component={InboxB} />
+      <Stack.Screen name="Notifications" component={NotificationsB} />
+      <Stack.Screen name="RackQr" component={RackQrB} />
+      <Stack.Screen name="RackLabels" component={RackLabelsB} />
+      <Stack.Screen name="Racks" component={RacksB} />
+      <Stack.Screen name="RackDetail" component={RackDetailB} />
+      <Stack.Screen name="Find" component={FindB} />
       <Stack.Screen
         name="FindScan"
-        component={FindScanScreen}
+        component={FindScanB}
         options={{
           contentStyle: {backgroundColor: color.scanBg},
           navigationBarColor: color.scanBg,
@@ -107,18 +138,18 @@ function RootNavigator() {
           statusBarColor: color.scanBg,
         }}
       />
-      <Stack.Screen name="Catalog" component={CatalogScreen} />
-      <Stack.Screen name="Sku" component={SkuDetailScreen} />
-      <Stack.Screen name="History" component={HistoryScreen} />
-      <Stack.Screen name="MoveDetail" component={MovementDetailScreen} />
-      <Stack.Screen name="Settings" component={SettingsScreen} />
-      <Stack.Screen name="Users" component={UsersScreen} />
-      <Stack.Screen name="UserDetail" component={UserDetailScreen} />
-      <Stack.Screen name="CreateRack" component={CreateRackScreen} />
-      <Stack.Screen name="CreateUser" component={CreateUserScreen} />
-      <Stack.Screen name="CreateSku" component={CreateSkuScreen} />
-      <Stack.Screen name="EditGodown" component={EditGodownScreen} />
-      <Stack.Screen name="EditRack" component={EditRackScreen} />
+      <Stack.Screen name="Catalog" component={CatalogB} />
+      <Stack.Screen name="Sku" component={SkuB} />
+      <Stack.Screen name="History" component={HistoryB} />
+      <Stack.Screen name="MoveDetail" component={MoveDetailB} />
+      <Stack.Screen name="Settings" component={SettingsB} />
+      <Stack.Screen name="Users" component={UsersB} />
+      <Stack.Screen name="UserDetail" component={UserDetailB} />
+      <Stack.Screen name="CreateRack" component={CreateRackB} />
+      <Stack.Screen name="CreateUser" component={CreateUserB} />
+      <Stack.Screen name="CreateSku" component={CreateSkuB} />
+      <Stack.Screen name="EditGodown" component={EditGodownB} />
+      <Stack.Screen name="EditRack" component={EditRackB} />
     </Stack.Navigator>
   );
 }
@@ -163,35 +194,18 @@ function AppContent() {
   const {ready: themeReady} = useTheme();
   const scan = useScanSource();
   const styles = useThemedStyles(makeStyles);
-  const [camReady, setCamReady] = React.useState(false);
 
-  useEffect(() => {
-    if (!scan.ready) return;
-    let active = true;
-    (async () => {
-      if (scan.useCamera) {
-        try {
-          await Camera.requestCameraPermission();
-        } catch {
-          // ignore
-        }
-      }
-      if (active) setCamReady(true);
-    })();
-    return () => {
-      active = false;
-    };
-  }, [scan.ready, scan.useCamera]);
-
-  const ready = storeReady && camReady && themeReady && scan.ready;
+  const ready = storeReady && themeReady && scan.ready;
 
   return (
     <SplashGate ready={ready}>
-      <View style={styles.root}>
-        <RootNavigator />
-        <PendingRouteGate />
-        <GlobalOverlays />
-      </View>
+      <ErrorBoundary screen="app">
+        <View style={styles.root}>
+          <RootNavigator />
+          <PendingRouteGate />
+          <GlobalOverlays />
+        </View>
+      </ErrorBoundary>
     </SplashGate>
   );
 }

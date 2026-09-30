@@ -1,9 +1,10 @@
 import React, {useEffect, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, todayLabel, useApp} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, EmptyWarn, Kicker, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
@@ -21,6 +22,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
   }, [route.params?.q]);
   const [findType, setFindType] = useState<'any' | 'in' | 'out'>('any');
   const [today, setToday] = useState(false);
+  const live = useLiveReload(true, 'sheets');
   if (!app.can('find_stock')) {
     return (
       <Screen title="Find Stock" live onBack={() => navigation.goBack()}>
@@ -129,8 +131,8 @@ export const FindStockScreen = ({navigation, route}: Props) => {
   const emptyState = !!q && !found && !foundRack && !foundUser;
   const emptyText = 'Never seen. Not in catalog, racks or people.';
 
-  return (
-    <Screen title="Find Stock" sub="Read only" live onBack={() => navigation.goBack()}>
+  const header = (
+    <>
       <SearchBar
         value={query}
         onChangeText={setQuery}
@@ -223,38 +225,72 @@ export const FindStockScreen = ({navigation, route}: Props) => {
       {emptyState ? <EmptyWarn text={emptyText} /> : null}
 
       <Kicker pad>When it moved</Kicker>
-      {moves.map(m => (
-        <Pressable
-          key={m.id}
-          onPress={() => navigation.navigate('MoveDetail', {id: m.id})}
-          style={({pressed}) => [
-            styles.move,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <Text
-            style={[
-              styles.kind,
-              {color: m.type === 'out' ? color.accent : color.ink},
-            ]}>
-            {moveTypeLabel(m.type)}
-          </Text>
-          <View style={{flex: 1, minWidth: 0}}>
-            <Text style={styles.name}>{m.name}</Text>
-            <Text style={styles.sub}>
-              {m.rack} · {m.actor} · {m.barcode}
-            </Text>
-          </View>
-          <View style={{alignItems: 'flex-end'}}>
-            <Text style={styles.qtySm}>{moveQtyLabel(m)}</Text>
-            <Text style={styles.time}>{m.time}</Text>
-          </View>
-        </Pressable>
-      ))}
-      {moves.length === 0 ? (
-        <Text style={styles.none}>
-          {today ? 'No movements on that date.' : 'No movements match these filters.'}
+    </>
+  );
+
+  const renderMove = ({item}: {item: (typeof moves)[number]}) => (
+    <Pressable
+      onPress={() => navigation.navigate('MoveDetail', {id: item.id})}
+      style={({pressed}) => [
+        styles.move,
+        pressed && {backgroundColor: color.n200},
+      ]}>
+      <Text
+        style={[
+          styles.kind,
+          {color: item.type === 'out' ? color.accent : color.ink},
+        ]}>
+        {moveTypeLabel(item.type)}
+      </Text>
+      <View style={{flex: 1, minWidth: 0}}>
+        <Text style={styles.name}>{item.name}</Text>
+        <Text style={styles.sub}>
+          {item.rack} · {item.actor} · {item.barcode}
         </Text>
-      ) : null}
+      </View>
+      <View style={{alignItems: 'flex-end'}}>
+        <Text style={styles.qtySm}>{moveQtyLabel(item)}</Text>
+        <Text style={styles.time}>{item.time}</Text>
+      </View>
+    </Pressable>
+  );
+
+  return (
+    <Screen
+      title="Find Stock"
+      sub="Read only"
+      live
+      list
+      liveState={live}
+      onBack={() => navigation.goBack()}>
+      <FlatList
+        data={moves}
+        renderItem={renderMove}
+        keyExtractor={m => String(m.id)}
+        initialNumToRender={12}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={header}
+        ListEmptyComponent={
+          <Text style={styles.none}>
+            {today
+              ? 'No movements on that date.'
+              : 'No movements match these filters.'}
+          </Text>
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+            tintColor={color.accent}
+            colors={[color.accent]}
+            progressBackgroundColor={color.ground}
+            title="Release for live stock"
+            titleColor={color.n700}
+          />
+        }
+      />
     </Screen>
   );
 };

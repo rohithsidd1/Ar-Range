@@ -13,6 +13,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {RootStackParamList} from '../navigation/types';
 import {HardwarePlate} from '../scan/HardwarePlate';
 import {useScanIngress} from '../scan/useScanIngress';
+import {CameraOff} from '../ui/scan/ScanChrome';
 import {font, useThemedStyles, type Colors} from '../theme';
 import {vibrateLight} from '../utils/haptics';
 
@@ -77,7 +78,9 @@ export const FindScanScreen = ({navigation, route}: Props) => {
             isActive={focused}
             codeScanner={scanner}
           />
-        ) : ingress.useCamera ? null : (
+        ) : ingress.useCamera ? (
+          <CameraOff />
+        ) : (
           <HardwarePlate
             kind={ingress.kind}
             accent="#ffffff"

@@ -1,10 +1,11 @@
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {routeForPush, type PushData} from '../push/routing';
 import {clockLabel, todayLabel, useApp} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -36,6 +37,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const live = useLiveReload(true, 'sheets');
   const rows = [...app.notifications].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
@@ -74,54 +76,80 @@ export const NotificationsScreen = ({navigation}: Props) => {
     }
   };
 
-  return (
-    <Screen title="Notifications" live onBack={() => navigation.goBack()}>
-      {app.unreadCount > 0 ? (
-        <Pressable
-          onPress={() =>
-            void app.markNotificationsRead({}).then(err => {
-              if (err) app.say(err);
-            })
-          }
-          style={styles.markAll}>
-          <Text style={styles.markAllTxt}>
-            MARK ALL READ · {app.unreadCount}
+  const renderRow = ({item}: {item: AppNotification}) => {
+    const unread = !item.readAt;
+    return (
+      <Pressable
+        onPress={() => open(item)}
+        style={({pressed}) => [
+          styles.rowPress,
+          pressed && {backgroundColor: color.n200},
+        ]}>
+        <Text style={styles.glyph}>{GLYPH[item.kind] ?? '·'}</Text>
+        <View style={styles.main}>
+          <View style={styles.titleRow}>
+            {unread ? <View style={styles.dot} /> : null}
+            <Text
+              style={[styles.title, !unread && styles.titleRead]}
+              numberOfLines={2}>
+              {item.title}
+            </Text>
+          </View>
+          {item.body ? (
+            <Text style={styles.body} numberOfLines={3}>
+              {item.body}
+            </Text>
+          ) : null}
+          <Text style={styles.time}>
+            {stampOf(item.createdAt) || clockLabel()}
           </Text>
-        </Pressable>
-      ) : null}
-      {rows.map(n => {
-        const unread = !n.readAt;
-        return (
-          <Pressable
-            key={n.id}
-            onPress={() => open(n)}
-            style={({pressed}) => [
-              styles.row,
-              pressed && {backgroundColor: color.n200},
-            ]}>
-            <Text style={styles.glyph}>{GLYPH[n.kind] ?? '·'}</Text>
-            <View style={styles.main}>
-              <View style={styles.titleRow}>
-                {unread ? <View style={styles.dot} /> : null}
-                <Text
-                  style={[styles.title, !unread && styles.titleRead]}
-                  numberOfLines={2}>
-                  {n.title}
-                </Text>
-              </View>
-              {n.body ? (
-                <Text style={styles.body} numberOfLines={3}>
-                  {n.body}
-                </Text>
-              ) : null}
-              <Text style={styles.time}>
-                {stampOf(n.createdAt) || clockLabel()}
+        </View>
+      </Pressable>
+    );
+  };
+
+  return (
+    <Screen
+      title="Notifications"
+      live
+      list
+      liveState={live}
+      onBack={() => navigation.goBack()}>
+      <FlatList
+        data={rows}
+        renderItem={renderRow}
+        keyExtractor={n => String(n.id)}
+        initialNumToRender={12}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        ListHeaderComponent={
+          app.unreadCount > 0 ? (
+            <Pressable
+              onPress={() =>
+                void app.markNotificationsRead({}).then(err => {
+                  if (err) app.say(err);
+                })
+              }
+              style={styles.markAll}>
+              <Text style={styles.markAllTxt}>
+                MARK ALL READ · {app.unreadCount}
               </Text>
-            </View>
-          </Pressable>
-        );
-      })}
-      {rows.length === 0 ? <EmptyWarn text="Nothing yet." /> : null}
+            </Pressable>
+          ) : null
+        }
+        ListEmptyComponent={<EmptyWarn text="Nothing yet." />}
+        refreshControl={
+          <RefreshControl
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+            tintColor={color.accent}
+            colors={[color.accent]}
+            progressBackgroundColor={color.ground}
+            title="Release for live stock"
+            titleColor={color.n700}
+          />
+        }
+      />
     </Screen>
   );
 };
@@ -146,7 +174,16 @@ const makeStyles = (color: Colors) => ({
     paddingHorizontal: 18,
     borderBottomWidth: 1,
     borderBottomColor: color.divider,
-    flexDirection: 'row' as const,
+    flexDirection: 'row',
+    gap: 12,
+  },
+  rowPress: {
+    minHeight: 48,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row',
     gap: 12,
   },
   glyph: {

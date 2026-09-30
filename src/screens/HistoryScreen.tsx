@@ -1,19 +1,55 @@
 import React, {useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useApp} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
+import type {Movement} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
 
+const ROW_H = 74;
+
+const HistoryRow = React.memo(({item}: {item: Movement}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.rowInner}>
+      <Text
+        style={[
+          styles.kind,
+          {color: item.type === 'out' ? color.accent : color.ink},
+        ]}>
+        {moveTypeLabel(item.type)}
+      </Text>
+      <View style={{flex: 1, minWidth: 0}}>
+        <Text style={styles.name} numberOfLines={1}>
+          {item.name}
+        </Text>
+        <Text style={styles.sub}>
+          {item.rack} · {item.actor} · {item.barcode}
+        </Text>
+        <Text style={styles.delta}>
+          {item.before} → {item.after} on {item.rack}
+        </Text>
+      </View>
+      <View style={{alignItems: 'flex-end'}}>
+        <Text style={styles.qty}>{moveQtyLabel(item)}</Text>
+        <Text style={styles.time}>{item.time}</Text>
+      </View>
+    </View>
+  );
+});
+
 export const HistoryScreen = ({navigation}: Props) => {
   const app = useApp();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const live = useLiveReload(true, 'sheets');
   const [histType, setHistType] = useState<'any' | 'in' | 'out'>('any');
   const [rack, setRack] = useState('');
   const [mine, setMine] = useState(false);
@@ -32,61 +68,77 @@ export const HistoryScreen = ({navigation}: Props) => {
     return hit(q, m.name, m.barcode, m.rack, m.actor, m.day, m.time);
   });
 
+  const renderRow = ({item}: {item: Movement}) => (
+    <Pressable
+      onPress={() => navigation.navigate('MoveDetail', {id: item.id})}
+      style={({pressed}) => [
+        styles.rowPress,
+        pressed && {backgroundColor: color.n200},
+      ]}>
+      <HistoryRow item={item} />
+    </Pressable>
+  );
+
   return (
-    <Screen title="History" sub="Newest first" live onBack={() => navigation.goBack()}>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search name, barcode, rack or person"
-      />
-      <View style={styles.chips}>
-        <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
-        <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
-        <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
-        {app.lastUsedRack ? (
-          <Chip
-            label={app.lastUsedRack}
-            on={rack === app.lastUsedRack}
-            onPress={() =>
-              setRack(v => (v === app.lastUsedRack ? '' : app.lastUsedRack))
-            }
+    <Screen
+      title="History"
+      sub="Newest first"
+      live
+      list
+      liveState={live}
+      onBack={() => navigation.goBack()}>
+      <FlatList
+        data={rows}
+        renderItem={renderRow}
+        keyExtractor={m => String(m.id)}
+        getItemLayout={(_, index) => ({
+          length: ROW_H,
+          offset: ROW_H * index,
+          index,
+        })}
+        initialNumToRender={12}
+        windowSize={7}
+        removeClippedSubviews={Platform.OS === 'android'}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={
+          <>
+            <SearchBar
+              value={q}
+              onChangeText={setQ}
+              placeholder="Search name, barcode, rack or person"
+            />
+            <View style={styles.chips}>
+              <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
+              <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
+              <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
+              {app.lastUsedRack ? (
+                <Chip
+                  label={app.lastUsedRack}
+                  on={rack === app.lastUsedRack}
+                  onPress={() =>
+                    setRack(v => (v === app.lastUsedRack ? '' : app.lastUsedRack))
+                  }
+                />
+              ) : null}
+              <Chip label="Mine" on={mine} onPress={() => setMine(v => !v)} />
+            </View>
+          </>
+        }
+        ListEmptyComponent={
+          <Text style={styles.empty}>No movements match these filters.</Text>
+        }
+        refreshControl={
+          <RefreshControl
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+            tintColor={color.accent}
+            colors={[color.accent]}
+            progressBackgroundColor={color.ground}
+            title="Release for live stock"
+            titleColor={color.n700}
           />
-        ) : null}
-        <Chip label="Mine" on={mine} onPress={() => setMine(v => !v)} />
-      </View>
-      {rows.map(m => (
-        <Pressable
-          key={m.id}
-          onPress={() => navigation.navigate('MoveDetail', {id: m.id})}
-          style={({pressed}) => [
-            styles.row,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <Text
-            style={[
-              styles.kind,
-              {color: m.type === 'out' ? color.accent : color.ink},
-            ]}>
-            {moveTypeLabel(m.type)}
-          </Text>
-          <View style={{flex: 1, minWidth: 0}}>
-            <Text style={styles.name}>{m.name}</Text>
-            <Text style={styles.sub}>
-              {m.rack} · {m.actor} · {m.barcode}
-            </Text>
-            <Text style={styles.delta}>
-              {m.before} → {m.after} on {m.rack}
-            </Text>
-          </View>
-          <View style={{alignItems: 'flex-end'}}>
-            <Text style={styles.qty}>{moveQtyLabel(m)}</Text>
-            <Text style={styles.time}>{m.time}</Text>
-          </View>
-        </Pressable>
-      ))}
-      {rows.length === 0 ? (
-        <Text style={styles.empty}>No movements match these filters.</Text>
-      ) : null}
+        }
+      />
     </Screen>
   );
 };
@@ -107,6 +159,22 @@ const makeStyles = (color: Colors) => ({
     paddingHorizontal: 18,
     borderBottomWidth: 1,
     borderBottomColor: color.divider,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  rowPress: {
+    minHeight: 48,
+    paddingVertical: 13,
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 10,
+  },
+  rowInner: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: 10,

@@ -13,7 +13,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {skuPhotoUrl} from '../lib/cloud';
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
+import {clockLabel, useAppData, useAppUi} from '../store/AppStore';
 import type {Sheet, Sku} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen} from '../ui/primitives';
@@ -43,7 +43,8 @@ const byCreatedDesc = (a: Sheet, b: Sheet) =>
   b.createdAt.localeCompare(a.createdAt);
 
 export const StockOutScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
@@ -82,7 +83,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   const panelOpen = pickerSku !== null || editor !== null;
   editorRef.current = panelOpen;
   const paused =
-    panelOpen || !!app.actionSheet || !!app.banner;
+    panelOpen || !!ui.actionSheet || !!ui.banner;
 
   const preRack =
     paramRack && app.racks.some(r => r.code === paramRack) ? paramRack : '';
@@ -123,7 +124,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
 
   const accept = (code: string) => {
     const a = appRef.current;
-    if (editorRef.current || a.actionSheet) {
+    if (editorRef.current || ui.actionSheet) {
       return;
     }
     vibrateLight();
@@ -514,10 +515,10 @@ export const StockOutScreen = ({navigation, route}: Props) => {
           <ScrollView
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}>
-            {app.banner ? (
+            {ui.banner ? (
               <View style={styles.banner}>
-                <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-                <Text style={styles.bannerText}>{app.banner.text}</Text>
+                <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+                <Text style={styles.bannerText}>{ui.banner.text}</Text>
               </View>
             ) : null}
             <Text style={styles.takeFrom}>Take from {editor.rackCode}</Text>
@@ -664,37 +665,40 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         </View>
       ) : (
         <>
-          <ScrollView
-            style={styles.body}
-            keyboardShouldPersistTaps="handled"
-            showsVerticalScrollIndicator={false}>
-            {app.banner ? (
-              <View style={styles.banner}>
-                <Text style={styles.bannerTitle}>{app.banner.title}</Text>
-                <Text style={styles.bannerText}>{app.banner.text}</Text>
-              </View>
-            ) : null}
-            <LinesList lines={liveLines} onRemove={removeLine} busyLineId={removingId} />
-            <CatalogPicker
-              skus={app.skus}
-              photoOf={s => skuPhotoUrl(s.imagePath)}
-              onPick={s => accept(s.barcode)}
-              right={s =>
-                app.racks.reduce(
-                  (n, r) => n + (app.stock[r.code]?.[s.code]?.available || 0),
-                  0,
-                )
-              }
-              rightSub={s => {
-                const avail = app.racks.reduce(
-                  (n, r) => n + (app.stock[r.code]?.[s.code]?.available || 0),
-                  0,
-                );
-                const onHand = app.totalOf(s.code);
-                return avail !== onHand ? `on hand ${onHand}` : null;
-              }}
-            />
-          </ScrollView>
+          <CatalogPicker
+            skus={app.skus}
+            photoOf={s => skuPhotoUrl(s.imagePath)}
+            onPick={s => accept(s.barcode)}
+            right={s =>
+              app.racks.reduce(
+                (n, r) => n + (app.stock[r.code]?.[s.code]?.available || 0),
+                0,
+              )
+            }
+            rightSub={s => {
+              const avail = app.racks.reduce(
+                (n, r) => n + (app.stock[r.code]?.[s.code]?.available || 0),
+                0,
+              );
+              const onHand = app.totalOf(s.code);
+              return avail !== onHand ? `on hand ${onHand}` : null;
+            }}
+            ListHeaderComponent={
+              <>
+                {ui.banner ? (
+                  <View style={styles.banner}>
+                    <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
+                    <Text style={styles.bannerText}>{ui.banner.text}</Text>
+                  </View>
+                ) : null}
+                <LinesList
+                  lines={liveLines}
+                  onRemove={removeLine}
+                  busyLineId={removingId}
+                />
+              </>
+            }
+          />
           <View style={styles.footer}>
             <PrimaryButton
               label={

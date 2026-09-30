@@ -95,7 +95,19 @@ export const PERMS: Array<[Permission, string]> = [
   ['request_catalog', 'Request a new catalog item'],
 ];
 
-const Ctx = createContext<AppStore | null>(null);
+type UiSlice = {
+  toast: string | null;
+  banner: Banner | null;
+  actionSheet: ActionSheet | null;
+  say: (t: string) => void;
+  setBanner: (b: Banner | null) => void;
+  setActionSheet: (s: ActionSheet | null) => void;
+};
+
+const DataCtx = createContext<Omit<AppStore, 'toast' | 'banner' | 'actionSheet'> | null>(
+  null,
+);
+const UiCtx = createContext<UiSlice | null>(null);
 
 export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   children,
@@ -114,8 +126,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [requests, setRequests] = useState<CatalogRequest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [pickers, setPickers] = useState<PickerStatus[]>([]);
-  const [banner, setBanner] = useState<Banner | null>(null);
-  const [actionSheet, setActionSheet] = useState<ActionSheet | null>(null);
+  const [banner, setBannerState] = useState<Banner | null>(null);
+  const [actionSheet, setActionSheetState] = useState<ActionSheet | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
@@ -123,6 +135,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveSummaryRef = useRef('Live. No snapshot yet.');
   const refreshGen = useRef(0);
@@ -132,6 +145,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const pendingPushToken = useRef<string | null>(null);
   const [pendingRoute, setPendingRoute] = useState<PushData | null>(null);
   const pushTokenRef = useRef<string | null>(null);
+  const manualSignOut = useRef(false);
 
   const snap = useRef<Snapshot>(null as unknown as Snapshot);
   snap.current = {
@@ -325,7 +339,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     });
   }, [refreshSheets]);
 
-  const resetLocal = () => {
+  const resetLocal = useCallback((expired = false) => {
     setMeId(null);
     setGodownId(null);
     setGodownNameState('');
@@ -339,8 +353,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setRequests([]);
     setNotifications([]);
     setPickers([]);
-    setBanner(null);
-    setActionSheet(null);
+    setBannerState(null);
+    setActionSheetState(null);
     setAudit('No permission changes yet.');
     setPendingRoute(null);
     pushTokenRef.current = null;
@@ -348,9 +362,10 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setCloudBusy(false);
     setCloudSyncedAt(null);
     setCloudError(null);
+    setSessionExpired(expired);
     hasSyncedOnce.current = false;
     liveSummaryRef.current = 'Live. No snapshot yet.';
-  };
+  }, []);
 
   useEffect(() => {
     let live = true;
@@ -383,28 +398,32 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     savePrefs({lastUsedRack, countMode});
   }, [ready, lastUsedRack, countMode]);
 
-  const value = useMemo<AppStore>(() => {
-    const me = users.find(u => u.id === meId) ?? null;
-    const can = (p: Permission) => !!(me && me.perms[p]);
-    const qty = (rack: string, code: string) => qtyCell(stock, rack, code);
-    const rackUnits = (code: string) =>
-      Object.values(stock[code] || {}).reduce((a, b) => a + (b?.onHand || 0), 0);
-    const rackSkus = (code: string) =>
-      Object.values(stock[code] || {}).filter(v => (v?.onHand || 0) > 0).length;
-    const totalOf = (code: string) =>
-      racks.reduce((n, r) => n + (stock[r.code]?.[code]?.onHand || 0), 0);
-    const racksWith = (code: string) =>
-      racks.filter(r => (stock[r.code]?.[code]?.onHand || 0) > 0);
-    const skuByCode = (code: string) => skus.find(s => s.code === code);
-    const skuByBar = (barcode: string) => skus.find(s => s.barcode === barcode);
-    const say = (t: string) => {
-      setToast(t);
-      if (toastTimer.current) clearTimeout(toastTimer.current);
-      toastTimer.current = setTimeout(() => setToast(null), 2600);
-    };
-    const now = () => stamp().time;
+  useEffect(() => {
+    const sub = supabase.auth.onAuthStateChange(event => {
+      if (event === 'SIGNED_OUT') {
+        const wasManual = manualSignOut.current;
+        manualSignOut.current = false;
+        resetLocal(wasManual ? false : true);
+      } else if (event === 'SIGNED_IN') {
+        void refreshCloud();
+      }
+    });
+    return () => sub.data.subscription.unsubscribe();
+  }, [refreshCloud, resetLocal]);
 
-    const actx: ActionCtx = {
+  const say = useCallback((t: string) => {
+    setToast(t);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 2600);
+  }, []);
+  const setBanner = useCallback((b: Banner | null) => setBannerState(b), []);
+  const setActionSheet = useCallback(
+    (s: ActionSheet | null) => setActionSheetState(s),
+    [],
+  );
+
+  const actx: ActionCtx = useMemo(
+    () => ({
       snap,
       setters: {
         setSheets,
@@ -420,11 +439,31 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       },
       refreshSheets,
       say,
-    };
-    const sheetActions = makeSheetActions(actx);
-    const catalogActions = makeCatalogActions(actx);
-    const miscActions = makeMiscActions(actx);
-    const adminActions = makeAdminActions(actx);
+    }),
+    [refreshSheets, say],
+  );
+  const sheetActions = useMemo(() => makeSheetActions(actx), [actx]);
+  const catalogActions = useMemo(() => makeCatalogActions(actx), [actx]);
+  const miscActions = useMemo(() => makeMiscActions(actx), [actx]);
+  const adminActions = useMemo(() => makeAdminActions(actx), [actx]);
+
+  const dataValue = useMemo<
+    Omit<AppStore, 'toast' | 'banner' | 'actionSheet'>
+  >(() => {
+    const me = users.find(u => u.id === meId) ?? null;
+    const can = (p: Permission) => !!(me && me.perms[p]);
+    const qty = (rack: string, code: string) => qtyCell(stock, rack, code);
+    const rackUnits = (code: string) =>
+      Object.values(stock[code] || {}).reduce((a, b) => a + (b?.onHand || 0), 0);
+    const rackSkus = (code: string) =>
+      Object.values(stock[code] || {}).filter(v => (v?.onHand || 0) > 0).length;
+    const totalOf = (code: string) =>
+      racks.reduce((n, r) => n + (stock[r.code]?.[code]?.onHand || 0), 0);
+    const racksWith = (code: string) =>
+      racks.filter(r => (stock[r.code]?.[code]?.onHand || 0) > 0);
+    const skuByCode = (code: string) => skus.find(s => s.code === code);
+    const skuByBar = (barcode: string) => skus.find(s => s.barcode === barcode);
+    const now = () => stamp().time;
 
     return {
       ready,
@@ -444,9 +483,6 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       incomingUnits: incomingUnits(stock),
       reservedUnits: reservedUnits(stock),
       unreadCount: notifications.filter(n => !n.readAt).length,
-      banner,
-      actionSheet,
-      toast,
       audit,
       pendingRoute,
       setPendingRoute,
@@ -459,6 +495,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudBusy,
       cloudSyncedAt,
       cloudError,
+      sessionExpired,
       refreshCloud,
       refreshSheets,
       liveSummary: () => liveSummaryRef.current,
@@ -479,6 +516,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         applySnapshot(loaded.data);
         setCloudSyncedAt(Date.now());
         setCloudError(null);
+        setSessionExpired(false);
         maybeRegisterPushToken();
         startPush();
         void supabase
@@ -494,8 +532,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           await api.unregisterDeviceToken({token});
           await clearToken();
         }
+        manualSignOut.current = true;
         await supabase.auth.signOut();
-        resetLocal();
+        resetLocal(false);
       },
       setGodownName: async name => {
         const actor = snap.current.users.find(u => u.id === snap.current.meId);
@@ -555,9 +594,6 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       requests,
       notifications,
       pickers,
-      banner,
-      actionSheet,
-      toast,
       audit,
       pendingRoute,
       lastUsedRack,
@@ -565,20 +601,46 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudBusy,
       cloudSyncedAt,
       cloudError,
+      sessionExpired,
       refreshCloud,
       refreshSheets,
       startPush,
+      say,
+      setBanner,
+      setActionSheet,
+      adminActions,
+      catalogActions,
+      miscActions,
+      sheetActions,
+      resetLocal,
     ],
   );
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const uiValue = useMemo(
+    () => ({toast, banner, actionSheet, say, setBanner, setActionSheet}),
+    [toast, banner, actionSheet, say, setBanner, setActionSheet],
+  );
+
+  return (
+    <UiCtx.Provider value={uiValue}>
+      <DataCtx.Provider value={dataValue}>{children}</DataCtx.Provider>
+    </UiCtx.Provider>
+  );
 };
 
-export const useApp = () => {
-  const ctx = useContext(Ctx);
-  if (!ctx) throw new Error('useApp outside provider');
+export const useAppData = () => {
+  const ctx = useContext(DataCtx);
+  if (!ctx) throw new Error('useAppData outside provider');
   return ctx;
 };
+
+export const useAppUi = () => {
+  const ctx = useContext(UiCtx);
+  if (!ctx) throw new Error('useAppUi outside provider');
+  return ctx;
+};
+
+export const useApp = () => ({...useAppData(), ...useAppUi()});
 
 export const moveTypeLabel = (type: Movement['type']) =>
   type === 'out' ? 'OUT' : type === 'adjust' ? 'ADJ' : 'IN';

@@ -1,9 +1,10 @@
-import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
+import {Pressable, SectionList, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {clockLabel, useApp} from '../store/AppStore';
+import {useLiveReload} from '../store/useCloudRefresh';
 import type {SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Screen} from '../ui/primitives';
@@ -88,6 +89,64 @@ export const PickerHomeScreen = ({navigation}: Props) => {
       }
     };
   }, []);
+
+  const live = useLiveReload(true, 'sheets');
+
+  const renderCard = useCallback(
+    ({item: l}: {item: SheetLine}) => {
+      const tappable = l.status === 'pending';
+      const done = l.status === 'done';
+      const waiting = l.status === 'escalated';
+      const dead = l.status === 'cancelled';
+      const stripColor = done
+        ? color.fill.green
+        : waiting
+          ? color.accent
+          : dead
+            ? color.n400
+            : 'transparent';
+      return (
+        <Pressable
+          onPress={
+            tappable
+              ? () => navigation.navigate('PickerLine', {lineId: l.id})
+              : done || waiting
+                ? () => app.say('Manager is looking at this')
+                : undefined
+          }
+          disabled={dead}
+          style={[styles.card, dead && styles.cardDead]}>
+          <View style={[styles.edge, {backgroundColor: stripColor}]} />
+          <LinePhoto line={l} />
+          <View style={styles.cardMid}>
+            <Text style={t.big} numberOfLines={2}>
+              {l.skuName}
+            </Text>
+            <Text style={t.barcode}>{l.barcode}</Text>
+            <Text style={t.huge}>{l.qtyUnits}</Text>
+            <Text style={t.label}>units</Text>
+            {l.packMode && l.boxCount ? (
+              <Text style={t.label}>
+                {l.boxCount} boxes × {l.packQty}
+              </Text>
+            ) : null}
+            {done ? (
+              <Text style={styles.doneQty}>✓ {l.pickedQty ?? l.qtyUnits}</Text>
+            ) : null}
+            {waiting ? (
+              <Text style={t.label}>Waiting for manager</Text>
+            ) : null}
+          </View>
+          <View style={styles.rackBox}>
+            <Text style={t.huge} numberOfLines={1}>
+              {l.rackCode}
+            </Text>
+          </View>
+        </Pressable>
+      );
+    },
+    [app, color, navigation, styles, t],
+  );
 
   const me = app.me;
   if (!me) {
@@ -200,119 +259,84 @@ export const PickerHomeScreen = ({navigation}: Props) => {
     }
   });
 
-  const renderCard = (l: SheetLine) => {
-    const tappable = l.status === 'pending';
-    const done = l.status === 'done';
-    const waiting = l.status === 'escalated';
-    const dead = l.status === 'cancelled';
-    const stripColor = done
-      ? color.fill.green
-      : waiting
-        ? color.accent
-        : dead
-          ? color.n400
-          : 'transparent';
-    return (
-      <Pressable
-        key={l.id}
-        onPress={
-          tappable
-            ? () => navigation.navigate('PickerLine', {lineId: l.id})
-            : done || waiting
-              ? () => app.say('Manager is looking at this')
-              : undefined
-        }
-        disabled={dead}
-        style={[styles.card, dead && styles.cardDead]}>
-        <View style={[styles.edge, {backgroundColor: stripColor}]} />
-        <LinePhoto line={l} />
-        <View style={styles.cardMid}>
-          <Text style={t.big} numberOfLines={2}>
-            {l.skuName}
+  const cardSections: Array<{title: string; data: SheetLine[]}> = [];
+  groups.forEach(g => cardSections.push({title: g.rack, data: g.lines}));
+  if (escalated.length > 0) {
+    cardSections.push({title: 'Waiting', data: escalated});
+  }
+  if (showDone) {
+    cardSections.push({title: 'Done', data: [...doneLines, ...cancelled]});
+  }
+
+
+  const plate = (
+    <View style={styles.plate}>
+      <Text style={t.huge} numberOfLines={1}>
+        {active.number}
+      </Text>
+      <Text style={t.big}>
+        {d.totalLines} lines · {d.totalUnits} units
+      </Text>
+      <View style={styles.track}>
+        <View
+          style={[styles.bar, {backgroundColor: accent, width: `${progress * 100}%`}]}
+        />
+      </View>
+    </View>
+  );
+
+  const header = (
+    <>
+      {plate}
+      {pending.length === 0 && escalated.length === 0 ? (
+        <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
+      ) : null}
+      {!showDone ? (
+        <Pressable onPress={() => setShowDone(true)} style={styles.showDone}>
+          <Text style={styles.showDoneTxt}>
+            SHOW DONE ({doneLines.length + cancelled.length})
           </Text>
-          <Text style={t.barcode}>{l.barcode}</Text>
-          <Text style={t.huge}>{l.qtyUnits}</Text>
-          <Text style={t.label}>units</Text>
-          {l.packMode && l.boxCount ? (
-            <Text style={t.label}>
-              {l.boxCount} boxes × {l.packQty}
-            </Text>
-          ) : null}
-          {done ? (
-            <Text style={styles.doneQty}>✓ {l.pickedQty ?? l.qtyUnits}</Text>
-          ) : null}
-          {waiting ? (
-            <Text style={t.label}>Waiting for manager</Text>
-          ) : null}
-        </View>
-        <View style={styles.rackBox}>
-          <Text style={t.huge} numberOfLines={1}>
-            {l.rackCode}
-          </Text>
-        </View>
+        </Pressable>
+      ) : null}
+    </>
+  );
+
+  const footer = (
+    <View style={styles.bottom}>
+      <Pressable onPress={() => setProblemOpen(true)} style={t.outlineBtn}>
+        <Text style={t.outlineTxt}>PROBLEM WITH THE SHEET?</Text>
       </Pressable>
-    );
-  };
+      <View style={{height: 12}} />
+      {themeRow}
+    </View>
+  );
 
   return (
     <Screen
       title="My work"
       live
+      list
+      liveState={live}
       bell={{
         count: app.unreadCount,
         onPress: () => navigation.navigate('Notifications'),
       }}>
-      <View style={styles.plate}>
-        <Text style={t.huge} numberOfLines={1}>
-          {active.number}
-        </Text>
-        <Text style={t.big}>
-          {d.totalLines} lines · {d.totalUnits} units
-        </Text>
-        <View style={styles.track}>
-          <View
-            style={[styles.bar, {backgroundColor: accent, width: `${progress * 100}%`}]}
-          />
-        </View>
-      </View>
-      {pending.length === 0 && escalated.length === 0 ? (
-        <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
-      ) : null}
-      {groups.map(g => (
-        <View key={g.rack}>
-          <Text style={[t.label, styles.groupHead]}>{g.rack}</Text>
-          {g.lines.map(renderCard)}
-        </View>
-      ))}
-      {escalated.length > 0 ? (
-        <View>
-          <Text style={[t.label, styles.groupHead]}>Waiting</Text>
-          {escalated.map(renderCard)}
-        </View>
-      ) : null}
-      {showDone ? (
-        <View>
-          {doneLines.map(renderCard)}
-          {cancelled.map(renderCard)}
-        </View>
-      ) : (
-        <Pressable
-          onPress={() => setShowDone(true)}
-          style={styles.showDone}>
-          <Text style={styles.showDoneTxt}>
-            SHOW DONE ({doneLines.length + cancelled.length})
-          </Text>
-        </Pressable>
-      )}
-      <View style={styles.bottom}>
-        <Pressable
-          onPress={() => setProblemOpen(true)}
-          style={t.outlineBtn}>
-          <Text style={t.outlineTxt}>PROBLEM WITH THE SHEET?</Text>
-        </Pressable>
-        <View style={{height: 12}} />
-        {themeRow}
-      </View>
+      <SectionList
+        sections={cardSections}
+        renderItem={renderCard}
+        keyExtractor={l => l.id}
+        renderSectionHeader={({section}) => (
+          <Text style={[t.label, styles.groupHead]}>{section.title}</Text>
+        )}
+        initialNumToRender={12}
+        windowSize={7}
+        keyboardShouldPersistTaps="handled"
+        ListHeaderComponent={header}
+        ListFooterComponent={footer}
+        ListEmptyComponent={
+          <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
+        }
+      />
       {problemOpen ? (
         <ProblemPanel
           sheetNumber={active.number}
