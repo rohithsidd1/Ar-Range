@@ -143,7 +143,8 @@ export const SettingsScreen = ({navigation}: Props) => {
       />
       {showSource ? (
         <View style={styles.source}>
-          <Text style={styles.sourceKicker}>Scan source</Text>          <Text style={styles.sourceActive}>{scan.activeLabel}</Text>
+          <Text style={styles.sourceKicker}>Scan source</Text>
+          <Text style={styles.sourceActive}>{scan.activeLabel}</Text>
           <Text style={styles.sourceHelp}>{sourceHelp}</Text>
           <View style={styles.chips}>
             <Chip
