@@ -607,13 +607,22 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       logout: async () => {
         const token = pushTokenRef.current;
         pushTokenRef.current = null;
-        if (token) {
-          await api.unregisterDeviceToken({token});
-          await clearToken();
-        }
         manualSignOut.current = true;
-        await supabase.auth.signOut();
-        resetLocal(false);
+        try {
+          // Never hang sign-out on a lost token response: 3 s cap, then continue.
+          await Promise.race([
+            (async () => {
+              if (token) {
+                await api.unregisterDeviceToken({token});
+                await clearToken();
+              }
+            })(),
+            new Promise(resolve => setTimeout(resolve, 3000)),
+          ]);
+        } finally {
+          await supabase.auth.signOut();
+          resetLocal(false);
+        }
       },
       setGodownName: async name => {
         const actor = snap.current.users.find(u => u.id === snap.current.meId);

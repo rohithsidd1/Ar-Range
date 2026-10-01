@@ -11,6 +11,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import type {RootStackParamList} from './src/navigation/types';
 import {installGlobalHandler} from './src/lib/report';
 import {appVersion, isBelowMinVersion} from './src/lib/version';
+import {recordTouch} from './src/store/useCloudRefresh';
 import {routeForPush} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useAppData} from './src/store/AppStore';
@@ -216,7 +217,12 @@ function AppContent() {
   return (
     <SplashGate ready={ready}>
       <ErrorBoundary screen="app">
-        <View style={styles.root}>
+        <View
+          style={styles.root}
+          onStartShouldSetResponderCapture={() => {
+            recordTouch();
+            return false;
+          }}>
           <RootNavigator />
           <PendingRouteGate />
           <GlobalOverlays />

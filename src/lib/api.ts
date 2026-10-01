@@ -29,7 +29,12 @@ export type ApiErr = {ok: false; error: string};
 export type ApiResult<T> = ApiOk<T> | ApiErr;
 export type ApiVoid = {ok: true} | ApiErr;
 
-const RPC_TIMEOUT_MS = 15000;
+let RPC_TIMEOUT_MS = 15000;
+
+// Test-only: shorten the rpc timeout so the timeout test stays fast.
+export const setRpcTimeoutForTest = (ms: number): void => {
+  RPC_TIMEOUT_MS = ms;
+};
 
 const first = <T>(data: unknown): T | null => {
   const rec = (Array.isArray(data) ? data[0] : data) as T | null;

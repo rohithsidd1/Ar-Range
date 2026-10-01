@@ -50,9 +50,12 @@ const GROUPS: Array<{title: string; keys: Permission[]}> = [
   },
   {
     title: 'Legacy',
-    keys: ['stock_in', 'stock_out', 'undo_own', 'undo_any'],
+    keys: ['undo_any'],
   },
 ];
+
+// Retired sheet keys, hidden from the UI list (Permission type unchanged).
+const HIDDEN_PERMS: Permission[] = ['stock_in', 'stock_out', 'undo_own'];
 
 const LEGACY_SUB = 'Not used by sheets';
 
@@ -71,7 +74,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
     PERMS.find(([k]) => k === key)?.[1] || key;
   const groups = GROUPS.map(g => ({
     title: g.title,
-    keys: g.keys.filter(key => hit(q, key, labelOf(key))),
+    keys: g.keys.filter(
+      key => !HIDDEN_PERMS.includes(key) && hit(q, key, labelOf(key)),
+    ),
+    // The Legacy group shows only what remains (undo_any) or disappears.
   })).filter(g => g.keys.length > 0);
   const matchCount = groups.reduce((n, g) => n + g.keys.length, 0);
   const adminTools = app.can('manage_users') && u.id !== app.me?.id;
