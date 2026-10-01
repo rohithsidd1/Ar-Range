@@ -13,7 +13,9 @@ import * as api from '../lib/api';
 import {
   friendlyError,
   loadGodown,
+  loadMovementsBefore,
   loadSheets,
+  loadTodayCounts,
   snapshotSummary,
   type GodownSnapshot,
 } from '../lib/cloud';
@@ -83,7 +85,7 @@ export const PERMS: Array<[Permission, string]> = [
   ['edit_rack', 'Rename zone / note'],
   ['archive_rack', 'Archive an empty rack'],
   ['undo_own', 'Undo own last movement'],
-  ['undo_any', 'Undo another user’s movement'],
+  ['undo_any', 'Adjust stock / fix a wrong count'],
   ['manage_users', 'Create users, reset password, disable'],
   ['manage_permissions', 'Give and take permission ticks'],
   ['create_sheet', 'Create inward / outward sheets'],
@@ -137,6 +139,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
   const [accountDisabled, setAccountDisabled] = useState(false);
+  const [todayCount, setTodayCount] = useState(0);
+  const [hasMoreHistory, setHasMoreHistory] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveSummaryRef = useRef('Live. No snapshot yet.');
   const refreshGen = useRef(0);
@@ -255,8 +260,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         }
         announceNewNotifications(loaded.data.notifications);
         applyRef.current(loaded.data);
+        setHasMoreHistory(true);
         setCloudSyncedAt(Date.now());
         setCloudError(null);
+        const gid = loaded.data.godownId;
+        void loadTodayCounts(gid).then(res => {
+          if (!('error' in res)) setTodayCount(res.total);
+        });
         return null;
       } catch {
         if (gen !== refreshGen.current) return null;
@@ -319,6 +329,47 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     return run;
   }, [announceNewNotifications]);
 
+  const refreshTodayCount = useCallback(async (): Promise<void> => {
+    const gid = snap.current.godownId;
+    if (!gid) return;
+    const res = await loadTodayCounts(gid);
+    if (!('error' in res)) setTodayCount(res.total);
+  }, []);
+
+  const loadMoreMovements = useCallback(async (): Promise<string | null> => {
+    const s = snap.current;
+    if (!s.godownId || loadingMore) return null;
+    if (!s.movements.length) return null;
+    const oldest = [...s.movements].sort((a, b) =>
+      a.createdAt < b.createdAt ? -1 : 1,
+    )[0]?.createdAt;
+    if (!oldest) return null;
+    setLoadingMore(true);
+    try {
+      const res = await loadMovementsBefore({
+        godownId: s.godownId,
+        beforeIso: oldest,
+        limit: 100,
+        sheets: s.sheets,
+      });
+      if ('error' in res) return res.error;
+      if (res.movements.length === 0 || !res.nextBefore) {
+        setHasMoreHistory(false);
+      }
+      if (res.movements.length > 0) {
+        const seen = new Set(s.movements.map(m => m.id));
+        const fresh = res.movements.filter(m => !seen.has(m.id));
+        const next = [...s.movements, ...fresh].sort((a, b) =>
+          a.createdAt > b.createdAt ? -1 : 1,
+        );
+        setMovements(next);
+        snap.current = {...snap.current, movements: next};
+      }
+      return null;
+    } finally {
+      setLoadingMore(false);
+    }
+  }, [loadingMore]);
   const startPush = useCallback(() => {
     void initPush({
       onToken: token => {
@@ -364,6 +415,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setCloudSyncedAt(null);
     setCloudError(null);
     setSessionExpired(expired);
+    setTodayCount(0);
+    setHasMoreHistory(true);
+    setLoadingMore(false);
     // accountDisabled survives resetLocal so Login can explain the sign-out.
     hasSyncedOnce.current = false;
     liveSummaryRef.current = 'Live. No snapshot yet.';
@@ -504,8 +558,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudError,
       sessionExpired,
       accountDisabled,
+      todayCount,
+      hasMoreHistory,
+      loadingMore,
       refreshCloud,
       refreshSheets,
+      refreshTodayCount,
+      loadMoreMovements,
       liveSummary: () => liveSummaryRef.current,
       login: async (email, password) => {
         const e = email.trim().toLowerCase();
@@ -615,8 +674,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudError,
       sessionExpired,
       accountDisabled,
+      todayCount,
+      hasMoreHistory,
+      loadingMore,
       refreshCloud,
       refreshSheets,
+      refreshTodayCount,
+      loadMoreMovements,
       startPush,
       say,
       setBanner,
@@ -660,5 +724,10 @@ export const useAppUi = () => {
 export const moveTypeLabel = (type: Movement['type']) =>
   type === 'out' ? 'OUT' : type === 'adjust' ? 'ADJ' : 'IN';
 
-export const moveQtyLabel = (m: Movement) =>
-  `${m.type === 'out' ? '−' : '+'}${m.qty}`;
+export const moveQtyLabel = (m: Movement) => {
+  if (m.type === 'adjust') {
+    const sign = m.after >= m.before ? '+' : '−';
+    return `${sign}${m.qty}`;
+  }
+  return `${m.type === 'out' ? '−' : '+'}${m.qty}`;
+};

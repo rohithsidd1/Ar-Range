@@ -1,6 +1,6 @@
 import * as api from '../../lib/api';
-import type {AppNotification} from '../types';
-import {makeMergers, permOf, type ActionCtx} from './ctx';
+import type {AppNotification, Movement} from '../types';
+import {makeMergers, permOf, refreshInventory, type ActionCtx} from './ctx';
 
 export const makeMiscActions = (ctx: ActionCtx) => {
   const {snap, setters} = ctx;
@@ -60,6 +60,25 @@ export const makeMiscActions = (ctx: ActionCtx) => {
     }): Promise<string | null> => {
       const res = await api.unregisterDeviceToken(input);
       if (!res.ok) return res.error;
+      return null;
+    },
+    adjustStock: async (input: {
+      rack: string;
+      sku: string;
+      newQty: number;
+      reason: string;
+    }): Promise<string | null> => {
+      const blocked = permOf(snap.current, 'undo_any');
+      if (blocked) return blocked;
+      const res = await api.adjustStock(input);
+      if (!res.ok) return res.error;
+      const row: Movement = res.data;
+      setters.setMovements(prev => [row, ...prev].slice(0, 400));
+      snap.current = {
+        ...snap.current,
+        movements: [row, ...snap.current.movements].slice(0, 400),
+      };
+      await refreshInventory(snap, setters);
       return null;
     },
   };

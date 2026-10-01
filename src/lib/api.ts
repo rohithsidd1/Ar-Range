@@ -14,6 +14,7 @@ import type {
 import {
   friendlyError,
   mapCatalogRequest,
+  mapMovement,
   mapNotification,
   mapRack,
   mapSheet,
@@ -410,6 +411,37 @@ export async function rotateRackQr(
     {p_rack: input.rack},
     rec => mapRack(rec),
     'Could not rotate QR.',
+  );
+}
+
+export async function adjustStock(input: {
+  rack: string;
+  sku: string;
+  newQty: number;
+  reason: string;
+}): Promise<ApiResult<import('../store/types').Movement>> {
+  return callRow(
+    'adjust_stock',
+    {
+      p_rack: input.rack,
+      p_sku: input.sku,
+      p_new_qty: input.newQty,
+      p_reason: input.reason,
+    },
+    rec =>
+      mapMovement(
+        {
+          ...rec,
+          sku_name: rec.sku_name ?? rec.name,
+          rack_code: rec.rack_code ?? rec.rack,
+          qty_before: rec.qty_before ?? rec.before,
+          qty_after: rec.qty_after ?? rec.after,
+          actor_name: rec.actor_name ?? rec.actor,
+          created_at: rec.created_at ?? new Date().toISOString(),
+        },
+        [],
+      ),
+    'Could not adjust stock.',
   );
 }
 

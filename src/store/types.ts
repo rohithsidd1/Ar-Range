@@ -96,6 +96,8 @@ export interface Movement {
   box: boolean;
   sheetId: string | null;
   sheetNumber: string | null;
+  note: string;
+  createdAt: string;
 }
 
 export type SheetType = 'in' | 'out';
@@ -436,6 +438,17 @@ export interface AppStore {
   }) => Promise<string | null>;
   setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
   rotateRackQr: (input: {rack: string}) => Promise<string | null>;
+  adjustStock: (input: {
+    rack: string;
+    sku: string;
+    newQty: number;
+    reason: string;
+  }) => Promise<string | null>;
+  todayCount: number;
+  refreshTodayCount: () => Promise<void>;
+  hasMoreHistory: boolean;
+  loadingMore: boolean;
+  loadMoreMovements: () => Promise<string | null>;
   markNotificationsRead: (input?: {ids?: number[] | null}) => Promise<string | null>;
   registerDeviceToken: (input: {token: string; platform: string}) => Promise<string | null>;
   unregisterDeviceToken: (input: {token: string}) => Promise<string | null>;

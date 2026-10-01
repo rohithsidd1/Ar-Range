@@ -50,10 +50,11 @@ export const HistoryScreen = ({navigation}: Props) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
-  const [histType, setHistType] = useState<'any' | 'in' | 'out'>('any');
+  const [histType, setHistType] = useState<'any' | 'in' | 'out' | 'adjust'>('any');
   const [rack, setRack] = useState('');
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState('');
+  const filtering = q.trim() !== '' || histType !== 'any' || rack !== '' || mine;
   if (!app.can('view_history')) {
     return (
       <Screen title="History" live onBack={() => navigation.goBack()}>
@@ -100,6 +101,19 @@ export const HistoryScreen = ({navigation}: Props) => {
         windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
+        onEndReached={() => {
+          if (app.hasMoreHistory && !app.loadingMore) {
+            void app.loadMoreMovements().then(err => {
+              if (err) app.say(err);
+            });
+          }
+        }}
+        onEndReachedThreshold={0.4}
+        ListFooterComponent={
+          app.loadingMore ? (
+            <Text style={styles.empty}>Loading more…</Text>
+          ) : null
+        }
         ListHeaderComponent={
           <>
             <SearchBar
@@ -107,10 +121,16 @@ export const HistoryScreen = ({navigation}: Props) => {
               onChangeText={setQ}
               placeholder="Search name, barcode, rack or person"
             />
+            {filtering ? (
+              <Text style={styles.filterNote}>
+                Searching loaded rows only · scroll for more
+              </Text>
+            ) : null}
             <View style={styles.chips}>
               <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
               <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
               <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
+              <Chip label="Adj" on={histType === 'adjust'} onPress={() => setHistType('adjust')} />
               {app.lastUsedRack ? (
                 <Chip
                   label={app.lastUsedRack}
@@ -210,6 +230,13 @@ const makeStyles = (color: Colors) => ({
     padding: 18,
     fontFamily: font.regular,
     fontSize: 13,
+    color: color.n700,
+  },
+  filterNote: {
+    paddingHorizontal: 18,
+    paddingTop: 8,
+    fontFamily: font.regular,
+    fontSize: 12,
     color: color.n700,
   },
 });

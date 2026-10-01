@@ -15,10 +15,16 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const m = app.movements.find(x => x.id === route.params.id);
   if (!m) return null;
+  const typeLabel = m.type === 'adjust' ? 'Adjust' : moveTypeLabel(m.type);
+  const reason =
+    m.type === 'adjust' && m.note.startsWith('Adjust: ')
+      ? m.note.slice('Adjust: '.length)
+      : null;
   const sheetNumber =
     m.sheetNumber ||
     (m.sheetId ? (app.sheetById(m.sheetId)?.number ?? null) : null);
   const rows = [
+    {k: 'Type', v: typeLabel},
     {k: 'Barcode', v: m.barcode},
     {k: 'Rack', v: m.rack},
     {k: 'Quantity', v: String(m.qty)},
@@ -27,6 +33,7 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
     {k: 'Mode', v: m.box ? 'Box' : 'Unit'},
     {k: 'Actor', v: m.actor},
     {k: 'Time', v: `${m.day} · ${m.time}`},
+    ...(reason ? [{k: 'Reason', v: reason}] : []),
   ];
 
   return (
@@ -42,7 +49,7 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
               styles.badgeTxt,
               {color: m.type === 'out' ? color.white : color.onInk},
             ]}>
-            {moveTypeLabel(m.type)}
+            {typeLabel}
           </Text>
         </View>
         <Text style={styles.name}>{m.name}</Text>

@@ -10,6 +10,7 @@ import {
   apiCtxOf,
   makeMergers,
   permOf,
+  refreshInventory,
   sheetResult,
   type ActionCtx,
 } from './ctx';
@@ -99,7 +100,13 @@ export const makeSheetActions = (ctx: ActionCtx) => {
     }): Promise<string | null> => {
       const blocked = perm('confirm_receipt');
       if (blocked) return blocked;
-      return sheetResult(await api.confirmReceipt(input, apiCtx()), mergeSheetRow, refreshSheets);
+      const err = await sheetResult(
+        await api.confirmReceipt(input, apiCtx()),
+        mergeSheetRow,
+        refreshSheets,
+      );
+      if (!err) await refreshInventory(snap, setters);
+      return err;
     },
     confirmLine: async (input: {
       line: string;
@@ -110,7 +117,9 @@ export const makeSheetActions = (ctx: ActionCtx) => {
     }): Promise<string | null> => {
       const blocked = perm('pick_sheet');
       if (blocked) return blocked;
-      return sheetResult(await api.confirmLine(input), mergeLineRow, refreshSheets);
+      const err = await sheetResult(await api.confirmLine(input), mergeLineRow, refreshSheets);
+      if (!err) await refreshInventory(snap, setters);
+      return err;
     },
     raiseIssue: async (input: {
       line: string;
@@ -132,7 +141,13 @@ export const makeSheetActions = (ctx: ActionCtx) => {
     }): Promise<string | null> => {
       const blocked = perm('resolve_issue');
       if (blocked) return blocked;
-      return sheetResult(await api.resolveIssue(input, apiCtx()), mergeIssueRow, refreshSheets);
+      const err = await sheetResult(
+        await api.resolveIssue(input, apiCtx()),
+        mergeIssueRow,
+        refreshSheets,
+      );
+      if (!err) await refreshInventory(snap, setters);
+      return err;
     },
     fetchSheetEvents: async (
       sheetId: string,

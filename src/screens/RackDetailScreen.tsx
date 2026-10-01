@@ -5,7 +5,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData, useAppUi} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {Kicker, Screen, SearchBar} from '../ui/primitives';
+import {Field, Kicker, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
@@ -26,6 +26,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
       const sku = app.skuByCode(skuCode);
       return {
         code: skuCode,
+        skuId: sku?.id ?? '',
         name: sku?.name || skuCode,
         barcode: sku?.barcode || '',
         qty: cell?.onHand || 0,
@@ -57,6 +58,53 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
   };
 
   const fillBusy = useRef(false);
+  const [adjustSku, setAdjustSku] = useState<{
+    skuId: string;
+    code: string;
+    name: string;
+    qty: number;
+    res: number;
+  } | null>(null);
+  const [adjustQty, setAdjustQty] = useState(0);
+  const [adjustReason, setAdjustReason] = useState('');
+  const [adjustBusy, setAdjustBusy] = useState(false);
+
+  const openAdjust = (c: {skuId: string; code: string; name: string; qty: number; res: number}) => {
+    setAdjustSku(c);
+    setAdjustQty(c.qty);
+    setAdjustReason('');
+  };
+
+  const doAdjust = async () => {
+    if (!rack || !adjustSku || adjustBusy) return;
+    const delta = adjustQty - adjustSku.qty;
+    Alert.alert(
+      `Set ${adjustSku.name} to ${adjustQty}?`,
+      `Writes an adjustment of ${delta >= 0 ? '+' : '−'}${Math.abs(delta)}. Reserved stock is untouched.`,
+      [
+        {text: 'CANCEL', style: 'cancel'},
+        {
+          text: 'ADJUST',
+          onPress: async () => {
+            setAdjustBusy(true);
+            const err = await app.adjustStock({
+              rack: rack.id,
+              sku: adjustSku.skuId,
+              newQty: adjustQty,
+              reason: adjustReason,
+            });
+            setAdjustBusy(false);
+            if (err) {
+              app.say(err);
+              return;
+            }
+            app.say(`Adjusted to ${adjustQty}.`);
+            setAdjustSku(null);
+          },
+        },
+      ],
+    );
+  };
 
   const openFillSheet = () => {
     if (!rack || fillBusy.current) return;
@@ -172,14 +220,10 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
       />
       <Kicker pad>On this rack</Kicker>
       {contents.map(c => (
-        <Pressable
-          key={c.code}
-          onPress={() => navigation.navigate('Sku', {code: c.code})}
-          style={({pressed}) => [
-            styles.row,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <View style={{flex: 1, minWidth: 0}}>
+        <View key={c.code} style={styles.row}>
+          <Pressable
+            onPress={() => navigation.navigate('Sku', {code: c.code})}
+            style={{flex: 1, minWidth: 0}}>
             <Text style={styles.name}>{c.name}</Text>
             <Text style={styles.bar}>{c.barcode}</Text>
             {c.res > 0 ? (
@@ -187,9 +231,14 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                 avail {c.avail} · res {c.res}
               </Text>
             ) : null}
-          </View>
+          </Pressable>
           <Text style={styles.qty}>{c.qty}</Text>
-        </Pressable>
+          {app.can('undo_any') ? (
+            <Pressable onPress={() => openAdjust(c)} style={styles.adjustBtn}>
+              <Text style={styles.adjustTxt}>ADJUST</Text>
+            </Pressable>
+          ) : null}
+        </View>
       ))}
       {contents.length === 0 ? (
         <Text style={styles.empty}>
@@ -197,6 +246,52 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             ? 'No items on this rack match.'
             : 'Rack is empty. Valid, but nothing to dispatch.'}
         </Text>
+      ) : null}
+      {adjustSku ? (
+        <View style={styles.adjustPanel}>
+          <Text style={styles.adjustTitle}>
+            Adjust {adjustSku.name} on {code}
+          </Text>
+          <Text style={styles.adjustSub}>
+            On hand {adjustSku.qty} · reserved {adjustSku.res}
+          </Text>
+          <View style={styles.stepper}>
+            <Pressable
+              onPress={() => setAdjustQty(v => Math.max(adjustSku.res, v - 1))}
+              style={styles.stepBtn}>
+              <Text style={styles.stepTxt}>−</Text>
+            </Pressable>
+            <Text style={styles.stepNum}>{adjustQty}</Text>
+            <Pressable
+              onPress={() => setAdjustQty(v => v + 1)}
+              style={styles.stepBtn}>
+              <Text style={styles.stepTxt}>+</Text>
+            </Pressable>
+          </View>
+          <Field
+            label="Reason (min 3 chars)"
+            value={adjustReason}
+            onChangeText={setAdjustReason}
+            placeholder="Why is the count wrong?"
+          />
+          <Text style={styles.adjustSub}>
+            Writes an adjustment of {adjustQty - adjustSku.qty >= 0 ? '+' : '−'}
+            {Math.abs(adjustQty - adjustSku.qty)}. Reserved stock is untouched.
+          </Text>
+          <View style={styles.adjustActs}>
+            <Pressable onPress={() => setAdjustSku(null)} style={styles.metaBtn}>
+              <Text style={styles.metaTxt}>CANCEL</Text>
+            </Pressable>
+            <Pressable
+              onPress={doAdjust}
+              disabled={adjustBusy || adjustReason.trim().length < 3 || adjustQty === adjustSku.qty}
+              style={[styles.metaBtn, styles.adjustGo]}>
+              <Text style={styles.metaTxt}>
+                {adjustBusy ? 'SAVING…' : 'CONFIRM ADJUST'}
+              </Text>
+            </Pressable>
+          </View>
+        </View>
       ) : null}
       <Kicker pad>Recent movements here</Kicker>
       {moves.length === 0 ? (
@@ -319,6 +414,54 @@ const makeStyles = (color: Colors) => ({
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
+  adjustBtn: {
+    borderWidth: 2,
+    borderColor: color.ink,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    minHeight: 48,
+    justifyContent: 'center' as const,
+  },
+  adjustTxt: {
+    fontFamily: font.extraBold,
+    fontSize: 11,
+    letterSpacing: 0.6,
+    color: color.ink,
+  },
+  adjustPanel: {
+    borderTopWidth: 2,
+    borderTopColor: color.accent,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+    padding: 18,
+    gap: 10,
+  },
+  adjustTitle: {fontFamily: font.extraBold, fontSize: 15, color: color.ink},
+  adjustSub: {fontFamily: font.regular, fontSize: 12, color: color.n700},
+  stepper: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    borderWidth: 1,
+    borderColor: color.divider,
+    minHeight: 64,
+    paddingHorizontal: 8,
+  },
+  stepBtn: {
+    width: 72,
+    minHeight: 64,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  stepTxt: {fontFamily: font.extraBold, fontSize: 32, color: color.ink},
+  stepNum: {
+    fontFamily: font.extraBold,
+    fontSize: 26,
+    color: color.ink,
+    fontVariant: ['tabular-nums' as const],
+  },
+  adjustActs: {flexDirection: 'row' as const},
+  adjustGo: {backgroundColor: color.accent100},
   empty: {
     padding: 18,
     fontFamily: font.regular,

@@ -156,6 +156,7 @@ One row per public RPC in `006_rpcs.sql`. Prompt 3 builds the store from this ta
 | `mark_notifications_read(p_ids=null)` → integer | — (own rows only) | Signed in | Sets `read_at = now()` on caller's unread rows (all, or the given ids); returns count | `Not signed in` |
 | `register_device_token(p_token, p_platform)` → void | — (own row) | Token non-empty; platform `android`/`ios` | Upserts `(token, godown_id, user_id, platform, updated_at)` | `Not signed in` · `Token is required` · `Platform must be android or ios` |
 | `unregister_device_token(p_token)` → void | — (own row) | Signed in | Deletes the caller's row for that token, if any | `Not signed in` |
+| `adjust_stock(p_rack, p_sku, p_new_qty, p_reason)` → movements | `undo_any` | Rack + SKU in godown, rack not archived; `p_new_qty ≥ 0`; `p_new_qty ≥ qty_reserved`; `p_new_qty ≠ qty_on_hand`; reason ≥ 3 chars | Locks `rack_stock` (insert-if-missing first); sets `qty_on_hand = p_new_qty`; writes one `movements` row type `adjust`, `qty = |delta|`, `qty_before/after`, `note = 'Adjust: <reason>'`, `session_id = null`, `sheet_id = null`, actor snapshots | `Not signed in` · `Missing undo_any` · `Unknown rack` · `Unknown item` · `Count cannot be negative` · `Cannot go below N reserved units on <rack>` · `Nothing to change` · `Reason is required` |
 
 ## 19. Push
 

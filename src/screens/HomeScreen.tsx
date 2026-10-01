@@ -3,7 +3,7 @@ import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {todayLabel, useAppData} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {isStaleDraft} from '../store/selectors';
 import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -24,11 +24,16 @@ export const HomeScreen = ({navigation}: Props) => {
       console.log(`[HomeScreen] render #${renderCount.current}`);
     }
   });
+  const refreshTodayCount = app.refreshTodayCount;
+  const syncedAt = app.cloudSyncedAt;
+  useEffect(() => {
+    void refreshTodayCount();
+  }, [refreshTodayCount, syncedAt]);
   if (!me) return null;
 
   const unitsOnHand = app.racks.reduce((n, r) => n + app.rackUnits(r.code), 0);
   const noRacks = app.racks.length === 0;
-  const todayMoves = app.movements.filter(m => m.day === todayLabel()).length;
+  const todayMoves = app.todayCount;
   const dark = scheme === 'dark';
 
   const inSheets = app.sheets.filter(

@@ -123,6 +123,7 @@ type MoveRow = {
   pack_mode: boolean;
   sheet_id: string | null;
   sheet_line_id: number | string | null;
+  note: string | null;
 };
 
 type PermRow = {
@@ -408,6 +409,8 @@ export const mapMovement = (
     box: !!row.pack_mode,
     sheetId,
     sheetNumber,
+    note: row.note ?? '',
+    createdAt: row.created_at,
   };
 };
 
@@ -801,7 +804,7 @@ export async function loadGodown(): Promise<
     supabase
       .from('movements')
       .select(
-        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id',
+        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id, note',
       )
       .eq('godown_id', me.godown_id)
       .order('created_at', {ascending: false})
@@ -882,7 +885,7 @@ export async function loadInventory(
     supabase
       .from('movements')
       .select(
-        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id',
+        'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id, note',
       )
       .eq('godown_id', godownId)
       .order('created_at', {ascending: false})
@@ -915,4 +918,64 @@ export async function loadPeople(): Promise<
   const loaded = await loadGodown();
   if (!loaded.ok) return {error: loaded.error};
   return {users: loaded.data.users, audit: loaded.data.audit};
+}
+
+const MOVE_COLS =
+  'id, type, sku_name, barcode, rack_code, qty, qty_before, qty_after, actor_name, created_at, pack_mode, sheet_id, sheet_line_id, note';
+
+export const localMidnightIso = (now = new Date()): string => {
+  const d = new Date(now);
+  d.setHours(0, 0, 0, 0);
+  return d.toISOString();
+};
+
+// Server-side today counts per type (exact head counts, not the 300-row window).
+export async function loadTodayCounts(
+  godownId: string,
+): Promise<{in: number; out: number; adjust: number; total: number} | {error: string}> {
+  const midnight = localMidnightIso();
+  const types = ['in', 'out', 'adjust'] as const;
+  const results = await Promise.all(
+    types.map(t =>
+      supabase
+        .from('movements')
+        .select('id', {count: 'exact', head: true})
+        .eq('godown_id', godownId)
+        .eq('type', t)
+        .gte('created_at', midnight),
+    ),
+  );
+  const firstErr = results.find(r => r.error)?.error;
+  if (firstErr) {
+    return {error: friendlyError(firstErr, 'Could not load today counts.')};
+  }
+  const [cin, cout, cadj] = results.map(r => r.count ?? 0);
+  return {in: cin, out: cout, adjust: cadj, total: cin + cout + cadj};
+}
+
+export async function loadMovementsBefore(args: {
+  godownId: string;
+  beforeIso: string;
+  limit?: number;
+  sheets?: Pick<Sheet, 'id' | 'number'>[];
+}): Promise<{movements: Movement[]; nextBefore: string | null} | {error: string}> {
+  const limit = args.limit ?? 100;
+  const {data, error} = await supabase
+    .from('movements')
+    .select(MOVE_COLS)
+    .eq('godown_id', args.godownId)
+    .lt('created_at', args.beforeIso)
+    .order('created_at', {ascending: false})
+    .limit(limit);
+  if (error) {
+    return {error: friendlyError(error, 'Could not load more history.')};
+  }
+  const rows = ((data || []) as MoveRow[]).map(mrow =>
+    mapMovement(mrow, args.sheets),
+  );
+  const nextBefore =
+    rows.length === limit
+      ? ((data as MoveRow[])[rows.length - 1]?.created_at ?? null)
+      : null;
+  return {movements: rows, nextBefore};
 }
