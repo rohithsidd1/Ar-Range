@@ -1,0 +1,76 @@
+import {stripToken} from './shared';
+import type {SheetLine} from '../../store/types';
+import {vibrateError, vibrateSuccess} from '../../utils/haptics';
+
+export type ScanHandlerDeps = {
+  checkingItem: boolean;
+  expectedToken: string;
+  line: SheetLine;
+  racks: Array<{qrToken: string; code: string}>;
+  say: (t: string) => void;
+  setRackBanner: (b: {title: string; body: string} | null) => void;
+  setConfirmError: (s: string | null) => void;
+  setVerified: (b: boolean) => void;
+  setRackFlash: (b: boolean) => void;
+  setStep: (n: 1 | 2 | 3) => void;
+  setItemOk: (b: boolean | null) => void;
+  setItemBarcode: (s: string | null) => void;
+  setCheckingItem: (b: boolean) => void;
+  flashTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
+};
+
+// Pure move of the two scan callbacks from PickerLineScreen.
+export const makeScanHandlers = (d: ScanHandlerDeps) => {
+  const handleRackToken = (payload: string) => {
+    const token = stripToken(payload);
+    if (d.checkingItem) {
+      d.say('Scan the item, not the rack.');
+      return;
+    }
+    if (!token) {
+      return;
+    }
+    if (token === d.expectedToken && d.expectedToken) {
+      vibrateSuccess();
+      d.setRackBanner(null);
+      d.setConfirmError(null);
+      d.setVerified(true);
+      d.setRackFlash(true);
+      if (d.flashTimer.current) {
+        clearTimeout(d.flashTimer.current);
+      }
+      d.flashTimer.current = setTimeout(() => d.setRackFlash(false), 800);
+      d.setStep(2);
+      return;
+    }
+    vibrateError();
+    const other = d.racks.find(r => r.qrToken === token);
+    if (other) {
+      d.setRackBanner({
+        title: 'Wrong rack',
+        body: `This is ${other.code}. Go to ${d.line.rackCode}.`,
+      });
+    } else {
+      d.setRackBanner({
+        title: 'Wrong rack',
+        body: 'That label is not from this godown.',
+      });
+    }
+  };
+  const handleCode = (code: string) => {
+    if (d.checkingItem) {
+      if (code === d.line.barcode) {
+        vibrateSuccess();
+        d.setItemOk(true);
+        d.setItemBarcode(code);
+      } else {
+        vibrateError();
+        d.setItemOk(false);
+      }
+      d.setCheckingItem(false);
+      return;
+    }
+    d.say('Scan the rack label first.');
+  };
+  return {handleRackToken, handleCode};
+};

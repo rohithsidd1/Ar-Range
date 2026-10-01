@@ -1,4 +1,4 @@
-# AR Range — App Architecture (after Prompt 10)
+# AR Range — App Architecture (after Prompt 14 Stage 2)
 
 ## File map of `src/`
 
@@ -26,7 +26,7 @@
 - `push/push.ts` — Android-only FCM client (`initPush`, `clearToken`); every export is a no-op returning `false` on iOS, Firebase required lazily.
 - `push/routing.ts` — `routeForPush(app, data)` + `PushTarget` union: the kind → screen table shared by the centre and push taps.
 - `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
-- `screens/` — one file per route. Built: StockIn (5), StockOut (6), Sheets/SheetDetail (7), PickerHome/PickerLine (8), Inbox (9), RackQr/RackLabels + photos/voice (10), Notifications centre (11). Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `screens/` — one file per route except the Prompt 14 Stage 2 splits (pure moves, every file ≤300 lines): `screens/inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,shared}`, `screens/sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,shared}`, `screens/stock/{StockInScreen,InLineEditor,StockOutScreen,RackPickerPanel,OutLineEditor,shared}`, `screens/picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,shared}`. Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
 - `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
 - `ui/VoiceNotePlayer.tsx` — `{path}` ▶/■ + duration over signed URLs; stops on unmount; one active player at a time.
 - `scan/` — camera source + hardware ingress (untouched). `theme/`, `ui/` — design system + `Screen` + `GlobalOverlays` (untouched except `Screen mode` prop and the `actionSheet` rename). `utils/` — `search.ts`, `haptics.ts` only.
