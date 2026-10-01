@@ -16,6 +16,7 @@ export type HardwareScan = {
 type NativeApi = {
   getCapabilities: () => Promise<HardwareCaps>;
   setCaptureEnabled: (enabled: boolean) => void;
+  setHidCaptureEnabled?: (enabled: boolean) => void;
   prepareZebra: () => Promise<boolean>;
   addListener?: (event: string) => void;
   removeListeners?: (count: number) => void;
@@ -52,6 +53,14 @@ export async function prepareZebra(): Promise<boolean> {
 
 export function setHardwareCapture(enabled: boolean) {
   native?.setCaptureEnabled(enabled);
+}
+
+export function setHidCaptureEnabled(enabled: boolean) {
+  try {
+    native?.setHidCaptureEnabled?.(enabled);
+  } catch {
+    // Older native builds lack the kill-switch; ignore.
+  }
 }
 
 export function subscribeHardware(onScan: (event: HardwareScan) => void): () => void {

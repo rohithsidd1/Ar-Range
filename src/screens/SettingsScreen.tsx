@@ -163,6 +163,13 @@ export const SettingsScreen = ({navigation}: Props) => {
             />
           </View>
           {scan.model ? <Text style={styles.sourceModel}>{scan.model}</Text> : null}
+          <View style={styles.chips}>
+            <Chip
+              label="Bluetooth gun capture"
+              on={scan.hidCapture}
+              onPress={() => scan.setHidCapture(!scan.hidCapture)}
+            />
+          </View>
         </View>
       ) : null}
       <View style={styles.source}>

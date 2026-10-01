@@ -40,8 +40,14 @@ Run in order in the Supabase SQL Editor — each depends on the previous:
 5. `supabase/migrations/005_sheets.sql` — sheet tables, views, helpers,
    RLS, storage buckets, legacy role migration.
 6. `supabase/migrations/006_rpcs.sql` — every write RPC.
+7. `supabase/migrations/007_adjust.sql` — `adjust_stock` manager correction.
+8. `supabase/migrations/008_privacy.sql` — privacy RLS + `v_people` names view.
+9. `supabase/migrations/009_config_maintenance.sql` — `app_config` min-version
+   + notice, `purge_old_notifications()` + nightly `pg_cron` schedule.
 
-Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`.
+Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`,
+`supabase/verify/007_smoke.sql` (ends `SMOKE OK`), `supabase/verify/008_verify.sql`
+(EXPECTED comments per role).
 Demo data (optional, not rolled back): `supabase/verify/seed_demo.sql`.
 
 ## Build

@@ -23,6 +23,7 @@ import {
   mapSku,
 } from './cloud';
 import {supabase} from './supabase';
+import {ADMIN_FUNCTIONS} from './env';
 
 export type ApiOk<T> = {ok: true; data: T};
 export type ApiErr = {ok: false; error: string};
@@ -500,6 +501,84 @@ export async function unregisterDeviceToken(input: {
   if (res.error) {
     return {ok: false, error: res.error};
   }
+  return {ok: true};
+}
+
+export async function createStaff(input: {
+  name: string;
+  email: string;
+  password: string;
+  template: string;
+}): Promise<ApiResult<string>> {
+  if (ADMIN_FUNCTIONS) {
+    try {
+      const {data, error} = await withRpcTimeout(
+        supabase.functions.invoke('admin-users', {
+          body: {
+            action: 'create',
+            p_name: input.name,
+            p_email: input.email,
+            p_password: input.password,
+            p_template: input.template,
+          },
+        }) as PromiseLike<{data: unknown; error: {message?: string} | null}>,
+      );
+      if (error) {
+        void handleAuthError(error.message ?? '');
+        return {ok: false, error: friendlyError(error, 'Could not create user.')};
+      }
+      const id = typeof data === 'string' ? data : (data as {id?: string})?.id;
+      if (!id || typeof id !== 'string') return {ok: false, error: 'Could not create user.'};
+      return {ok: true, data: id};
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/network|timeout|fetch|abort/i.test(msg)) {
+        return {ok: false, error: 'No internet. Try again.'};
+      }
+      return {ok: false, error: msg || 'Could not create user.'};
+    }
+  }
+  const res = await rpc<string>('create_staff', {
+    p_name: input.name,
+    p_email: input.email,
+    p_password: input.password,
+    p_template: input.template,
+  });
+  if (res.error) return {ok: false, error: res.error};
+  const id = first<string>(res.data);
+  if (!id) return {ok: false, error: 'Could not create user.'};
+  return {ok: true, data: id};
+}
+
+export async function resetStaffPassword(input: {
+  user: string;
+  password: string;
+}): Promise<ApiVoid> {
+  if (ADMIN_FUNCTIONS) {
+    try {
+      const {error} = await withRpcTimeout(
+        supabase.functions.invoke('admin-users', {
+          body: {action: 'reset', p_user: input.user, p_password: input.password},
+        }) as PromiseLike<{data: unknown; error: {message?: string} | null}>,
+      );
+      if (error) {
+        void handleAuthError(error.message ?? '');
+        return {ok: false, error: friendlyError(error, 'Could not reset password.')};
+      }
+      return {ok: true};
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/network|timeout|fetch|abort/i.test(msg)) {
+        return {ok: false, error: 'No internet. Try again.'};
+      }
+      return {ok: false, error: msg || 'Could not reset password.'};
+    }
+  }
+  const res = await rpc<void>('reset_staff_password', {
+    p_user: input.user,
+    p_password: input.password,
+  });
+  if (res.error) return {ok: false, error: res.error};
   return {ok: true};
 }
 

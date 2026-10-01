@@ -85,3 +85,16 @@ available. If your project has no `pg_cron`, run it yourself nightly:
 ```sql
 select public.purge_old_notifications();
 ```
+
+## Moving user creation to the Edge Function
+
+`create_staff` / `reset_staff_password` write directly to `auth.users`. The
+`supabase/functions/admin-users` Edge Function does the same job through
+`auth.admin` with the service role and the same request/response shapes.
+
+1. Deploy: `supabase functions deploy admin-users` (see
+   `supabase/functions/admin-users/README.md`).
+2. Flip the flag — no code change: set `ADMIN_FUNCTIONS = true` in
+   `src/lib/env.ts` (`api.createStaff` / `api.resetStaffPassword` then call
+   `supabase.functions.invoke('admin-users')` instead of the RPCs).
+3. Roll back any time by setting `ADMIN_FUNCTIONS = false`.

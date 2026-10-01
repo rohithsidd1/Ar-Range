@@ -1,4 +1,13 @@
-# AR Range — SPEC audit (Prompt 12)
+# AR Range — SPEC audit (Prompt 12, re-walked in Prompt 14)
+
+Walked SPEC §2–§14 against `src/`, `supabase/migrations/004–006`,
+`supabase/verify/*`. Status: `done` · `partial` (works, noted deviation) ·
+`missing` (no code). Anything under an hour that wasn't a new feature was
+fixed during this prompt; the rest has a proposal. Line numbers are
+approximate (±10).
+
+Re-walk (Prompt 14): every row below is marked closed with the stage that
+closed it, or left open with a reason. See "Prompt 14 re-walk" at the end.
 
 Walked SPEC §2–§14 against `src/`, `supabase/migrations/004–006`,
 `supabase/verify/*`. Status: `done` · `partial` (works, noted deviation) ·
@@ -141,3 +150,38 @@ approximate (±10).
 3. `v_stock_available`/`v_incoming`/`v_picker_status` have no client-side fallback when views error — refresh error surfaces via banner; proposal: none, server is source of truth.
 4. Voice playback has one global player; two visible players briefly disagree on ▶/■ state — cosmetic; proposal: lift playback state into a tiny module store if testers complain.
 5. Offline queue: actions fail fast with `No internet` instead of queuing — by design (§12 polling model); proposal: none for v2.
+
+## Prompt 14 re-walk
+
+Every §2–§14 row above: closed pre-14 (implemented in Prompts ≤ 13, verified
+by this prompt's splits with no behaviour change) except:
+
+- §2 FM Home INBOX + SETTINGS — left open, by design (required for the job).
+- §13 shared chrome under 14pt — closed in Stage 6 for picker screens
+  (`compact={false}` → reload pill + bell count ≥ 13pt, Field labels 14pt,
+  no `fontSize: 1[0-2]` under `src/screens/picker` or `src/ui/picker`).
+  Staff chrome unchanged — left open, app-wide redesign later.
+- §13 picker Telugu/Hindi — closed in Stage 6 (`src/i18n/`, `// reviewed-by:
+  pending`, Language chips in Settings for picker and staff).
+- Privacy (profiles/user_permissions/rack_stock full-row reads) — closed in
+  Stage 4 (008 + `v_people`, `mapUser` tolerates missing fields).
+- Disabled-account surfacing — closed in Stage 1 (`accountDisabled` flag,
+  `handleAuthError` profile check, Login copy, test).
+- Manager stock correction (`adjust_stock`) — closed in Stage 3 (007 + smoke,
+  `api.adjustStock`, RackDetail ADJUST, MoveDetail Adjust, SPEC §18 row).
+- Today counts + History pagination — closed in Stage 3 (`loadTodayCounts`,
+  `loadMovementsBefore`, store `todayCount`/`loadMoreMovements`).
+- Stale-draft surfacing — closed pre-14 (selectors + Home/Sheets/SheetDetail
+  tags); device-test scenario added (TEST-PLAN 31).
+- Store split (`useApp` removal, specific-field deps) — closed in Stage 1.
+- Giant-screen splits — closed in Stage 2 (inbox/sheet/stock/picker folders,
+  every file ≤ 300 lines).
+- Polling jitter + idle backoff, logout 3 s cap, legacy-key hiding,
+  `friendlyError`/`rpc` tests — closed in Stage 5.
+- `create_staff` via Edge Function — closed in Stage 7 (function + flag flip;
+  RPC path retained until deployed). Scanner kill-switch — closed in Stage 7
+  (`hidCapture`, Settings toggle). Min-version gate + purge job — closed in
+  Stage 4 (009, `version.ts`, update gate, RUNBOOK).
+- Voice-player cosmetic disagreement — left open (cosmetic; lift state if
+  testers complain). Offline queue — left open by design. View-error fallback
+  — left open (server is source of truth; banner surfaces errors).

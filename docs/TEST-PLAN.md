@@ -295,6 +295,73 @@ Seed facts you will rely on:
 
 ---
 
+## 27. Adjust stock (manager correction)
+
+- **Login**: `manager@demo.local` (holds `undo_any`).
+- **Steps**: (a) Racks → pick a rack with stock → tap a contents row → ADJUST.
+  (b) Stepper to a new count (min = reserved), reason ≥ 3 chars, note the
+  `Writes an adjustment of ±N. Reserved stock is untouched.` line → CONFIRM
+  ADJUST → confirm alert → toast `Adjusted to N.`
+- **Expected on screen**: on-hand becomes the new count; reserved unchanged;
+  History shows an `ADJ` row with `+`/`−` from before/after; MoveDetail shows
+  type `Adjust` with the reason.
+- **Verify in DB**: `select type, qty, qty_before, qty_after, note from public.movements where type='adjust' order by created_at desc limit 3;`
+  Refusals: `select public.adjust_stock(<rack>, <sku>, 1, 'oops under reserved');`
+  → `Cannot go below N reserved units on <rack>`.
+
+## 28. Disabled account
+
+- **Setup**: admin disables a picker (`Users → picker → disable`).
+- **Steps**: (a) Sign out. (b) Sign in as the disabled picker.
+- **Expected on screen**: Login shows `This account is disabled. Ask admin.`
+  (also after a mid-session disable surfaces as `Not signed in` → sign-out →
+  the same message).
+- **Verify in DB**: `select active from public.profiles where email='<picker>';`
+  → `false`.
+
+## 29. Update-required gate
+
+- **Setup**: `update public.app_config set min_version='9.9.9', notice='Please update Tayari.' where godown_id='<id>';`
+- **Steps**: (a) Foreground the app (Home). (b) Note the full-screen
+  `Update required` (20pt) + notice text + RELOAD, no navigator.
+  (c) Restore `min_version` to `2.0.0` → RELOAD → Home returns.
+- **Expected on screen**: (b) no tab/home reachable while gated.
+- **Verify in DB**: `select min_version, notice from public.app_config;`
+
+## 30. Telugu picker
+
+- **Login**: picker.
+- **Steps**: (a) Settings → Language → తెలుగు. (b) Back → My work:
+  chrome in Telugu, item names / rack codes / numbers unchanged.
+  (c) Open a line → rack/count/fill steps in Telugu. (d) Problem panel in
+  Telugu. (e) Switch back to English.
+- **Expected on screen**: every picker chrome string translated; no item
+  name, rack code, number or sheet number translated; reload pill and bell
+  count ≥ 13pt; Field labels 14pt.
+- **Verify**: `grep -rn "fontSize: 1[0-2]\b" src/screens/picker src/ui/picker`
+  → 0 lines.
+
+## 31. Stale draft flag
+
+- **Setup**: a draft (or unassigned open) sheet older than 4 h holding stock.
+- **Steps**: (a) Home → look for `N stale sheets holding stock`.
+  (b) Sheets board → STALE tag on the sheet. (c) SheetDetail → STALE tag.
+- **Expected on screen**: counts and tags agree; nothing auto-cancelled.
+- **Verify in DB**: `select number, status, created_at from public.sheets where status in ('draft','open') and created_at < now() - interval '4 hours';`
+
+## 32. Privacy (picker cannot read emails)
+
+- **Login**: picker (only `pick_sheet`).
+- **Steps**: (a) Use the app normally (Home, My work, Notifications).
+  (b) No screen shows another user's email.
+- **Expected on screen**: people lists show names only; own Profile row shows
+  own email.
+- **Verify in DB** (as the picker role): `select count(*) from public.profiles;`
+  → 1 (own row); `select count(*) from public.v_people;` → all godown names.
+  See `supabase/verify/008_verify.sql` EXPECTED comments.
+
+---
+
 ## Fix-up log
 
 | Scenario | What happened | Screenshot name |
@@ -325,3 +392,9 @@ Seed facts you will rely on:
 | 24 | | |
 | 25 | | |
 | 26 | | |
+| 27 | | |
+| 28 | | |
+| 29 | | |
+| 30 | | |
+| 31 | | |
+| 32 | | |

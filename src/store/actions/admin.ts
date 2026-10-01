@@ -1,4 +1,5 @@
 import {supabase} from '../../lib/supabase';
+import * as api from '../../lib/api';
 import {
   friendlyError,
   mapRack,
@@ -112,13 +113,13 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       if (snap.current.users.some(u => u.email === e)) {
         return 'That email already exists.';
       }
-      const {error} = await supabase.rpc('create_staff', {
-        p_name: n,
-        p_email: e,
-        p_password: password,
-        p_template: toDbTemplate(template),
+      const res = await api.createStaff({
+        name: n,
+        email: e,
+        password,
+        template: toDbTemplate(template),
       });
-      if (error) return friendlyError(error, 'Could not create user.');
+      if (!res.ok) return res.error;
       const peopleErr = await refreshPeople(snap, setters);
       if (peopleErr) return peopleErr;
       return null;
@@ -146,11 +147,8 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       if (password.length < 6) {
         return 'Password must be at least 6 characters.';
       }
-      const {error} = await supabase.rpc('reset_staff_password', {
-        p_user: userId,
-        p_password: password,
-      });
-      if (error) return friendlyError(error, 'Could not reset password.');
+      const res = await api.resetStaffPassword({user: userId, password});
+      if (!res.ok) return res.error;
       return null;
     },
     addSku: async (input: {

@@ -13,11 +13,13 @@ import {
   getHardwareCaps,
   prepareZebra,
   setHardwareCapture,
+  setHidCaptureEnabled,
   subscribeHardware,
   type HardwareSource,
 } from './native';
 
 const PREF_KEY = '@arrange/scan_source';
+const HID_KEY = '@arrange/hid_capture';
 
 export type ScanPreference = 'auto' | 'camera' | 'hardware';
 export type ScanKind = 'camera' | 'zebra' | 'hid';
@@ -30,6 +32,8 @@ type ScanSourceValue = {
   setPreference: (next: ScanPreference) => void;
   zebra: boolean;
   hidLive: boolean;
+  hidCapture: boolean;
+  setHidCapture: (on: boolean) => void;
   model: string;
   activeKind: ScanKind;
   activeLabel: string;
@@ -69,28 +73,35 @@ export const ScanSourceProvider: React.FC<{children: React.ReactNode}> = ({
   const [preference, setPreferenceState] = useState<ScanPreference>('auto');
   const [zebra, setZebra] = useState(false);
   const [hidLive, setHidLive] = useState(false);
+  const [hidCapture, setHidCaptureState] = useState(true);
   const [model, setModel] = useState('');
   const listeners = useRef(new Set<Listener>());
   const listenCount = useRef(0);
   const preferenceRef = useRef<ScanPreference>('auto');
+  const hidCaptureRef = useRef(true);
 
   const applyCapture = useCallback(() => {
     const listening = listenCount.current > 0;
     const wantHardware = preferenceRef.current !== 'camera';
-    setHardwareCapture(listening && wantHardware);
+    setHardwareCapture(listening && wantHardware && hidCaptureRef.current);
   }, []);
 
   useEffect(() => {
     let alive = true;
     (async () => {
-      const [stored, caps] = await Promise.all([
+      const [stored, hidStored, caps] = await Promise.all([
         AsyncStorage.getItem(PREF_KEY).catch(() => null),
+        AsyncStorage.getItem(HID_KEY).catch(() => null),
         getHardwareCaps(),
       ]);
       if (!alive) return;
       const pref = parsePref(stored);
       preferenceRef.current = pref;
       setPreferenceState(pref);
+      const hid = hidStored === 'off' ? false : true;
+      hidCaptureRef.current = hid;
+      setHidCaptureState(hid);
+      setHidCaptureEnabled(hid);
       setZebra(caps.zebra);
       setModel([caps.manufacturer, caps.model].filter(Boolean).join(' '));
       if (caps.zebra) {
@@ -123,6 +134,17 @@ export const ScanSourceProvider: React.FC<{children: React.ReactNode}> = ({
     [applyCapture],
   );
 
+  const setHidCapture = useCallback(
+    (on: boolean) => {
+      hidCaptureRef.current = on;
+      setHidCaptureState(on);
+      setHidCaptureEnabled(on);
+      applyCapture();
+      void AsyncStorage.setItem(HID_KEY, on ? 'on' : 'off');
+    },
+    [applyCapture],
+  );
+
   const subscribe = useCallback((fn: Listener) => {
     listeners.current.add(fn);
     return () => {
@@ -149,6 +171,8 @@ export const ScanSourceProvider: React.FC<{children: React.ReactNode}> = ({
       setPreference,
       zebra,
       hidLive,
+      hidCapture,
+      setHidCapture,
       model,
       activeKind,
       activeLabel: kindLabel(activeKind),
@@ -162,6 +186,8 @@ export const ScanSourceProvider: React.FC<{children: React.ReactNode}> = ({
       setPreference,
       zebra,
       hidLive,
+      hidCapture,
+      setHidCapture,
       model,
       activeKind,
       useCamera,

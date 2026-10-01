@@ -57,10 +57,22 @@ RCT_EXPORT_MODULE();
 + (void)load {
   static dispatch_once_t once;
   dispatch_once(&once, ^{
-    gHid = [NSMutableString string];
-    Method method = class_getInstanceMethod([UIWindow class], @selector(sendEvent:));
-    if (method) {
-      gOrigSendEvent = method_setImplementation(method, (IMP)ARWindowSendEvent);
+    // A misbehaving swizzle must never kill launch: guard the selector and
+    // wrap the patch in try/catch. The hidCapture kill-switch (NSUserDefaults,
+    // default ON) lets a bad iOS release be worked around without a rebuild.
+    @try {
+      if (![UIWindow instancesRespondToSelector:@selector(sendEvent:)]) {
+        return;
+      }
+      NSDictionary *defaults = @{@"hidCapture": @YES};
+      [[NSUserDefaults standardUserDefaults] registerDefaults:defaults];
+      gHid = [NSMutableString string];
+      Method method = class_getInstanceMethod([UIWindow class], @selector(sendEvent:));
+      if (method) {
+        gOrigSendEvent = method_setImplementation(method, (IMP)ARWindowSendEvent);
+      }
+    } @catch (NSException *e) {
+      gOrigSendEvent = NULL;
     }
   });
 }
@@ -96,9 +108,31 @@ RCT_EXPORT_METHOD(getCapabilities:(RCTPromiseResolveBlock)resolve
 
 RCT_EXPORT_METHOD(setCaptureEnabled:(BOOL)enabled)
 {
-  gCapture = enabled;
-  if (!enabled) {
-    ARResetHid();
+  @try {
+    // Prefs kill-switch: when hidCapture is off, never capture HID bursts.
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"hidCapture"]) {
+      gCapture = NO;
+      ARResetHid();
+      return;
+    }
+    gCapture = enabled;
+    if (!enabled) {
+      ARResetHid();
+    }
+  } @catch (NSException *e) {
+    gCapture = NO;
+  }
+}
+
+RCT_EXPORT_METHOD(setHidCaptureEnabled:(BOOL)enabled)
+{
+  @try {
+    [[NSUserDefaults standardUserDefaults] setBool:enabled forKey:@"hidCapture"];
+    if (!enabled) {
+      gCapture = NO;
+      ARResetHid();
+    }
+  } @catch (NSException *e) {
   }
 }
 
@@ -134,6 +168,14 @@ RCT_EXPORT_METHOD(prepareZebra:(RCTPromiseResolveBlock)resolve
 
 + (BOOL)consumeEvent:(UIEvent *)event {
   if (!gCapture) {
+    return NO;
+  }
+  @try {
+    // Kill-switch checked per burst so a flip takes effect without relaunch.
+    if (![[NSUserDefaults standardUserDefaults] boolForKey:@"hidCapture"]) {
+      return NO;
+    }
+  } @catch (NSException *e) {
     return NO;
   }
   if (@available(iOS 13.4, *)) {
