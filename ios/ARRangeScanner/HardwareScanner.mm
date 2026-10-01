@@ -52,7 +52,7 @@ static void ARWindowSendEvent(id self, SEL _cmd, UIEvent *event) {
 
 @implementation HardwareScanner
 
-RCT_EXPORT_MODULE();
+RCT_EXPORT_MODULE_NO_LOAD(HardwareScanner, HardwareScanner);
 
 + (void)load {
   static dispatch_once_t once;
