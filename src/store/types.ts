@@ -322,6 +322,7 @@ export interface AppStore {
   cloudSyncedAt: number | null;
   cloudError: string | null;
   sessionExpired: boolean;
+  accountDisabled: boolean;
   refreshCloud: () => Promise<string | null>;
   refreshSheets: () => Promise<string | null>;
   liveSummary: () => string;

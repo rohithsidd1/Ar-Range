@@ -10,7 +10,7 @@ import {useIsFocused} from '@react-navigation/native';
 
 import {HardwarePlate} from '../../scan/HardwarePlate';
 import {useScanIngress} from '../../scan/useScanIngress';
-import {useApp} from '../../store/AppStore';
+import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
 
@@ -24,7 +24,7 @@ export const ScanChrome: React.FC<{
   onRackLabel?: (code: string) => void;
   bare?: boolean;
 }> = ({title, sub, paused, hint, onClose, onCode, onRackLabel, bare}) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();

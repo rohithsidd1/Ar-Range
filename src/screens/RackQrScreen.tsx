@@ -6,7 +6,7 @@ import ViewShot, {captureRef} from 'react-native-view-shot';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {font, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen} from '../ui/primitives';
 
@@ -48,7 +48,7 @@ export const RackLabelCard = ({
 };
 
 export const RackQrScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const shotRef = useRef<ViewShot>(null);
   const [busy, setBusy] = useState(false);

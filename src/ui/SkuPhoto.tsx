@@ -3,7 +3,7 @@ import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
 import {publicUrl} from '../media/storage';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import type {Sku} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 
@@ -12,7 +12,7 @@ export const SkuPhoto: React.FC<{
   size: number;
   editable?: boolean;
 }> = ({sku, size, editable}) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const photo = useSkuPhoto();

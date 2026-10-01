@@ -3,7 +3,7 @@ import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {PERMS, useApp} from '../store/AppStore';
+import {PERMS, useAppData} from '../store/AppStore';
 import {ROLE_LABEL, type Permission, type RoleTemplate} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {
@@ -57,7 +57,7 @@ const GROUPS: Array<{title: string; keys: Permission[]}> = [
 const LEGACY_SUB = 'Not used by sheets';
 
 export const UserDetailScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const u = app.users.find(x => x.id === route.params.id);

@@ -14,7 +14,7 @@ import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {font, typeFor, useTheme, useThemedStyles, type Colors} from '../theme';
 import {BrandMark} from './BrandMark';
@@ -48,7 +48,7 @@ export const Screen: React.FC<{
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, clock, syncBit} = liveState ?? internal;
-  const app = useApp();
+  const app = useAppData();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const autoBell =

@@ -328,6 +328,9 @@ export const HomeScreen = ({navigation}: Props) => {
             {dark ? 'Dark now · tap for light' : 'Light now · tap for dark'}
           </Text>
         </Pressable>
+        {(secondary.length + 1) % 2 === 1 ? (
+          <View style={[styles.cell, styles.emptyCell]} accessibilityElementsHidden />
+        ) : null}
       </View>
     </Screen>
   );
@@ -507,6 +510,9 @@ const makeStyles = (color: Colors) => ({
   },
   themeCell: {
     backgroundColor: color.paper,
+  },
+  emptyCell: {
+    backgroundColor: color.ground,
   },
   cellLabel: {
     fontFamily: font.extraBold,

@@ -3,7 +3,7 @@ import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-n
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveQtyLabel, moveTypeLabel, todayLabel, useApp} from '../store/AppStore';
+import {moveQtyLabel, moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, EmptyWarn, Kicker, Screen, SearchBar} from '../ui/primitives';
@@ -12,7 +12,7 @@ import {hit} from '../utils/search';
 type Props = NativeStackScreenProps<RootStackParamList, 'Find'>;
 
 export const FindStockScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const preset = route.params?.q || '';

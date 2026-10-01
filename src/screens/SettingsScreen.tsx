@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useScanSource} from '../scan/ScanSourceProvider';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Screen, SearchBar} from '../ui/primitives';
@@ -14,7 +14,7 @@ import {hit} from '../utils/search';
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
 export const SettingsScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const scan = useScanSource();
   const {color, scheme, toggleTheme} = useTheme();
   const dark = scheme === 'dark';

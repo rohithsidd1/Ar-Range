@@ -3,7 +3,7 @@ import {Pressable, SectionList, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
+import {clockLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -24,7 +24,7 @@ type Finished = {
 };
 
 const LinePhoto = ({line}: {line: SheetLine}) => {
-  const app = useApp();
+  const app = useAppData();
   const sku = app.skuByCode(line.skuCode);
   if (!sku) {
     return <SkuThumb uri={null} name={line.skuName} size={96} />;
@@ -33,7 +33,15 @@ const LinePhoto = ({line}: {line: SheetLine}) => {
 };
 
 export const PickerHomeScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const renderCount = useRef(0);
+  useEffect(() => {
+    if (__DEV__) {
+      renderCount.current += 1;
+      console.log(`[PickerHomeScreen] render #${renderCount.current}`);
+    }
+  });
+  const say = app.say;
   const {color, scheme, toggleTheme} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
@@ -111,7 +119,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
             tappable
               ? () => navigation.navigate('PickerLine', {lineId: l.id})
               : done || waiting
-                ? () => app.say('Manager is looking at this')
+                ? () => say('Manager is looking at this')
                 : undefined
           }
           disabled={dead}
@@ -145,7 +153,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         </Pressable>
       );
     },
-    [app, color, navigation, styles, t],
+    [say, color, navigation, styles, t],
   );
 
   const me = app.me;

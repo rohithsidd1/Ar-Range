@@ -1,4 +1,4 @@
-import React, {useCallback, useEffect, useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {
   Platform,
   Pressable,
@@ -11,7 +11,7 @@ import {
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useApp} from '../store/AppStore';
+import {clockLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
@@ -51,7 +51,14 @@ const atDay = (iso: string | null): string => {
 };
 
 export const SheetsScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const renderCount = useRef(0);
+  useEffect(() => {
+    if (__DEV__) {
+      renderCount.current += 1;
+      console.log(`[SheetsScreen] render #${renderCount.current}`);
+    }
+  });
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [chip, setChip] = useState<BoardChip>(
@@ -67,10 +74,12 @@ export const SheetsScreen = ({navigation, route}: Props) => {
   const live = useLiveReload(true, 'sheets');
 
   const me = app.me;
+  const derived = app.derived;
+  const issues = app.issues;
 
   const renderSheetRow = useCallback(
     (s: Sheet) => {
-      const d = app.derived(s);
+      const d = derived(s);
       const pendingRacks = [
         ...new Set(
           s.lines.filter(l => l.status === 'pending').map(l => l.rackCode),
@@ -79,7 +88,7 @@ export const SheetsScreen = ({navigation, route}: Props) => {
       const rackBit =
         pendingRacks.slice(0, 3).join(', ') +
         (pendingRacks.length > 3 ? ` +${pendingRacks.length - 3}` : '');
-      const hasIssue = app.issues.some(
+      const hasIssue = issues.some(
         i => i.sheetId === s.id && i.status === 'open',
       );
       const stale = isStaleDraft(s);
@@ -150,7 +159,7 @@ export const SheetsScreen = ({navigation, route}: Props) => {
         </Pressable>
       );
     },
-    [app, color, navigation, styles],
+    [derived, issues, color, navigation, styles],
   );
 
   if (!me) return null;

@@ -3,7 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../../media/useVoiceNote';
 import {isAlreadyDone} from '../../lib/idempotent';
-import {useApp} from '../../store/AppStore';
+import {useAppData, useAppUi} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
 import {Field} from '../primitives';
@@ -37,7 +37,8 @@ export const ProblemPanel: React.FC<{
   onClose,
   onSent,
 }) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
   const voice = useVoiceNote();
@@ -92,7 +93,7 @@ export const ProblemPanel: React.FC<{
       const path = await voice.upload(line.id);
       if (!path) {
         setBusy(false);
-        app.setActionSheet({
+        ui.setActionSheet({
           title: 'Voice note failed',
           body: 'The recording did not upload. Send the problem without it, or try again.',
           actions: [
@@ -100,7 +101,7 @@ export const ProblemPanel: React.FC<{
               label: 'SEND WITHOUT VOICE',
               kind: 'accent',
               onPress: () => {
-                app.setActionSheet(null);
+                ui.setActionSheet(null);
                 void sendWithVoice(null);
               },
             },
@@ -108,14 +109,14 @@ export const ProblemPanel: React.FC<{
               label: 'TRY AGAIN',
               kind: 'plain',
               onPress: () => {
-                app.setActionSheet(null);
+                ui.setActionSheet(null);
                 void send();
               },
             },
             {
               label: 'CANCEL',
               kind: 'plain',
-              onPress: () => app.setActionSheet(null),
+              onPress: () => ui.setActionSheet(null),
             },
           ],
         });

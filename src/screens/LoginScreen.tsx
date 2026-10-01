@@ -1,13 +1,13 @@
 import React, {useState} from 'react';
 import {Text, View} from 'react-native';
 
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {font, useThemedStyles, type Colors} from '../theme';
 import {BrandMark} from '../ui/BrandMark';
 import {Field, PrimaryButton, Screen} from '../ui/primitives';
 
 export const LoginScreen = () => {
-  const {login, sessionExpired} = useApp();
+  const {login, sessionExpired, accountDisabled} = useAppData();
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -59,6 +59,11 @@ export const LoginScreen = () => {
         {sessionExpired && !error ? (
           <View style={styles.err}>
             <Text style={styles.errText}>Session expired. Sign in again.</Text>
+          </View>
+        ) : null}
+        {accountDisabled && !error ? (
+          <View style={styles.err}>
+            <Text style={styles.errText}>This account is disabled. Ask admin.</Text>
           </View>
         ) : null}
         <View style={{height: 26}} />

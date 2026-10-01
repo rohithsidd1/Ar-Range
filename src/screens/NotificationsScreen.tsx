@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {routeForPush, type PushData} from '../push/routing';
-import {clockLabel, todayLabel, useApp} from '../store/AppStore';
+import {clockLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
@@ -34,7 +34,7 @@ const stampOf = (iso: string): string => {
 };
 
 export const NotificationsScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');

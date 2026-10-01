@@ -3,7 +3,7 @@ import {Alert, Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveQtyLabel, moveTypeLabel, useApp} from '../store/AppStore';
+import {moveQtyLabel, moveTypeLabel, useAppData, useAppUi} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Kicker, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
@@ -13,7 +13,8 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
 const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
 
 export const RackDetailScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const rack = app.racks.find(r => r.code === route.params.code);
@@ -59,7 +60,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
 
   const openFillSheet = () => {
     if (!rack || fillBusy.current) return;
-    app.setActionSheet({
+    ui.setActionSheet({
       title: `Set fill · ${code}`,
       body: `Now: ${fillLabel}. Eyes, not numbers.`,
       actions: FILL_LABELS.map((label, level) => ({
@@ -67,7 +68,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         kind: level === rack.fillLevel ? 'accent' : 'plain',
         onPress: () => {
           if (fillBusy.current) return;
-          app.setActionSheet(null);
+          ui.setActionSheet(null);
           fillBusy.current = true;
           void (async () => {
             const err = await app.setRackFill({rack: rack.id, level});

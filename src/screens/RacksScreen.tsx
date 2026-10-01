@@ -3,7 +3,7 @@ import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-n
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Rack} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -16,7 +16,7 @@ const ROW_H = 80;
 
 const RacksRow = React.memo(
   ({item, reserved}: {item: Rack; reserved: number}) => {
-    const app = useApp();
+    const app = useAppData();
     const {color} = useTheme();
     const styles = useThemedStyles(makeStyles);
     return (
@@ -44,7 +44,7 @@ const RacksRow = React.memo(
 );
 
 export const RacksScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');

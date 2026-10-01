@@ -12,7 +12,7 @@ import type {RootStackParamList} from './src/navigation/types';
 import {installGlobalHandler} from './src/lib/report';
 import {routeForPush} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
-import {AppStoreProvider, useApp} from './src/store/AppStore';
+import {AppStoreProvider, useAppData} from './src/store/AppStore';
 import {isPickerOnly} from './src/store/selectors';
 import {ErrorBoundary, withBoundary} from './src/ui/ErrorBoundary';
 import {
@@ -85,7 +85,7 @@ const EditGodownB = withBoundary(EditGodownScreen, 'EditGodown');
 const EditRackB = withBoundary(EditRackScreen, 'EditRack');
 
 function RootNavigator() {
-  const {me} = useApp();
+  const {me} = useAppData();
   const {color, scheme} = useTheme();
   const baseOptions = {
     headerShown: false,
@@ -155,7 +155,7 @@ function RootNavigator() {
 }
 
 function PendingRouteGate() {
-  const app = useApp();
+  const app = useAppData();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const pending = app.pendingRoute;
@@ -190,7 +190,7 @@ function PendingRouteGate() {
 }
 
 function AppContent() {
-  const {ready: storeReady} = useApp();
+  const {ready: storeReady} = useAppData();
   const {ready: themeReady} = useTheme();
   const scan = useScanSource();
   const styles = useThemedStyles(makeStyles);

@@ -34,7 +34,7 @@
 
 ## Store public surface
 
-State: `ready`, `godownName`, `meId`, `me`, `users`, `racks`, `skus`, `stock`, `movements`, `sheets`, `issues`, `requests`, `notifications`, `pickers`, `incomingUnits` (sum of incoming), `reservedUnits` (sum of reserved), `unreadCount` (unread notifications), `banner`, `actionSheet`, `toast`, `audit`, `lastUsedRack`, `cloudBusy`, `cloudSyncedAt`, `cloudError`.
+State: `ready`, `godownName`, `meId`, `me`, `users`, `racks`, `skus`, `stock`, `movements`, `sheets`, `issues`, `requests`, `notifications`, `pickers`, `incomingUnits` (sum of incoming), `reservedUnits` (sum of reserved), `unreadCount` (unread notifications), `banner`, `actionSheet`, `toast`, `audit`, `lastUsedRack`, `cloudBusy`, `cloudSyncedAt`, `cloudError`, `sessionExpired`, `accountDisabled` (set by `api.handleAuthError` when a live session has no/disabled profile; Login shows `This account is disabled. Ask admin.`).
 Selectors: `can(p)` (my permission tick), `qty(rack, code)` → StockCell, `rackUnits(code)` (on-hand sum), `rackSkus(code)` (count with on-hand), `totalOf(skuCode)` (on-hand sum), `racksWith(skuCode)` (on-hand > 0), `skuByCode`, `skuByBar`, `sheetById(id)`, `linesFor(sheet)`, `derived(sheet)` → total/done/remaining lines, total units, first rack, `activeSheets()`, `recentSheets()`, `myDrafts()`, `myActiveSheet()` (picker's assigned/in_progress sheet), `freePickers()`, `openIssues()`, `pendingRequests()`, `isPickerOnly()`, `availableOn(rack, sku)`, `racksHolding(sku)` (available desc), `rackFillColor(level)` (green/orange/red), `liveSummary()`, `now()`.
 Refresh: `refreshCloud()` (full snapshot), `refreshSheets()` (cheap poll).
 Auth/admin: `login(email, password)`, `logout()`, `setGodownName(name)`, `addRack(code, zone, note)`, `updateRack(code, zone, note)`, `archiveRack(code)`, `addUser(name, email, password, template)`, `setUserActive(userId, active)`, `resetPassword(userId, password)`, `addSku({barcode, name, code, pack})`, `updateSku({id, name, pack})`, `applyTemplate(userId, template)`, `togglePerm(userId, key)`.
@@ -52,10 +52,10 @@ A screen whose main content is a `FlatList`/`SectionList` calls `useLiveReload` 
 `AppStoreProvider` provides two contexts, each with its own `useMemo` so a consumer only re-renders when its own slice changes:
 
 - `useAppData()` — all godown state, selectors, refresh, and every write action, plus the stable `say` / `setBanner` / `setActionSheet`. The memo deps exclude `toast`, `banner`, `actionSheet`, so a toast does not re-render a data consumer.
-- `useAppUi()` — `toast`, `banner`, `actionSheet` and their setters. `GlobalOverlays` and the four screens that render a banner (StockIn, StockOut, SheetDetail, Inbox) use this.
-- `useApp()` — `{...useAppData(), ...useAppUi()}`. Unchanged public surface, so any screen that was not touched keeps working.
+- `useAppUi()` — `toast`, `banner`, `actionSheet` and their setters. `GlobalOverlays` and the screens/components that read or set toast/banner/actionSheet (`ProblemPanel`, `RackDetail`, `useSkuPhoto`) use this; every other call site uses `useAppData()` only.
+- `useApp()` — removed in Prompt 14 Stage 1 (no `grep -rn "useApp()" src` hits). `useLiveReload` reads `refreshCloud`, `refreshSheets`, `say`, `liveSummary`, `cloudBusy`, `cloudError`, `cloudSyncedAt` individually with specific-field memo deps (never `[app]`).
 
-`say`, `setBanner` and `setActionSheet` are `useCallback`s with empty deps. The four `make*Actions` results are memoised on `actx` (itself memoised on `refreshSheets`), so action identities are stable across renders; they read the `snap` ref for fresh data. `HomeScreen` carries a `__DEV__` render counter (`console.log('[HomeScreen] render #n')`) to prove a toast does not re-render it.
+`say`, `setBanner` and `setActionSheet` are `useCallback`s with empty deps. The four `make*Actions` results are memoised on `actx` (itself memoised on `refreshSheets`), so action identities are stable across renders; they read the `snap` ref for fresh data. `HomeScreen`, `SheetsScreen`, `PickerHomeScreen`, `PickerLineScreen` each carry a `__DEV__` render counter (`console.log('[<Screen>] render #n')`) to prove a toast does not re-render them. `routeForPush` takes only the data slice (`isPickerOnly`, `sheetById`, `meId`, `requests`, `skus`, `skuByBar`). `HomeScreen` grid pads an odd visible cell count with one empty cell (`emptyCell`, same width/border; see grid block).
 
 ## Lists
 

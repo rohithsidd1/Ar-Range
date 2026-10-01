@@ -12,7 +12,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {RootStackParamList} from '../navigation/types';
 import {isAlreadyDone} from '../lib/idempotent';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {useScanSource} from '../scan/ScanSourceProvider';
 import {useCloudRefresh} from '../store/useCloudRefresh';
 import type {IssueKind, SheetLine} from '../store/types';
@@ -33,7 +33,14 @@ const FILL_PCT = [0, 25, 50, 75, 100];
 const stripToken = (code: string) => code.replace(/^ARR-RACK:/, '');
 
 export const PickerLineScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
+  const renderCount = useRef(0);
+  useEffect(() => {
+    if (__DEV__) {
+      renderCount.current += 1;
+      console.log(`[PickerLineScreen] render #${renderCount.current}`);
+    }
+  });
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);

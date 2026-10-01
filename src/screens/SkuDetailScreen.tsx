@@ -3,7 +3,7 @@ import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveQtyLabel, moveTypeLabel, useApp} from '../store/AppStore';
+import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Kicker, Screen, SearchBar} from '../ui/primitives';
 import {SkuPhoto} from '../ui/SkuPhoto';
@@ -12,7 +12,7 @@ import {hit} from '../utils/search';
 type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
 
 export const SkuDetailScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [q, setQ] = useState('');

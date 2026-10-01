@@ -3,7 +3,7 @@ import {StyleSheet, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {ROLE_LABEL, type RoleTemplate} from '../store/types';
 import {Chip, EmptyWarn, Field, PrimaryButton, Screen} from '../ui/primitives';
 
@@ -12,7 +12,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateUser'>;
 const TEMPS: RoleTemplate[] = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
 
 export const CreateUserScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');

@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Field, PrimaryButton, ScanMark, Screen} from '../ui/primitives';
 import {vibrateLight} from '../utils/haptics';
@@ -12,7 +12,7 @@ import {vibrateLight} from '../utils/haptics';
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
 
 export const CreateSkuScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const isRequest = route.params?.mode === 'request';

@@ -3,13 +3,13 @@ import {StyleSheet, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {EmptyWarn, Field, PrimaryButton, Screen} from '../ui/primitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditGodown'>;
 
 export const EditGodownScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const [name, setName] = useState(app.godownName);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);

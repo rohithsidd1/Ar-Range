@@ -64,14 +64,38 @@ const withRpcTimeout = <T>(p: PromiseLike<T>): Promise<T> =>
 
 // A `Not signed in` from any RPC means the session died between calls.
 // Confirm with the server, then sign out so the app lands on Login.
-const handleAuthError = async (message: string): Promise<void> => {
+// If the session is still live, the profile must be missing or disabled:
+// flag the store so Login can say `This account is disabled. Ask admin.`
+let accountDisabledHandler: (() => void) | null = null;
+
+export const setAccountDisabledHandler = (fn: (() => void) | null): void => {
+  accountDisabledHandler = fn;
+};
+
+export const handleAuthError = async (message: string): Promise<void> => {
   if (!/^not signed in/i.test(message)) {
     return;
   }
   const {data} = await supabase.auth.getSession();
   if (!data.session) {
     await supabase.auth.signOut();
+    return;
   }
+  try {
+    const {data: profile} = await supabase.rpc('current_profile');
+    const row = (Array.isArray(profile) ? profile[0] : profile) as {
+      active?: boolean;
+      id?: string;
+    } | null;
+    if (!row?.id || row.active === false) {
+      accountDisabledHandler?.();
+      await supabase.auth.signOut();
+      return;
+    }
+  } catch {
+    // Keep the session; a transient profile read failure must not sign out.
+  }
+  await supabase.auth.signOut();
 };
 
 const rpc = async <T>(

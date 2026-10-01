@@ -32,7 +32,11 @@ export const installGlobalHandler = (): void => {
     : null;
   utils.setGlobalHandler((error, isFatal) => {
     reportError(error, {screen: 'global'});
-    if (__DEV__ && defaultHandler) {
+    // Always forward to the default handler (dev and release). Skipping it
+    // in release would swallow the redbox/logbox crash path and leave the
+    // app in a half-dead state with no report; forwarding keeps crash
+    // semantics unchanged while still logging via reportError first.
+    if (defaultHandler) {
       defaultHandler(error, isFatal);
     }
   });

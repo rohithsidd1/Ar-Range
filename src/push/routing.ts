@@ -26,7 +26,15 @@ const SHEET_KINDS = new Set([
 ]);
 
 export const routeForPush = (
-  app: AppStore,
+  app: Pick<
+    AppStore,
+    | 'isPickerOnly'
+    | 'sheetById'
+    | 'meId'
+    | 'requests'
+    | 'skus'
+    | 'skuByBar'
+  >,
   data: PushData,
 ): PushTarget | null => {
   if (SHEET_KINDS.has(data.kind)) {

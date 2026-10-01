@@ -3,7 +3,7 @@ import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-n
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL, type User} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -40,7 +40,7 @@ const UsersRow = React.memo(
 );
 
 export const UsersScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');

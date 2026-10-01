@@ -6,7 +6,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {reportError} from '../lib/report';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {font, useThemedStyles, type Colors} from '../theme';
 
 type BoundaryProps = {
@@ -53,7 +53,7 @@ const BoundaryFallback: React.FC<{
   error: Error;
   onClear: () => void;
 }> = ({screen, error, onClear}) => {
-  const app = useApp();
+  const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();

@@ -2,13 +2,13 @@ import {useCallback} from 'react';
 import {AppState} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
-import {clockLabel, useApp} from './AppStore';
+import {clockLabel, useAppData} from './AppStore';
 import {vibrateError, vibrateLight, vibrateSuccess} from '../utils/haptics';
 
 export type RefreshMode = 'full' | 'sheets';
 
 export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
-  const {refreshCloud, refreshSheets} = useApp();
+  const {refreshCloud, refreshSheets} = useAppData();
   const refresh = mode === 'full' ? refreshCloud : refreshSheets;
   useFocusEffect(
     useCallback(() => {
@@ -29,38 +29,38 @@ export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
 }
 
 export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
-  const app = useApp();
+  // Takes store fields individually so a toast (UiCtx) never re-runs this hook.
+  const {refreshCloud, refreshSheets, say, liveSummary, cloudBusy, cloudError, cloudSyncedAt} =
+    useAppData();
   useCloudRefresh(enabled, mode);
   const onReload = useCallback(async () => {
     if (!enabled) return;
     vibrateLight();
     const err =
-      mode === 'full'
-        ? await app.refreshCloud()
-        : await app.refreshSheets();
+      mode === 'full' ? await refreshCloud() : await refreshSheets();
     if (err) {
       vibrateError();
-      app.say(err);
+      say(err);
       return;
     }
     vibrateSuccess();
-    app.say(app.liveSummary());
-  }, [app, enabled, mode]);
+    say(liveSummary());
+  }, [enabled, mode, refreshCloud, refreshSheets, say, liveSummary]);
   const syncBit = !enabled
     ? ''
-    : app.cloudBusy
+    : cloudBusy
       ? 'FETCHING'
-      : app.cloudError
+      : cloudError
         ? 'STALE · TAP RETRY'
-        : app.cloudSyncedAt
-          ? `LIVE ${clockLabel(app.cloudSyncedAt)}`
+        : cloudSyncedAt
+          ? `LIVE ${clockLabel(cloudSyncedAt)}`
           : 'TAP RELOAD';
   return {
     onReload,
-    busy: app.cloudBusy,
-    failed: !!app.cloudError,
-    syncedAt: app.cloudSyncedAt,
-    clock: app.cloudSyncedAt ? clockLabel(app.cloudSyncedAt) : '',
+    busy: cloudBusy,
+    failed: !!cloudError,
+    syncedAt: cloudSyncedAt,
+    clock: cloudSyncedAt ? clockLabel(cloudSyncedAt) : '',
     syncBit,
   };
 }

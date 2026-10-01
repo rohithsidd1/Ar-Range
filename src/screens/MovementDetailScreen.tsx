@@ -3,14 +3,14 @@ import {Pressable, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveTypeLabel, useApp} from '../store/AppStore';
+import {moveTypeLabel, useAppData} from '../store/AppStore';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Screen} from '../ui/primitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MoveDetail'>;
 
 export const MovementDetailScreen = ({navigation, route}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const m = app.movements.find(x => x.id === route.params.id);

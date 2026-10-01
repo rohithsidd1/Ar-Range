@@ -136,6 +136,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
   const [sessionExpired, setSessionExpired] = useState(false);
+  const [accountDisabled, setAccountDisabled] = useState(false);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveSummaryRef = useRef('Live. No snapshot yet.');
   const refreshGen = useRef(0);
@@ -363,6 +364,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setCloudSyncedAt(null);
     setCloudError(null);
     setSessionExpired(expired);
+    // accountDisabled survives resetLocal so Login can explain the sign-out.
     hasSyncedOnce.current = false;
     liveSummaryRef.current = 'Live. No snapshot yet.';
   }, []);
@@ -397,6 +399,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     if (!ready) return;
     savePrefs({lastUsedRack, countMode});
   }, [ready, lastUsedRack, countMode]);
+
+  useEffect(() => {
+    api.setAccountDisabledHandler(() => setAccountDisabled(true));
+    return () => api.setAccountDisabledHandler(null);
+  }, []);
 
   useEffect(() => {
     const sub = supabase.auth.onAuthStateChange(event => {
@@ -496,6 +503,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudSyncedAt,
       cloudError,
       sessionExpired,
+      accountDisabled,
       refreshCloud,
       refreshSheets,
       liveSummary: () => liveSummaryRef.current,
@@ -511,12 +519,16 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         const loaded = await loadGodown();
         if (!loaded.ok) {
           if (loaded.signOut) await supabase.auth.signOut();
+          if (loaded.error === 'This account is disabled. Ask admin.') {
+            setAccountDisabled(true);
+          }
           return loaded.error;
         }
         applySnapshot(loaded.data);
         setCloudSyncedAt(Date.now());
         setCloudError(null);
         setSessionExpired(false);
+        setAccountDisabled(false);
         maybeRegisterPushToken();
         startPush();
         void supabase
@@ -602,6 +614,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudSyncedAt,
       cloudError,
       sessionExpired,
+      accountDisabled,
       refreshCloud,
       refreshSheets,
       startPush,
@@ -640,7 +653,9 @@ export const useAppUi = () => {
   return ctx;
 };
 
-export const useApp = () => ({...useAppData(), ...useAppUi()});
+// NOTE: `useApp` was removed in Prompt 14 Stage 1. Use `useAppData()` for
+// godown state/selectors/actions and `useAppUi()` only where toast, banner
+// or actionSheet are read or set, so a toast never re-renders data screens.
 
 export const moveTypeLabel = (type: Movement['type']) =>
   type === 'out' ? 'OUT' : type === 'adjust' ? 'ADJ' : 'IN';

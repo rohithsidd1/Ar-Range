@@ -3,13 +3,13 @@ import {StyleSheet, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {EmptyWarn, Field, PrimaryButton, Screen} from '../ui/primitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
 
 export const CreateRackScreen = ({navigation}: Props) => {
-  const app = useApp();
+  const app = useAppData();
   const [code, setCode] = useState('');
   const [zone, setZone] = useState('');
   const [note, setNote] = useState('');

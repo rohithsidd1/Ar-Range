@@ -9,7 +9,7 @@ import AudioRecorderPlayer, {
   OutputFormatAndroidType,
 } from 'react-native-audio-recorder-player';
 
-import {useApp} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {signedUrl, uploadFile, voicePath} from './storage';
 
 export type VoiceNoteState =
@@ -58,7 +58,7 @@ export const useVoiceNote = (): {
   play: (pathOrUrl: string) => Promise<void>;
   stopPlay: () => Promise<void>;
 } => {
-  const app = useApp();
+  const app = useAppData();
   const [state, setState] = useState<VoiceNoteState>('idle');
   const [seconds, setSeconds] = useState(0);
   const [duration, setDuration] = useState(0);

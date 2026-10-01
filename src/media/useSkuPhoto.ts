@@ -6,7 +6,7 @@ import {
   type Asset,
 } from 'react-native-image-picker';
 
-import {useApp} from '../store/AppStore';
+import {useAppData, useAppUi} from '../store/AppStore';
 import {skuPhotoPath, uploadFile, type UploadResult} from './storage';
 
 export type SkuPhotoState = 'idle' | 'picking' | 'uploading' | 'done' | 'failed';
@@ -37,25 +37,28 @@ export const useSkuPhoto = (): {
   pick: () => Promise<string | null>;
   upload: (skuId: string, uri: string) => Promise<UploadResult>;
 } => {
-  const app = useApp();
+  const app = useAppData();
+  const ui = useAppUi();
   const [state, setState] = useState<SkuPhotoState>('idle');
   const pendingRef = useRef<((uri: string | null) => void) | null>(null);
   const appRef = useRef(app);
   appRef.current = app;
+  const uiRef = useRef(ui);
+  uiRef.current = ui;
 
   useEffect(() => {
-    if (app.actionSheet == null && pendingRef.current != null) {
+    if (ui.actionSheet == null && pendingRef.current != null) {
       const resolve = pendingRef.current;
       pendingRef.current = null;
       setState('idle');
       resolve(null);
     }
-  }, [app.actionSheet]);
+  }, [ui.actionSheet]);
 
   const finishPick = (responseAssets?: Asset[]) => {
     const resolve = pendingRef.current;
     pendingRef.current = null;
-    appRef.current.setActionSheet(null);
+    uiRef.current.setActionSheet(null);
     void (async () => {
       const uri = await assetToFile(firstAsset(responseAssets));
       if (!uri) {
@@ -71,7 +74,7 @@ export const useSkuPhoto = (): {
     setState('picking');
     return new Promise<string | null>(resolve => {
       pendingRef.current = resolve;
-      appRef.current.setActionSheet({
+      uiRef.current.setActionSheet({
         title: 'Add photo',
         body: 'Show the item clearly.',
         actions: [
@@ -113,7 +116,7 @@ export const useSkuPhoto = (): {
             onPress: () => {
               const r = pendingRef.current;
               pendingRef.current = null;
-              appRef.current.setActionSheet(null);
+              uiRef.current.setActionSheet(null);
               setState('idle');
               r?.(null);
             },
