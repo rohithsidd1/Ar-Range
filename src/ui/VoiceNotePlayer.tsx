@@ -1,10 +1,14 @@
 import React, {useEffect, useRef} from 'react';
-import {Pressable, Text} from 'react-native';
+import {Platform, Pressable} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../media/useVoiceNote';
-import {font, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {Icon} from './Icon';
+import {T} from './T';
 
 export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const voice = useVoiceNote();
 
@@ -25,18 +29,31 @@ export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
     }
   };
 
-  const label = voice.playing
-    ? `■ ${formatVoiceSeconds(voice.seconds)}`
-    : voice.duration > 0
-      ? `▶ ${formatVoiceSeconds(voice.duration)}`
-      : '▶';
+  const timing =
+    voice.playing || voice.duration > 0
+      ? formatVoiceSeconds(voice.playing ? voice.seconds : voice.duration)
+      : '';
 
   return (
     <Pressable
       onPress={toggle}
+      accessibilityRole="button"
       accessibilityLabel={voice.playing ? 'Stop voice note' : 'Play voice note'}
-      style={styles.btn}>
-      <Text style={styles.txt}>{label}</Text>
+      android_ripple={{color: color.divider}}
+      style={({pressed}) => [
+        styles.btn,
+        Platform.OS === 'ios' && pressed && {opacity: 0.72},
+      ]}>
+      <Icon
+        name={voice.playing ? 'square' : 'play'}
+        size={20}
+        color={color.ink}
+      />
+      {timing ? (
+        <T v="body" numeric>
+          {timing}
+        </T>
+      ) : null}
     </Pressable>
   );
 };
@@ -47,14 +64,10 @@ const makeStyles = (color: Colors) => ({
     borderColor: color.divider,
     minWidth: 64,
     minHeight: 48,
+    flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    paddingHorizontal: 12,
-  },
-  txt: {
-    fontFamily: font.extraBold,
-    fontSize: 14,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
+    gap: space.x2,
+    paddingHorizontal: space.x3,
   },
 });

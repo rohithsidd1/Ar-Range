@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Platform, Pressable, RefreshControl, SectionList, Text, View} from 'react-native';
+import {Platform, RefreshControl, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -7,85 +7,97 @@ import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Rack} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, PrimaryButton, Screen, SearchBar} from '../ui/primitives';
+import {space} from '../theme/tokens';
+import {
+  AppHeader,
+  Card,
+  ChipRow,
+  EmptyState,
+  FillBar,
+  Numeral,
+  Pill,
+  SearchField,
+  Stack,
+  TextButton,
+  Toolbar,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Racks'>;
 
-const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'];
+type Section = {title: string; data: Rack[]};
 
-const RackCard = React.memo(
-  ({item, reserved, incoming}: {item: Rack; reserved: number; incoming: number}) => {
-    const app = useAppData();
-    const {color} = useTheme();
-    const styles = useThemedStyles(makeStyles);
-    const fillColor = color.fill[app.rackFillColor(item.fillLevel)];
-    const onHand = app.rackUnits(item.code);
+const RackCard = ({
+  item,
+  reserved,
+  incoming,
+  stacked,
+  onPress,
+}: {
+  item: Rack;
+  reserved: number;
+  incoming: number;
+  stacked: boolean;
+  onPress: () => void;
+}) => {
+  const app = useAppData();
+  const styles = useThemedStyles(makeStyles);
+  const onHand = app.rackUnits(item.code);
     const itemsCount = Object.values(app.stock[item.code] || {}).filter(
-      c => (c?.onHand || 0) > 0,
-    ).length;
+    c => (c?.onHand || 0) > 0,
+  ).length;
 
-    return (
-      <View style={styles.card}>
-        <View style={styles.cardTop}>
-          <View style={styles.left}>
-            <Text style={styles.code}>{item.code}</Text>
-            {item.note ? <Text style={styles.note}>{item.note}</Text> : null}
-          </View>
-          <View style={styles.center}>
-            <View style={styles.fillBar}>
-              {[0, 1, 2, 3, 4].map(level => (
-                <View
-                  key={level}
-                  style={[
-                    styles.fillSegment,
-                    level <= item.fillLevel
-                      ? {backgroundColor: fillColor}
-                      : {backgroundColor: color.divider},
-                  ]}
-                />
-              ))}
-            </View>
-            <Text style={styles.fillLabel}>{FILL_LABELS[item.fillLevel]}</Text>
-          </View>
-          <View style={styles.right}>
-            <Text style={styles.units}>{onHand.toLocaleString('en-IN')}</Text>
-            <Text style={styles.unitsLabel}>units</Text>
-            <Text style={styles.itemsLabel}>
-              {itemsCount.toLocaleString('en-IN')} items
-            </Text>
-          </View>
-          <Text style={styles.chev}>{'\u203A'}</Text>
+  return (
+    <Card gapless onPress={onPress}>
+        <View style={stacked ? styles.cardStacked : styles.cardRow}>
+        <View style={styles.left}>
+          <T v="h2" numberOfLines={1}>
+            {item.code}
+          </T>
+          {item.note ? (
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {item.note}
+            </T>
+          ) : null}
         </View>
-        {reserved > 0 || incoming > 0 ? (
-          <View style={styles.chips}>
-            {reserved > 0 ? (
-              <View style={styles.chipOutline}>
-                <Text style={styles.chipOutlineText}>
-                  res {reserved.toLocaleString('en-IN')}
-                </Text>
-              </View>
-            ) : null}
-            {incoming > 0 ? (
-              <View style={styles.chipAccentOutline}>
-                <Text style={styles.chipAccentText}>
-                  +{incoming.toLocaleString('en-IN')} incoming
-                </Text>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
+        <View style={stacked ? styles.centerStacked : styles.center}>
+          <FillBar level={item.fillLevel} showWord />
+        </View>
+        <View style={styles.right}>
+          <Numeral value={onHand} unit="units" />
+          <T v="caption" color="secondary" align="right">
+            {`${itemsCount.toLocaleString('en-IN')} items`}
+          </T>
+        </View>
       </View>
-    );
-  },
-);
+      {reserved > 0 || incoming > 0 ? (
+        <Stack gap="x2" direction="row" style={styles.chips}>
+          {reserved > 0 ? (
+            <Pill text={`res ${reserved.toLocaleString('en-IN')}`} tone="out" />
+          ) : null}
+          {incoming > 0 ? (
+            <Pill
+              text={`+${incoming.toLocaleString('en-IN')} incoming`}
+              tone="in"
+            />
+          ) : null}
+        </Stack>
+      ) : null}
+    </Card>
+  );
+};
 
+/** Inventory — Racks. List screen: CTA in the header, filters in Toolbars. */
 export const RacksScreen = ({navigation}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {gutter, isTablet} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
+  const [zoneFilter, setZoneFilter] = useState<'all' | string>('all');
 
   const rows = useMemo(() => {
     const filtered = app.racks.filter(r => hit(q, r.code, r.zone, r.note));
@@ -105,151 +117,183 @@ export const RacksScreen = ({navigation}: Props) => {
     return Array.from(set).sort();
   }, [rows]);
 
-  const [zoneFilter, setZoneFilter] = useState<'all' | string>('all');
-
-  const filteredRows = zoneFilter === 'all' ? rows : rows.filter(r => r.zone === zoneFilter);
-
-  const sections = useMemo(() => {
-    if (zoneFilter !== 'all') {
-      return [{title: zoneFilter, data: filteredRows, zone: zoneFilter}];
-    }
-    return filteredRows.reduce(
-      (acc: Array<{title: string; data: Rack[]; zone: string}>, r) => {
-        const zone = r.zone || 'No zone';
-        const existing = acc.find(s => s.zone === zone);
-        if (existing) {
-          existing.data.push(r);
-        } else {
-          acc.push({title: zone, data: [r], zone});
-        }
-        return acc;
-      },
-      [],
-    );
-  }, [filteredRows, zoneFilter]);
-
-  const totalRacks = sections.reduce((n, s) => n + s.data.length, 0);
-  const totalUnits = sections.reduce((n, s) => n + s.data.reduce((m, r) => m + app.rackUnits(r.code), 0), 0);
-
-  const headerAction = app.can('create_rack') ? {
-    label: '+ RACK',
-    onPress: () => navigation.navigate('CreateRack'),
-  } : undefined;
-
-  const toolbar = (
-    <View style={styles.toolbar}>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search rack code, zone or note"
-        style={styles.searchBar}
-      />
-      {app.can('edit_rack') && (
-        <Pressable
-          onPress={() => navigation.navigate('RackLabels')}
-          style={styles.toolbarAction}>
-        <Text style={styles.toolbarActionText}>PDF LABELS</Text>
-      </Pressable>
-    )}
-    </View>
+  const filteredRows = useMemo(
+    () => (zoneFilter === 'all' ? rows : rows.filter(r => r.zone === zoneFilter)),
+    [rows, zoneFilter],
   );
 
-  const toolbar2 = zones.length > 0 ? (
-    <View style={styles.toolbar2}>
-      <Chip label="All" on={!zoneFilter || zoneFilter === 'all'} onPress={() => setZoneFilter('all')} />
-      {zones.map(z => (
-        <Chip key={z} label={z} on={zoneFilter === z} onPress={() => setZoneFilter(z)} />
-      ))}
-    </View>
-  ) : null;
+  const grouped = useMemo<Section[]>(
+    () =>
+      zoneFilter !== 'all'
+        ? [{title: zoneFilter, data: filteredRows}]
+        : filteredRows.reduce((acc: Section[], r) => {
+            const zone = r.zone || 'No zone';
+            const existing = acc.find(s => s.title === zone);
+            if (existing) existing.data.push(r);
+            else acc.push({title: zone, data: [r]});
+            return acc;
+          }, []),
+    [filteredRows, zoneFilter],
+  );
 
-  const renderSectionHeader = ({section}: {section: {title: string; data: Rack[]; zone: string}}) => {
-    const sectionUnits = section.data.reduce((n, r) => n + app.rackUnits(r.code), 0);
-    const zoneName = section.title === 'No zone' ? 'NO ZONE' : `ZONE ${section.title.toUpperCase()}`;
-    const rackWord = section.data.length === 1 ? 'rack' : 'racks';
-    return (
-      <View style={styles.sectionHeader}>
-        <Text style={styles.sectionHeaderText}>
-          {zoneName} · {section.data.length.toLocaleString('en-IN')} {rackWord} ·{' '}
-          {sectionUnits.toLocaleString('en-IN')} units
-        </Text>
-      </View>
-    );
-  };
+  // Tablet: 2 cards per row, so each row is a pre-paired array.
+  const listSections: Array<{title: string; data: Array<Rack | Rack[]>}> =
+    isTablet
+      ? grouped.map(s => ({
+          title: s.title,
+          data: Array.from({length: Math.ceil(s.data.length / 2)}, (_, i) =>
+            s.data.slice(i * 2, i * 2 + 2),
+          ),
+        }))
+      : grouped.map(s => ({title: s.title, data: s.data}));
 
-  const renderRow = ({item}: {item: Rack}) => {
-    const reserved = Object.values(app.stock[item.code] || {}).reduce(
-      (n, cell) => n + (cell?.reserved || 0),
-      0,
-    );
-    const incoming = Object.values(app.stock[item.code] || {}).reduce(
-      (n, cell) => n + (cell?.incoming || 0),
-      0,
-    );
-    return (
-      <Pressable
-        onPress={() => navigation.navigate('RackDetail', {code: item.code})}
-        style={({pressed}) => [
-          styles.rowPress,
-          pressed && {backgroundColor: color.n200},
-        ]}>
-        <RackCard item={item} reserved={reserved} incoming={incoming} />
-      </Pressable>
-    );
-  };
+  const totalRacks = filteredRows.length;
+  const totalUnits = filteredRows.reduce(
+    (n, r) => n + app.rackUnits(r.code),
+    0,
+  );
+  const canCreate = app.can('create_rack');
+
+  const header = (
+    <AppHeader
+      title="Racks"
+      sub={`${totalRacks.toLocaleString('en-IN')} racks · ${totalUnits.toLocaleString('en-IN')} units`}
+      onBack={() => navigation.goBack()}
+      action={
+        canCreate
+          ? {
+              label: 'Rack',
+              icon: 'plus',
+              onPress: () => navigation.navigate('CreateRack'),
+            }
+          : undefined
+      }
+      syncState={
+        live.busy
+          ? {kind: 'syncing'}
+          : live.failed
+            ? {kind: 'offline', onRetry: live.onReload}
+            : {kind: 'live', clock: live.clock}
+      }
+    />
+  );
 
   if (rows.length === 0) {
     return (
-      <Screen
-        title="Racks"
-        sub={app.godownName || 'Godown'}
-        headerAction={headerAction}
-        toolbar={toolbar}
-        toolbar2={toolbar2}
-        live
-        list
-        liveState={live}
-        onBack={() => navigation.goBack()}>
-        <View style={styles.empty}>
-          <Text style={styles.emptyText}>
-            No racks yet. Create the first one and print its label.
-          </Text>
-          <PrimaryButton
-            label="CREATE RACK"
-            onPress={() => navigation.navigate('CreateRack')}
-          />
-        </View>
-      </Screen>
+      <View style={styles.root}>
+        {header}
+        <EmptyState
+          icon="boxes"
+          title={q ? 'No racks match' : 'No racks yet'}
+          body={
+            q
+              ? 'Try another code, zone or note.'
+              : 'Create the first rack and print its label.'
+          }
+          action={
+            canCreate
+              ? {
+                  label: 'CREATE RACK',
+                  onPress: () => navigation.navigate('CreateRack'),
+                }
+              : undefined
+          }
+        />
+      </View>
     );
   }
 
   return (
-    <Screen
-      title="Racks"
-      sub={`${totalRacks.toLocaleString('en-IN')} racks · ${totalUnits.toLocaleString('en-IN')} units`}
-      headerAction={headerAction}
-      toolbar={toolbar}
-      toolbar2={toolbar2}
-      live
-      list
-      liveState={live}
-      onBack={() => navigation.goBack()}>
-      <SectionList
-        sections={sections}
-        renderItem={renderRow}
-        keyExtractor={r => r.id}
-        renderSectionHeader={renderSectionHeader}
+    <View style={styles.root}>
+      {header}
+      <Toolbar>
+        <View style={styles.toolbarRow}>
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder="Search rack code, zone or note"
+          />
+          {app.can('edit_rack') ? (
+            <TextButton
+              label="PDF labels"
+              onPress={() => navigation.navigate('RackLabels')}
+            />
+          ) : null}
+        </View>
+      </Toolbar>
+      {zones.length > 0 ? (
+        <View style={styles.chipStrip}>
+          <ChipRow
+            items={[
+              {label: 'All', value: 'all', count: rows.length},
+              ...zones.map(z => ({
+                label: z,
+                value: z,
+                count: rows.filter(r => r.zone === z).length,
+              })),
+            ]}
+            selected={zoneFilter}
+            onSelect={setZoneFilter}
+          />
+        </View>
+      ) : null}
+      <SectionList<Rack | Rack[]>
+        sections={listSections}
+        keyExtractor={(item, index) =>
+          Array.isArray(item)
+            ? `pair-${index}-${item[0]?.id ?? ''}`
+            : String(item.id)
+        }
         initialNumToRender={10}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={true}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={[
+          styles.listContent,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}
+        renderSectionHeader={({section}) => (
+          <T v="label" color="secondary" style={styles.sectionLabel}>
+            {section.title === 'No zone'
+              ? 'No zone'
+              : `Zone ${section.title}`}
+          </T>
+        )}
+        renderItem={({item}) => {
+          const card = (r: Rack) => (
+            <RackCard
+              item={r}
+              reserved={Object.values(app.stock[r.code] || {}).reduce(
+                (n, cell) => n + (cell?.reserved || 0),
+                0,
+              )}
+              incoming={Object.values(app.stock[r.code] || {}).reduce(
+                (n, cell) => n + (cell?.incoming || 0),
+                0,
+              )}
+              stacked={isTablet}
+              onPress={() => navigation.navigate('RackDetail', {code: r.code})}
+            />
+          );
+          if (Array.isArray(item)) {
+            return (
+              <View style={styles.pairRow}>
+                {item.map(r => (
+                  <View key={r.id} style={styles.pairCell}>
+                    {card(r)}
+                  </View>
+                ))}
+              </View>
+            );
+          }
+          return card(item);
+        }}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>No racks match.</Text>
-            {app.can('create_rack') && (
-              <PrimaryButton label="CREATE RACK" onPress={() => navigation.navigate('CreateRack')} />
-            )}
-          </View>
+          <EmptyState
+            icon="boxes"
+            title="No racks match"
+            body="This zone has nothing after your search."
+          />
         }
         refreshControl={
           <RefreshControl
@@ -263,192 +307,23 @@ export const RacksScreen = ({navigation}: Props) => {
           />
         }
       />
-    </Screen>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  card: {
-    backgroundColor: color.paper,
-    padding: 14,
-    marginHorizontal: 12,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: color.divider,
-  },
-  cardTop: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 12,
-  },
-  left: {
-    flex: 2,
-    minWidth: 0,
-  },
-  code: {
-    fontFamily: 'System',
-    fontSize: 24,
-    fontWeight: '800' as const,
-    color: color.ink,
-  },
-  note: {
-    fontFamily: 'System',
-    fontSize: 12,
-    color: color.n700,
-    marginTop: 2,
-  },
-  center: {
-    flex: 1,
-    alignItems: 'center' as const,
-    gap: 4,
-  },
-  fillBar: {
-    flexDirection: 'row' as const,
-    height: 8,
-    width: 64,
-    backgroundColor: 'transparent',
-    gap: 2,
-  },
-  fillSegment: {
-    flex: 1,
-    height: 8,
-  },
-  fillLabel: {
-    fontFamily: 'System',
-    fontSize: 11,
-    color: color.n700,
-    marginTop: 2,
-  },
-  right: {
-    flex: 1,
-    alignItems: 'flex-end' as const,
-  },
-  units: {
-    fontFamily: 'System',
-    fontSize: 20,
-    fontWeight: '800' as const,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
-  },
-  unitsLabel: {
-    fontFamily: 'System',
-    fontSize: 10,
-    color: color.n700,
-  },
-  itemsLabel: {
-    fontFamily: 'System',
-    fontSize: 11,
-    color: color.n600,
-  },
-  chips: {
-    flexDirection: 'row' as const,
-    gap: 6,
-    marginTop: 10,
-  },
-  chipOutline: {
-    borderWidth: 1,
-    borderColor: color.ink,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-  },
-  chipOutlineText: {
-    fontFamily: 'System',
-    fontSize: 10,
-    fontWeight: '600' as const,
-    color: color.ink,
-  },
-  chipAccentOutline: {
-    borderWidth: 1,
-    borderColor: color.accent,
-    paddingHorizontal: 8,
-    paddingVertical: 3,
-    borderRadius: 4,
-  },
-  chipAccentText: {
-    fontFamily: 'System',
-    fontSize: 10,
-    fontWeight: '600' as const,
-    color: color.accent,
-  },
-  chev: {
-    fontFamily: 'System',
-    fontSize: 22,
-    color: color.n400,
-    marginLeft: 2,
-  },
-  rowPress: {
-    backgroundColor: 'transparent',
-  },
-  toolbar: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  searchBar: {
-    flex: 1,
-  },
-  toolbarAction: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  toolbarActionText: {
-    fontFamily: 'System',
-    fontSize: 12,
-    fontWeight: '600' as const,
-    color: color.ink,
-  },
-  toolbar2: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  sectionHeader: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    backgroundColor: color.ground,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  sectionHeaderText: {
-    fontFamily: 'System',
-    fontSize: 11,
-    fontWeight: '600' as const,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-  },
-  sectionSeparator: {
-    height: 1,
-    backgroundColor: color.divider,
-    marginHorizontal: 18,
-  },
-  empty: {
-    flex: 1,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  emptyText: {
-    fontFamily: 'System',
-    fontSize: 16,
-    color: color.n700,
-    textAlign: 'center' as const,
-  },
-  emptySub: {
-    fontFamily: 'System',
-    fontSize: 13,
-    color: color.n600,
-    textAlign: 'center' as const,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  toolbarRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},
+  chipStrip: {paddingVertical: space.x1},
+  listContent: {paddingTop: space.x2},
+  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
+  cardRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  cardStacked: {gap: space.x3},
+  left: {flex: 2, minWidth: 0},
+  center: {flex: 1, alignItems: 'flex-start' as const},
+  centerStacked: {alignItems: 'flex-start' as const},
+  right: {alignItems: 'flex-end' as const},
+  chips: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
+  pairRow: {flexDirection: 'row' as const, gap: space.x3},
+  pairCell: {flex: 1, minWidth: 0},
 });
-

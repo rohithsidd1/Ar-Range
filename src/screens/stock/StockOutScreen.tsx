@@ -1,13 +1,21 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {KeyboardAvoidingView, Platform, Text, View} from 'react-native';
+import {KeyboardAvoidingView, Platform, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
-import {skuPhotoUrl} from '../../lib/cloud';
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import type {Sku} from '../../store/types';
-import {font, useThemedStyles, type Colors} from '../../theme';
-import {EmptyWarn, PrimaryButton, Screen} from '../../ui/primitives';
+import {useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {
+  AppHeader,
+  Banner,
+  BottomBar,
+  EmptyState,
+  PrimaryButton,
+  Stack,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
@@ -27,10 +35,12 @@ import {
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockOut'>;
 
+/** Stock Out — a flow screen, so the single CTA lives in the BottomBar. */
 export const StockOutScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const insets = useSafeAreaInsets();
 
   const appRef = useRef(app);
@@ -150,20 +160,26 @@ export const StockOutScreen = ({navigation, route}: Props) => {
 
   if (!canCreate) {
     return (
-      <Screen title="Stock Out" onBack={() => navigation.goBack()}>
-        <EmptyWarn text="You cannot create sheets." />
-      </Screen>
+      <View style={styles.root}>
+        <AppHeader title="Stock out" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="alert-triangle"
+          title="Not allowed"
+          body="You cannot create sheets."
+        />
+      </View>
     );
   }
 
   return (
     <KeyboardAvoidingView
       style={[styles.root, {paddingTop: insets.top}]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScanChrome
         title={`OUT · ${sheet ? sheet.number : 'new'}`}
         sub={`${liveLines.length} lines · ${lineUnits} units`}
         paused={paused}
+        pausedReason="Close a panel to resume scanning."
         hint="Scan an item to take out"
         onClose={close}
         onCode={code => acceptRef.current(code)}
@@ -173,7 +189,6 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         <OutLineEditor
           app={app}
           editor={editor}
-          banner={ui.banner}
           units={units}
           boxes={boxes}
           pack={pack}
@@ -198,7 +213,6 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         <>
           <CatalogPicker
             skus={app.skus}
-            photoOf={s => skuPhotoUrl(s.imagePath)}
             onPick={s => accept(s.barcode)}
             right={s =>
               app.racks.reduce(
@@ -214,36 +228,36 @@ export const StockOutScreen = ({navigation, route}: Props) => {
               const onHand = app.totalOf(s.code);
               return avail !== onHand ? `on hand ${onHand}` : null;
             }}
+            contentContainerStyle={{
+              paddingHorizontal: gutter,
+              paddingBottom: space.x6,
+            }}
             ListHeaderComponent={
-              <>
+              <Stack gap="x4">
                 {ui.banner ? (
-                  <View style={styles.banner}>
-                    <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
-                    <Text style={styles.bannerText}>{ui.banner.text}</Text>
-                  </View>
+                  <Banner tone="bad" text={`${ui.banner.title} · ${ui.banner.text}`} />
                 ) : null}
                 <LinesList
                   lines={liveLines}
                   onRemove={removeLine}
                   busyLineId={removingId}
                 />
-              </>
+              </Stack>
             }
           />
-          <View style={styles.footer}>
+          <BottomBar>
             <PrimaryButton
-              label={
-                doneBusy
-                  ? 'WORKING…'
-                  : `DONE · ${liveLines.length} ${liveLines.length === 1 ? 'LINE' : 'LINES'}`
-              }
+              label={`Done · ${liveLines.length} ${
+                liveLines.length === 1 ? 'line' : 'lines'
+              }`}
+              tone="accent"
               onPress={() => {
                 void done();
               }}
-              disabled={liveLines.length === 0 || doneBusy}
+              busy={doneBusy}
+              disabled={liveLines.length === 0}
             />
-            <View style={{height: Math.max(insets.bottom, 8)}} />
-          </View>
+          </BottomBar>
         </>
       )}
     </KeyboardAvoidingView>
@@ -252,28 +266,4 @@ export const StockOutScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  banner: {
-    backgroundColor: color.accent,
-    paddingVertical: 12,
-    paddingHorizontal: 16,
-  },
-  bannerTitle: {
-    fontFamily: font.extraBold,
-    fontSize: 14,
-    letterSpacing: 0.28,
-    color: color.white,
-  },
-  bannerText: {
-    fontFamily: font.regular,
-    fontSize: 12,
-    color: color.white,
-    marginTop: 2,
-  },
-  footer: {
-    backgroundColor: color.ground,
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    borderTopWidth: 1,
-    borderTopColor: color.divider,
-  },
 });

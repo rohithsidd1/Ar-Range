@@ -1,13 +1,5 @@
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {
-  Platform,
-  Pressable,
-  RefreshControl,
-  ScrollView,
-  SectionList,
-  Text,
-  View,
-} from 'react-native';
+import React, {useCallback, useEffect, useState} from 'react';
+import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -16,8 +8,23 @@ import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, Kicker, Screen, SearchBar} from '../ui/primitives';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {Icon} from '../ui/Icon';
+import {
+  AppHeader,
+  Card,
+  ChipRow,
+  EmptyState,
+  Pill,
+  SearchField,
+  SectionHeader,
+  Stack,
+  TextButton,
+  Toolbar,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sheets'>;
@@ -29,11 +36,6 @@ const chipForParam = (
 ): BoardChip => {
   if (filter === 'in' || filter === 'out' || filter === 'mine') return filter;
   return 'all';
-};
-
-const statusLabel = (status: Sheet['status']): string => {
-  if (status === 'in_progress') return 'IN PROGRESS';
-  return status.toUpperCase();
 };
 
 const atTime = (iso: string | null): string => {
@@ -50,17 +52,12 @@ const atDay = (iso: string | null): string => {
   return stamp(d).day;
 };
 
+/** Sheets board — a list screen: no BottomBar, no header CTA. */
 export const SheetsScreen = ({navigation, route}: Props) => {
   const app = useAppData();
-  const renderCount = useRef(0);
-  useEffect(() => {
-    if (__DEV__) {
-      renderCount.current += 1;
-      console.log(`[SheetsScreen] render #${renderCount.current}`);
-    }
-  });
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const [chip, setChip] = useState<BoardChip>(
     chipForParam(route.params?.filter),
   );
@@ -72,12 +69,10 @@ export const SheetsScreen = ({navigation, route}: Props) => {
   }, [route.params?.filter]);
 
   const live = useLiveReload(true, 'sheets');
-
   const me = app.me;
   const derived = app.derived;
-  const issues = app.issues;
 
-  const renderSheetRow = useCallback(
+  const sheetCard = useCallback(
     (s: Sheet) => {
       const d = derived(s);
       const pendingRacks = [
@@ -88,85 +83,76 @@ export const SheetsScreen = ({navigation, route}: Props) => {
       const rackBit =
         pendingRacks.slice(0, 3).join(', ') +
         (pendingRacks.length > 3 ? ` +${pendingRacks.length - 3}` : '');
-      const hasIssue = issues.some(
+      const hasIssue = app.issues.some(
         i => i.sheetId === s.id && i.status === 'open',
       );
-      const stale = isStaleDraft(s);
-      const age = draftAgeMinutes(s);
-      const pillFill =
-        s.status === 'picked'
-          ? color.accent
-          : s.status === 'in_progress'
-            ? color.ink
-            : 'transparent';
-      const pillText =
-        s.status === 'picked' || s.status === 'in_progress'
-          ? color.white
-          : color.ink;
       return (
-        <Pressable
-          onPress={() => navigation.navigate('SheetDetail', {id: s.id})}
-          style={({pressed}) => [
-            styles.rowPress,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <View
-            style={[
-              styles.numWrap,
-              {
-                borderLeftColor:
-                  s.type === 'out' ? color.accent : color.ink,
-              },
-            ]}>
-            <Text style={styles.num}>{s.number}</Text>
-            <Text style={styles.numSub}>
-              {d.totalLines} {d.totalLines === 1 ? 'line' : 'lines'} ·{' '}
-              {d.totalUnits} units{rackBit ? ` · ${rackBit}` : ''}
-            </Text>
-            <Text style={styles.numSub}>
-              by {s.createdByName} · {atTime(s.createdAt)} · started{' '}
-              {ageLabel(age)}
-            </Text>
-          </View>
-          <View style={styles.rowRight}>
-            <View style={styles.pillRow}>
-              <View
-                style={[
-                  styles.pill,
-                  {
-                    backgroundColor: pillFill,
-                    borderColor:
-                      s.status === 'picked' || s.status === 'in_progress'
-                        ? pillFill
-                        : color.divider,
-                  },
-                ]}>
-                <Text style={[styles.pillTxt, {color: pillText}]}>
-                  {statusLabel(s.status)}
-                </Text>
-              </View>
-              {stale ? (
-                <View style={styles.staleTag}>
-                  <Text style={styles.staleTxt}>STALE</Text>
-                </View>
-              ) : null}
-              {hasIssue ? <Text style={styles.issueBang}>!</Text> : null}
+        <Card
+          emphasis={s.type === 'out' ? 'out' : 'in'}
+          gapless
+          onPress={() => navigation.navigate('SheetDetail', {id: s.id})}>
+          <View style={styles.cardRow}>
+            <View style={styles.cardMain}>
+              <T v="h2" numberOfLines={1}>
+                {s.number}
+              </T>
+              <T v="caption" color="secondary">
+                {`${d.totalLines} ${
+                  d.totalLines === 1 ? 'line' : 'lines'
+                } · ${d.totalUnits} units${rackBit ? ` · ${rackBit}` : ''}`}
+              </T>
+              <T v="caption" color="secondary">
+                {`by ${s.createdByName} · ${atTime(s.createdAt)} · started ${ageLabel(
+                  draftAgeMinutes(s),
+                )}`}
+              </T>
             </View>
-            <Text style={styles.picker} numberOfLines={1}>
-              {s.assignedToName || '—'}
-            </Text>
+            <Stack gap="x2" style={styles.cardSide}>
+              <Stack gap="x2" direction="row">
+                <Pill
+                  text={
+                    s.status === 'in_progress'
+                      ? 'In progress'
+                      : s.status === 'picked'
+                        ? 'Picked'
+                        : s.status === 'completed'
+                          ? 'Completed'
+                          : s.status === 'cancelled'
+                            ? 'Cancelled'
+                            : s.status === 'assigned'
+                              ? 'Assigned'
+                              : s.status === 'open'
+                                ? 'Open'
+                                : 'Draft'
+                  }
+                  tone={
+                    s.status === 'picked'
+                      ? 'out'
+                      : s.status === 'in_progress' || s.status === 'completed'
+                        ? 'in'
+                        : s.status === 'cancelled'
+                          ? 'bad'
+                          : 'neutral'
+                  }
+                />
+                {isStaleDraft(s) ? <Pill text="Stale" tone="warn" /> : null}
+                {hasIssue ? <Icon name="alert-triangle" size={20} color={color.accent} /> : null}
+              </Stack>
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {s.assignedToName || '—'}
+              </T>
+            </Stack>
           </View>
-        </Pressable>
+        </Card>
       );
     },
-    [derived, issues, color, navigation, styles],
+    [derived, app.issues, color, navigation, styles],
   );
 
   if (!me) return null;
 
   const today = stamp().day;
-  const canSeeAllDrafts =
-    app.can('manage_users') || app.can('approve_catalog');
+  const canSeeAllDrafts = app.can('manage_users') || app.can('approve_catalog');
 
   const matchChip = (s: Sheet): boolean => {
     if (chip === 'in') return s.type === 'in';
@@ -190,8 +176,7 @@ export const SheetsScreen = ({navigation, route}: Props) => {
   };
 
   const visible = app.sheets.filter(s => matchChip(s) && matchQuery(s));
-  const inVisible = (pred: (s: Sheet) => boolean) =>
-    visible.filter(pred);
+  const inVisible = (pred: (s: Sheet) => boolean) => visible.filter(pred);
 
   const drafts = inVisible(s => s.status === 'draft').filter(s =>
     canSeeAllDrafts ? true : s.createdBy === me.id,
@@ -209,151 +194,89 @@ export const SheetsScreen = ({navigation, route}: Props) => {
   const earlier = inVisible(
     s =>
       (s.status === 'completed' || s.status === 'cancelled') &&
-      atDay(s.status === 'completed' ? s.completedAt : s.cancelledAt) !==
-        today,
+      atDay(s.status === 'completed' ? s.completedAt : s.cancelledAt) !== today,
   );
 
-  type Row = Sheet | {toggle: true; count: number};
-
-  const sections: Array<{title: string; data: Row[]}> = [];
-  const push = (title: string, rows: Sheet[]) => {
-    if (rows.length > 0) {
-      sections.push({title: `${title} · ${rows.length}`, data: rows});
-    }
-  };
-  push('Drafts', drafts);
-  push('Needs a picker', open);
-  push('Assigned', assigned);
-  push('In progress', inProgress);
-  push('At the desk', atDesk);
-  push('Done today', doneToday);
-  push('Cancelled today', cancelledToday);
-  if (earlier.length > 0) {
-    sections.push({
-      title: `Earlier · ${earlier.length}`,
-      data: showEarlier ? earlier : [{toggle: true, count: earlier.length}],
-    });
-  }
-
-  const renderItem = ({item}: {item: Row}) => {
-    if ('toggle' in item) {
-      return (
-        <Pressable
-          onPress={() => setShowEarlier(true)}
-          style={styles.earlierBtn}>
-          <Text style={styles.earlierTxt}>SHOW {item.count} EARLIER</Text>
-        </Pressable>
-      );
-    }
-    return renderSheetRow(item);
-  };
-
-  const renderSectionHeader = ({section}: {section: {title: string}}) => (
-    <Kicker pad>{section.title}</Kicker>
-  );
-
-  const keyExtractor = (item: Row, index: number) =>
-    'toggle' in item ? `toggle-${index}` : item.id;
+  const sections = [
+    {title: 'Drafts', rows: drafts},
+    {title: 'Needs a picker', rows: open},
+    {title: 'Assigned', rows: assigned},
+    {title: 'In progress', rows: inProgress},
+    {title: 'At the desk', rows: atDesk},
+    {title: 'Done today', rows: doneToday},
+    {title: 'Cancelled today', rows: cancelledToday},
+  ].filter(s => s.rows.length > 0);
 
   const header = (
-    <>
+    <View style={{paddingHorizontal: gutter}}>
       {app.can('assign_sheet') ? (
         <View>
-          <Kicker pad>Pickers</Kicker>
+          <SectionHeader title="Pickers" />
           {app.pickers.length === 0 ? (
-            <Text style={styles.noPickers}>
+            <T v="body" color="secondary">
               No pickers yet. Ask your manager to create one.
-            </Text>
+            </T>
           ) : (
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              contentContainerStyle={styles.pickerStrip}>
+            <Stack gap="x2" direction="row" style={styles.pickerStrip}>
               {app.pickers.map(p => {
                 const free = p.activeSheetId == null;
                 return (
-                  <View
+                  <Pill
                     key={p.userId}
-                    style={[styles.pickerChip, !free && styles.pickerBusy]}>
-                    <View
-                      style={[
-                        styles.dot,
-                        {
-                          backgroundColor: free
-                            ? color.fill.green
-                            : color.n400,
-                        },
-                      ]}
-                    />
-                    <Text
-                      style={[
-                        styles.pickerChipTxt,
-                        !free && styles.pickerBusyTxt,
-                      ]}>
-                      {free
+                    text={
+                      free
                         ? `${p.name} · free`
-                        : `${p.name} · ${p.activeSheetNumber || 'busy'}`}
-                    </Text>
-                  </View>
+                        : `${p.name} · ${p.activeSheetNumber || 'busy'}`
+                    }
+                    tone={free ? 'ok' : 'neutral'}
+                  />
                 );
               })}
-            </ScrollView>
+            </Stack>
           )}
         </View>
       ) : null}
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Number, creator, picker, rack or item"
-      />
-      <View style={styles.chips}>
-        <Chip label="All" on={chip === 'all'} onPress={() => setChip('all')} />
-        <Chip label="IN" on={chip === 'in'} onPress={() => setChip('in')} />
-        <Chip label="OUT" on={chip === 'out'} onPress={() => setChip('out')} />
-        <Chip
-          label="Mine"
-          on={chip === 'mine'}
-          onPress={() => setChip('mine')}
-        />
-        <Chip
-          label="Needs picker"
-          on={chip === 'needs'}
-          onPress={() => setChip('needs')}
-        />
-        <Chip
-          label="At desk"
-          on={chip === 'desk'}
-          onPress={() => setChip('desk')}
-        />
-      </View>
-    </>
+    </View>
   );
 
   return (
-    <Screen
-      title="Sheets"
-      sub={`${app.activeSheets().length} active`}
-      live
-      list
-      liveState={live}
-      onBack={() => navigation.goBack()}>
-      <SectionList
-        sections={sections}
-        renderItem={renderItem}
-        renderSectionHeader={renderSectionHeader}
-        keyExtractor={keyExtractor}
-        initialNumToRender={12}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
-        keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={header}
-        ListEmptyComponent={
-          <Text style={styles.empty}>
-            {q || chip !== 'all'
-              ? 'No sheets match.'
-              : 'No sheets yet. Create one from Stock In or Stock Out.'}
-          </Text>
+    <View style={styles.root}>
+      <AppHeader
+        title="Sheets"
+        sub={`${app.activeSheets().length} active`}
+        onBack={() => navigation.goBack()}
+        syncState={
+          live.busy
+            ? {kind: 'syncing'}
+            : live.failed
+              ? {kind: 'offline', onRetry: live.onReload}
+              : {kind: 'live', clock: live.clock}
         }
+      />
+      <Toolbar>
+        <Stack gap="x2" style={styles.toolbarInner}>
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder="Number, creator, picker, rack or item"
+          />
+          <ChipRow
+            items={[
+              {label: 'All', value: 'all'},
+              {label: 'IN', value: 'in'},
+              {label: 'OUT', value: 'out'},
+              {label: 'Mine', value: 'mine'},
+              {label: 'Needs picker', value: 'needs'},
+              {label: 'At desk', value: 'desk'},
+            ]}
+            selected={chip}
+            onSelect={v => setChip(v as BoardChip)}
+          />
+        </Stack>
+      </Toolbar>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
         refreshControl={
           <RefreshControl
             refreshing={live.busy}
@@ -365,144 +288,54 @@ export const SheetsScreen = ({navigation, route}: Props) => {
             titleColor={color.n700}
           />
         }
-      />
-    </Screen>
+        contentContainerStyle={{paddingBottom: space.x6}}>
+        {header}
+        {sections.length === 0 && earlier.length === 0 ? (
+          <EmptyState
+            icon="clipboard-list"
+            title={q || chip !== 'all' ? 'No sheets match' : 'No sheets yet'}
+            body={
+              q || chip !== 'all'
+                ? 'Try another filter, or clear the search.'
+                : 'Create one from Stock In or Stock Out.'
+            }
+          />
+        ) : null}
+        {sections.map(s => (
+          <View key={s.title} style={{paddingHorizontal: gutter}}>
+            <SectionHeader title={s.title} meta={`${s.rows.length}`} />
+            <Stack gap="x3">
+              {s.rows.map(row => sheetCard(row))}
+            </Stack>
+          </View>
+        ))}
+        {earlier.length > 0 ? (
+          <View style={{paddingHorizontal: gutter}}>
+            <SectionHeader title="Earlier" meta={`${earlier.length}`} />
+            {showEarlier ? (
+              <Stack gap="x3">
+                {earlier.map(row => sheetCard(row))}
+              </Stack>
+            ) : (
+              <Card>
+                <TextButton
+                  label={`Show ${earlier.length} earlier`}
+                  onPress={() => setShowEarlier(true)}
+                />
+              </Card>
+            )}
+          </View>
+        ) : null}
+      </ScrollView>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  noPickers: {
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-  },
-  pickerStrip: {
-    flexDirection: 'row' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingBottom: 12,
-  },
-  pickerChip: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 8,
-    borderWidth: 1,
-    borderColor: color.divider,
-    backgroundColor: color.paper,
-    paddingVertical: 8,
-    paddingHorizontal: 12,
-  },
-  pickerBusy: {opacity: 0.6},
-  pickerChipTxt: {fontFamily: font.regular, fontSize: 12, color: color.ink},
-  pickerBusyTxt: {color: color.n700},
-  dot: {width: 8, height: 8},
-  chips: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-  },
-  row: {
-    minHeight: 48,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 12,
-  },
-  rowPress: {
-    minHeight: 48,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 12,
-  },
-  numWrap: {
-    flex: 1,
-    minWidth: 0,
-    borderLeftWidth: 4,
-    paddingLeft: 10,
-  },
-  num: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    letterSpacing: -0.4,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
-  },
-  numSub: {
-    fontFamily: font.regular,
-    fontSize: 12,
-    color: color.n700,
-    fontVariant: ['tabular-nums' as const],
-  },
-  rowRight: {alignItems: 'flex-end' as const, maxWidth: '38%' as const},
-  pillRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 6,
-  },
-  pill: {
-    borderWidth: 1,
-    paddingVertical: 4,
-    paddingHorizontal: 8,
-  },
-  pillTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    fontVariant: ['tabular-nums' as const],
-  },
-  issueBang: {
-    fontFamily: font.extraBold,
-    fontSize: 14,
-    color: color.accent,
-  },
-  staleTag: {
-    backgroundColor: color.accent,
-    paddingVertical: 3,
-    paddingHorizontal: 6,
-  },
-  staleTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 9,
-    letterSpacing: 0.6,
-    color: color.white,
-  },
-  picker: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n700,
-    marginTop: 2,
-  },
-  earlierBtn: {
-    marginHorizontal: 18,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: color.divider,
-    paddingVertical: 12,
-    alignItems: 'center' as const,
-  },
-  earlierTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    color: color.ink,
-  },
-  empty: {
-    padding: 18,
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  toolbarInner: {flex: 1, minWidth: 0},
+  pickerStrip: {flexWrap: 'wrap' as const},
+  cardRow: {flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: space.x3},
+  cardMain: {flex: 1, minWidth: 0, gap: space.x1},
+  cardSide: {alignItems: 'flex-end' as const, maxWidth: '40%' as const},
 });

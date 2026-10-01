@@ -1,25 +1,47 @@
 import React, {useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Switch,
+  View,
+} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {PERMS, useAppData} from '../store/AppStore';
-import {ROLE_LABEL, type Permission, type RoleTemplate} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {
-  Chip,
-  EmptyWarn,
+  ROLE_LABEL,
+  type Permission,
+  type RoleTemplate,
+} from '../store/types';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {
+  AppHeader,
+  Banner,
+  BottomSheet,
+  Card,
+  ChipRow,
+  EmptyState,
   Field,
-  Kicker,
   PrimaryButton,
-  Screen,
-  SearchBar,
+  Row,
+  SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {hit} from '../utils/search';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
-const TEMPS: RoleTemplate[] = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
+const TEMPS: RoleTemplate[] = [
+  'Admin',
+  'Manager',
+  'FloorManager',
+  'Picker',
+  'Custom',
+];
 
 const GROUPS: Array<{title: string; keys: Permission[]}> = [
   {
@@ -48,237 +70,237 @@ const GROUPS: Array<{title: string; keys: Permission[]}> = [
     title: 'Reading & admin',
     keys: ['find_stock', 'view_history', 'manage_users', 'manage_permissions'],
   },
-  {
-    title: 'Legacy',
-    keys: ['undo_any'],
-  },
 ];
 
 // Retired sheet keys, hidden from the UI list (Permission type unchanged).
 const HIDDEN_PERMS: Permission[] = ['stock_in', 'stock_out', 'undo_own'];
 
-const LEGACY_SUB = 'Not used by sheets';
+const SwitchCell = ({
+  on,
+  disabled,
+  onChange,
+}: {
+  on: boolean;
+  disabled?: boolean;
+  onChange: () => void;
+}) => {
+  const {color} = useTheme();
+  return (
+    <Switch
+      value={on}
+      onValueChange={disabled ? undefined : onChange}
+      disabled={disabled}
+      trackColor={{true: color.ink, false: color.n200}}
+    />
+  );
+};
 
+/**
+ * Staff shell — UserDetail. Template chips, permission groups, account
+ * state, reset-password sheet and the audit line.
+ */
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const u = app.users.find(x => x.id === route.params.id);
-  const [q, setQ] = useState('');
+  const [permBusy, setPermBusy] = useState(false);
+  const [activeBusy, setActiveBusy] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [permBusy, setPermBusy] = useState(false);
-  if (!u) return null;
+  const [resetBusy, setResetBusy] = useState(false);
+
   const labelOf = (key: Permission) =>
     PERMS.find(([k]) => k === key)?.[1] || key;
-  const groups = GROUPS.map(g => ({
-    title: g.title,
-    keys: g.keys.filter(
-      key => !HIDDEN_PERMS.includes(key) && hit(q, key, labelOf(key)),
-    ),
-    // The Legacy group shows only what remains (undo_any) or disappears.
-  })).filter(g => g.keys.length > 0);
-  const matchCount = groups.reduce((n, g) => n + g.keys.length, 0);
+
+  if (!u) {
+    return (
+      <View style={styles.root}>
+        <AppHeader title="User" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="alert-triangle"
+          title="User not found"
+          body="They may have been removed."
+        />
+      </View>
+    );
+  }
+
   const adminTools = app.can('manage_users') && u.id !== app.me?.id;
 
+  const toggle = (key: Permission) => {
+    if (permBusy) return;
+    setPermBusy(true);
+    void app.togglePerm(u.id, key).then(err => {
+      setPermBusy(false);
+      if (err) app.say(err);
+    });
+  };
+
+  const applyTemplate = (t: RoleTemplate) => {
+    if (permBusy || t === u.template) return;
+    setPermBusy(true);
+    void app.applyTemplate(u.id, t).then(err => {
+      setPermBusy(false);
+      if (err) app.say(err);
+    });
+  };
+
+  const reset = async () => {
+    if (resetBusy) return;
+    setResetBusy(true);
+    const err = await app.resetPassword(u.id, password);
+    setResetBusy(false);
+    if (err) {
+      setError(err);
+      return;
+    }
+    setPassword('');
+    setSheetOpen(false);
+    app.say('Password reset.');
+  };
+
   return (
-    <Screen title="Permissions" sub={u.name} live onBack={() => navigation.goBack()}>
-      <View style={styles.head}>
-        <Text style={styles.name}>{u.name}</Text>
-        <Text style={styles.meta}>
-          {u.email} · Template: {u.template}
-        </Text>
-        <View style={styles.chips}>
-          {TEMPS.map(t => (
-            <Chip
-              key={t}
-              label={ROLE_LABEL[t]}
-              on={u.template === t}
-              onPress={() => {
-                if (permBusy) return;
-                setPermBusy(true);
-                void app
-                  .applyTemplate(u.id, t)
-                  .then(err => {
-                    setPermBusy(false);
-                    if (err) app.say(err);
-                  });
-              }}
-            />
-          ))}
-        </View>
-      </View>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search a permission"
+    <View style={styles.root}>
+      <AppHeader
+        title={u.name}
+        sub={`${ROLE_LABEL[u.template]} · ${u.email}`}
+        onBack={() => navigation.goBack()}
       />
-      {groups.map(g => (
-        <View key={g.title}>
-          <Kicker pad>{g.title}</Kicker>
-          {g.keys.map(key => {
-            const on = !!u.perms[key];
-            const locked =
-              u.template === 'Admin' ||
-              (u.id === app.me?.id && key === 'manage_users');
-            const legacy = g.title === 'Legacy';
-            return (
-              <View key={key} style={styles.row}>
-                <View style={{flex: 1, minWidth: 0}}>
-                  <Text style={styles.key}>{key}</Text>
-                  <Text style={styles.label}>
-                    {labelOf(key)}
-                    {legacy ? ` · ${LEGACY_SUB}` : ''}
-                  </Text>
-                </View>
-                <Pressable
-                  disabled={permBusy}
-                  onPress={() => {
-                    if (permBusy) return;
-                    setPermBusy(true);
-                    void app
-                      .togglePerm(u.id, key)
-                      .then(err => {
-                        setPermBusy(false);
-                        if (err) app.say(err);
-                      });
-                  }}
-                  style={[
-                    styles.tick,
-                    {
-                      backgroundColor: on ? color.ink : color.ground,
-                      borderColor: color.ink,
-                      opacity: locked ? 0.55 : 1,
-                    },
-                  ]}>
-                  <Text
-                    style={[styles.tickTxt, {color: on ? color.onInk : color.ink}]}>
-                    {on ? 'ON' : 'OFF'}
-                  </Text>
-                </Pressable>
+      <KeyboardAvoidingView
+        style={styles.body}
+        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          contentContainerStyle={{paddingBottom: space.x6}}>
+          <View style={{paddingHorizontal: gutter}}>
+            <SectionHeader title="Template" />
+            <Card>
+              <ChipRow
+                items={[
+                  ...TEMPS.map(t => ({label: ROLE_LABEL[t], value: t as string})),
+                ]}
+                selected={u.template}
+                onSelect={v =>
+                  applyTemplate(v as RoleTemplate)
+                }
+              />
+            </Card>
+
+            {GROUPS.map(g => (
+              <View key={g.title}>
+                <SectionHeader title={g.title} />
+                <Card>
+                  <Stack gap="x3">
+                    {g.keys
+                      .filter(k => !HIDDEN_PERMS.includes(k))
+                      .map(key => {
+                        const on = !!u.perms[key];
+                        const locked =
+                          u.template === 'Admin' ||
+                          (u.id === app.me?.id && key === 'manage_users');
+                        return (
+                          <Row
+                            key={key}
+                            title={labelOf(key)}
+                            sub={locked ? 'Admin has everything' : undefined}
+                            trailing={
+                              <SwitchCell
+                                on={on}
+                                disabled={locked || permBusy}
+                                onChange={() => toggle(key)}
+                              />
+                            }
+                          />
+                        );
+                      })}
+                  </Stack>
+                </Card>
               </View>
-            );
-          })}
-        </View>
-      ))}
-      {matchCount === 0 ? (
-        <Text style={styles.empty}>No permissions match.</Text>
+            ))}
+
+            <SectionHeader title="Account" />
+            <Card>
+              <Stack gap="x3">
+                {adminTools ? (
+                  <Row
+                    title="Account active"
+                    sub={u.active ? 'Can sign in' : 'Sign-in blocked'}
+                    trailing={
+                      <SwitchCell
+                        on={u.active}
+                        disabled={activeBusy}
+                        onChange={async () => {
+                          if (activeBusy) return;
+                          setActiveBusy(true);
+                          const err = await app.setUserActive(u.id, !u.active);
+                          setActiveBusy(false);
+                          if (err) app.say(err);
+                        }}
+                      />
+                    }
+                  />
+                ) : (
+                  <Row
+                    title="Account active"
+                    sub={u.active ? 'Can sign in' : 'Sign-in blocked'}
+                  />
+                )}
+                <Row
+                  title="Reset password"
+                  sub={adminTools ? 'Sets a temporary password' : 'Admin only'}
+                  onPress={
+                    adminTools
+                      ? () => {
+                          setError('');
+                          setSheetOpen(true);
+                        }
+                      : undefined
+                  }
+                />
+              </Stack>
+            </Card>
+
+            <SectionHeader title="Audit" />
+            <Card>
+              <T v="caption" color="secondary">
+                {app.audit}
+              </T>
+            </Card>
+          </View>
+        </ScrollView>
+      </KeyboardAvoidingView>
+      {sheetOpen ? (
+        <BottomSheet title="Reset password" onClose={() => setSheetOpen(false)}>
+          <Stack gap="x4">
+            <Field
+              label="Temporary password"
+              value={password}
+              onChange={t => {
+                setPassword(t);
+                setError('');
+              }}
+              secureTextEntry
+              autoCapitalize="none"
+              helper="At least 6 characters"
+            />
+            {error ? <Banner tone="bad" text={error} /> : null}
+            <PrimaryButton
+              label="Reset password"
+              onPress={reset}
+              busy={resetBusy}
+            />
+          </Stack>
+        </BottomSheet>
       ) : null}
-      {adminTools ? (
-        <View style={styles.admin}>
-          <PrimaryButton
-            label={
-              busy
-                ? 'SAVING…'
-                : u.active
-                  ? 'DISABLE USER'
-                  : 'ENABLE USER'
-            }
-            ink
-            size="md"
-            disabled={busy}
-            onPress={async () => {
-              if (busy) return;
-              setBusy(true);
-              const err = await app.setUserActive(u.id, !u.active);
-              setBusy(false);
-              if (err) {
-                setError(err);
-                return;
-              }
-              app.say(u.active ? 'User disabled.' : 'User enabled.');
-            }}
-          />
-          <View style={{height: 18}} />
-          <Field
-            label="New temp password"
-            value={password}
-            onChangeText={t => {
-              setPassword(t);
-              setError('');
-            }}
-            secureTextEntry
-          />
-          <View style={{height: 12}} />
-          <PrimaryButton
-            label={busy ? 'SAVING…' : 'RESET PASSWORD'}
-            size="md"
-            disabled={busy}
-            onPress={async () => {
-              if (busy) return;
-              setBusy(true);
-              const err = await app.resetPassword(u.id, password);
-              setBusy(false);
-              if (err) {
-                setError(err);
-                return;
-              }
-              setPassword('');
-              app.say('Password reset.');
-            }}
-          />
-          {error ? <EmptyWarn text={error} /> : null}
-        </View>
-      ) : null}
-      <Text style={styles.audit}>{app.audit}</Text>
-    </Screen>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  head: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-  },
-  name: {
-    fontFamily: font.extraBold,
-    fontSize: 24,
-    letterSpacing: -0.48,
-    color: color.ink,
-  },
-  meta: {fontFamily: font.regular, fontSize: 12, color: color.n700},
-  chips: {flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12},
-  row: {
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    paddingVertical: 12,
-    paddingHorizontal: 18,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  key: {
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  label: {fontFamily: font.regular, fontSize: 11, color: color.n700},
-  tick: {borderWidth: 1, minHeight: 48, justifyContent: 'center' as const, paddingVertical: 8, paddingHorizontal: 14},
-  tickTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 11,
-    letterSpacing: 0.88,
-  },
-  audit: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n700,
-  },
-  empty: {
-    padding: 18,
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-  },
-  admin: {
-    paddingHorizontal: 18,
-    paddingTop: 20,
-    paddingBottom: 8,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  body: {flex: 1},
 });

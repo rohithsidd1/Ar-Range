@@ -1,16 +1,29 @@
 import React, {useState} from 'react';
-import {Alert, Pressable, Text, View} from 'react-native';
+import {Image, Pressable, ScrollView} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useSkuPhoto} from '../../media/useSkuPhoto';
 import {isAlreadyDone} from '../../lib/idempotent';
-import {useAppData, useAppUi} from '../../store/AppStore';
+import {useAppData} from '../../store/AppStore';
 import type {CatalogRequest} from '../../store/types';
-import {useThemedStyles} from '../../theme';
-import {Field, PrimaryButton} from '../../ui/primitives';
-import {ReasonSheet} from '../../ui/ReasonSheet';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {Icon} from '../../ui/Icon';
+import {
+  BottomSheet,
+  BottomSheetAction,
+  Banner,
+  Card,
+  Field,
+  PrimaryButton,
+  Stack,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {T} from '../../ui/T';
 import {vibrateSuccess} from '../../utils/haptics';
-import {atTime, BackRow, makeStyles} from './shared';
+import {atTime} from './shared';
 
+/** Approve or reject a catalog request — BottomSheet. */
 export const ReviewPanel = ({
   request,
   onClose,
@@ -19,80 +32,68 @@ export const ReviewPanel = ({
   onClose: () => void;
 }) => {
   const app = useAppData();
-  const ui = useAppUi();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const {gutter} = useLayout();
   const photo = useSkuPhoto();
   const [name, setName] = useState(request.name);
   const [skuCode, setSkuCode] = useState(request.skuCode);
   const [pack, setPack] = useState(String(request.packQty));
   const [skuError, setSkuError] = useState('');
+  const [banner, setBanner] = useState('');
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
 
   const approve = () => {
     const packQty = parseInt(pack, 10) || 0;
-    Alert.alert('Approve?', `Create ${name.trim() || request.name} in the catalog?`, [
-      {text: 'CANCEL', style: 'cancel'},
-      {
-        text: 'APPROVE',
-        onPress: async () => {
-          setBusy(true);
-          setSkuError('');
-          const res = await app.approveCatalogRequest({
-            request: request.id,
-            name: name.trim() || null,
-            skuCode: skuCode.trim() || null,
-            packQty: packQty || null,
-          });
-          setBusy(false);
-          if (res.error) {
-            if (isAlreadyDone(res.error)) {
-              vibrateSuccess();
-              app.say('Already recorded');
-              onClose();
-              return;
-            }
-            if (/sku code/i.test(res.error)) {
-              setSkuError(res.error);
-            } else {
-              app.setBanner({title: 'Not approved', text: res.error});
-            }
-            return;
-          }
-          if (res.sku && photoUri) {
-            const up = await photo.upload(res.sku.id, photoUri);
-            if (!up.ok) {
-              app.say(`Added, but the photo failed: ${up.error}`);
-              onClose();
-              return;
-            }
-            const photoErr = await app.setSkuPhoto({
-              sku: res.sku.id,
-              path: up.path,
-            });
-            if (photoErr) {
-              app.say(`Added, but the photo failed: ${photoErr}`);
-              onClose();
-              return;
-            }
-          }
-          app.say(
-            `${name.trim() || request.name} added. ${request.requestedByName} has been told.`,
-          );
+    setBusy(true);
+    setSkuError('');
+    void (async () => {
+      const res = await app.approveCatalogRequest({
+        request: request.id,
+        name: name.trim() || null,
+        skuCode: skuCode.trim() || null,
+        packQty: packQty || null,
+      });
+      setBusy(false);
+      if (res.error) {
+        if (isAlreadyDone(res.error)) {
+          vibrateSuccess();
+          app.say('Already recorded');
           onClose();
-        },
-      },
-    ]);
+          return;
+        }
+        if (/sku code/i.test(res.error)) setSkuError(res.error);
+        else setBanner(`Not approved · ${res.error}`);
+        return;
+      }
+      if (res.sku && photoUri) {
+        const up = await photo.upload(res.sku.id, photoUri);
+        if (!up.ok) {
+          app.say(`Added, but the photo failed: ${up.error}`);
+          onClose();
+          return;
+        }
+        const photoErr = await app.setSkuPhoto({sku: res.sku.id, path: up.path});
+        if (photoErr) {
+          app.say(`Added, but the photo failed: ${photoErr}`);
+          onClose();
+          return;
+        }
+      }
+      app.say(
+        `${name.trim() || request.name} added. ${request.requestedByName} has been told.`,
+      );
+      onClose();
+    })();
   };
 
-  const reject = (reason: string) => {
+  const reject = (why: string) => {
     void (async () => {
       setBusy(true);
-      const err = await app.rejectCatalogRequest({
-        request: request.id,
-        reason,
-      });
+      const err = await app.rejectCatalogRequest({request: request.id, reason: why});
       setBusy(false);
       if (err) {
         if (isAlreadyDone(err)) {
@@ -101,7 +102,7 @@ export const ReviewPanel = ({
           onClose();
           return;
         }
-        app.setBanner({title: 'Not rejected', text: err});
+        setBanner(`Not rejected · ${err}`);
         return;
       }
       app.say('Request rejected.');
@@ -110,76 +111,126 @@ export const ReviewPanel = ({
   };
 
   return (
-    <>
-      <BackRow onBack={onClose} />
-      {ui.banner ? (
-        <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
-          <Text style={styles.bannerText}>{ui.banner.text}</Text>
-        </View>
-      ) : null}
-      <View style={styles.panelHead}>
-        <Text style={styles.barcode}>{request.barcode}</Text>
-        <Text style={styles.meta}>
-          by {request.requestedByName} · {atTime(request.createdAt)}
-        </Text>
-        {request.note ? <Text style={styles.note}>{request.note}</Text> : null}
-      </View>
-      <View style={styles.form}>
-        <Field label="Name" value={name} onChangeText={setName} />
-        <View style={{height: 14}} />
-        <Field
-          label="SKU code"
-          value={skuCode}
-          onChangeText={t => {
-            setSkuCode(t.toUpperCase());
-            setSkuError('');
-          }}
-          autoCapitalize="characters"
-        />
-        {skuError ? <Text style={styles.skuError}>{skuError}</Text> : null}
-        <View style={{height: 14}} />
-        <Field
-          label="Units in each box"
-          value={pack}
-          onChangeText={t => setPack(t.replace(/[^0-9]/g, ''))}
-          keyboardType="number-pad"
-        />
-        <View style={{height: 14}} />
-        <Pressable
-          onPress={async () => {
-            const uri = await photo.pick();
-            if (uri) setPhotoUri(uri);
-          }}
-          style={styles.photoBtn}>
-          <Text style={styles.photoTxt}>
-            {photoUri ? 'CHANGE PHOTO' : 'ADD PHOTO'}
-          </Text>
-        </Pressable>
-        <View style={{height: 14}} />
-        <PrimaryButton
-          label={busy ? 'WORKING…' : 'APPROVE'}
-          onPress={approve}
-          disabled={busy}
-        />
-        <View style={{height: 8}} />
-        <Pressable
-          onPress={busy ? undefined : () => setRejecting(true)}
-          disabled={busy}
-          style={styles.rejectBtn}>
-          <Text style={styles.rejectTxt}>REJECT</Text>
-        </Pressable>
-      </View>
+    <BottomSheet title="Item request" onClose={onClose}>
+      <ScrollView
+        style={{maxHeight: 620}}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: Math.max(insets.bottom, space.x4),
+        }}>
+        <Stack gap="x4">
+          {banner ? <Banner tone="bad" text={banner} /> : null}
+          <Card>
+            <Stack gap="x2">
+              <T v="mono">{request.barcode}</T>
+              <T v="caption" color="secondary">
+                {`by ${request.requestedByName} · ${atTime(request.createdAt)}`}
+              </T>
+              {request.note ? <T v="body">{request.note}</T> : null}
+            </Stack>
+          </Card>
+          <Stack gap="x4">
+            <Field label="Name" value={name} onChange={setName} />
+            <Field
+              label="SKU code"
+              value={skuCode}
+              onChange={t => {
+                setSkuCode(t.toUpperCase());
+                setSkuError('');
+              }}
+              autoCapitalize="characters"
+              error={skuError || undefined}
+            />
+            <Field
+              label="Units in each box"
+              value={pack}
+              onChange={t => setPack(t.replace(/[^0-9]/g, ''))}
+              keyboard="number-pad"
+            />
+            <Pressable
+              onPress={async () => {
+                const uri = await photo.pick();
+                if (uri) setPhotoUri(uri);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Add item photo"
+              android_ripple={{color: color.divider}}
+              style={({pressed}) => [
+                styles.photoBox,
+                pressed && {opacity: 0.72},
+              ]}>
+              {photoUri ? (
+                <Image source={{uri: photoUri}} style={styles.photoImg} />
+              ) : (
+                <Stack gap="x2" style={styles.photoEmpty}>
+                  <Icon name="image" size={32} color={color.n600} />
+                  <T v="caption" color="secondary" align="center">
+                    {`Add photo (${photoUri ? '' : 'optional'})`.trim()}
+                  </T>
+                </Stack>
+              )}
+            </Pressable>
+            <PrimaryButton label="APPROVE" onPress={approve} busy={busy} />
+            <BottomSheetAction
+              label="Reject…"
+              kind="accent"
+              onPress={() => setRejecting(true)}
+            />
+          </Stack>
+        </Stack>
+      </ScrollView>
       {rejecting ? (
-        <ReasonSheet
+        <BottomSheet
           title="Reject request?"
-          body={`${request.name} stays out of the catalog. The requester is told why.`}
-          confirmLabel="REJECT REQUEST"
-          busy={busy}
-          onConfirm={reject}
-          onKeep={() => setRejecting(false)}
-        />
+          onClose={() => setRejecting(false)}>
+          <T v="body" color="secondary">
+            {`${request.name} stays out of the catalog. The requester is told why.`}
+          </T>
+          <RejectForm busy={busy} onReject={reject} />
+        </BottomSheet>
       ) : null}
-    </>
+    </BottomSheet>
   );
 };
+
+const RejectForm = ({
+  busy,
+  onReject,
+}: {
+  busy: boolean;
+  onReject: (why: string) => void;
+}) => {
+  const [why, setWhy] = useState('');
+  return (
+    <Stack gap="x3">
+      <Field
+        label="Reason"
+        value={why}
+        onChange={setWhy}
+        placeholder="What should change?"
+      />
+      <PrimaryButton
+        label="REJECT REQUEST"
+        onPress={() => onReject(why.trim())}
+        busy={busy}
+        disabled={why.trim().length < 3}
+      />
+    </Stack>
+  );
+};
+
+const makeStyles = (color: Colors) => ({
+  photoBox: {
+    height: 96,
+    borderWidth: 1,
+    borderColor: color.divider,
+    backgroundColor: color.sunken,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  photoImg: {width: 96, height: 96},
+  photoEmpty: {alignItems: 'center' as const},
+});

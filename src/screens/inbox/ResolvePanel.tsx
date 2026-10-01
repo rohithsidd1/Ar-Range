@@ -1,16 +1,38 @@
 import React, {useRef, useState} from 'react';
-import {Alert, Pressable, Text, View} from 'react-native';
+import {ScrollView, View} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {isAlreadyDone} from '../../lib/idempotent';
-import {useAppData, useAppUi} from '../../store/AppStore';
+import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
 import type {IssueResolution, Rack, SheetIssue} from '../../store/types';
 import {useTheme, useThemedStyles} from '../../theme';
-import {EmptyWarn, Field} from '../../ui/primitives';
+import {space} from '../../theme/tokens';
+import {
+  BottomSheet,
+  BottomSheetAction,
+  Card,
+  Field,
+  PrimaryButton,
+  Row,
+  Segmented,
+  Stack,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {T} from '../../ui/T';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
 import {vibrateSuccess} from '../../utils/haptics';
-import {atTime, BackRow, FILL_LABELS, KIND_LABEL, makeStyles, RES_LABEL} from './shared';
+import {atTime, FILL_LABELS, KIND_LABEL, RES_LABEL} from './shared';
 
+type Pending = {
+  title?: string;
+  body?: string;
+  resolution: IssueResolution;
+  rackId?: string | null;
+  fill?: number | null;
+};
+
+/** Resolve a raised problem — full-height BottomSheet. */
 export const ResolvePanel = ({
   issue,
   onClose,
@@ -19,38 +41,37 @@ export const ResolvePanel = ({
   onClose: () => void;
 }) => {
   const app = useAppData();
-  const ui = useAppUi();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const insets = useSafeAreaInsets();
+  const {gutter} = useLayout();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [newRackId, setNewRackId] = useState<string | null>(null);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const [error, setError] = useState('');
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
   const sheet = app.sheets.find(s => s.id === issue.sheetId);
   const line = lineById(app.sheets, issue.lineId);
-  const rack = line
-    ? (app.racks.find(r => r.id === line.rackId) ?? null)
-    : null;
+  const rack = line ? app.racks.find(r => r.id === line.rackId) ?? null : null;
   const [fillLevel, setFillLevel] = useState<number>(rack?.fillLevel ?? 0);
 
   if (sheet == null || line == null) {
     return (
-      <>
-        <BackRow onBack={onClose} />
-        <EmptyWarn text="That line is no longer on this sheet." />
-      </>
+      <BottomSheet title="Problem" onClose={onClose}>
+        <T v="body" color="secondary">
+          That line is no longer on this sheet.
+        </T>
+      </BottomSheet>
     );
   }
 
   const isOut = sheet.type === 'out';
   const counted = issue.countedQty;
   const shortfall = counted != null ? line.qtyUnits - counted : 0;
-
-  const acceptVisible =
-    counted != null && !(isOut && counted > line.qtyUnits);
-
+  const acceptVisible = counted != null && !(isOut && counted > line.qtyUnits);
   const acceptConsequence =
     counted == null
       ? ''
@@ -70,205 +91,204 @@ export const ResolvePanel = ({
       : app.racks.filter(r => r.id !== line.rackId)
   ).sort((a, b) => a.code.localeCompare(b.code));
   const newRack = newRackId
-    ? (app.racks.find(r => r.id === newRackId) ?? null)
+    ? app.racks.find(r => r.id === newRackId) ?? null
     : null;
 
-  const run = async (
-    resolution: IssueResolution,
-    consequence: string,
-    opts?: {rackId?: string | null; fill?: number | null},
-  ) => {
-    Alert.alert(
-      {accepted_count: 'Accept count?', rack_changed: 'Change rack?', sent_back: 'Send back?', dismissed: 'Dismiss line?'}[
-        resolution
-      ],
-      consequence,
-      [
-        {text: 'CANCEL', style: 'cancel'},
-        {
-          text: 'CONFIRM',
-          onPress: async () => {
-            if (busyRef.current) return;
-            setBusy(true);
-            const err = await app.resolveIssue({
-              issue: issue.id,
-              resolution,
-              newRack: opts?.rackId ?? null,
-              note,
-              fillLevel: opts?.fill ?? null,
-            });
-            setBusy(false);
-            if (err) {
-              if (isAlreadyDone(err)) {
-                vibrateSuccess();
-                app.say('Already recorded');
-                onClose();
-                return;
-              }
-              app.setBanner({title: 'Not resolved', text: err});
-              return;
-            }
-            app.say(`${RES_LABEL[resolution]}.`);
-            onClose();
-          },
-        },
-      ],
-    );
+  const run = async (p: Pending) => {
+    setPending(null);
+    if (busyRef.current) return;
+    setBusy(true);
+    const err = await app.resolveIssue({
+      issue: issue.id,
+      resolution: p.resolution,
+      newRack: p.rackId ?? null,
+      note,
+      fillLevel: p.fill ?? null,
+    });
+    setBusy(false);
+    if (err) {
+      if (isAlreadyDone(err)) {
+        vibrateSuccess();
+        app.say('Already recorded');
+        onClose();
+        return;
+      }
+      setError(err);
+      return;
+    }
+    app.say(`${RES_LABEL[p.resolution]}.`);
+    onClose();
   };
 
-  const card = (
+  const actionCard = (
     title: string,
     consequence: string,
-    onPress: () => void,
+    p: Pending,
     disabled?: boolean,
   ) => (
-    <Pressable
-      key={title}
-      onPress={busy || disabled ? undefined : onPress}
-      disabled={busy || disabled}
-      style={[styles.card, (busy || disabled) && styles.cardOff]}>
-      <Text style={[styles.cardTitle, (busy || disabled) && styles.cardOffTxt]}>
-        {busy ? 'WORKING…' : title}
-      </Text>
-      <Text style={styles.cardSub}>{consequence}</Text>
-    </Pressable>
+    <Card
+      gapless
+      emphasis={disabled ? 'none' : 'in'}
+      onPress={busy || disabled ? undefined : () => setPending(p)}>
+      <Row title={busy ? 'Working…' : title} sub={consequence} />
+    </Card>
   );
 
   return (
-    <>
-      <BackRow onBack={onClose} />
-      {ui.banner ? (
-        <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{ui.banner.title}</Text>
-          <Text style={styles.bannerText}>{ui.banner.text}</Text>
-        </View>
-      ) : null}
-      <View style={styles.panelHead}>
-        <Text style={styles.kicker}>
-          {sheet.number} · line {line.position}
-        </Text>
-        <Text style={styles.name}>{line.skuName}</Text>
-        <Text style={styles.meta}>
-          {line.qtyUnits} → {line.rackCode} ·{' '}
-          {KIND_LABEL[issue.kind] ?? issue.kind}
-        </Text>
-        <Text style={[styles.meta, counted != null && counted !== line.qtyUnits && styles.diff]}>
-          Sheet says {line.qtyUnits}
-          {counted != null ? ` · picker counted ${counted}` : ' · no count given'}
-        </Text>
-        {issue.note ? <Text style={styles.note}>{issue.note}</Text> : null}
-        <Text style={styles.meta}>
-          by {issue.raisedByName} · {atTime(issue.createdAt)}
-          {issue.voicePath ? ' · voice note' : ''}
-        </Text>
-        {issue.voicePath ? (
-          <VoiceNotePlayer path={issue.voicePath} />
-        ) : null}
-      </View>
-      {acceptVisible && counted != null ? (
-        <>
-          {card(`ACCEPT COUNT ${counted}`, acceptConsequence, () =>
-            void run('accepted_count', acceptConsequence, {fill: fillLevel}),
-          )}
-          {counted > 0 ? (
+    <BottomSheet title={`${sheet.number} · line ${line.position}`} onClose={onClose}>
+      <ScrollView
+        style={{maxHeight: 620}}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: Math.max(insets.bottom, space.x4),
+        }}>
+        <Stack gap="x4">
+          <Card>
+            <Stack gap="x2">
+              <T v="h2" numberOfLines={2}>
+                {line.skuName}
+              </T>
+              <T v="caption" color="secondary">
+                {`${line.qtyUnits} → ${line.rackCode} · ${
+                  KIND_LABEL[issue.kind] ?? issue.kind
+                }`}
+              </T>
+              <T
+                v="caption"
+                color={
+                  counted != null && counted !== line.qtyUnits ? 'accent' : 'secondary'
+                }
+                numeric>
+                {counted != null
+                  ? `Sheet says ${line.qtyUnits} · counted ${counted}`
+                  : `Sheet says ${line.qtyUnits} · no count given`}
+              </T>
+              {issue.note ? <T v="body">{issue.note}</T> : null}
+              <T v="caption" color="secondary">
+                {`by ${issue.raisedByName} · ${atTime(issue.createdAt)}`}
+              </T>
+              {issue.voicePath ? (
+                <VoiceNotePlayer path={issue.voicePath} />
+              ) : null}
+            </Stack>
+          </Card>
+
+          {acceptVisible && counted != null ? (
             <>
-              <Text style={styles.fillLabel}>
-                Fill of {line.rackCode} after this
-              </Text>
-              <View style={styles.fills}>
-                {FILL_LABELS.map((label, level) => (
-                  <Pressable
-                    key={label}
-                    onPress={() => setFillLevel(level)}
-                    style={[
-                      styles.fill,
-                      fillLevel === level && styles.fillOn,
-                    ]}>
-                    <Text
-                      style={[
-                        styles.fillTxt,
-                        fillLevel === level && styles.fillOnTxt,
-                      ]}>
-                      {label}
-                    </Text>
-                  </Pressable>
-                ))}
-              </View>
+              {actionCard(
+                `Accept count ${counted}`,
+                acceptConsequence,
+                {resolution: 'accepted_count', fill: fillLevel},
+              )}
+              {counted > 0 ? (
+                <Stack gap="x2">
+                  <T v="label" color="secondary">
+                    Fill of {line.rackCode} after this
+                  </T>
+                  <Segmented
+                    options={FILL_LABELS.map((label, level) => ({
+                      label,
+                      value: String(level),
+                    }))}
+                    value={String(fillLevel)}
+                    onChange={v => setFillLevel(Number(v))}
+                  />
+                </Stack>
+              ) : null}
             </>
           ) : null}
-        </>
-      ) : null}
-      {card(
-        'CHANGE RACK',
-        newRack
-          ? `Cancels this line and creates a new one on ${newRack.code} for the same picker.`
-          : 'Pick a rack below first.',
-        () => {
-          if (newRack == null) {
-            return;
-          }
-          void run(
-            'rack_changed',
-            `Cancels this line and creates a new one on ${newRack.code} for the same picker.`,
-            {rackId: newRack.id},
-          );
-        },
-        newRack == null,
-      )}
-      <View style={styles.rackList}>
-        {rackOptions.map(r => {
-          const selected = r.id === newRackId;
-          const stat = isOut
-            ? `available ${app.availableOn(r.code, line.skuCode)}`
-            : `on hand ${app.rackUnits(r.code)}`;
-          return (
-            <Pressable
-              key={r.id}
-              onPress={() => setNewRackId(selected ? null : r.id)}
-              style={[styles.rackRow, selected && styles.rackRowOn]}>
-              <View
-                style={[
-                  styles.dot,
-                  {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]},
-                ]}
-              />
-              <Text style={styles.rackCode}>{r.code}</Text>
-              <Text style={styles.meta}>{stat}</Text>
-            </Pressable>
-          );
-        })}
-        {rackOptions.length === 0 ? (
-          <Text style={styles.empty}>
-            {isOut
-              ? 'No other rack holds enough available stock.'
-              : 'No other rack to move to.'}
-          </Text>
-        ) : null}
-      </View>
-      {card('SEND BACK', 'Picker retries the same line.', () =>
-        void run('sent_back', 'Picker retries the same line.'),
-      )}
-      {card(
-        'DISMISS LINE',
-        isOut
-          ? 'Cancels the line. Nothing moves. Reservation released.'
-          : 'Cancels the line. Nothing moves.',
-        () =>
-          void run(
-            'dismissed',
+
+          {actionCard(
+            'Change rack',
+            newRack
+              ? `Cancels this line and creates a new one on ${newRack.code} for the same picker.`
+              : 'Pick a rack below first.',
+            {resolution: 'rack_changed', rackId: newRack?.id ?? null},
+            newRack == null,
+          )}
+          <Stack gap="x2">
+            {rackOptions.map(r => {
+              const selected = r.id === newRackId;
+              return (
+                <Card
+                  key={r.id}
+                  gapless
+                  emphasis={selected ? 'in' : 'none'}
+                  onPress={() => setNewRackId(selected ? null : r.id)}>
+                  <Row
+                    title={r.code}
+                    sub={
+                      isOut
+                        ? `available ${app.availableOn(r.code, line.skuCode)}`
+                        : `on hand ${app.rackUnits(r.code)}`
+                    }
+                    leading={
+                      <View
+                        style={[
+                          styles.dot,
+                          {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]},
+                        ]}
+                      />
+                    }
+                  />
+                </Card>
+              );
+            })}
+            {rackOptions.length === 0 ? (
+              <T v="body" color="secondary">
+                {isOut
+                  ? 'No other rack holds enough available stock.'
+                  : 'No other rack to move to.'}
+              </T>
+            ) : null}
+          </Stack>
+
+          {actionCard('Send back', 'Picker retries the same line.', {
+            resolution: 'sent_back',
+          })}
+          {actionCard(
+            'Dismiss line',
             isOut
               ? 'Cancels the line. Nothing moves. Reservation released.'
               : 'Cancels the line. Nothing moves.',
-          ),
-      )}
-      <View style={styles.noteWrap}>
-        <Field
-          label="Note (optional)"
-          value={note}
-          onChangeText={setNote}
-          placeholder="Told the picker…"
-        />
-      </View>
-    </>
+            {resolution: 'dismissed'},
+          )}
+
+          <Field
+            label="Note (optional)"
+            value={note}
+            onChange={t => {
+              setNote(t);
+              setError('');
+            }}
+            placeholder="Told the picker…"
+            error={error || undefined}
+          />
+        </Stack>
+      </ScrollView>
+
+      {pending ? (
+        <BottomSheet
+          title={pending.title ?? 'Confirm'}
+          onClose={() => setPending(null)}>
+          <T v="body" color="secondary">
+            {pending.body ?? 'This writes to the sheet and the ledger.'}
+          </T>
+          <PrimaryButton
+            label="CONFIRM"
+            onPress={() => void run(pending)}
+            busy={busy}
+          />
+          <BottomSheetAction label="Cancel" onPress={() => setPending(null)} />
+        </BottomSheet>
+      ) : null}
+    </BottomSheet>
   );
 };
+
+const makeStyles = () => ({
+  dot: {width: 8, height: 8},
+});

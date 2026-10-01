@@ -1,5 +1,11 @@
 import React, {useEffect, useRef} from 'react';
-import {Animated, Linking, Pressable, StyleSheet, Text, View} from 'react-native';
+import {
+  Animated,
+  Linking,
+  Pressable,
+  StyleSheet,
+  View,
+} from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -12,21 +18,41 @@ import {HardwarePlate} from '../../scan/HardwarePlate';
 import {useScanIngress} from '../../scan/useScanIngress';
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
-import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
+import {useTheme} from '../../theme';
+import {space} from '../../theme/tokens';
+import {Icon} from '../Icon';
+import {T} from '../T';
+import {useLayout} from '../responsive';
+
+/** Finder height: 240 default, 200 compact, 320 tablet. */
+export const finderHeight = (isCompact: boolean, isTablet: boolean) =>
+  isTablet ? 320 : isCompact ? 200 : 240;
 
 export const ScanChrome: React.FC<{
   title: string;
   sub: string;
   paused: boolean;
   hint: string;
+  /** Shown under the dimmed finder while paused. */
+  pausedReason?: string;
   onClose: () => void;
   onCode: (code: string) => void;
   onRackLabel?: (code: string) => void;
   bare?: boolean;
-}> = ({title, sub, paused, hint, onClose, onCode, onRackLabel, bare}) => {
+}> = ({
+  title,
+  sub,
+  paused,
+  hint,
+  pausedReason,
+  onClose,
+  onCode,
+  onRackLabel,
+  bare,
+}) => {
   const app = useAppData();
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
+  const {color: c} = useTheme();
+  const {isCompact, isTablet} = useLayout();
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
@@ -64,25 +90,16 @@ export const ScanChrome: React.FC<{
 
   const accept = (raw: string) => {
     const code = raw.trim();
-    if (!code) {
-      return;
-    }
+    if (!code) return;
     const now = Date.now();
-    if (code === lastCode.current && now - lastAt.current < 800) {
-      return;
-    }
+    if (code === lastCode.current && now - lastAt.current < 800) return;
     lastCode.current = code;
     lastAt.current = now;
-    if (pausedRef.current) {
-      return;
-    }
+    if (pausedRef.current) return;
     if (code.startsWith('ARR-RACK:')) {
       const handler = onRackLabelRef.current;
-      if (handler) {
-        handler(code);
-      } else {
-        app.say("That's a rack label. Scan a box.");
-      }
+      if (handler) handler(code);
+      else app.say("That's a rack label. Scan a box.");
       return;
     }
     onCodeRef.current(code);
@@ -91,9 +108,7 @@ export const ScanChrome: React.FC<{
   const ingress = useScanIngress(accept, focused && !paused);
 
   useEffect(() => {
-    if (!ingress.useCamera || hasPermission) {
-      return;
-    }
+    if (!ingress.useCamera || hasPermission) return;
     requestPermission();
   }, [hasPermission, ingress.useCamera, requestPermission]);
 
@@ -101,9 +116,7 @@ export const ScanChrome: React.FC<{
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
     onCodeScanned: codes => {
       const value = codes[0]?.value;
-      if (value) {
-        accept(value);
-      }
+      if (value) accept(value);
     },
   });
 
@@ -113,224 +126,185 @@ export const ScanChrome: React.FC<{
     outputRange: [-66, 66],
   });
 
-  if (bare) {
-    return (
-      <View style={styles.finder}>
-        {showCamera ? (
-          <Camera
-            style={StyleSheet.absoluteFill}
-            device={device}
-            isActive={focused && !paused}
-            codeScanner={scanner}
-          />
-        ) : ingress.useCamera ? (
-          <CameraOff />
-        ) : (
-          <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
-        )}
-        {ingress.useCamera ? (
-          <>
-            <View style={styles.vignette} />
-            <View style={styles.reticle}>
-              <Animated.View
-                style={[
-                  styles.sweep,
-                  {backgroundColor: color.white, transform: [{translateY}]},
-                ]}
-              />
+  const finder = (
+    <View
+      style={[
+        styles.finder,
+        {
+          height: finderHeight(isCompact, isTablet),
+          backgroundColor: c.scanField,
+        },
+      ]}>
+      {showCamera ? (
+        <Camera
+          style={StyleSheet.absoluteFill}
+          device={device}
+          isActive={focused && !paused}
+          codeScanner={scanner}
+        />
+      ) : ingress.useCamera ? (
+        <CameraOff />
+      ) : (
+        <HardwarePlate kind={ingress.kind} accent={c.white} hint={hint} />
+      )}
+      {ingress.useCamera ? (
+        <>
+          <View style={styles.vignette} />
+          <View style={[styles.reticle, {borderColor: c.white}]}>
+            <Animated.View
+              style={[
+                styles.sweep,
+                {backgroundColor: c.white, transform: [{translateY}]},
+              ]}
+            />
+          </View>
+          {paused ? (
+            <View style={[styles.pausedVeil, {backgroundColor: c.scanBg}]}>
+              <T v="body" color="inverse">
+                Camera paused
+              </T>
+              {pausedReason ? (
+                <T v="caption" color="inverse" align="center">
+                  {pausedReason}
+                </T>
+              ) : null}
             </View>
-            <Text style={styles.hint}>
-              {paused
-                ? 'Paused · camera resumes when the panel closes'
-                : hint}
-            </Text>
-          </>
-        ) : null}
-      </View>
-    );
-  }
+          ) : (
+            <View style={styles.hintWrap}>
+              <T v="label" color="inverse" align="center">
+                {hint}
+              </T>
+            </View>
+          )}
+        </>
+      ) : null}
+    </View>
+  );
+
+  if (bare) return finder;
 
   return (
     <>
-      <View style={styles.top}>
-        <View style={styles.topText}>
-          <Text style={styles.title} numberOfLines={1}>
+      <View style={[styles.header, {backgroundColor: c.scanBg}]}>
+        <Pressable
+          onPress={onClose}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          android_ripple={{color: c.white}}
+          style={({pressed}) => [
+            styles.back,
+            pressed && {opacity: 0.72},
+          ]}>
+          <Icon name="chevron-left" size={24} color={c.white} />
+        </Pressable>
+        <View style={styles.headerText}>
+          <T v="h2" color="inverse" numberOfLines={1}>
             {title}
-          </Text>
-          <Text style={styles.topSub}>{sub}</Text>
+          </T>
+          <T v="caption" color="inverse" numberOfLines={1}>
+            {sub}
+          </T>
         </View>
         <Pressable
           onPress={busy ? undefined : onReload}
           disabled={busy}
-          style={[
-            styles.scanReload,
-            busy && styles.scanReloadBusy,
-            failed && !busy && styles.scanReloadFail,
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={failed ? 'Retry sync' : 'Reload live data'}
+          accessibilityState={{busy, disabled: busy}}
+          android_ripple={{color: c.white}}
+          style={({pressed}) => [
+            styles.sync,
+            failed && !busy && styles.syncFail,
+            pressed && !busy && {opacity: 0.72},
           ]}>
-          <Text style={[styles.scanReloadTxt, busy && styles.scanReloadTxtBusy]}>
-            {busy ? 'WAIT' : failed ? 'RETRY' : 'RELOAD'}
-          </Text>
-        </Pressable>
-        <Pressable onPress={onClose} style={styles.close}>
-          <Text style={styles.closeTxt}>Close</Text>
+          <T v="caption" color="inverse" align="center">
+            {busy ? 'Syncing…' : failed ? 'Offline · tap to retry' : 'Live'}
+          </T>
         </Pressable>
       </View>
-      <View style={styles.finder}>
-        {showCamera ? (
-          <Camera
-            style={StyleSheet.absoluteFill}
-            device={device}
-            isActive={focused && !paused}
-            codeScanner={scanner}
-          />
-        ) : ingress.useCamera ? (
-          <CameraOff />
-        ) : (
-          <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
-        )}
-        {ingress.useCamera ? (
-          <>
-            <View style={styles.vignette} />
-            <View style={styles.reticle}>
-              <Animated.View
-                style={[
-                  styles.sweep,
-                  {backgroundColor: color.white, transform: [{translateY}]},
-                ]}
-              />
-            </View>
-            <Text style={styles.hint}>
-              {paused
-                ? 'Paused · camera resumes when the panel closes'
-                : hint}
-            </Text>
-          </>
-        ) : null}
-      </View>
+      {finder}
     </>
   );
 };
 
 export const CameraOff: React.FC = () => {
-  const styles = useThemedStyles(makeStyles);
+  const {color: c} = useTheme();
   return (
-    <View style={styles.permBox}>
-      <Text style={styles.permText}>
+    <View style={[styles.permBox, {backgroundColor: c.scanField}]}>
+      <T v="body" color="inverse" align="center">
         Camera is off for AR Range. Turn it on in Settings.
-      </Text>
+      </T>
       <Pressable
         onPress={() => Linking.openSettings()}
-        style={styles.permBtn}>
-        <Text style={styles.permBtnText}>OPEN SETTINGS</Text>
+        accessibilityRole="button"
+        accessibilityLabel="Open system settings"
+        android_ripple={{color: c.white}}
+        style={({pressed}) => [
+          styles.permBtn,
+          {borderColor: c.white},
+          pressed && {opacity: 0.72},
+        ]}>
+        <T v="label" color="inverse" align="center">
+          Open settings
+        </T>
       </Pressable>
     </View>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  top: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: 10,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    backgroundColor: color.scanBg,
+const styles = StyleSheet.create({
+  header: {
+    minHeight: 64,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.x3,
+    paddingHorizontal: space.x4,
+    paddingVertical: space.x2,
     borderBottomWidth: 2,
-    borderBottomColor: color.white,
+    borderBottomColor: 'rgba(255,255,255,0.35)',
   },
-  topText: {flex: 1, minWidth: 0},
-  title: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    letterSpacing: -0.2,
-    color: color.white,
-  },
-  topSub: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    letterSpacing: 0.8,
-    color: 'rgba(255,255,255,0.65)',
-    marginTop: 1,
-    fontVariant: ['tabular-nums' as const],
-  },
-  scanReload: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    minHeight: 48,
-    justifyContent: 'center' as const,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  scanReloadBusy: {borderColor: color.white, backgroundColor: color.white},
-  scanReloadFail: {borderColor: color.scanOut, backgroundColor: color.scanOut},
-  scanReloadTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 10,
-    letterSpacing: 0.8,
-    color: color.white,
-  },
-  scanReloadTxtBusy: {color: color.scanBg},
-  close: {
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    minHeight: 48,
-    justifyContent: 'center' as const,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  closeTxt: {fontFamily: font.regular, fontSize: 12, color: color.white},
+  back: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
+  headerText: {flex: 1, minWidth: 0},
+  sync: {minHeight: 48, justifyContent: 'center', paddingHorizontal: space.x2},
+  syncFail: {},
   finder: {
-    height: 250,
-    backgroundColor: color.scanField,
-    overflow: 'hidden' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  finderFallback: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: color.scanField,
-  },
-  permBox: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: color.scanField,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingHorizontal: 24,
-    gap: 12,
-  },
-  permText: {
-    fontFamily: font.regular,
-    fontSize: 14,
-    color: color.white,
-    textAlign: 'center' as const,
-  },
-  permBtn: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: color.white,
-    paddingHorizontal: 18,
-    justifyContent: 'center' as const,
-  },
-  permBtnText: {
-    fontFamily: font.extraBold,
-    fontSize: 13,
-    letterSpacing: 0.6,
-    color: color.white,
+    overflow: 'hidden',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   vignette: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.28)',
   },
-  reticle: {width: 216, height: 132, borderWidth: 2, borderColor: color.white},
-  sweep: {position: 'absolute' as const, left: 0, right: 0, height: 2, top: 65},
-  hint: {
-    position: 'absolute' as const,
-    left: 16,
-    bottom: 12,
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase' as const,
-    color: 'rgba(255,255,255,0.6)',
+  reticle: {width: 216, height: 132, borderWidth: 2},
+  sweep: {position: 'absolute', left: 0, right: 0, height: 2, top: 65},
+  hintWrap: {
+    position: 'absolute',
+    left: space.x4,
+    right: space.x4,
+    bottom: space.x3,
+    alignItems: 'center',
+  },
+  pausedVeil: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.x1,
+    paddingHorizontal: space.x5,
+  },
+  permBox: {
+    ...StyleSheet.absoluteFillObject,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: space.x5,
+    gap: space.x3,
+  },
+  permBtn: {
+    minHeight: 48,
+    borderWidth: 1,
+    paddingHorizontal: space.x4,
+    justifyContent: 'center',
   },
 });

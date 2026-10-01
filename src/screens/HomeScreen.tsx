@@ -1,40 +1,75 @@
-import React, {useEffect, useRef} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import React, {useEffect} from 'react';
+import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useAppData} from '../store/AppStore';
+import {clockLabel, useAppData} from '../store/AppStore';
 import {isStaleDraft} from '../store/selectors';
+import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {DashedNote, Hairline, PrimaryButton, Screen} from '../ui/primitives';
-import {vibrateLight} from '../utils/haptics';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {Icon, type IconName} from '../ui/Icon';
+import {
+  AppHeader,
+  Card,
+  EmptyState,
+  Numeral,
+  PrimaryButton,
+  Row,
+  SectionHeader,
+  Skeleton,
+  Stack,
+  Stat,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
+type GoCell = {
+  key: string;
+  icon: IconName;
+  title: string;
+  meta: string;
+  go: () => void;
+};
+
+/**
+ * Staff shell — Home (Admin · Manager · Floor Manager; one
+ * permission-driven component). Zones: 1 stats · 2 needs attention ·
+ * 3 flow · 4 actions · 5 go-to grid.
+ */
 export const HomeScreen = ({navigation}: Props) => {
   const app = useAppData();
-  const {color, scheme, toggleTheme} = useTheme();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {columns, gutter, isTablet} = useLayout();
+  const live = useLiveReload(true, 'full');
   const me = app.me;
-  const renderCount = useRef(0);
-  useEffect(() => {
-    if (__DEV__) {
-      renderCount.current += 1;
-      console.log(`[HomeScreen] render #${renderCount.current}`);
-    }
-  });
   const refreshTodayCount = app.refreshTodayCount;
   const syncedAt = app.cloudSyncedAt;
+
   useEffect(() => {
     void refreshTodayCount();
   }, [refreshTodayCount, syncedAt]);
-  if (!me) return null;
+
+  if (!me) {
+    return <Skeleton h={400} />;
+  }
+  if (!app.ready) {
+    return (
+      <View style={styles.loading}>
+        <Skeleton h={96} />
+        <Skeleton h={64} />
+        <Skeleton h={64} />
+      </View>
+    );
+  }
 
   const unitsOnHand = app.racks.reduce((n, r) => n + app.rackUnits(r.code), 0);
   const noRacks = app.racks.length === 0;
   const todayMoves = app.todayCount;
-  const dark = scheme === 'dark';
 
   const inSheets = app.sheets.filter(
     s =>
@@ -53,45 +88,35 @@ export const HomeScreen = ({navigation}: Props) => {
         s.status === 'picked' ||
         s.status === 'draft'),
   );
+
   const openIssues = app.openIssues();
   const pendingRequests = app.pendingRequests();
-  const trolleys = app.sheets.filter(
-    s => s.type === 'out' && s.status === 'picked',
-  );
+  const trolleys = app.sheets.filter(s => s.type === 'out' && s.status === 'picked');
   const unassigned = app.sheets.filter(s => s.status === 'open');
   const activeCount = app.activeSheets().length;
 
-  const goIn = () => {
-    if (!app.can('create_sheet')) return;
-    navigation.navigate('StockIn', {});
-  };
-  const goOut = () => {
-    if (!app.can('create_sheet')) return;
-    navigation.navigate('StockOut', {});
-  };
-
-  const attention: Array<{text: string; go: () => void}> = [];
+  const attention: Array<{title: string; go: () => void}> = [];
   if (app.can('resolve_issue') && openIssues.length > 0) {
     attention.push({
-      text: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need${openIssues.length === 1 ? 's' : ''} you`,
+      title: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need you`,
       go: () => navigation.navigate('Inbox', {tab: 'problems'}),
     });
   }
   if (app.can('approve_catalog') && pendingRequests.length > 0) {
     attention.push({
-      text: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
+      title: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
       go: () => navigation.navigate('Inbox', {tab: 'requests'}),
     });
   }
   if (app.can('confirm_receipt') && trolleys.length > 0) {
     attention.push({
-      text: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
+      title: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
       go: () => navigation.navigate('Inbox', {tab: 'desk'}),
     });
   }
   if (app.can('assign_sheet') && unassigned.length > 0) {
     attention.push({
-      text: `${unassigned.length} ${unassigned.length === 1 ? 'sheet' : 'sheets'} not assigned`,
+      title: `${unassigned.length} ${unassigned.length === 1 ? 'sheet' : 'sheets'} not assigned`,
       go: () => navigation.navigate('Sheets'),
     });
   }
@@ -104,431 +129,296 @@ export const HomeScreen = ({navigation}: Props) => {
     ).length;
     if (staleHolding > 0) {
       attention.push({
-        text: `${staleHolding} stale sheet${staleHolding === 1 ? '' : 's'} holding stock`,
+        title: `${staleHolding} stale sheet${staleHolding === 1 ? '' : 's'} holding stock`,
         go: () => navigation.navigate('Sheets'),
       });
     }
   }
 
-  const secondary: Array<{label: string; sub: string; go: () => void}> = [
-    {
-      label: 'SHEETS',
-      sub: `${activeCount} active`,
-      go: () => navigation.navigate('Sheets'),
-    },
-  ];
+  const cells: GoCell[] = [];
+  cells.push({
+    key: 'sheets',
+    icon: 'clipboard-list',
+    title: 'Sheets',
+    meta: `${activeCount} active`,
+    go: () => navigation.navigate('Sheets'),
+  });
   if (app.can('find_stock')) {
-    secondary.push({
-      label: 'FIND STOCK',
-      sub: 'Where is this barcode?',
+    cells.push({
+      key: 'find',
+      icon: 'search',
+      title: 'Find stock',
+      meta: 'Where is this code?',
       go: () => navigation.navigate('Find', {}),
     });
   }
-  secondary.push({
-    label: 'CATALOG',
-    sub: `${app.skus.length} SKUs`,
+  cells.push({
+    key: 'catalog',
+    icon: 'package',
+    title: 'Catalog',
+    meta: `${app.skus.length} items`,
     go: () => navigation.navigate('Catalog'),
   });
   if (app.can('create_rack') || app.can('edit_rack') || app.can('archive_rack')) {
-    secondary.push({
-      label: 'RACKS',
-      sub: `${app.racks.length} racks`,
+    cells.push({
+      key: 'racks',
+      icon: 'boxes',
+      title: 'Racks',
+      meta: `${app.racks.length} racks`,
       go: () => navigation.navigate('Racks'),
     });
   }
   if (app.can('view_history')) {
-    secondary.push({
-      label: 'HISTORY',
-      sub: 'Full ledger',
+    cells.push({
+      key: 'history',
+      icon: 'history',
+      title: 'History',
+      meta: 'Full ledger',
       go: () => navigation.navigate('History'),
     });
   }
   if (app.can('resolve_issue') || app.can('approve_catalog')) {
-    secondary.push({
-      label: 'INBOX',
-      sub: `${openIssues.length + pendingRequests.length} waiting`,
+    cells.push({
+      key: 'inbox',
+      icon: 'inbox',
+      title: 'Inbox',
+      meta: `${openIssues.length + pendingRequests.length} waiting`,
       go: () => navigation.navigate('Inbox'),
     });
   }
   if (app.can('manage_users')) {
-    secondary.push({
-      label: 'USERS',
-      sub: `${app.users.length} people`,
+    cells.push({
+      key: 'users',
+      icon: 'users',
+      title: 'Users',
+      meta: `${app.users.length} people`,
       go: () => navigation.navigate('Users'),
     });
   }
-  secondary.push({
-    label: 'SETTINGS',
-    sub: ROLE_LABEL[me.template],
+  cells.push({
+    key: 'settings',
+    icon: 'settings',
+    title: 'Settings',
+    meta: ROLE_LABEL[me.template],
     go: () => navigation.navigate('Settings'),
   });
+  // Pad to a whole number of rows so the grid never leaves a hole.
+  const pad = (columns - (cells.length % columns)) % columns;
+  const padded = cells.concat(
+    Array.from({length: pad}, (_, i) => ({key: `pad-${i}`}) as GoCell),
+  );
 
+  const stats: Array<{label: string; value: string; unit?: string}> = [
+    {label: 'Racks', value: app.racks.length.toLocaleString('en-IN')},
+    {label: 'Units on hand', value: unitsOnHand.toLocaleString('en-IN')},
+    {label: 'Today', value: todayMoves.toLocaleString('en-IN')},
+  ];
+  // Tablet: Incoming and Reserved promoted from the flow strip.
+  if (isTablet) {
+    stats.push({
+      label: 'Incoming',
+      value: app.incomingUnits.toLocaleString('en-IN'),
+      unit: 'units',
+    });
+    stats.push({
+      label: 'Reserved',
+      value: app.reservedUnits.toLocaleString('en-IN'),
+      unit: 'units',
+    });
+  }
+
+  const canSheets = app.can('create_sheet');
+  const Refresh = (
+    <RefreshControl
+      refreshing={live.busy}
+      onRefresh={live.onReload}
+      tintColor={color.accent}
+      colors={[color.accent]}
+      progressBackgroundColor={color.ground}
+      title="Release for live stock"
+      titleColor={color.n700}
+    />
+  );
 
   return (
-    <Screen
-      title="Home"
-      live
-      mark
-      mode="full"
-      bell={{
-        count: app.unreadCount,
-        onPress: () => navigation.navigate('Notifications'),
-      }}>
-      <View style={styles.pulse}>
-        <View style={styles.plate}>
-          <Text style={styles.godown} numberOfLines={1}>
-            {app.godownName || 'Godown'}
-          </Text>
-          <View style={styles.whoCol}>
-            <Text style={styles.whoName} numberOfLines={1}>
-              {me.name}
-            </Text>
-            <Text style={styles.whoRole}>{ROLE_LABEL[me.template]}</Text>
-          </View>
-        </View>
-        <View style={styles.stats}>
-          <View style={[styles.stat, styles.statRule]}>
-            <Text style={styles.num}>{app.racks.length}</Text>
-            <Text style={styles.statLabel}>Racks</Text>
-          </View>
-          <View style={[styles.stat, styles.statRule]}>
-            <Text style={styles.num}>{unitsOnHand}</Text>
-            <Text style={styles.statLabel}>Units on hand</Text>
-          </View>
-          <View style={styles.stat}>
-            <Text style={[styles.num, {color: color.accent700}]}>
-              {todayMoves}
-            </Text>
-            <Text style={styles.statLabel}>Today</Text>
-          </View>
-        </View>
-      </View>
-
-      {app.incomingUnits > 0 || app.reservedUnits > 0 ? (
-        <View style={styles.flow}>
-          {app.incomingUnits > 0 ? (
-            <>
-              <Pressable
-                onPress={() => navigation.navigate('Sheets', {filter: 'in'})}
-                style={({pressed}) => [
-                  styles.flowRow,
-                  pressed && {backgroundColor: color.n200},
-                ]}>
-                <Text style={styles.flowNum}>{app.incomingUnits}</Text>
-                <View style={styles.flowText}>
-                  <Text style={styles.flowKicker}>Incoming · not shelved</Text>
-                  <Text style={styles.flowSub}>
-                    {inSheets.length} IN {inSheets.length === 1 ? 'sheet' : 'sheets'}
-                  </Text>
-                </View>
-              </Pressable>
-              {app.reservedUnits > 0 ? <Hairline /> : null}
-            </>
-          ) : null}
-          {app.reservedUnits > 0 ? (
-            <Pressable
-              onPress={() => navigation.navigate('Sheets', {filter: 'out'})}
-              style={({pressed}) => [
-                styles.flowRow,
-                pressed && {backgroundColor: color.n200},
-              ]}>
-              <Text style={styles.flowNum}>{app.reservedUnits}</Text>
-              <View style={styles.flowText}>
-                <Text style={styles.flowKicker}>Reserved for dispatch</Text>
-                <Text style={styles.flowSub}>
-                  {outSheets.length} OUT {outSheets.length === 1 ? 'sheet' : 'sheets'}
-                </Text>
-              </View>
-            </Pressable>
-          ) : null}
-        </View>
-      ) : null}
-
-      {attention.map(a => (
-        <Pressable
-          key={a.text}
-          onPress={a.go}
-          style={({pressed}) => [
-            styles.attn,
-            pressed && {opacity: 0.72},
-          ]}>
-          <Text style={styles.attnText}>{a.text}</Text>
-        </Pressable>
-      ))}
-
-      {noRacks ? (
-        <>
-          <DashedNote
-            text={
-              app.can('create_rack')
-                ? 'Create racks before you can receive a truck.'
-                : 'Ask your manager to create racks.'
-            }
-          />
-          {app.can('create_rack') ? (
-            <View style={{paddingHorizontal: 18, paddingBottom: 8}}>
-              <PrimaryButton
-                label="CREATE RACK"
-                ink
-                size="md"
-                onPress={() => navigation.navigate('CreateRack')}
-              />
+    <View style={styles.root}>
+      <AppHeader
+        title={app.godownName || 'Godown'}
+        sub={`${me.name} · ${ROLE_LABEL[me.template]}`}
+        bell={
+          app.unreadCount > 0
+            ? {
+                count: app.unreadCount,
+                onPress: () => navigation.navigate('Notifications'),
+              }
+            : undefined
+        }
+        syncState={
+          live.busy
+            ? {kind: 'syncing'}
+            : live.failed
+              ? {kind: 'offline', onRetry: live.onReload}
+              : {kind: 'live', clock: clockLabel(app.cloudSyncedAt ?? undefined)}
+        }
+      />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={Refresh}
+        contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}>
+        {/* 1 — Stats */}
+        <View style={styles.statsRow}>
+          {stats.map(s => (
+            <View key={s.label} style={styles.statCell}>
+              <Stat label={s.label} value={s.value} unit={s.unit} />
             </View>
-          ) : null}
-        </>
-      ) : null}
+          ))}
+        </View>
 
-      <View style={styles.actions}>
-        {app.can('create_sheet') ? (
-          <Pressable
-            onPress={goIn}
-            style={({pressed}) => [
-              styles.inBtn,
-              pressed && {backgroundColor: color.accent600},
-            ]}>
-            <Text style={styles.inLabel}>STOCK IN</Text>
-            <Text style={styles.inMeta}>Receive truck</Text>
-          </Pressable>
+        {/* 2 — Needs attention */}
+        {attention.length > 0 ? (
+          <>
+            <SectionHeader title="Needs attention" />
+            <Stack gap="x3">
+              {attention.map(a => (
+                <Card key={a.title} emphasis="warn" onPress={a.go}>
+                  <Row
+                    leading={<Icon name="alert-triangle" size={24} color={color.ink} />}
+                    title={a.title}
+                    trailing={undefined}
+                  />
+                </Card>
+              ))}
+            </Stack>
+          </>
         ) : null}
-        {app.can('create_sheet') ? (
-          <Pressable
-            onPress={goOut}
-            style={({pressed}) => [
-              styles.outBtn,
-              pressed && {backgroundColor: color.n200},
-            ]}>
-            <Text style={styles.outLabel}>STOCK OUT</Text>
-            <Text style={styles.outMeta}>Dispatch</Text>
-          </Pressable>
-        ) : null}
-      </View>
 
-      <View style={styles.grid}>
-        {secondary.map(s => (
-          <Pressable
-            key={s.label}
-            onPress={s.go}
-            style={({pressed}) => [
-              styles.cell,
-              pressed && {backgroundColor: color.n200},
-            ]}>
-            <Text style={styles.cellLabel}>{s.label}</Text>
-            <Text style={styles.cellSub}>{s.sub}</Text>
-          </Pressable>
-        ))}
-        <Pressable
-          onPress={() => {
-            const next = dark ? 'light' : 'dark';
-            toggleTheme();
-            vibrateLight();
-            app.say(next === 'dark' ? 'Dark mode on.' : 'Light mode on.');
-          }}
-          style={({pressed}) => [
-            styles.cell,
-            styles.themeCell,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <Text style={styles.cellLabel}>{dark ? 'LIGHT' : 'DARK'}</Text>
-          <Text style={styles.cellSub}>
-            {dark ? 'Dark now · tap for light' : 'Light now · tap for dark'}
-          </Text>
-        </Pressable>
-        {(secondary.length + 1) % 2 === 1 ? (
-          <View style={[styles.cell, styles.emptyCell]} accessibilityElementsHidden />
+        {/* 3 — Flow */}
+        {!isTablet && (app.incomingUnits > 0 || app.reservedUnits > 0) ? (
+          <>
+            <SectionHeader title="Flow" />
+            <View style={styles.flowRow}>
+              {app.incomingUnits > 0 ? (
+                <View style={styles.flowCell}>
+                  <Card onPress={() => navigation.navigate('Sheets', {filter: 'in'})}>
+                    <Stack gap="x2">
+                      <T v="label" color="secondary">
+                        Incoming · not shelved
+                      </T>
+                      <Numeral value={app.incomingUnits} unit="units" />
+                      <T v="caption" color="secondary">
+                        {`${inSheets.length} IN sheet${inSheets.length === 1 ? '' : 's'}`}
+                      </T>
+                    </Stack>
+                  </Card>
+                </View>
+              ) : null}
+              {app.reservedUnits > 0 ? (
+                <View style={styles.flowCell}>
+                  <Card onPress={() => navigation.navigate('Sheets', {filter: 'out'})}>
+                    <Stack gap="x2">
+                      <T v="label" color="secondary">
+                        Reserved for dispatch
+                      </T>
+                      <Numeral value={app.reservedUnits} unit="units" />
+                      <T v="caption" color="secondary">
+                        {`${outSheets.length} OUT sheet${outSheets.length === 1 ? '' : 's'}`}
+                      </T>
+                    </Stack>
+                  </Card>
+                </View>
+              ) : null}
+            </View>
+          </>
         ) : null}
-      </View>
-    </Screen>
+
+        {/* 4 — Actions */}
+        {canSheets ? (
+          <>
+            <SectionHeader title="Actions" />
+            <Stack gap="x3">
+              <PrimaryButton
+                label="STOCK IN"
+                icon="arrow-down-to-line"
+                tone="ink"
+                tall
+                onPress={() => navigation.navigate('StockIn', {})}
+              />
+              <PrimaryButton
+                label="STOCK OUT"
+                icon="arrow-up-from-line"
+                tone="accent"
+                tall
+                onPress={() => navigation.navigate('StockOut', {})}
+              />
+            </Stack>
+          </>
+        ) : null}
+
+        {/* 5 — Go to, or the empty-racks EmptyState */}
+        {noRacks ? (
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="boxes"
+              title="No racks yet"
+              body={
+                app.can('create_rack')
+                  ? 'Create racks before you can receive a truck.'
+                  : 'Ask your manager to create racks.'
+              }
+              action={
+                app.can('create_rack')
+                  ? {
+                      label: 'CREATE RACK',
+                      onPress: () => navigation.navigate('CreateRack'),
+                    }
+                  : undefined
+              }
+            />
+          </View>
+        ) : (
+          <>
+            <SectionHeader title="Go to" />
+            <View style={styles.grid}>
+              {padded.map(c =>
+                c.icon ? (
+                  <View key={c.key} style={[styles.cell, {flexBasis: `${100 / columns}%`}]}>
+                    <Card gapless onPress={c.go}>
+                      <Stack gap="x2">
+                        <Icon name={c.icon} size={24} color={color.ink} />
+                        <T v="h3" numberOfLines={1}>
+                          {c.title}
+                        </T>
+                        <T v="caption" color="secondary" numberOfLines={1}>
+                          {c.meta}
+                        </T>
+                      </Stack>
+                    </Card>
+                  </View>
+                ) : (
+                  <View
+                    key={c.key}
+                    style={[styles.cell, {flexBasis: `${100 / columns}%`}]}
+                    accessibilityElementsHidden
+                  />
+                ),
+              )}
+            </View>
+          </>
+        )}
+      </ScrollView>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  pulse: {
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-  },
-  plate: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingHorizontal: 18,
-    paddingVertical: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    gap: 16,
-  },
-  godown: {
-    flex: 1,
-    minWidth: 0,
-    fontFamily: font.extraBold,
-    fontSize: 26,
-    lineHeight: 28,
-    letterSpacing: -0.5,
-    color: color.ink,
-  },
-  whoCol: {
-    maxWidth: '42%' as const,
-    alignItems: 'flex-end' as const,
-  },
-  whoName: {
-    fontFamily: font.extraBold,
-    fontSize: 13,
-    lineHeight: 16,
-    letterSpacing: -0.1,
-    color: color.ink,
-    textAlign: 'right' as const,
-  },
-  whoRole: {
-    fontFamily: font.regular,
-    fontSize: 10,
-    lineHeight: 12,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-    marginTop: 2,
-  },
-  stats: {
-    flexDirection: 'row' as const,
-  },
-  stat: {flex: 1, paddingVertical: 14, paddingHorizontal: 16},
-  statRule: {borderRightWidth: 1, borderRightColor: color.divider},
-  num: {
-    fontFamily: font.extraBold,
-    fontSize: 26,
-    lineHeight: 26,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
-  },
-  statLabel: {
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-    marginTop: 2,
-  },
-  flow: {
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-  },
-  flowRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    gap: 14,
-  },
-  flowNum: {
-    fontFamily: font.extraBold,
-    fontSize: 26,
-    lineHeight: 26,
-    color: color.ink,
-    fontVariant: ['tabular-nums' as const],
-    minWidth: 56,
-  },
-  flowText: {flex: 1, alignItems: 'flex-end' as const},
-  flowKicker: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    letterSpacing: 0.9,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-    textAlign: 'right' as const,
-  },
-  flowSub: {
-    fontFamily: font.regular,
-    fontSize: 12,
-    color: color.n700,
-    marginTop: 2,
-    fontVariant: ['tabular-nums' as const],
-  },
-  attn: {
-    marginHorizontal: 18,
-    marginTop: 12,
-    borderLeftWidth: 4,
-    borderLeftColor: color.accent,
-    backgroundColor: color.accent100,
-    padding: 14,
-  },
-  attnText: {fontFamily: font.regular, fontSize: 13, color: color.accent800},
-  actions: {paddingHorizontal: 18, paddingTop: 18, gap: 12},
-  inBtn: {
-    backgroundColor: color.accent,
-    paddingVertical: 22,
-    paddingHorizontal: 18,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-  },
-  inLabel: {
-    fontFamily: font.extraBold,
-    fontSize: 30,
-    letterSpacing: -0.75,
-    lineHeight: 30,
-    color: color.white,
-  },
-  inMeta: {
-    marginLeft: 'auto' as const,
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    color: color.white,
-    opacity: 0.9,
-  },
-  outBtn: {
-    borderWidth: 2,
-    borderColor: color.ink,
-    paddingVertical: 22,
-    paddingHorizontal: 18,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-  },
-  outLabel: {
-    fontFamily: font.extraBold,
-    fontSize: 30,
-    letterSpacing: -0.75,
-    lineHeight: 30,
-    color: color.ink,
-  },
-  outMeta: {
-    marginLeft: 'auto' as const,
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 1,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-  },
-  grid: {
-    margin: 18,
-    borderWidth: 1,
-    borderColor: color.divider,
-    backgroundColor: color.divider,
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-  },
-  cell: {
-    width: '50%' as const,
-    backgroundColor: color.ground,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-    borderRightWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: color.divider,
-  },
-  themeCell: {
-    backgroundColor: color.paper,
-  },
-  emptyCell: {
-    backgroundColor: color.ground,
-  },
-  cellLabel: {
-    fontFamily: font.extraBold,
-    fontSize: 15,
-    letterSpacing: -0.15,
-    color: color.ink,
-  },
-  cellSub: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n700,
-    marginTop: 2,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  loading: {flex: 1, gap: space.x3, padding: space.x4, backgroundColor: color.ground},
+  statsRow: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x3},
+  statCell: {flexGrow: 1, flexBasis: '30%' as const, minWidth: 96},
+  flowRow: {flexDirection: 'row' as const, gap: space.x3},
+  flowCell: {flex: 1, minWidth: 0},
+  grid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
+  cell: {padding: space.x1, minHeight: 96},
+  emptyWrap: {flex: 1},
 });

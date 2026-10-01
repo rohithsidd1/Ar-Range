@@ -1,22 +1,84 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {InteractionManager, Text, View} from 'react-native';
+import {InteractionManager, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import QRCode from 'react-native-qrcode-svg';
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {generateAndShareLabelSheet, godownSlug} from '../media/labels';
 import {useThemedStyles, type Colors} from '../theme';
-import {Chip, EmptyWarn, PrimaryButton, Screen} from '../ui/primitives';
+import {space} from '../theme/tokens';
+import {
+  AppHeader,
+  BottomBar,
+  Card,
+  ChipRow,
+  EmptyState,
+  PrimaryButton,
+  SectionHeader,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {reportError} from '../lib/report';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackLabels'>;
 
-type ZoneChip = 'all' | string;
+type ZoneFilter = 'all' | string;
 
+// Print-stable mini label (same rationale as RackQrScreen's CARD).
+const PRINT = {
+  paper: '#ffffff',
+  ink: '#201e1d',
+  grey: '#605d5d',
+  faint: '#bab6b6',
+};
+
+const miniStyles: Record<string, object> = {
+  cell: {
+    flexBasis: '31%' as const,
+    aspectRatio: 1,
+    backgroundColor: PRINT.paper,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingVertical: 12,
+    paddingHorizontal: 8,
+    borderWidth: 1,
+    borderColor: PRINT.faint,
+  },
+  code: {color: PRINT.ink, marginTop: space.x2},
+  zone: {color: PRINT.grey},
+  godown: {color: PRINT.faint},
+  foot: {color: PRINT.faint, marginTop: space.x1},
+};
+
+const MiniLabel = ({token, code, zone, godown}: {
+  token: string;
+  code: string;
+  zone: string;
+  godown: string;
+}) => (
+  <View style={miniStyles.cell}>
+    <QRCode value={`ARR-RACK:${token}`} size={90} ecl="M" />
+    <T v="h3" style={miniStyles.code}>
+      {code}
+    </T>
+    <T v="caption" style={miniStyles.zone}>
+      {zone || 'No zone'}
+    </T>
+    <T v="caption" style={miniStyles.godown}>
+      {godown}
+    </T>
+    <T v="label" style={miniStyles.foot}>
+      ARR-RACK
+    </T>
+  </View>
+);
+
+/** Inventory — LabelsPdf. Flow screen: the CTA lives in the BottomBar. */
 export const LabelsPdfScreen = ({navigation}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const [zoneFilter, setZoneFilter] = useState<ZoneChip>('all');
+  const {gutter} = useLayout();
+  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
   const [busy, setBusy] = useState(false);
 
   const zones = useMemo(() => {
@@ -27,20 +89,17 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
     return Array.from(set).sort();
   }, [app.racks]);
 
-  const filtered = useMemo(() => {
-    if (zoneFilter === 'all') return app.racks;
-    return app.racks.filter(r => r.zone === zoneFilter);
+  const activeRacks = useMemo(() => {
+    const base =
+      zoneFilter === 'all' ? app.racks : app.racks.filter(r => r.zone === zoneFilter);
+    return base.filter(r => !r.archivedAt);
   }, [app.racks, zoneFilter]);
 
-  const activeRacks = filtered.filter(r => !r.archivedAt);
   const pages = Math.ceil(activeRacks.length / 6) || 1;
-
   const previewRacks = activeRacks.slice(0, 6);
 
   const buildAndShare = useCallback(async () => {
-    if (busy || activeRacks.length === 0) {
-      return;
-    }
+    if (busy || activeRacks.length === 0) return;
     setBusy(true);
     try {
       await InteractionManager.runAfterInteractions();
@@ -55,7 +114,8 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
         {name: app.godownName, slug: godownSlug(app.godownName)},
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Could not generate labels.';
+      const msg =
+        err instanceof Error ? err.message : 'Could not generate labels.';
       app.setBanner({title: 'Labels failed', text: msg});
       reportError(err, {screen: 'LabelsPdf'});
     } finally {
@@ -64,135 +124,70 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
   }, [busy, activeRacks, app]);
 
   return (
-    <Screen title="Labels PDF" live onBack={() => navigation.goBack()}>
-      <View style={styles.summary}>
-        <Text style={styles.summaryText}>
-          {activeRacks.length} racks · {pages} A4 page{pages > 1 ? 's' : ''} · 6 per page
-        </Text>
-      </View>
+    <View style={styles.root}>
+      <AppHeader
+        title="Rack labels"
+        sub={`${activeRacks.length} racks · ${pages} ${pages === 1 ? 'page' : 'pages'} · 6 per page`}
+        onBack={() => navigation.goBack()}
+      />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: space.x6,
+        }}>
+        {zones.length > 0 ? (
+          <ChipRow
+            items={[
+              {label: 'All', value: 'all'},
+              ...zones.map(z => ({label: z, value: z})),
+            ]}
+            selected={zoneFilter}
+            onSelect={setZoneFilter}
+          />
+        ) : null}
 
-      <View style={styles.chipRow}>
-        <Chip
-          label="All"
-          on={zoneFilter === 'all'}
-          onPress={() => setZoneFilter('all')}
+        {activeRacks.length > 0 ? (
+          <>
+            <SectionHeader title="Page 1 preview" meta="A4 · 2 × 3" />
+            <Card>
+              <View style={styles.previewGrid}>
+                {previewRacks.map(r => (
+                  <MiniLabel
+                    key={r.code}
+                    token={r.qrToken}
+                    code={r.code}
+                    zone={r.zone || ''}
+                    godown={app.godownName}
+                  />
+                ))}
+              </View>
+            </Card>
+          </>
+        ) : (
+          <EmptyState
+            icon="printer"
+            title="No racks to print"
+            body="Archived racks are skipped. Create a rack to print its label."
+          />
+        )}
+      </ScrollView>
+      <BottomBar>
+        <PrimaryButton
+          label="SAVE / PRINT PDF"
+          icon="printer"
+          onPress={() => void buildAndShare()}
+          busy={busy}
+          disabled={activeRacks.length === 0}
         />
-        {zones.map(z => (
-          <Chip
-            key={z}
-            label={z}
-            on={zoneFilter === z}
-            onPress={() => setZoneFilter(z)}
-          />
-        ))}
-      </View>
-
-      {activeRacks.length > 0 ? (
-        <>
-          <View style={styles.previewWrap}>
-            <Text style={styles.previewTitle}>Page 1 preview</Text>
-            <View style={styles.previewGrid}>
-              {previewRacks.map(r => (
-                <View key={r.code} style={styles.previewCell}>
-                  <QRCode value={`ARR-RACK:${r.qrToken}`} size={120} ecl="M" />
-                  <Text style={styles.previewCode}>{r.code}</Text>
-                  <Text style={styles.previewZone}>{r.zone || 'No zone'}</Text>
-                  <Text style={styles.previewGodown}>{app.godownName}</Text>
-                  <Text style={styles.previewFoot}>ARR-RACK</Text>
-                </View>
-              ))}
-            </View>
-          </View>
-          <PrimaryButton
-            label={busy ? 'BUILDING…' : 'SAVE / PRINT PDF'}
-            onPress={() => void buildAndShare()}
-            disabled={busy || activeRacks.length === 0}
-          />
-        </>
-      ) : (
-        <EmptyWarn text="No racks to print." />
-      )}
-    </Screen>
+      </BottomBar>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  summary: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    backgroundColor: color.paper,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  summaryText: {
-    fontFamily: 'System',
-    fontSize: 14,
-    color: color.ink,
-  },
-  chipRow: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  previewWrap: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  previewTitle: {
-    fontFamily: 'System',
-    fontSize: 14,
-    fontWeight: '600' as const,
-    color: color.ink,
-    marginBottom: 12,
-  },
-  previewGrid: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 12,
-    justifyContent: 'center' as const,
-  },
-  previewCell: {
-    width: 140,
-    aspectRatio: 1,
-    backgroundColor: '#ffffff',
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: '#e0e0e0',
-    gap: 4,
-  },
-  previewCode: {
-    fontFamily: 'System',
-    fontSize: 18,
-    fontWeight: '700' as const,
-    marginTop: 8,
-  },
-  previewZone: {
-    fontFamily: 'System',
-    fontSize: 11,
-    color: '#666',
-  },
-  previewGodown: {
-    fontFamily: 'System',
-    fontSize: 9,
-    color: '#999',
-  },
-  previewFoot: {
-    fontFamily: 'System',
-    fontSize: 8,
-    letterSpacing: 1.5,
-    color: '#bbb',
-    marginTop: 4,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  previewGrid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
 });
 
 export const RackLabelsScreen = LabelsPdfScreen;

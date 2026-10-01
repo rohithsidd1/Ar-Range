@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Alert, FlatList, Platform, RefreshControl} from 'react-native';
+import {RefreshControl, ScrollView, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {isAlreadyDone} from '../../lib/idempotent';
@@ -7,13 +7,27 @@ import {useAppData, useAppUi} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {sheetActions, type SheetActionDef} from '../../store/selectors';
 import type {SheetEvent} from '../../store/types';
-import {useTheme} from '../../theme';
-import {EmptyWarn, Kicker, Screen} from '../../ui/primitives';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {
+  AppHeader,
+  BottomSheet,
+  BottomSheetAction,
+  Card,
+  EmptyState,
+  Field,
+  PrimaryButton,
+  SectionHeader,
+  Skeleton,
+  Stack,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {T} from '../../ui/T';
 import {vibrateSuccess} from '../../utils/haptics';
 import {SheetActions} from './SheetActions';
 import {SheetHeader} from './SheetHeader';
 import {SheetIssues} from './SheetIssues';
-import {SheetLineRow, SheetLinesEmpty} from './SheetLines';
+import {SheetLineRow} from './SheetLines';
 import {SheetTimeline} from './SheetTimeline';
 import {statusLabel, type Props} from './shared';
 
@@ -23,9 +37,17 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const ui = useAppUi();
   const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const [events, setEvents] = useState<SheetEvent[] | null>(null);
   const [busy, setBusy] = useState(false);
   const [cancelOpen, setCancelOpen] = useState(false);
+  const [reason, setReason] = useState('');
+  const [reasonError, setReasonError] = useState('');
+  const [assignMode, setAssignMode] = useState<'assign' | 'reassign' | null>(null);
+  const [confirm, setConfirm] = useState<
+    {title: string; body: string; key: SheetActionDef['key']} | null
+  >(null);
 
   const appRef = useRef(app);
   appRef.current = app;
@@ -57,12 +79,14 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
 
   if (!sheet) {
     return (
-      <Screen
-        title="Sheet"
-        live
-        onBack={() => navigation.goBack()}>
-        <EmptyWarn text="Sheet not found or not visible to you." />
-      </Screen>
+      <View style={styles.root}>
+        <AppHeader title="Sheet" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="alert-triangle"
+          title="Sheet not found"
+          body="It is not visible to you, or it was never created."
+        />
+      </View>
     );
   }
 
@@ -71,6 +95,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
   const openIssues = app.issues.filter(
     i => i.sheetId === sheet.id && i.status === 'open',
   );
+  const pickers = app.pickers.filter(p => p.userId !== sheet.assignedTo);
 
   const afterAction = async () => {
     const err = await appRef.current.refreshSheets();
@@ -80,6 +105,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
 
   const doAssign = async (mode: 'assign' | 'reassign', pickerId: string) => {
     const a = appRef.current;
+    setAssignMode(null);
     setBusy(true);
     const err =
       mode === 'assign'
@@ -101,42 +127,30 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     await afterAction();
   };
 
-  const openPickerSheet = (mode: 'assign' | 'reassign') => {
+  const confirmCancel = async (why: string) => {
     const a = appRef.current;
-    a.setActionSheet({
-      title: `Who takes ${sheet.number}?`,
-      body:
-        a.pickers.filter(p => p.userId !== sheet.assignedTo).length === 0
-          ? 'No pickers yet. Ask your manager to create one.'
-          : mode === 'assign'
-            ? 'Free pickers are ready now.'
-            : 'Done lines stay done; pending lines move over.',
-      actions: a.pickers
-        .filter(p => p.userId !== sheet.assignedTo)
-        .map(p => {
-          const free = p.activeSheetId == null;
-          return {
-            label: free
-              ? `${p.name} · free`
-              : `${p.name} · on ${p.activeSheetNumber || 'a sheet'}`,
-            kind: (free ? 'accent' : 'plain') as 'accent' | 'plain',
-            onPress: () => {
-              a.setActionSheet(null);
-              if (!free) {
-                a.say(
-                  `${p.name} is on ${p.activeSheetNumber || 'another sheet'}`,
-                );
-                return;
-              }
-              void doAssign(mode, p.userId);
-            },
-          };
-        }),
-    });
+    if (busyRef.current) return;
+    setBusy(true);
+    const err = await a.cancelSheet({sheet: sheet.id, reason: why});
+    setBusy(false);
+    if (err) {
+      if (isAlreadyDone(err)) {
+        vibrateSuccess();
+        setCancelOpen(false);
+        a.say('Already recorded');
+        await afterAction();
+        return;
+      }
+      setReasonError(err);
+      return;
+    }
+    setCancelOpen(false);
+    setReason('');
+    a.say(`${sheet.number} cancelled.`);
+    await afterAction();
   };
 
   const runAction = (key: SheetActionDef['key']) => {
-    const a = appRef.current;
     if (key === 'continue' || key === 'addLines') {
       navigation.navigate(sheet.type === 'in' ? 'StockIn' : 'StockOut', {
         sheetId: sheet.id,
@@ -144,145 +158,85 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
       return;
     }
     if (key === 'assign' || key === 'reassign') {
-      openPickerSheet(key);
-      return;
-    }
-    if (key === 'takeBack') {
-      Alert.alert(
-        'Take back?',
-        `${sheet.assignedToName || 'The picker'} loses ${sheet.number}. It goes back to open.`,
-        [
-          {text: 'KEEP', style: 'cancel'},
-          {
-            text: 'TAKE BACK',
-            style: 'destructive',
-            onPress: () => {
-              if (busyRef.current) return;
-              void (async () => {
-                setBusy(true);
-                const err = await a.unassignSheet({sheet: sheet.id});
-                setBusy(false);
-                if (err) {
-                  a.setBanner({title: 'Not taken back', text: err});
-                  return;
-                }
-                a.say(`${sheet.number} taken back.`);
-                await afterAction();
-              })();
-            },
-          },
-        ],
-      );
+      setAssignMode(key);
       return;
     }
     if (key === 'cancel') {
+      setReasonError('');
       setCancelOpen(true);
       return;
     }
+    if (key === 'takeBack') {
+      setConfirm({
+        key,
+        title: 'Take back?',
+        body: `${sheet.assignedToName || 'The picker'} loses ${
+          sheet.number
+        }. It goes back to open.`,
+      });
+      return;
+    }
     if (key === 'received') {
-      Alert.alert(
-        'Trolley received?',
-        `This closes ${sheet.number}.`,
-        [
-          {text: 'NOT YET', style: 'cancel'},
-          {
-            text: 'RECEIVED',
-            onPress: () => {
-              if (busyRef.current) return;
-              void (async () => {
-                setBusy(true);
-                const err = await a.confirmReceipt({sheet: sheet.id});
-                setBusy(false);
-                if (err) {
-                  if (isAlreadyDone(err)) {
-                    vibrateSuccess();
-                    a.say('Already recorded');
-                    await afterAction();
-                    return;
-                  }
-                  a.setBanner({title: 'Not received', text: err});
-                  return;
-                }
-                a.say(`${sheet.number} completed.`);
-                await afterAction();
-              })();
-            },
-          },
-        ],
-      );
+      setConfirm({
+        key,
+        title: 'Trolley received?',
+        body: `This closes ${sheet.number}.`,
+      });
     }
   };
 
-  const confirmCancel = (reason: string) => {
+  const runConfirm = async () => {
     const a = appRef.current;
-    if (busyRef.current) return;
-    void (async () => {
+    const key = confirm?.key;
+    setConfirm(null);
+    if (!key || busyRef.current) return;
+    if (key === 'takeBack') {
       setBusy(true);
-      const err = await a.cancelSheet({sheet: sheet.id, reason});
+      const err = await a.unassignSheet({sheet: sheet.id});
       setBusy(false);
       if (err) {
-        if (isAlreadyDone(err)) {
-          vibrateSuccess();
-          setCancelOpen(false);
-          a.say('Already recorded');
-          await afterAction();
-          return;
-        }
-        a.setBanner({title: 'Not cancelled', text: err});
+        a.setBanner({title: 'Not taken back', text: err});
         return;
       }
-      setCancelOpen(false);
-      a.say(`${sheet.number} cancelled.`);
+      a.say(`${sheet.number} taken back.`);
       await afterAction();
-    })();
+      return;
+    }
+    setBusy(true);
+    const err = await a.confirmReceipt({sheet: sheet.id});
+    setBusy(false);
+    if (err) {
+      if (isAlreadyDone(err)) {
+        vibrateSuccess();
+        a.say('Already recorded');
+        await afterAction();
+        return;
+      }
+      a.setBanner({title: 'Not received', text: err});
+      return;
+    }
+    a.say(`${sheet.number} completed.`);
+    await afterAction();
   };
 
-  const header = (
-    <>
-      <SheetHeader sheet={sheet} derived={d} banner={ui.banner} />
-      <Kicker pad>Lines</Kicker>
-      <SheetLinesEmpty count={sheet.lines.length} />
-      <SheetIssues
-        issues={openIssues}
-        onOpenIssue={id => navigation.navigate('Inbox', {issueId: id})}
-      />
-      <SheetActions
-        actions={actions}
-        busy={busy}
-        cancelOpen={cancelOpen}
-        sheetNumber={sheet.number}
-        onAction={runAction}
-        onConfirmCancel={confirmCancel}
-        onKeepCancel={() => setCancelOpen(false)}
-      />
-    </>
-  );
-
-  const footer = (
-    <SheetTimeline events={events} users={app.users} skus={app.skus} />
-  );
-
   return (
-    <Screen
-      title={sheet.number}
-      sub={statusLabel(sheet.status)}
-      live
-      list
-      liveState={live}
-      onBack={() => navigation.goBack()}>
-      <FlatList
-        data={sheet.lines}
-        renderItem={({item}) => (
-          <SheetLineRow line={item} sheet={sheet} skuByCode={app.skuByCode} />
-        )}
-        keyExtractor={l => l.id}
-        initialNumToRender={12}
-        windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+    <View style={styles.root}>
+      <AppHeader
+        title={sheet.number}
+        sub={statusLabel(sheet.status)}
+        onBack={() => navigation.goBack()}
+        syncState={
+          live.busy
+            ? {kind: 'syncing'}
+            : live.failed
+              ? {kind: 'offline', onRetry: live.onReload}
+              : {kind: 'live', clock: live.clock}
+        }
+      />
+      <ScrollView
+        style={styles.body}
+        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={header}
-        ListFooterComponent={footer}
-        ListEmptyComponent={null}
         refreshControl={
           <RefreshControl
             refreshing={live.busy}
@@ -294,7 +248,147 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
             titleColor={color.n700}
           />
         }
-      />
-    </Screen>
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: space.x6,
+        }}>
+        <Stack gap="x3">
+          {/* 1 — Identity card */}
+          <SheetHeader sheet={sheet} derived={d} banner={ui.banner} />
+
+          {/* 3 — Actions (the decision) */}
+          <SheetActions
+            actions={actions}
+            busy={busy}
+            onAction={runAction}
+          />
+
+          {/* 4 — Lines */}
+          <SectionHeader title="Lines" meta={`${sheet.lines.length}`} />
+          {sheet.lines.length === 0 ? (
+            <Card>
+              <T v="body" color="secondary">
+                No lines yet.
+              </T>
+            </Card>
+          ) : (
+            sheet.lines.map(line => (
+              <SheetLineRow
+                key={line.id}
+                line={line}
+                sheet={sheet}
+                skuByCode={app.skuByCode}
+              />
+            ))
+          )}
+
+          {/* 5 — Problems */}
+          {openIssues.length > 0 ? (
+            <>
+              <SectionHeader title="Problems" meta={`${openIssues.length}`} />
+              <SheetIssues
+                issues={openIssues}
+                onOpenIssue={id => navigation.navigate('Inbox', {issueId: id})}
+              />
+            </>
+          ) : null}
+
+          {/* 6 — History */}
+          <SectionHeader title="History" />
+          {events == null ? (
+            <>
+              <Skeleton h={56} />
+              <Skeleton h={56} />
+            </>
+          ) : (
+            <SheetTimeline events={events} users={app.users} skus={app.skus} />
+          )}
+        </Stack>
+      </ScrollView>
+
+      {/* Assign / reassign picker */}
+      {assignMode ? (
+        <BottomSheet
+          title={`Who takes ${sheet.number}?`}
+          onClose={() => setAssignMode(null)}>
+          <T v="body" color="secondary">
+            {pickers.length === 0
+              ? 'No pickers yet. Ask your manager to create one.'
+              : assignMode === 'assign'
+                ? 'Free pickers are ready now.'
+                : 'Done lines stay done; pending lines move over.'}
+          </T>
+          {pickers.map(p => {
+            const free = p.activeSheetId == null;
+            return (
+              <BottomSheetAction
+                key={p.userId}
+                label={`${p.name} · ${
+                  free ? 'free' : `on ${p.activeSheetNumber || 'a sheet'}`
+                }`}
+                kind={free ? 'accent' : 'plain'}
+                onPress={() => {
+                  if (!free) {
+                    setAssignMode(null);
+                    app.say(
+                      `${p.name} is on ${p.activeSheetNumber || 'another sheet'}`,
+                    );
+                    return;
+                  }
+                  void doAssign(assignMode, p.userId);
+                }}
+              />
+            );
+          })}
+        </BottomSheet>
+      ) : null}
+
+      {/* Cancel with a reason */}
+      {cancelOpen ? (
+        <BottomSheet
+          title={`Cancel ${sheet.number}?`}
+          onClose={() => setCancelOpen(false)}>
+          <Stack gap="x4">
+            <T v="body" color="secondary">
+              Reserved stock is released. The number stays consumed.
+            </T>
+            <Field
+              label="Reason"
+              value={reason}
+              onChange={t => {
+                setReason(t);
+                setReasonError('');
+              }}
+              placeholder="What went wrong?"
+              error={reasonError || undefined}
+            />
+            <PrimaryButton
+              label="CANCEL SHEET"
+              onPress={() => void confirmCancel(reason.trim())}
+              busy={busy}
+            />
+          </Stack>
+        </BottomSheet>
+      ) : null}
+
+      {/* Confirm sheet for take-back / received */}
+      {confirm ? (
+        <BottomSheet title={confirm.title} onClose={() => setConfirm(null)}>
+          <T v="body" color="secondary">
+            {confirm.body}
+          </T>
+          <PrimaryButton
+            label="CONFIRM"
+            onPress={() => void runConfirm()}
+            busy={busy}
+          />
+        </BottomSheet>
+      ) : null}
+    </View>
   );
 };
+
+const makeStyles = (color: Colors) => ({
+  root: {flex: 1, backgroundColor: color.ground},
+  body: {flex: 1},
+});

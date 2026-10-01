@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {ScrollView, View} from 'react-native';
 import Clipboard from '@react-native-clipboard/clipboard';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
@@ -7,7 +7,10 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {reportError} from '../lib/report';
 import {useAppData} from '../store/AppStore';
-import {font, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {SecondaryButton} from './primitives';
+import {T} from './T';
 
 type BoundaryProps = {
   screen: string;
@@ -77,20 +80,19 @@ const BoundaryFallback: React.FC<{
 
   return (
     <View style={styles.root}>
-      <Text style={styles.title}>Something broke on this screen.</Text>
+      <T v="h2">Something broke on this screen.</T>
       <ScrollView style={styles.box}>
-        <Text style={styles.msg}>{error.message}</Text>
+        <T v="mono">{error.message}</T>
       </ScrollView>
-      <Pressable onPress={copy} style={styles.btn}>
-        <Text style={styles.btnText}>{copied ? 'COPIED' : 'COPY'}</Text>
-      </Pressable>
-      <Pressable onPress={goHome} style={styles.btn}>
-        <Text style={styles.btnText}>GO HOME</Text>
-      </Pressable>
-      <Pressable onPress={reloadData} style={styles.btn}>
-        <Text style={styles.btnText}>RELOAD DATA</Text>
-      </Pressable>
-      <Text style={styles.screen}>{screen}</Text>
+      <SecondaryButton
+        label={copied ? 'Copied' : 'Copy'}
+        onPress={copy}
+      />
+      <SecondaryButton label="Go home" onPress={goHome} />
+      <SecondaryButton label="Reload data" onPress={reloadData} />
+      <T v="caption" color="secondary">
+        {screen}
+      </T>
     </View>
   );
 };
@@ -112,46 +114,15 @@ const makeStyles = (color: Colors) => ({
   root: {
     flex: 1,
     backgroundColor: color.ground,
-    padding: 18,
-    justifyContent: 'center',
-    gap: 10,
-  },
-  title: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    lineHeight: 24,
-    color: color.ink,
+    gap: space.x2,
+    padding: space.x4,
+    justifyContent: 'center' as const,
   },
   box: {
     maxHeight: 160,
     borderWidth: 1,
     borderColor: color.divider,
     backgroundColor: color.paper,
-    padding: 10,
-  },
-  msg: {
-    fontFamily: 'monospace',
-    fontSize: 12,
-    color: color.n800,
-  },
-  btn: {
-    minHeight: 48,
-    borderWidth: 1,
-    borderColor: color.ink,
-    alignItems: 'center',
-    justifyContent: 'center',
-    paddingHorizontal: 14,
-  },
-  btnText: {
-    fontFamily: font.extraBold,
-    fontSize: 13,
-    letterSpacing: 0.6,
-    color: color.ink,
-  },
-  screen: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n600,
-    marginTop: 6,
+    padding: space.x2,
   },
 });

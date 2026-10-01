@@ -1,46 +1,74 @@
 import React, {useMemo, useState} from 'react';
-import {Platform, Pressable, RefreshControl, SectionList, Text, View} from 'react-native';
+import {
+  Platform,
+  RefreshControl,
+  SectionList,
+  View,
+} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {ROLE_LABEL, type User} from '../store/types';
+import {ROLE_LABEL, type RoleTemplate, type User} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, Screen, SearchBar} from '../ui/primitives';
+import {space} from '../theme/tokens';
+import {
+  AppHeader,
+  Card,
+  ChipRow,
+  EmptyState,
+  Row,
+  SearchField,
+  Stack,
+  Toolbar,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Users'>;
 
-const ROLE_ORDER = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
+const ROLE_ORDER: RoleTemplate[] = [
+  'Admin',
+  'Manager',
+  'FloorManager',
+  'Picker',
+  'Custom',
+];
 
-const UsersRowComponent = ({item, activeSheet}: {item: User; activeSheet: string | null}) => {
+const initialsOf = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map(p => p[0]?.toUpperCase() ?? '')
+    .join('') || '?';
+
+const Avatar = ({name}: {name: string}) => {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={styles.card}>
-      <View style={styles.mid}>
-        <Text style={styles.name} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text style={styles.sub}>
-          {ROLE_LABEL[item.template]} · {item.active ? 'active' : 'disabled'}
-        </Text>
-        {activeSheet ? <Text style={styles.busy}>on {activeSheet}</Text> : null}
-      </View>
-      <Text style={styles.chev}>{'\u203A'}</Text>
+    <View style={styles.avatar}>
+      <T v="bodyStrong" color="inverse">
+        {initialsOf(name)}
+      </T>
     </View>
   );
 };
 
-const UsersRow = React.memo(UsersRowComponent);
-
+/**
+ * Staff shell — Users. AppHeader action = the single primary CTA
+ * (list screen), Toolbar = search + role filter.
+ */
 export const UsersScreen = ({navigation}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | string>('all');
+  const [roleFilter, setRoleFilter] = useState<'all' | RoleTemplate>('all');
+  const allowed = app.can('manage_users');
 
   const allRows = useMemo(
     () =>
@@ -57,114 +85,138 @@ export const UsersScreen = ({navigation}: Props) => {
     [app.users, q],
   );
 
-  const filteredRows = useMemo(() => {
-    if (roleFilter === 'all') {
-      return allRows;
-    }
-    return allRows.filter(u => u.template === roleFilter);
-  }, [allRows, roleFilter]);
+  const filtered = useMemo(
+    () =>
+      roleFilter === 'all'
+        ? allRows
+        : allRows.filter(u => u.template === roleFilter),
+    [allRows, roleFilter],
+  );
 
-  const sections = useMemo(() => {
-    const grouped: Record<string, User[]> = {};
-    filteredRows.forEach(u => {
-      if (!grouped[u.template]) {
-        grouped[u.template] = [];
+  const sections = useMemo(
+    () => {
+      const grouped = new Map<RoleTemplate, User[]>();
+      filtered.forEach(u => {
+        const list = grouped.get(u.template) ?? [];
+        list.push(u);
+        grouped.set(u.template, list);
+      });
+      return [...grouped.entries()]
+        .sort((a, b) => ROLE_ORDER.indexOf(a[0]) - ROLE_ORDER.indexOf(b[0]))
+        .map(([template, users]) => ({
+          title: ROLE_LABEL[template],
+          data: users,
+        }));
+    },
+    [filtered],
+  );
+
+  const busySheet = (id: string) =>
+    app.pickers.find(p => p.userId === id)?.activeSheetNumber ?? null;
+
+  const header = (
+    <AppHeader
+      title="Users"
+      sub={allowed ? `${app.users.length.toLocaleString('en-IN')} people` : undefined}
+      onBack={() => navigation.goBack()}
+      action={
+        allowed
+          ? {
+              label: 'User',
+              icon: 'plus',
+              onPress: () => navigation.navigate('CreateUser'),
+            }
+          : undefined
       }
-      grouped[u.template].push(u);
-    });
-    return Object.entries(grouped)
-      .sort((a, b) => ROLE_ORDER.indexOf(a[0]) - ROLE_ORDER.indexOf(b[0]))
-      .map(([template, users]) => ({
-        title: ROLE_LABEL[template as keyof typeof ROLE_LABEL] ?? template,
-        data: users,
-        role: template,
-      }));
-  }, [filteredRows]);
+    />
+  );
 
-  if (!app.can('manage_users')) {
+  if (!allowed) {
     return (
-      <Screen title="Users" live onBack={() => navigation.goBack()}>
-        <Text style={styles.empty}>You do not have manage_users.</Text>
-      </Screen>
+      <View style={styles.root}>
+        {header}
+        <EmptyState
+          icon="alert-triangle"
+          title="Not allowed"
+          body="You do not have manage_users."
+        />
+      </View>
     );
   }
 
-  const headerAction = {
-    label: '+ USER',
-    onPress: () => navigation.navigate('CreateUser'),
-  };
-
-  const toolbar = (
-    <View style={styles.toolbar}>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search name, email or role"
-        style={styles.searchBar}
-      />
-    </View>
-  );
-
-  const toolbar2 = (
-    <View style={styles.toolbar2}>
-      <Chip label="All" on={roleFilter === 'all'} onPress={() => setRoleFilter('all')} />
-      {ROLE_ORDER.map(t => (
-        <Chip
-          key={t}
-          label={ROLE_LABEL[t as keyof typeof ROLE_LABEL]}
-          on={roleFilter === t}
-          onPress={() => setRoleFilter(t)}
-        />
-      ))}
-    </View>
-  );
-
-  const renderRow = ({item}: {item: User}) => {
-    const activeSheet = app.pickers.find(p => p.userId === item.id)?.activeSheetNumber;
-    return (
-      <Pressable
-        onPress={() => navigation.navigate('UserDetail', {id: item.id})}
-        style={({pressed}) => [
-          styles.rowPress,
-          pressed && {backgroundColor: color.n200},
-        ]}>
-        <UsersRow item={item} activeSheet={activeSheet ?? null} />
-      </Pressable>
-    );
-  };
-
-  const renderSectionHeader = ({section}: {section: {title: string; data: User[]; role: string}}) => (
-    <View style={styles.sectionHeader}>
-      <Text style={styles.sectionHeaderText}>
-        {section.title} · {section.data.length.toLocaleString('en-IN')}{' '}
-        {section.data.length === 1 ? 'person' : 'people'}
-      </Text>
-    </View>
-  );
-
   return (
-    <Screen
-      title="Users"
-      sub={`${app.users.length.toLocaleString('en-IN')} people`}
-      headerAction={headerAction}
-      toolbar={toolbar}
-      toolbar2={toolbar2}
-      live
-      list
-      liveState={live}
-      onBack={() => navigation.goBack()}>
+    <View style={styles.root}>
+      {header}
+      <Toolbar>
+        <Stack gap="x2" style={styles.toolbarInner}>
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder="Search name, email or role"
+          />
+          <ChipRow
+            items={[
+              {label: 'All', value: 'all', count: app.users.length},
+              ...ROLE_ORDER.map(t => ({
+                label: ROLE_LABEL[t],
+                value: t as string,
+                count: app.users.filter(u => u.template === t).length,
+              })),
+            ]}
+            selected={roleFilter}
+            onSelect={v => setRoleFilter(v as 'all' | RoleTemplate)}
+          />
+        </Stack>
+      </Toolbar>
       <SectionList
         sections={sections}
-        renderItem={renderRow}
         keyExtractor={u => u.id}
-        renderSectionHeader={renderSectionHeader}
         initialNumToRender={12}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={true}
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={[
+          styles.listContent,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}
+        renderSectionHeader={({section}) => (
+          <T v="label" color="secondary" style={styles.sectionLabel}>
+            {`${section.title} · ${section.data.length}`}
+          </T>
+        )}
+        renderItem={({item}) => {
+          const sheet = busySheet(item.id);
+          return (
+            <View style={item.active ? undefined : styles.disabledUser}>
+              <Card
+                gapless
+                onPress={() => navigation.navigate('UserDetail', {id: item.id})}>
+                <Row
+                  leading={<Avatar name={item.name} />}
+                  title={item.name}
+                  sub={[
+                    ROLE_LABEL[item.template],
+                    item.active ? 'Active' : 'Disabled',
+                    sheet ? `on ${sheet}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ')}
+                />
+              </Card>
+            </View>
+          );
+        }}
         ListEmptyComponent={
-          <View style={styles.empty}>
-            <Text style={styles.emptyText}>{q ? 'No people match.' : 'No users yet.'}</Text>
+          <View style={styles.emptyWrap}>
+            <EmptyState
+              icon="users"
+              title={q ? 'No people match' : 'No users yet'}
+              body={
+                q
+                  ? 'Try another name, email or role.'
+                  : 'Add the people who work this godown.'
+              }
+            />
           </View>
         }
         refreshControl={
@@ -179,89 +231,23 @@ export const UsersScreen = ({navigation}: Props) => {
           />
         }
       />
-    </Screen>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  rowPress: {
-    backgroundColor: 'transparent',
-  },
-  card: {
-    backgroundColor: color.paper,
-    borderWidth: 1,
-    borderColor: color.divider,
-    padding: 14,
-    marginHorizontal: 12,
-    marginBottom: 12,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  mid: {flex: 1, minWidth: 0, gap: 2},
-  name: {fontFamily: 'System', fontSize: 16, fontWeight: '600' as const, color: color.ink},
-  sub: {fontFamily: 'System', fontSize: 12, color: color.n700},
-  busy: {fontFamily: 'System', fontSize: 12, color: color.n700},
-  chev: {fontFamily: 'System', fontSize: 22, color: color.n400},
-  toolbar: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-  },
-  searchBar: {
-    flex: 1,
-  },
-  toolbarAction: {
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-  },
-  toolbarActionText: {
-    fontFamily: 'System',
-    fontSize: 12,
-    fontWeight: '600' as const,
-    color: color.ink,
-  },
-  toolbar2: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-  },
-  sectionHeader: {
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    backgroundColor: color.ground,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  sectionHeaderText: {
-    fontFamily: 'System',
-    fontSize: 11,
-    fontWeight: '600' as const,
-    letterSpacing: 0.5,
-    textTransform: 'uppercase' as const,
-    color: color.n700,
-  },
-  empty: {
-    flex: 1,
+  root: {flex: 1, backgroundColor: color.ground},
+  toolbarInner: {flex: 1, minWidth: 0},
+  listContent: {paddingTop: space.x2},
+  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
+  avatar: {
+    width: 40,
+    height: 40,
+    borderRadius: 999,
+    backgroundColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    paddingHorizontal: 24,
-    gap: 12,
   },
-  emptyText: {
-    fontFamily: 'System',
-    fontSize: 16,
-    color: color.n700,
-    textAlign: 'center' as const,
-  },
-  emptySub: {
-    fontFamily: 'System',
-    fontSize: 13,
-    color: color.n600,
-    textAlign: 'center' as const,
-  },
+  disabledUser: {opacity: 0.6},
+  emptyWrap: {paddingTop: space.x6},
 });

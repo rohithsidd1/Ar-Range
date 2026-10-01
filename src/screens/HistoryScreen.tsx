@@ -1,140 +1,142 @@
 import React, {useState} from 'react';
-import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
+import {
+  Platform,
+  RefreshControl,
+  SectionList,
+  View,
+} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
+import {moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Movement} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, Screen, SearchBar} from '../ui/primitives';
+import {space} from '../theme/tokens';
+import {
+  AppHeader,
+  Card,
+  ChipRow,
+  EmptyState,
+  Pill,
+  Row,
+  SearchField,
+  Skeleton,
+  Toolbar,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
 
-const ROW_H = 74;
+type Filter = 'all' | 'in' | 'out' | 'adjust';
 
-const HistoryRow = React.memo(({item}: {item: Movement}) => {
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.rowInner}>
-      <Text
-        style={[
-          styles.kind,
-          {color: item.type === 'out' ? color.accent : color.ink},
-        ]}>
-        {moveTypeLabel(item.type)}
-      </Text>
-      <View style={{flex: 1, minWidth: 0}}>
-        <Text style={styles.name} numberOfLines={1}>
-          {item.name}
-        </Text>
-        <Text style={styles.sub}>
-          {item.rack} · {item.actor} · {item.barcode}
-        </Text>
-        <Text style={styles.delta}>
-          {item.before} → {item.after} on {item.rack}
-        </Text>
-      </View>
-      <View style={{alignItems: 'flex-end'}}>
-        <Text style={styles.qty}>{moveQtyLabel(item)}</Text>
-        <Text style={styles.time}>{item.time}</Text>
-      </View>
-    </View>
-  );
-});
+type DayGroup = {title: string; data: Movement[]};
 
+const pillTone = (type: Movement['type']) =>
+  type === 'out' ? ('out' as const) : type === 'adjust' ? ('neutral' as const) : ('in' as const);
+
+/** Inventory — History. List screen: filters in Toolbars, no BottomBar. */
 export const HistoryScreen = ({navigation}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
-  const [histType, setHistType] = useState<'any' | 'in' | 'out' | 'adjust'>('any');
-  const [rack, setRack] = useState('');
-  const [mine, setMine] = useState(false);
   const [q, setQ] = useState('');
-  const filtering = q.trim() !== '' || histType !== 'any' || rack !== '' || mine;
+  const [filter, setFilter] = useState<Filter>('all');
+  const [mine, setMine] = useState(false);
+  const filtering = q.trim() !== '' || filter !== 'all' || mine;
 
   if (!app.can('view_history')) {
     return (
-      <Screen title="History" live onBack={() => navigation.goBack()}>
-        <Text style={styles.empty}>You do not have view_history.</Text>
-      </Screen>
+      <View style={styles.root}>
+        <AppHeader title="History" onBack={() => navigation.goBack()} />
+        <EmptyState
+          icon="alert-triangle"
+          title="Not allowed"
+          body="You do not have view_history."
+        />
+      </View>
     );
   }
 
   const rows = app.movements.filter(m => {
-    if (histType !== 'any' && m.type !== histType) return false;
-    if (rack && m.rack !== rack) return false;
+    if (filter !== 'all' && m.type !== filter) return false;
     if (mine && m.actor !== app.me?.name) return false;
     return hit(q, m.name, m.barcode, m.rack, m.actor, m.day, m.time);
   });
 
-  const renderRow = ({item}: {item: Movement}) => (
-    <Pressable
-      onPress={() => navigation.navigate('MoveDetail', {id: item.id})}
-      style={({pressed}) => [
-        styles.rowPress,
-        pressed && {backgroundColor: color.n200},
-      ]}>
-      <HistoryRow item={item} />
-    </Pressable>
-  );
+  const sections: DayGroup[] = rows.reduce((acc: DayGroup[], m) => {
+    const last = acc[acc.length - 1];
+    if (last && last.title === m.day) last.data.push(m);
+    else acc.push({title: m.day, data: [m]});
+    return acc;
+  }, []);
 
-  const toolbar = (
-    <View style={styles.toolbar}>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search name, barcode, rack or person"
-        style={styles.searchBar}
-      />
-    </View>
-  );
-
-  const toolbar2 = (
-    <View style={styles.toolbar2}>
-      <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
-      <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
-      <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
-      <Chip label="Adj" on={histType === 'adjust'} onPress={() => setHistType('adjust')} />
-      {app.lastUsedRack ? (
-        <Chip
-          label={app.lastUsedRack}
-          on={rack === app.lastUsedRack}
-          onPress={() =>
-            setRack(v => (v === app.lastUsedRack ? '' : app.lastUsedRack))
-          }
-        />
-      ) : null}
-      <Chip label="Mine" on={mine} onPress={() => setMine(v => !v)} />
-    </View>
-);
+  const today = todayLabel();
+  const todayIn = rows.filter(m => m.day === today && m.type === 'in').length;
+  const todayOut = rows.filter(m => m.day === today && m.type === 'out').length;
 
   return (
-    <Screen
-      title="History"
-      sub="Newest first"
-      live
-      list
-      liveState={live}
-      onBack={() => navigation.goBack()}
-      toolbar={toolbar}
-      toolbar2={toolbar2}>
-      <FlatList
-        data={rows}
-        renderItem={renderRow}
+    <View style={styles.root}>
+      <AppHeader
+        title="History"
+        sub={`Today ${todayIn} in · ${todayOut} out`}
+        onBack={() => navigation.goBack()}
+        syncState={
+          live.busy
+            ? {kind: 'syncing'}
+            : live.failed
+              ? {kind: 'offline', onRetry: live.onReload}
+              : {kind: 'live', clock: live.clock}
+        }
+      />
+      <Toolbar>
+        <View style={styles.toolbarCol}>
+          <SearchField
+            value={q}
+            onChange={setQ}
+            placeholder="Search name, barcode, rack or person"
+          />
+          <ChipRow
+            items={[
+              {label: 'All', value: 'all'},
+              {label: 'In', value: 'in'},
+              {label: 'Out', value: 'out'},
+              {label: 'Adjust', value: 'adjust'},
+              ...(mine ? [{label: 'Mine', value: 'mine'}] : []),
+            ]}
+            selected={mine ? 'mine' : filter}
+            onSelect={v => {
+              if (v === 'mine') {
+                setMine(m => !m);
+                return;
+              }
+              setFilter(v as Filter);
+            }}
+          />
+        </View>
+      </Toolbar>
+      {app.loadingMore ? (
+        <View style={styles.loading}>
+          <Skeleton h={24} />
+          <Skeleton h={24} />
+        </View>
+      ) : null}
+      <SectionList<Movement>
+        sections={sections}
         keyExtractor={m => String(m.id)}
-        getItemLayout={(_, index) => ({
-          length: ROW_H,
-          offset: ROW_H * index,
-          index,
-        })}
-        initialNumToRender={12}
+        initialNumToRender={8}
         windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={[
+          styles.listContent,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}
         onEndReached={() => {
           if (app.hasMoreHistory && !app.loadingMore) {
             void app.loadMoreMovements().then(err => {
@@ -143,21 +145,43 @@ export const HistoryScreen = ({navigation}: Props) => {
           }
         }}
         onEndReachedThreshold={0.4}
-        ListFooterComponent={
-          app.loadingMore ? (
-            <Text style={styles.empty}>Loading more…</Text>
-          ) : null
-        }
         ListHeaderComponent={
           filtering ? (
-            <Text style={styles.filterNote}>
+            <T v="caption" color="secondary">
               Searching loaded rows only · scroll for more
-            </Text>
+            </T>
+          ) : null
+        }
+        ListFooterComponent={
+          app.loadingMore ? (
+            <T v="caption" color="secondary">
+              Loading more…
+            </T>
           ) : null
         }
         ListEmptyComponent={
-          <Text style={styles.empty}>No movements match these filters.</Text>
+          <EmptyState
+            icon="history"
+            title="No movements match"
+            body="Try another filter, or clear the search."
+          />
         }
+        renderSectionHeader={({section}) => (
+          <T v="label" color="secondary" style={styles.sectionLabel}>
+            {section.title}
+          </T>
+        )}
+        renderItem={({item: m}) => (
+          <Card
+            gapless
+            onPress={() => navigation.navigate('MoveDetail', {id: m.id})}>
+            <Row
+              leading={<Pill text={moveTypeLabel(m.type)} tone={pillTone(m.type)} />}
+              title={`${m.before} → ${m.after} · ${m.name}`}
+              sub={`${m.rack} · ${m.actor} · ${m.time}`}
+            />
+          </Card>
+        )}
         refreshControl={
           <RefreshControl
             refreshing={live.busy}
@@ -170,98 +194,15 @@ export const HistoryScreen = ({navigation}: Props) => {
           />
         }
       />
-    </Screen>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  toolbar: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  searchBar: {
-    flex: 1,
-  },
-  toolbar2: {
-    flexDirection: 'row' as const,
-    flexWrap: 'wrap' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  row: {
-    minHeight: 48,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  rowPress: {
-    minHeight: 48,
-    paddingVertical: 13,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  rowInner: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: 10,
-  },
-  kind: {
-    fontFamily: 'System',
-    fontSize: 11,
-    fontWeight: '800' as const,
-    letterSpacing: 0.88,
-    width: 34,
-    paddingTop: 2,
-  },
-  name: {fontFamily: 'System', fontSize: 13, fontWeight: '600' as const, color: color.ink},
-  sub: {fontFamily: 'System', fontSize: 11, color: color.n700},
-  delta: {
-    fontFamily: 'System',
-    fontSize: 11,
-    color: color.n600,
-    fontVariant: ['tabular-nums'],
-  },
-  qty: {
-    fontFamily: 'System',
-    fontSize: 15,
-    fontWeight: '800' as const,
-    color: color.ink,
-    fontVariant: ['tabular-nums'],
-  },
-  time: {
-    fontFamily: 'System',
-    fontSize: 11,
-    color: color.n700,
-    fontVariant: ['tabular-nums'],
-  },
-  empty: {
-    padding: 18,
-    fontFamily: 'System',
-    fontSize: 13,
-    color: color.n700,
-  },
-  filterNote: {
-    paddingHorizontal: 18,
-    paddingTop: 8,
-    fontFamily: 'System',
-    fontSize: 12,
-    color: color.n700,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  toolbarCol: {flex: 1, minWidth: 0, gap: space.x2},
+  loading: {paddingHorizontal: 16, paddingTop: 8, gap: 8},
+  listContent: {paddingTop: space.x2},
+  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
+  group: {gap: space.x3},
 });

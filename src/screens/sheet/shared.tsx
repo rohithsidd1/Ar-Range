@@ -11,6 +11,7 @@ import type {
   Sku,
   User,
 } from '../../store/types';
+import type {PillTone} from '../../theme/tokens';
 
 export type Props = NativeStackScreenProps<RootStackParamList, 'SheetDetail'>;
 
@@ -45,6 +46,15 @@ export const statusLabel = (status: Sheet['status']): string => {
   if (status === 'in_progress') return 'In progress';
   return status[0].toUpperCase() + status.slice(1);
 };
+
+export const statusTone = (status: Sheet['status']): PillTone =>
+  status === 'picked'
+    ? 'out'
+    : status === 'in_progress' || status === 'completed'
+      ? 'in'
+      : status === 'cancelled'
+        ? 'bad'
+        : 'neutral';
 
 export const atTime = (iso: string | null): string => {
   if (!iso) return '';

@@ -1,17 +1,40 @@
 import React, {useState} from 'react';
-import {Text, View} from 'react-native';
+import {
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  View,
+} from 'react-native';
+import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../store/AppStore';
-import {font, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
 import {BrandMark} from '../ui/BrandMark';
-import {Field, PrimaryButton, Screen} from '../ui/primitives';
+import {
+  Banner,
+  Card,
+  Field,
+  PrimaryButton,
+  Stack,
+  TextButton,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 
+/**
+ * Staff shell — Login (DESIGN SYSTEM v2, Prompt 17).
+ * Zones: brand (30% height) · form card · footer caption.
+ */
 export const LoginScreen = () => {
   const {login, sessionExpired, accountDisabled} = useAppData();
+  const insets = useSafeAreaInsets();
+  const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const submit = async () => {
@@ -22,93 +45,98 @@ export const LoginScreen = () => {
     if (err) setError(err);
   };
 
+  const message =
+    error ||
+    (sessionExpired ? 'Session expired. Sign in again.' : null) ||
+    (accountDisabled ? 'This account is disabled. Ask admin.' : null);
+
   return (
-    <Screen scroll>
-      <View style={styles.pad}>
-        <BrandMark size={56} style={styles.logo} />
-        <Text style={styles.mark}>
-          AR{'\n'}RANGE
-        </Text>
-        <View style={styles.rule} />
-        <Field
-          label="Email"
-          value={email}
-          onChangeText={t => {
-            setEmail(t);
-            setError('');
-          }}
-          autoCapitalize="none"
-          keyboardType="email-address"
-          autoCorrect={false}
-        />
-        <View style={{height: 18}} />
-        <Field
-          label="Password"
-          value={password}
-          onChangeText={t => {
-            setPassword(t);
-            setError('');
-          }}
-          secureTextEntry
-        />
-        {error ? (
-          <View style={styles.err}>
-            <Text style={styles.errText}>{error}</Text>
+    <KeyboardAvoidingView
+      style={styles.root}
+      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        contentContainerStyle={[
+          styles.scroll,
+          {paddingTop: insets.top, paddingBottom: insets.bottom + space.x4},
+        ]}>
+        <View style={styles.brand}>
+          <BrandMark size={56} />
+          <T v="h1">AR Range</T>
+          <T v="caption" color="secondary" align="center">
+            Every box counted. Every rack trusted.
+          </T>
+        </View>
+
+        <View style={[styles.cardWrap, {paddingHorizontal: gutter}]}>
+          <View style={styles.card}>
+            <Card>
+              <Stack gap="x4">
+              <Field
+                label="Email"
+                value={email}
+                onChange={t => {
+                  setEmail(t);
+                  setError('');
+                }}
+                autoCapitalize="none"
+                autoCorrect={false}
+                keyboard="email-address"
+                textContentType="emailAddress"
+              />
+              <Stack gap="x2">
+                <Field
+                  label="Password"
+                  value={password}
+                  onChange={t => {
+                    setPassword(t);
+                    setError('');
+                  }}
+                  secureTextEntry={!showPassword}
+                  textContentType="password"
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  aside={
+                    <TextButton
+                      label={showPassword ? 'Hide' : 'Show'}
+                      onPress={() => setShowPassword(v => !v)}
+                    />
+                  }
+                />
+              </Stack>
+              {message ? <Banner tone="bad" text={message} /> : null}
+              <PrimaryButton label="SIGN IN" onPress={submit} busy={busy} />
+              </Stack>
+            </Card>
           </View>
-        ) : null}
-        {sessionExpired && !error ? (
-          <View style={styles.err}>
-            <Text style={styles.errText}>Session expired. Sign in again.</Text>
-          </View>
-        ) : null}
-        {accountDisabled && !error ? (
-          <View style={styles.err}>
-            <Text style={styles.errText}>This account is disabled. Ask admin.</Text>
-          </View>
-        ) : null}
-        <View style={{height: 26}} />
-        <PrimaryButton
-          label={busy ? 'SIGNING IN…' : 'SIGN IN'}
-          onPress={submit}
-          disabled={busy}
-        />
-        <Text style={styles.note}>
-          No sign-up on the floor phone. Admin provisions every account.
-        </Text>
-      </View>
-    </Screen>
+        </View>
+
+        <View style={[styles.footer, {paddingHorizontal: gutter}]}>
+          <T v="caption" color="secondary" align="center">
+            Ask your manager for an account.
+          </T>
+        </View>
+      </ScrollView>
+    </KeyboardAvoidingView>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  pad: {paddingHorizontal: 24, paddingTop: 40, paddingBottom: 24, flex: 1},
-  logo: {marginBottom: 18, marginLeft: -4},
-  mark: {
-    fontFamily: font.extraBold,
-    fontSize: 44,
-    lineHeight: 42,
-    letterSpacing: -1.32,
-    color: color.ink,
+  root: {flex: 1, backgroundColor: color.ground},
+  scroll: {flexGrow: 1},
+  // Brand zone: 30% of the screen height, clamped for tablets.
+  brand: {
+    height: '30%',
+    minHeight: 180,
+    maxHeight: 320,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    gap: space.x2,
   },
-  rule: {
-    height: 2,
-    backgroundColor: color.divider,
-    marginVertical: 20,
-    marginBottom: 26,
-  },
-  note: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n600,
-    marginTop: 18,
-  },
-  err: {
-    marginTop: 16,
-    borderLeftWidth: 4,
-    borderLeftColor: color.accent,
-    backgroundColor: color.accent100,
-    paddingVertical: 12,
-    paddingHorizontal: 14,
-  },
-  errText: {fontFamily: font.regular, fontSize: 13, color: color.accent800},
+  cardWrap: {flex: 1},
+  // >= 700 wide: the card is capped at 480 and centred.
+  card: {maxWidth: 480, width: '100%' as const, alignSelf: 'center' as const},
+  footer: {paddingTop: space.x5},
 });

@@ -1,11 +1,21 @@
 import React from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {ScrollView, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
 import {useAppData} from '../../store/AppStore';
 import type {Sku} from '../../store/types';
-import {font, useThemedStyles, type Colors} from '../../theme';
-import {QtyEditor} from '../../ui/scan/QtyEditor';
+import {useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
 import {SkuPhoto} from '../../ui/SkuPhoto';
+import {T} from '../../ui/T';
+import {
+  Card,
+  PrimaryButton,
+  Stack,
+  TextButton,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {vibrateSuccess} from '../../utils/haptics';
 import {findFreshDraft, type PendingFirst} from './shared';
 
@@ -27,49 +37,108 @@ export type OutDeps = {
   flashBanner: (t: string, x: string) => void;
 };
 
-export const finishOutLine = async (d: OutDeps, targetId: string, targetNumber: string, p: PendingFirst): Promise<void> => {
+export const finishOutLine = async (
+  d: OutDeps,
+  targetId: string,
+  targetNumber: string,
+  p: PendingFirst,
+): Promise<void> => {
   const a = d.appRef.current;
-  const err = await a.addSheetLine({sheet: targetId, sku: p.skuId, rack: p.rackId, qtyUnits: p.qtyUnits, packMode: p.packMode, packQty: p.packQty, boxCount: p.boxCount});
+  const err = await a.addSheetLine({
+    sheet: targetId,
+    sku: p.skuId,
+    rack: p.rackId,
+    qtyUnits: p.qtyUnits,
+    packMode: p.packMode,
+    packQty: p.packQty,
+    boxCount: p.boxCount,
+  });
   d.setEditorBusy(false);
-  if (err) { d.flashBanner('Not added', err); void a.refreshSheets(); return; }
+  if (err) {
+    d.flashBanner('Not added', err);
+    void a.refreshSheets();
+    return;
+  }
   a.setLastUsedRack(p.rackCode);
   vibrateSuccess();
-  if (p.beforeQty > 0) { a.say(`Reserved ${p.qtyUnits} × ${p.skuName} on ${p.rackCode} · ${targetNumber} · now ${p.beforeQty + p.qtyUnits} on this line`); }
-  else { a.say(`Reserved ${p.qtyUnits} × ${p.skuName} on ${p.rackCode} · ${targetNumber}`); }
+  if (p.beforeQty > 0) {
+    a.say(
+      `Reserved ${p.qtyUnits} × ${p.skuName} on ${p.rackCode} · ${targetNumber} · now ${p.beforeQty + p.qtyUnits} on this line`,
+    );
+  } else {
+    a.say(`Reserved ${p.qtyUnits} × ${p.skuName} on ${p.rackCode} · ${targetNumber}`);
+  }
   d.setEditor(null);
 };
 
 export const addOutLine = async (d: OutDeps): Promise<void> => {
   const {editor, editorBusy, isBox, units, boxes, pack, sheetId} = d;
-  if (!editor || editorBusy) { return; }
+  if (!editor || editorBusy) return;
   const a = d.appRef.current;
   const rack = a.racks.find((r: any) => r.code === editor.rackCode);
-  if (!rack) { return; }
+  if (!rack) return;
   const available = a.qty(rack.code, editor.sku.code).available;
   const qtyUnits = isBox ? boxes * pack : units;
-  if (qtyUnits < 1 || qtyUnits > available) { return; }
-  if (isBox && pack < 1) { return; }
+  if (qtyUnits < 1 || qtyUnits > available) return;
+  if (isBox && pack < 1) return;
   const current = sheetId ? a.sheetById(sheetId) : undefined;
   if (current) {
-    const existing = (current.lines || []).find((l: any) => l.status === 'pending' && l.skuId === editor.sku.id && l.rackId === rack.id && l.packMode === isBox && l.packQty === (isBox ? pack : editor.sku.pack));
+    const existing = (current.lines || []).find(
+      (l: any) =>
+        l.status === 'pending' &&
+        l.skuId === editor.sku.id &&
+        l.rackId === rack.id &&
+        l.packMode === isBox &&
+        l.packQty === (isBox ? pack : editor.sku.pack),
+    );
     d.setEditorBusy(true);
-    await finishOutLine(d, current.id, current.number, {beforeIds: [], skuId: editor.sku.id, skuName: editor.sku.name, rackId: rack.id, rackCode: rack.code, qtyUnits, packMode: isBox, packQty: isBox ? pack : editor.sku.pack, boxCount: isBox ? boxes : null, beforeQty: existing?.qtyUnits || 0});
+    await finishOutLine(d, current.id, current.number, {
+      beforeIds: [],
+      skuId: editor.sku.id,
+      skuName: editor.sku.name,
+      rackId: rack.id,
+      rackCode: rack.code,
+      qtyUnits,
+      packMode: isBox,
+      packQty: isBox ? pack : editor.sku.pack,
+      boxCount: isBox ? boxes : null,
+      beforeQty: existing?.qtyUnits || 0,
+    });
     return;
   }
   const beforeIds = a.myDrafts().map((s: any) => s.id);
-  const args: PendingFirst = {beforeIds, skuId: editor.sku.id, skuName: editor.sku.name, rackId: rack.id, rackCode: rack.code, qtyUnits, packMode: isBox, packQty: isBox ? pack : editor.sku.pack, boxCount: isBox ? boxes : null, beforeQty: 0};
+  const args: PendingFirst = {
+    beforeIds,
+    skuId: editor.sku.id,
+    skuName: editor.sku.name,
+    rackId: rack.id,
+    rackCode: rack.code,
+    qtyUnits,
+    packMode: isBox,
+    packQty: isBox ? pack : editor.sku.pack,
+    boxCount: isBox ? boxes : null,
+    beforeQty: 0,
+  };
   d.setEditorBusy(true);
   const err = await a.createSheet({type: 'out'});
-  if (err) { d.setEditorBusy(false); d.flashBanner('Not created', err); return; }
+  if (err) {
+    d.setEditorBusy(false);
+    d.flashBanner('Not created', err);
+    return;
+  }
   const created = findFreshDraft(d.appRef as any, 'out', beforeIds);
-  if (created) { d.setSheetId(created.id); await finishOutLine(d, created.id, created.number, args); return; }
+  if (created) {
+    d.setSheetId(created.id);
+    await finishOutLine(d, created.id, created.number, args);
+    return;
+  }
   d.pendingFirst.current = args;
 };
 
+/** Stock Out line editor — full-height BottomSheet with the available cap. */
 export const OutLineEditor = ({
   app,
   editor,
-  banner,
   units,
   boxes,
   pack,
@@ -82,7 +151,6 @@ export const OutLineEditor = ({
 }: {
   app: App;
   editor: {sku: Sku; rackCode: string};
-  banner: {title: string; text: string} | null;
   units: number;
   boxes: number;
   pack: number;
@@ -95,13 +163,13 @@ export const OutLineEditor = ({
 }) => {
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const {gutter} = useLayout();
   const isBox = app.countMode === 'box';
 
   const editorCell = app.qty(editor.rackCode, editor.sku.code);
   const editorAvail = editorCell ? editorCell.available : 0;
   const editorQty = isBox ? boxes * pack : units;
-  const boxCap =
-    isBox && pack >= 1 ? Math.floor(editorAvail / pack) : null;
+  const boxCap = isBox && pack >= 1 ? Math.floor(editorAvail / pack) : null;
   const editorReady =
     editorQty >= 1 &&
     editorQty <= editorAvail &&
@@ -109,27 +177,36 @@ export const OutLineEditor = ({
     (boxCap == null || boxes <= boxCap);
 
   return (
-    <View style={styles.editor}>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {banner ? (
-          <View style={styles.banner}>
-            <Text style={styles.bannerTitle}>{banner.title}</Text>
-            <Text style={styles.bannerText}>{banner.text}</Text>
-          </View>
-        ) : null}
-        <Text style={styles.takeFrom}>Take from {editor.rackCode}</Text>
-        <Text style={styles.takeAvail}>Available {editorAvail}</Text>
-        <View style={styles.editorHead}>
+    <ScrollView
+      style={styles.editor}
+      keyboardShouldPersistTaps="handled"
+      showsVerticalScrollIndicator={false}
+      contentContainerStyle={{
+        paddingHorizontal: gutter,
+        paddingBottom: Math.max(insets.bottom, space.x6),
+      }}>
+      <Stack gap="x4">
+        <View style={styles.headRow}>
           <SkuPhoto sku={editor.sku} size={64} />
-          <View style={styles.editorHeadText}>
-            <Text style={styles.editorName} numberOfLines={2}>
+          <View style={styles.headText}>
+            <T v="h2" numberOfLines={2}>
               {editor.sku.name}
-            </Text>
-            <Text style={styles.editorBar}>{editor.sku.barcode}</Text>
+            </T>
+            <T v="mono" color="secondary">
+              {editor.sku.barcode}
+            </T>
           </View>
         </View>
+        <Card>
+          <Stack gap="x2">
+            <T v="label" color="secondary">
+              Take from {editor.rackCode}
+            </T>
+            <T v="caption" color="accent" numeric>
+              {`Available ${editorAvail}`}
+            </T>
+          </Stack>
+        </Card>
         <QtyEditor
           mode={app.countMode}
           onMode={app.setCountMode}
@@ -143,50 +220,33 @@ export const OutLineEditor = ({
           max={editorAvail}
         />
         {isBox && boxCap === 0 ? (
-          <Text style={styles.boxNote}>
+          <T v="caption" color="accent">
             {`Not enough for one box of ${pack}. Switch to UNITS.`}
-          </Text>
+          </T>
         ) : null}
-        <Text style={styles.preview}>
-          Take {editorQty} {editorQty === 1 ? 'unit' : 'units'} of{' '}
-          {editor.sku.name} from {editor.rackCode} ·{' '}
-          {editorAvail - editorQty < 0
-            ? `Only ${editorAvail} available`
-            : `${editorAvail - editorQty} left`}
-        </Text>
-        <Pressable
+        <T v="body" numeric>
+          {`Take ${editorQty} ${editorQty === 1 ? 'unit' : 'units'} of ${
+            editor.sku.name
+          } from ${editor.rackCode} · ${
+            editorAvail - editorQty < 0
+              ? `Only ${editorAvail} available`
+              : `${editorAvail - editorQty} left`
+          }`}
+        </T>
+        <TextButton label="Discard" onPress={onDiscard} disabled={editorBusy} />
+        <PrimaryButton
+          label="ADD LINE"
           onPress={onAdd}
-          disabled={!editorReady || editorBusy}
-          style={[styles.addBtn, (!editorReady || editorBusy) && styles.addBtnWait]}>
-          <Text style={styles.addTxt}>
-            {editorBusy ? 'ADDING…' : 'ADD LINE'}
-          </Text>
-        </Pressable>
-        <Pressable onPress={onDiscard} style={styles.discard}>
-          <Text style={styles.discardTxt}>DISCARD</Text>
-        </Pressable>
-        <View style={{height: Math.max(insets.bottom, 8)}} />
-      </ScrollView>
-    </View>
+          busy={editorBusy}
+          disabled={!editorReady}
+        />
+      </Stack>
+    </ScrollView>
   );
 };
 
 const makeStyles = (color: Colors) => ({
   editor: {flex: 1, backgroundColor: color.ground},
-  banner: {backgroundColor: color.accent, paddingVertical: 12, paddingHorizontal: 16},
-  bannerTitle: {fontFamily: font.extraBold, fontSize: 14, letterSpacing: 0.28, color: color.white},
-  bannerText: {fontFamily: font.regular, fontSize: 12, color: color.white, marginTop: 2},
-  editorHead: {flexDirection: 'row' as const, gap: 12, paddingHorizontal: 18, paddingTop: 16, alignItems: 'center' as const},
-  editorHeadText: {flex: 1, minWidth: 0},
-  editorName: {fontFamily: font.extraBold, fontSize: 17, color: color.ink},
-  editorBar: {fontFamily: font.regular, fontSize: 11, color: color.n700, fontVariant: ['tabular-nums' as const]},
-  takeFrom: {fontFamily: font.extraBold, fontSize: 19, letterSpacing: -0.28, color: color.ink, paddingHorizontal: 18, paddingTop: 16},
-  takeAvail: {fontFamily: font.extraBold, fontSize: 14, color: color.accent700, paddingHorizontal: 18, marginTop: 2, fontVariant: ['tabular-nums' as const]},
-  boxNote: {fontFamily: font.regular, fontSize: 13, color: color.accent700, paddingHorizontal: 18, marginTop: 10},
-  preview: {fontFamily: font.extraBold, fontSize: 15, color: color.ink, marginTop: 16, paddingHorizontal: 18, fontVariant: ['tabular-nums' as const]},
-  addBtn: {marginTop: 12, marginHorizontal: 18, backgroundColor: color.ink, minHeight: 56, justifyContent: 'center' as const, paddingVertical: 16, paddingHorizontal: 14},
-  addBtnWait: {backgroundColor: color.n700},
-  addTxt: {fontFamily: font.extraBold, fontSize: 15, color: color.white, letterSpacing: -0.2},
-  discard: {minHeight: 48, justifyContent: 'center' as const, paddingHorizontal: 18, marginTop: 4},
-  discardTxt: {fontFamily: font.extraBold, fontSize: 12, letterSpacing: 0.8, color: color.accent700},
+  headRow: {flexDirection: 'row' as const, gap: space.x4, alignItems: 'center' as const},
+  headText: {flex: 1, minWidth: 0, gap: space.x1},
 });

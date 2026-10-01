@@ -29,4 +29,5 @@ export type RootStackParamList = {
   CreateSku: {barcode?: string; rack?: string; applyScan?: boolean; editCode?: string; mode?: 'request'};
   EditGodown: undefined;
   EditRack: {code: string};
+  Gallery: undefined;
 };

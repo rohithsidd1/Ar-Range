@@ -53,6 +53,7 @@ import {CreateUserScreen} from './src/screens/CreateUserScreen';
 import {CreateSkuScreen} from './src/screens/CreateSkuScreen';
 import {EditGodownScreen} from './src/screens/EditGodownScreen';
 import {EditRackScreen} from './src/screens/EditRackScreen';
+import {GalleryScreen} from './src/screens/dev/GalleryScreen';
 
 installGlobalHandler();
 
@@ -85,6 +86,7 @@ const CreateUserB = withBoundary(CreateUserScreen, 'CreateUser');
 const CreateSkuB = withBoundary(CreateSkuScreen, 'CreateSku');
 const EditGodownB = withBoundary(EditGodownScreen, 'EditGodown');
 const EditRackB = withBoundary(EditRackScreen, 'EditRack');
+const GalleryB = withBoundary(GalleryScreen, 'Gallery');
 
 function RootNavigator() {
   const {me} = useAppData();
@@ -152,6 +154,7 @@ function RootNavigator() {
       <Stack.Screen name="CreateSku" component={CreateSkuB} />
       <Stack.Screen name="EditGodown" component={EditGodownB} />
       <Stack.Screen name="EditRack" component={EditRackB} />
+      <Stack.Screen name="Gallery" component={GalleryB} />
     </Stack.Navigator>
   );
 }

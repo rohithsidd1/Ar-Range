@@ -1,8 +1,10 @@
 import React, {useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {View} from 'react-native';
 
-import {font, useThemedStyles, type Colors} from '../theme';
-import {EmptyWarn, Field} from './primitives';
+import {useThemedStyles} from '../theme';
+import {space} from '../theme/tokens';
+import {Banner, Field, PrimaryButton, TextButton} from './primitives';
+import {T} from './T';
 
 export const ReasonSheet: React.FC<{
   title: string;
@@ -27,86 +29,41 @@ export const ReasonSheet: React.FC<{
 
   return (
     <View style={styles.wrap}>
-      <Text style={styles.title}>{title}</Text>
-      <Text style={styles.body}>{body}</Text>
+      <T v="h2">{title}</T>
+      <T v="body" color="secondary">
+        {body}
+      </T>
       <View style={styles.field}>
         <Field
           label="Reason"
           value={reason}
-          onChangeText={t => {
+          onChange={t => {
             setReason(t);
             setError('');
           }}
           placeholder="What happened?"
           autoCapitalize="sentences"
+          error={error || undefined}
         />
       </View>
-      {error ? <EmptyWarn text={error} /> : null}
-      <Pressable
-        onPress={busy ? undefined : confirm}
-        disabled={busy}
-        style={[styles.confirm, busy && styles.confirmBusy]}>
-        <Text style={styles.confirmTxt}>
-          {busy ? 'WORKING…' : confirmLabel || 'CANCEL SHEET'}
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={busy ? undefined : onKeep}
-        disabled={busy}
-        style={styles.keep}>
-        <Text style={styles.keepTxt}>KEEP</Text>
-      </Pressable>
+      {error ? <Banner tone="warn" text={error} /> : null}
+      <View style={styles.confirm}>
+        <PrimaryButton
+          label={busy ? 'Working…' : confirmLabel || 'Cancel sheet'}
+          onPress={confirm}
+          tone="accent"
+          busy={busy}
+        />
+      </View>
+      <TextButton label="Keep" onPress={onKeep} disabled={busy} />
     </View>
   );
 };
 
-const makeStyles = (color: Colors) => ({
+const makeStyles = () => ({
   wrap: {
-    borderTopWidth: 2,
-    borderTopColor: color.accent,
-    backgroundColor: color.paper,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 20,
+    gap: space.x3,
   },
-  title: {
-    fontFamily: font.extraBold,
-    fontSize: 22,
-    letterSpacing: -0.44,
-    lineHeight: 24,
-    color: color.ink,
-  },
-  body: {
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n800,
-    marginTop: 6,
-  },
-  field: {marginTop: 14},
-  confirm: {
-    marginTop: 14,
-    backgroundColor: color.accent,
-    minHeight: 48,
-    justifyContent: 'center' as const,
-    paddingVertical: 16,
-    paddingHorizontal: 14,
-  },
-  confirmBusy: {backgroundColor: color.n700},
-  confirmTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 15,
-    color: color.white,
-    letterSpacing: -0.2,
-  },
-  keep: {
-    minHeight: 48,
-    justifyContent: 'center' as const,
-    marginTop: 4,
-  },
-  keepTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 12,
-    letterSpacing: 0.8,
-    color: color.ink,
-  },
+  field: {marginTop: space.x1},
+  confirm: {marginTop: space.x1},
 });

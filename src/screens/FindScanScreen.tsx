@@ -1,5 +1,5 @@
 import React, {useEffect, useRef} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {StyleSheet, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -13,20 +13,30 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {RootStackParamList} from '../navigation/types';
 import {HardwarePlate} from '../scan/HardwarePlate';
 import {useScanIngress} from '../scan/useScanIngress';
+import {useColors} from '../theme';
+import {space} from '../theme/tokens';
+import {T} from '../ui/T';
 import {CameraOff} from '../ui/scan/ScanChrome';
-import {font, useThemedStyles, type Colors} from '../theme';
 import {vibrateLight} from '../utils/haptics';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
 
+/**
+ * Inventory — FindScan. Dark full-screen finder: title, 60%-height
+ * viewfinder with reticle, caption hint, HardwarePlate when a gun wins.
+ * No other chrome. All colours come from the theme (no literals).
+ */
 export const FindScanScreen = ({navigation, route}: Props) => {
-  const styles = useThemedStyles(makeStyles);
+  const c = useColors();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
   const locked = useRef(false);
   const fillSku = route.params?.fill === 'CreateSku';
+  const hint = fillSku
+    ? 'One shot. Fills the barcode field.'
+    : 'One shot. Does not change stock.';
 
   const accept = (value: string) => {
     if (!value || locked.current) return;
@@ -63,12 +73,15 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   });
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top}]}>
+    <View
+      style={[
+        styles.root,
+        {backgroundColor: c.scanBg, paddingTop: insets.top + space.x3},
+      ]}>
       <View style={styles.top}>
-        <Text style={styles.title}>{fillSku ? 'Item · scan' : 'Find · scan'}</Text>
-        <Pressable onPress={() => navigation.goBack()} style={styles.close}>
-          <Text style={styles.closeTxt}>Close</Text>
-        </Pressable>
+        <T v="h1" color="inverse">
+          Scan
+        </T>
       </View>
       <View style={styles.finder}>
         {ingress.useCamera && device && hasPermission && focused ? (
@@ -81,24 +94,16 @@ export const FindScanScreen = ({navigation, route}: Props) => {
         ) : ingress.useCamera ? (
           <CameraOff />
         ) : (
-          <HardwarePlate
-            kind={ingress.kind}
-            accent="#ffffff"
-            hint={
-              fillSku
-                ? 'One shot. Fills the barcode field.'
-                : 'One shot. Does not change stock.'
-            }
-          />
+          <HardwarePlate kind={ingress.kind} accent={c.white} hint={hint} />
         )}
         {ingress.useCamera ? (
           <>
-            <View style={styles.reticle} />
-            <Text style={styles.hint}>
-              {fillSku
-                ? 'One shot. Fills the barcode field.'
-                : 'One shot. Does not change stock.'}
-            </Text>
+            <View style={[styles.reticle, {borderColor: c.white}]} />
+            <View style={styles.hintWrap}>
+              <T v="caption" color="inverse">
+                {hint}
+              </T>
+            </View>
           </>
         ) : null}
       </View>
@@ -106,47 +111,16 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.scanBg},
-  top: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-    borderBottomWidth: 2,
-    borderBottomColor: color.white,
-  },
-  title: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    color: color.white,
-    letterSpacing: -0.2,
-  },
-  close: {
-    marginLeft: 'auto',
-    borderWidth: 1,
-    borderColor: 'rgba(255,255,255,0.35)',
-    minHeight: 48,
-    justifyContent: 'center' as const,
-    paddingVertical: 6,
-    paddingHorizontal: 12,
-  },
-  closeTxt: {fontFamily: font.regular, fontSize: 12, color: color.white},
-  finder: {flex: 1, alignItems: 'center', justifyContent: 'center'},
-  reticle: {
-    width: 216,
-    height: 132,
-    borderWidth: 2,
-    borderColor: color.white,
-  },
-  hint: {
+const styles = StyleSheet.create({
+  root: {flex: 1},
+  top: {paddingHorizontal: 16, paddingBottom: 12},
+  finder: {flex: 0.6, alignItems: 'center', justifyContent: 'center'},
+  reticle: {width: 216, height: 132, borderWidth: 2},
+  hintWrap: {
     position: 'absolute',
     left: 16,
-    bottom: 24,
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 1.2,
-    textTransform: 'uppercase',
-    color: 'rgba(255,255,255,0.6)',
+    right: 16,
+    bottom: 16,
+    alignItems: 'center',
   },
 });

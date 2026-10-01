@@ -1,12 +1,15 @@
 import React from 'react';
-import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
+import {FlatList, Platform, RefreshControl} from 'react-native';
 
 import {useLiveReload} from '../../store/useCloudRefresh';
 import type {CatalogRequest} from '../../store/types';
-import {useTheme, useThemedStyles} from '../../theme';
-import {Kicker} from '../../ui/primitives';
-import {atTime, makeStyles} from './shared';
+import {useTheme} from '../../theme';
+import {space} from '../../theme/tokens';
+import {Card, EmptyState, Row, Stack} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {T} from '../../ui/T';
 import {RecentSection} from './RecentSection';
+import {atTime} from './shared';
 
 export const RequestsTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
@@ -15,43 +18,38 @@ export const RequestsTab: React.FC<{
   onOpenRequest: (id: string) => void;
 }> = ({live, requests, showRecent, onOpenRequest}) => {
   const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-
-  const renderItem = ({item: request}: {item: CatalogRequest}) => (
-    <Pressable
-      key={request.id}
-      onPress={() => onOpenRequest(request.id)}
-      style={({pressed}) => [
-        styles.row,
-        pressed && {backgroundColor: color.n200},
-      ]}>
-      <View style={styles.rowMain}>
-        <Text style={styles.barcode}>{request.barcode}</Text>
-        <Text style={styles.name} numberOfLines={1}>
-          {request.name}
-        </Text>
-        <Text style={styles.meta}>
-          SKU {request.skuCode} · pack {request.packQty}
-        </Text>
-        <Text style={styles.meta}>
-          by {request.requestedByName} · {atTime(request.createdAt)}
-        </Text>
-      </View>
-      <Text style={styles.chev}>›</Text>
-    </Pressable>
-  );
+  const {gutter} = useLayout();
 
   return (
     <FlatList
       data={requests}
-      renderItem={renderItem}
+      renderItem={({item: request}) => (
+        <Card gapless onPress={() => onOpenRequest(request.id)}>
+          <Row
+            title={request.name}
+            sub={[
+              request.barcode,
+              `SKU ${request.skuCode} · pack ${request.packQty}`,
+              `by ${request.requestedByName} · ${atTime(request.createdAt)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          />
+        </Card>
+      )}
       keyExtractor={(_, index) => `requests-${index}`}
       initialNumToRender={12}
       windowSize={7}
       removeClippedSubviews={Platform.OS === 'android'}
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={<Kicker pad>{`Item requests · ${requests.length}`}</Kicker>}
-      ListEmptyComponent={<Text style={styles.empty}>No pending requests.</Text>}
+      contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
+      ListEmptyComponent={
+        <EmptyState
+          icon="inbox"
+          title="No pending requests"
+          body="Requests from the floor land here for approval."
+        />
+      }
       ListFooterComponent={showRecent ? <RecentSection /> : null}
       refreshControl={
         <RefreshControl
@@ -67,3 +65,6 @@ export const RequestsTab: React.FC<{
     />
   );
 };
+
+void Stack;
+void T;

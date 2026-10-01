@@ -1,11 +1,13 @@
 import React, {useState} from 'react';
-import {ActivityIndicator, Image, Pressable, Text, View} from 'react-native';
+import {ActivityIndicator, Image, Pressable, View} from 'react-native';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
 import {publicUrl} from '../media/storage';
 import {useAppData} from '../store/AppStore';
 import type {Sku} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {Icon} from './Icon';
+import {T} from './T';
 
 export const SkuPhoto: React.FC<{
   sku: Sku;
@@ -53,9 +55,9 @@ export const SkuPhoto: React.FC<{
         alignItems: 'center',
         justifyContent: 'center',
       }}>
-      <Text style={[styles.letter, {fontSize: size >= 64 ? 28 : 18}]}>
+      <T v={size >= 64 ? 'h1' : 'h3'} color="secondary">
         {(sku.name[0] || '?').toUpperCase()}
-      </Text>
+      </T>
     </View>
   );
 
@@ -67,6 +69,7 @@ export const SkuPhoto: React.FC<{
     <Pressable
       onPress={busy ? undefined : () => void run()}
       disabled={busy}
+      accessibilityRole="button"
       accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
       style={{width: size, height: size}}>
       {body}
@@ -77,7 +80,7 @@ export const SkuPhoto: React.FC<{
       ) : null}
       {!uri && !busy ? (
         <View style={styles.plus}>
-          <Text style={styles.plusTxt}>+</Text>
+          <Icon name="plus" size={20} color={color.onInk} />
         </View>
       ) : null}
     </Pressable>
@@ -85,10 +88,6 @@ export const SkuPhoto: React.FC<{
 };
 
 const makeStyles = (color: Colors) => ({
-  letter: {
-    fontFamily: font.extraBold,
-    color: color.n700,
-  },
   veil: {
     position: 'absolute' as const,
     left: 0,
@@ -103,16 +102,10 @@ const makeStyles = (color: Colors) => ({
     position: 'absolute' as const,
     right: 2,
     bottom: 2,
-    width: 22,
-    height: 22,
+    width: 48,
+    height: 48,
     backgroundColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-  },
-  plusTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 15,
-    lineHeight: 18,
-    color: color.onInk,
   },
 });

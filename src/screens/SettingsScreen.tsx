@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Linking, ScrollView, Switch, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -9,279 +9,267 @@ import {LANGS} from '../i18n/strings';
 import {useStrings} from '../i18n/useStrings';
 import {appVersion} from '../lib/version';
 import {ROLE_LABEL} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {Chip, Screen, SearchBar} from '../ui/primitives';
-import {BrandMark} from '../ui/BrandMark';
-import {hit} from '../utils/search';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {Icon} from '../ui/Icon';
+import {
+  AppHeader,
+  Card,
+  Field,
+  Row,
+  SecondaryButton,
+  SectionHeader,
+  Segmented,
+  Stack,
+  TextButton,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
+/**
+ * Staff shell — Settings. Sections: Account · Godown · People ·
+ * Scanning · Appearance · Dev · sign out. A settings page, not a
+ * flow screen: no BottomBar.
+ */
 export const SettingsScreen = ({navigation}: Props) => {
   const app = useAppData();
   const tr = useStrings();
   const scan = useScanSource();
-  const {color, scheme, toggleTheme} = useTheme();
-  const dark = scheme === 'dark';
+  const {color, pref, setPref} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const [q, setQ] = useState('');
+  const {gutter} = useLayout();
+  const [editing, setEditing] = useState(false);
+  const [godownName, setGodownName] = useState('');
+  const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+
   const me = app.me;
   if (!me) return null;
   const pickerOnly = app.isPickerOnly();
-  const rows = [
-    {
-      label: 'Profile',
-      sub: pickerOnly
-        ? `${me.name} · ${ROLE_LABEL[me.template]} · v${appVersion()}`
-        : `${me.email} · ${ROLE_LABEL[me.template]} · v${appVersion()}`,
-      fg: color.ink,
-      onPress: () => app.say('Name and password are managed by admin.'),
-    },
-    pickerOnly
-      ? null
-      : {
-          label: 'Godown',
-          sub: app.godownName || 'Godown',
-          fg: color.ink,
-          onPress: () =>
-            app.can('manage_users')
-              ? navigation.navigate('EditGodown')
-              : app.say('Admin only.'),
-        },
-    app.can('manage_users')
-      ? {
-          label: 'Users & permissions',
-          sub: `${app.users.length} people`,
-          fg: color.ink,
-          onPress: () => navigation.navigate('Users'),
-        }
-      : null,
-    pickerOnly
-      ? null
-      : {
-          label: 'Camera permission',
-          sub: scan.useCamera
-            ? 'Used when the viewfinder is on'
-            : 'Not used. Hardware is the source.',
-          fg: color.ink,
-          onPress: () =>
-            app.say(
-              scan.useCamera
-                ? 'Camera is the active scan source on this device.'
-                : `${scan.activeLabel} is the active source. Camera stays off.`,
-            ),
-        },
-    {
-      label: signingOut ? 'Signing out…' : 'Sign out',
-      sub: 'Return to login',
-      fg: color.accent700,
-      onPress: async () => {
-        if (signingOut) return;
-        setSigningOut(true);
-        try {
-          await app.logout();
-        } finally {
-          setSigningOut(false);
-        }
-      },
-    },
-    pickerOnly
-      ? {
-          label: 'Theme',
-          sub: dark ? 'Dark now · tap for light' : 'Light now · tap for dark',
-          fg: color.ink,
-          onPress: () => {
-            toggleTheme();
-            app.say(dark ? 'Light mode on.' : 'Dark mode on.');
-          },
-        }
-      : null,
-  ].filter(Boolean) as Array<{
-    label: string;
-    sub: string;
-    fg: string;
-    onPress: () => void;
-  }>;
-  const visible = rows.filter(s => hit(q, s.label, s.sub));
-  const showSource = hit(
-    q,
-    'Scan source',
-    'Zebra imager',
-    'Bluetooth gun',
-    'Camera',
-    'Hardware',
-    'Auto',
-    scan.activeLabel,
-  );
 
-  const sourceHelp =
-    scan.preference === 'camera'
-      ? 'Viewfinder only. The trigger is ignored.'
-      : scan.preference === 'hardware'
-        ? 'Trigger only. Camera stays off.'
-        : scan.zebra
-          ? 'Zebra imager wins. Camera stays off.'
-          : scan.hidLive
-            ? 'A gun was heard this session. Camera stays off.'
-            : 'Camera until a Zebra imager or a gun is present.';
+  const saveGodown = async () => {
+    if (saving) return;
+    setSaving(true);
+    const err = await app.setGodownName(godownName.trim());
+    setSaving(false);
+    if (err) {
+      app.say(err);
+      return;
+    }
+    setEditing(false);
+    app.say('Godown name saved.');
+  };
+
+  const scanStatus = scan.useCamera
+    ? 'Used when the viewfinder is on'
+    : 'Not used. Hardware is the source.';
 
   return (
-    <Screen title="Settings" live onBack={() => navigation.goBack()}>
-      <View style={styles.head}>
-        <BrandMark size={44} style={styles.headMark} />
-        <View style={{flex: 1, minWidth: 0}}>
-          <Text style={styles.name}>{me.name}</Text>
-          <Text style={styles.meta}>
-            {me.email} · {ROLE_LABEL[me.template]}
-          </Text>
+    <View style={styles.root}>
+      <AppHeader title="Settings" onBack={() => navigation.goBack()} />
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}>
+        {/* Account */}
+        <SectionHeader title="Account" />
+        <Card>
+          <Row
+            leading={<Icon name="user" size={24} color={color.ink} />}
+            title={me.name}
+            sub={
+              pickerOnly
+                ? `${ROLE_LABEL[me.template]} · v${appVersion()}`
+                : `${me.email} · ${ROLE_LABEL[me.template]} · v${appVersion()}`
+            }
+          />
+        </Card>
+
+        {/* Godown */}
+        {app.can('manage_users') ? (
+          <>
+            <SectionHeader title="Godown" />
+            <Card>
+              <Stack gap="x3">
+                {editing ? (
+                  <>
+                    <Field
+                      label="Godown name"
+                      value={godownName}
+                      onChange={setGodownName}
+                      placeholder={app.godownName || 'Godown'}
+                      autoCapitalize="words"
+                    />
+                    <Stack gap="x2">
+                      <TextButton
+                        label="Cancel"
+                        onPress={() => {
+                          setEditing(false);
+                          setGodownName('');
+                        }}
+                        disabled={saving}
+                      />
+                      <TextButton label="Save" onPress={saveGodown} disabled={saving} />
+                    </Stack>
+                  </>
+                ) : (
+                  <Row
+                    title="Godown name"
+                    sub={app.godownName || 'Godown'}
+                    trailing={
+                      <TextButton
+                        label="Rename"
+                        onPress={() => {
+                          setGodownName(app.godownName || '');
+                          setEditing(true);
+                        }}
+                      />
+                    }
+                  />
+                )}
+              </Stack>
+            </Card>
+          </>
+        ) : null}
+
+        {/* People */}
+        {app.can('manage_users') ? (
+          <>
+            <SectionHeader title="People" />
+            <Card>
+              <Row
+                title="Users"
+                sub={`${app.users.length} ${app.users.length === 1 ? 'person' : 'people'}`}
+                onPress={() => navigation.navigate('Users')}
+              />
+            </Card>
+          </>
+        ) : null}
+
+        {/* Scanning */}
+        {!pickerOnly ? (
+          <>
+            <SectionHeader title="Scanning" />
+            <Card>
+              <Stack gap="x4">
+                <Stack gap="x2">
+                  <T v="label" color="secondary">
+                    Scan source
+                  </T>
+                  <T v="caption" color="secondary">
+                    {scanStatus}
+                  </T>
+                  <Segmented
+                    options={[
+                      {label: 'Auto', value: 'auto'},
+                      {label: 'Camera', value: 'camera'},
+                      {label: 'Gun', value: 'hardware'},
+                    ]}
+                    value={scan.preference}
+                    onChange={v => scan.setPreference(v as 'auto' | 'camera' | 'hardware')}
+                  />
+                </Stack>
+                <Row
+                  title="Bluetooth gun capture"
+                  sub="Listen for HID scans from a paired gun"
+                  trailing={
+                    <Switch
+                      value={scan.hidCapture}
+                      onValueChange={scan.setHidCapture}
+                      trackColor={{true: color.ink, false: color.n200}}
+                      accessibilityLabel="Bluetooth gun capture"
+                    />
+                  }
+                />
+                <Row
+                  title="Camera permission"
+                  sub={scanStatus}
+                  trailing={
+                    scan.useCamera ? undefined : (
+                      <TextButton
+                        label="Open settings"
+                        onPress={() => void Linking.openSettings()}
+                      />
+                    )
+                  }
+                />
+              </Stack>
+            </Card>
+          </>
+        ) : null}
+
+        {/* Appearance */}
+        <SectionHeader title="Appearance" />
+        <Card>
+          <Stack gap="x4">
+            <Stack gap="x2">
+              <T v="label" color="secondary">
+                {tr('theme')}
+              </T>
+              <Segmented
+                options={[
+                  {label: 'Light', value: 'light'},
+                  {label: 'Dark', value: 'dark'},
+                  {label: 'System', value: 'system'},
+                ]}
+                value={pref}
+                onChange={v => setPref(v as 'light' | 'dark' | 'system')}
+              />
+            </Stack>
+            <Stack gap="x2">
+              <T v="label" color="secondary">
+                {tr('language')}
+              </T>
+              <Segmented
+                options={LANGS.map(l => ({
+                  label: l.code === 'en' ? 'EN' : l.code === 'te' ? 'తె' : 'हि',
+                  value: l.code,
+                }))}
+                value={app.lang}
+                onChange={v => app.setLang(v as 'en' | 'te' | 'hi')}
+              />
+            </Stack>
+          </Stack>
+        </Card>
+
+        {/* Dev */}
+        {__DEV__ ? (
+          <>
+            <SectionHeader title="Dev" />
+            <Card>
+              <Row
+                title="Design gallery"
+                sub="Every primitive, every state"
+                onPress={() => navigation.navigate('Gallery')}
+              />
+            </Card>
+          </>
+        ) : null}
+
+        <View style={styles.signOut}>
+          <SecondaryButton
+            label="Sign out"
+            icon="log-out"
+            onPress={async () => {
+              if (signingOut) return;
+              setSigningOut(true);
+              try {
+                await app.logout();
+              } finally {
+                setSigningOut(false);
+              }
+            }}
+            busy={signingOut}
+          />
         </View>
-      </View>
-      <SearchBar
-        value={q}
-        onChangeText={setQ}
-        placeholder="Search settings"
-      />
-      {showSource ? (
-        <View style={styles.source}>
-          <Text style={styles.sourceKicker}>Scan source</Text>
-          <Text style={styles.sourceActive}>{scan.activeLabel}</Text>
-          <Text style={styles.sourceHelp}>{sourceHelp}</Text>
-          <View style={styles.chips}>
-            <Chip
-              label="Auto"
-              on={scan.preference === 'auto'}
-              onPress={() => scan.setPreference('auto')}
-            />
-            <Chip
-              label="Camera"
-              on={scan.preference === 'camera'}
-              onPress={() => scan.setPreference('camera')}
-            />
-            <Chip
-              label="Hardware"
-              on={scan.preference === 'hardware'}
-              onPress={() => scan.setPreference('hardware')}
-            />
-          </View>
-          {scan.model ? <Text style={styles.sourceModel}>{scan.model}</Text> : null}
-          <View style={styles.chips}>
-            <Chip
-              label="Bluetooth gun capture"
-              on={scan.hidCapture}
-              onPress={() => scan.setHidCapture(!scan.hidCapture)}
-            />
-          </View>
-        </View>
-      ) : null}
-      <View style={styles.source}>
-        <Text style={styles.sourceKicker}>{tr('language')}</Text>
-        <View style={styles.chips}>
-          {LANGS.map(l => (
-            <Chip
-              key={l.code}
-              label={l.label}
-              on={app.lang === l.code}
-              onPress={() => app.setLang(l.code)}
-            />
-          ))}
-        </View>
-      </View>
-      {visible.map(s => (
-        <Pressable
-          key={s.label}
-          onPress={s.onPress}
-          style={({pressed}) => [
-            styles.row,
-            pressed && {backgroundColor: color.n200},
-          ]}>
-          <View style={{flex: 1}}>
-            <Text style={[styles.label, {color: s.fg}]}>{s.label}</Text>
-            <Text style={styles.sub}>{s.sub}</Text>
-          </View>
-          <Text style={styles.chev}>›</Text>
-        </Pressable>
-      ))}
-      {visible.length === 0 && !showSource ? (
-        <Text style={styles.empty}>No settings match.</Text>
-      ) : null}
-    </Screen>
+      </ScrollView>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  head: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 2,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 14,
-  },
-  headMark: {marginLeft: -4},
-  name: {
-    fontFamily: font.extraBold,
-    fontSize: 24,
-    letterSpacing: -0.48,
-    color: color.ink,
-  },
-  meta: {fontFamily: font.regular, fontSize: 12, color: color.n700},
-  row: {
-    minHeight: 48,
-    paddingVertical: 16,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  label: {fontFamily: font.extraBold, fontSize: 15},
-  sub: {fontFamily: font.regular, fontSize: 11, color: color.n700},
-  chev: {fontFamily: font.regular, fontSize: 16, color: color.n600},
-  empty: {
-    padding: 18,
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-  },
-  source: {
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 14,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-  },
-  sourceKicker: {
-    fontFamily: font.regular,
-    fontSize: 11,
-    letterSpacing: 0.99,
-    textTransform: 'uppercase',
-    color: color.n700,
-  },
-  sourceActive: {
-    marginTop: 4,
-    fontFamily: font.extraBold,
-    fontSize: 22,
-    letterSpacing: -0.3,
-    color: color.ink,
-  },
-  sourceHelp: {
-    marginTop: 6,
-    fontFamily: font.regular,
-    fontSize: 13,
-    color: color.n700,
-  },
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: 8,
-    marginTop: 12,
-  },
-  sourceModel: {
-    marginTop: 10,
-    fontFamily: font.regular,
-    fontSize: 11,
-    color: color.n600,
-  },
+  root: {flex: 1, backgroundColor: color.ground},
+  signOut: {marginTop: space.x6},
 });

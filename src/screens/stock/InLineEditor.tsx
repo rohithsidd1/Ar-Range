@@ -1,14 +1,24 @@
 import React from 'react';
-import {Pressable, ScrollView, Text, View} from 'react-native';
+import {Platform, Pressable, ScrollView, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+
 import {useAppData} from '../../store/AppStore';
 import type {Sku} from '../../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
-import {SearchBar} from '../../ui/primitives';
-import {QtyEditor} from '../../ui/scan/QtyEditor';
+import {useTheme, useThemedStyles} from '../../theme';
+import {space} from '../../theme/tokens';
 import {SkuPhoto} from '../../ui/SkuPhoto';
+import {T} from '../../ui/T';
+import {
+  BottomSheet,
+  PrimaryButton,
+  SearchField,
+  Stack,
+  TextButton,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {hit} from '../../utils/search';
-import {vibrateError, vibrateLight} from '../../utils/haptics';
+import {vibrateLight} from '../../utils/haptics';
 
 type App = ReturnType<typeof useAppData>;
 
@@ -24,25 +34,114 @@ export type InAcceptDeps = {
 
 export const acceptInCode = (d: InAcceptDeps, code: string) => {
   const a = d.appRef.current;
-  if (d.editorRef.current || d.actionSheet) { return; }
+  if (d.editorRef.current || d.actionSheet) {
+    return;
+  }
   vibrateLight();
   const sku = a.skuByBar(code);
-  if (sku) { d.openEditor(sku); return; }
-  vibrateError();
+  if (sku) {
+    d.openEditor(sku);
+    return;
+  }
   const requested = a.pendingRequests().some((r: any) => r.barcode === code);
-  if (requested) { d.flashBanner('Requested', 'Requested · waiting for manager approval'); return; }
+  if (requested) {
+    d.flashBanner('Requested', 'Requested · waiting for manager approval');
+    return;
+  }
   d.pendingBarcode.current = code;
-  const actions: Array<{label: string; kind: 'accent' | 'plain'; onPress: () => void}> = [];
-  if (a.can('create_sku')) { actions.push({label: 'CREATE ITEM', kind: 'accent', onPress: () => { a.setActionSheet(null); d.navigation.navigate('CreateSku', {barcode: code}); }}); }
-  else if (a.can('request_catalog')) { actions.push({label: 'REQUEST ITEM', kind: 'accent', onPress: () => { a.setActionSheet(null); d.navigation.navigate('CreateSku', {barcode: code, mode: 'request'}); }}); }
-  actions.push({label: 'IGNORE', kind: 'plain', onPress: () => { d.pendingBarcode.current = ''; a.setActionSheet(null); }});
-  a.setActionSheet({title: 'Unknown barcode', body: `${code} is not in the catalog.`, actions});
+  const actions: Array<{
+    label: string;
+    kind: 'accent' | 'plain';
+    onPress: () => void;
+  }> = [];
+  if (a.can('create_sku')) {
+    actions.push({
+      label: 'CREATE ITEM',
+      kind: 'accent',
+      onPress: () => {
+        a.setActionSheet(null);
+        d.navigation.navigate('CreateSku', {barcode: code});
+      },
+    });
+  } else if (a.can('request_catalog')) {
+    actions.push({
+      label: 'REQUEST ITEM',
+      kind: 'accent',
+      onPress: () => {
+        a.setActionSheet(null);
+        d.navigation.navigate('CreateSku', {barcode: code, mode: 'request'});
+      },
+    });
+  }
+  actions.push({
+    label: 'IGNORE',
+    kind: 'plain',
+    onPress: () => {
+      d.pendingBarcode.current = '';
+      a.setActionSheet(null);
+    },
+  });
+  a.setActionSheet({
+    title: 'Unknown barcode',
+    body: `${code} is not in the catalog.`,
+    actions,
+  });
 };
 
+const RackChip = ({
+  code,
+  isLast,
+  selected,
+  fillColor,
+  onPress,
+}: {
+  code: string;
+  isLast: boolean;
+  selected: boolean;
+  fillColor: string;
+  onPress: () => void;
+}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`Rack ${code}`}
+      accessibilityState={{selected}}
+      android_ripple={{color: color.divider}}
+      style={({pressed}) => [
+        styles.chip,
+        {
+          borderColor: selected ? color.ink : color.divider,
+          backgroundColor: selected ? color.ink : 'transparent',
+        },
+        Platform.OS === 'ios' && pressed && {opacity: 0.72},
+      ]}>
+      <Stack gap="x2">
+        <Stack gap="x2" direction="row" style={styles.chipInner}>
+          <View style={[styles.dot, {backgroundColor: fillColor}]} />
+          <T v="bodyStrong" color={selected ? 'inverse' : 'primary'} numeric>
+            {code}
+          </T>
+        </Stack>
+        {isLast ? (
+          <T
+            v="caption"
+            color={selected ? 'inverse' : 'secondary'}
+            numberOfLines={1}>
+            Last used
+          </T>
+        ) : null}
+      </Stack>
+    </Pressable>
+  );
+};
+
+/** Stock In line editor — full-height BottomSheet. */
 export const InLineEditor = ({
   app,
   editorSku,
-  banner,
   units,
   boxes,
   pack,
@@ -59,7 +158,6 @@ export const InLineEditor = ({
 }: {
   app: App;
   editorSku: Sku;
-  banner: {title: string; text: string} | null;
   units: number;
   boxes: number;
   pack: number;
@@ -77,6 +175,7 @@ export const InLineEditor = ({
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const {gutter} = useLayout();
   const isBox = app.countMode === 'box';
 
   const orderedRacks = [...app.racks].sort((a, b) =>
@@ -98,129 +197,98 @@ export const InLineEditor = ({
   const editorReady = !!rackCode && editorQty >= 1 && (!isBox || pack >= 1);
 
   return (
-    <View style={styles.editor}>
+    <BottomSheet title={editorSku.name} onClose={onDiscard}>
       <ScrollView
+        style={{maxHeight: 640}}
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}>
-        {banner ? (
-          <View style={styles.banner}>
-            <Text style={styles.bannerTitle}>{banner.title}</Text>
-            <Text style={styles.bannerText}>{banner.text}</Text>
+        showsVerticalScrollIndicator={false}
+        automaticallyAdjustKeyboardInsets
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: Math.max(insets.bottom, space.x4),
+        }}>
+        <Stack gap="x4">
+          <View style={styles.headRow}>
+            <SkuPhoto sku={editorSku} size={64} />
+            <View style={styles.headText}>
+              <T v="mono" color="secondary">
+                {editorSku.barcode}
+              </T>
+              <T v="caption" color="secondary">
+                {rackCode && editorCell
+                  ? `On ${rackCode}: ${editorCell.onHand} now · ${editorCell.incoming} incoming`
+                  : `${editorTotal} on hand across racks`}
+              </T>
+            </View>
           </View>
-        ) : null}
-        <View style={styles.editorHead}>
-          <SkuPhoto sku={editorSku} size={64} />
-          <View style={styles.editorHeadText}>
-            <Text style={styles.editorName} numberOfLines={2}>
-              {editorSku.name}
-            </Text>
-            <Text style={styles.editorBar}>{editorSku.barcode}</Text>
-            <Text style={styles.editorStock}>
-              {rackCode && editorCell
-                ? `On ${rackCode}: ${editorCell.onHand} now · ${editorCell.incoming} incoming`
-                : `${editorTotal} on hand across racks`}
-            </Text>
-          </View>
-        </View>
-        <QtyEditor
-          mode={app.countMode}
-          onMode={app.setCountMode}
-          sku={editorSku}
-          qty={units}
-          onQty={onQty}
-          pack={pack}
-          onPack={onPack}
-          boxes={boxes}
-          onBoxes={onBoxes}
-        />
-        <Text style={styles.fieldLabel}>Rack</Text>
-        <SearchBar
-          value={rackQuery}
-          onChangeText={onRackQuery}
-          placeholder="Search rack code or zone"
-          compact
-        />
-        <View style={styles.chips}>
-          {rackChoices.map(r => {
-            const selected = r.code === rackCode;
-            const isLast = r.code === app.lastUsedRack;
-            return (
-              <Pressable
-                key={r.code}
-                onPress={() => {
-                  onRackCode(r.code);
-                  vibrateLight();
-                }}
-                style={[styles.chip, selected && styles.chipOn]}>
-                <View
-                  style={[styles.chipDot, {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]}]}
+          <QtyEditor
+            mode={app.countMode}
+            onMode={app.setCountMode}
+            sku={editorSku}
+            qty={units}
+            onQty={onQty}
+            pack={pack}
+            onPack={onPack}
+            boxes={boxes}
+            onBoxes={onBoxes}
+          />
+          <Stack gap="x2">
+            <T v="label" color="secondary">
+              Rack
+            </T>
+            <SearchField
+              value={rackQuery}
+              onChange={onRackQuery}
+              placeholder="Search rack code or zone"
+            />
+            <Stack gap="x2" direction="row">
+              {rackChoices.map(r => (
+                <RackChip
+                  key={r.code}
+                  code={r.code}
+                  isLast={r.code === app.lastUsedRack}
+                  selected={r.code === rackCode}
+                  fillColor={color.fill[app.rackFillColor(r.fillLevel)]}
+                  onPress={() => {
+                    onRackCode(r.code);
+                    vibrateLight();
+                  }}
                 />
-                <Text style={[styles.chipCode, selected && styles.chipCodeOn]}>
-                  {r.code}
-                </Text>
-                {isLast ? (
-                  <Text style={[styles.chipSub, selected && styles.chipCodeOn]}>
-                    Last used
-                  </Text>
-                ) : null}
-              </Pressable>
-            );
-          })}
-          {rackChoices.length === 0 ? (
-            <Text style={styles.chipEmpty}>No racks match.</Text>
-          ) : null}
-        </View>
-        <Text style={[styles.preview, !rackCode && styles.previewWait]}>
-          {rackCode
-            ? `${editorQty} units of ${editorSku.name} → ${rackCode}`
-            : 'Pick a rack'}
-        </Text>
-        <Pressable
-          onPress={onAdd}
-          disabled={!editorReady || editorBusy}
-          style={({pressed}) => [
-            styles.addBtn,
-            (!editorReady || editorBusy) && styles.addBtnWait,
-            pressed && editorReady && !editorBusy && styles.pressed,
-          ]}>
-          <Text style={styles.addTxt}>
-            {editorBusy ? 'ADDING…' : 'ADD LINE'}
-          </Text>
-        </Pressable>
-        <Pressable onPress={onDiscard} style={styles.discard}>
-          <Text style={styles.discardTxt}>DISCARD</Text>
-        </Pressable>
-        <View style={{height: Math.max(insets.bottom, 8)}} />
+              ))}
+            </Stack>
+            {rackChoices.length === 0 ? (
+              <T v="body" color="secondary">
+                No racks match.
+              </T>
+            ) : null}
+          </Stack>
+          <T v="body" color={rackCode ? 'primary' : 'accent'}>
+            {rackCode
+              ? `${editorQty} units of ${editorSku.name} → ${rackCode}`
+              : 'Pick a rack'}
+          </T>
+          <PrimaryButton
+            label="ADD LINE"
+            onPress={onAdd}
+            busy={editorBusy}
+            disabled={!editorReady}
+          />
+          <TextButton label="Discard" onPress={onDiscard} disabled={editorBusy} />
+        </Stack>
       </ScrollView>
-    </View>
+    </BottomSheet>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  editor: {flex: 1, backgroundColor: color.ground},
-  banner: {backgroundColor: color.accent, paddingVertical: 12, paddingHorizontal: 16},
-  bannerTitle: {fontFamily: font.extraBold, fontSize: 14, letterSpacing: 0.28, color: color.white},
-  bannerText: {fontFamily: font.regular, fontSize: 12, color: color.white, marginTop: 2},
-  editorHead: {flexDirection: 'row' as const, gap: 12, paddingHorizontal: 18, paddingTop: 16, alignItems: 'center' as const},
-  editorHeadText: {flex: 1, minWidth: 0},
-  editorName: {fontFamily: font.extraBold, fontSize: 17, color: color.ink},
-  editorBar: {fontFamily: font.regular, fontSize: 11, color: color.n700, fontVariant: ['tabular-nums' as const]},
-  editorStock: {fontFamily: font.regular, fontSize: 12, color: color.n700, marginTop: 2, fontVariant: ['tabular-nums' as const]},
-  fieldLabel: {fontFamily: font.regular, fontSize: 11, letterSpacing: 0.99, textTransform: 'uppercase' as const, color: color.n700, marginBottom: 4, marginTop: 14, paddingHorizontal: 18},
-  chips: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: 8, paddingHorizontal: 18, marginTop: 4},
-  chip: {minHeight: 48, borderWidth: 1, borderColor: color.ink, backgroundColor: color.ground, paddingVertical: 8, paddingHorizontal: 12, flexDirection: 'row' as const, alignItems: 'center' as const, gap: 8},
-  chipOn: {backgroundColor: color.ink},
-  chipDot: {width: 8, height: 8},
-  chipCode: {fontFamily: font.extraBold, fontSize: 14, color: color.ink, fontVariant: ['tabular-nums' as const]},
-  chipCodeOn: {color: color.onInk},
-  chipSub: {fontFamily: font.regular, fontSize: 10, color: color.n700},
-  chipEmpty: {fontFamily: font.regular, fontSize: 13, color: color.n700},
-  preview: {fontFamily: font.extraBold, fontSize: 15, color: color.ink, marginTop: 16, paddingHorizontal: 18},
-  previewWait: {color: color.accent700},
-  addBtn: {marginTop: 12, marginHorizontal: 18, backgroundColor: color.accent, minHeight: 56, justifyContent: 'center' as const, paddingVertical: 16, paddingHorizontal: 14},
-  addBtnWait: {backgroundColor: color.n700},
-  pressed: {opacity: 0.88},
-  addTxt: {fontFamily: font.extraBold, fontSize: 15, color: color.white, letterSpacing: -0.2},
-  discard: {minHeight: 48, justifyContent: 'center' as const, paddingHorizontal: 18, marginTop: 4},
-  discardTxt: {fontFamily: font.extraBold, fontSize: 12, letterSpacing: 0.8, color: color.accent700},
+const makeStyles = () => ({
+  headRow: {flexDirection: 'row' as const, gap: space.x4, alignItems: 'center' as const},
+  headText: {flex: 1, minWidth: 0, gap: space.x1},
+  chip: {
+    minHeight: 48,
+    borderWidth: 1,
+    paddingVertical: space.x2,
+    paddingHorizontal: space.x3,
+  },
+  chipInner: {alignItems: 'center' as const},
+  dot: {width: 8, height: 8},
 });

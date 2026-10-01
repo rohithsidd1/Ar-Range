@@ -1,14 +1,27 @@
 import React from 'react';
-import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
+import {FlatList, Platform, RefreshControl, View} from 'react-native';
 
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import type {Sheet} from '../../store/types';
-import {useTheme, useThemedStyles} from '../../theme';
-import {Kicker} from '../../ui/primitives';
-import {atTime, makeStyles} from './shared';
+import {useTheme} from '../../theme';
+import {space} from '../../theme/tokens';
+import {
+  Card,
+  EmptyState,
+  PrimaryButton,
+  Row,
+  Stack,
+} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
+import {T} from '../../ui/T';
 import {RecentSection} from './RecentSection';
+import {atTime} from './shared';
 
+/**
+ * Trolleys at the desk. RECEIVED is the row's own inline action — allowed,
+ * because it is not a list-level action under the list.
+ */
 export const DeskTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
   desk: Sheet[];
@@ -19,48 +32,54 @@ export const DeskTab: React.FC<{
 }> = ({live, desk, showRecent, receivingId, onReceive, onOpenSheet}) => {
   const app = useAppData();
   const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-
-  const renderItem = ({item: sheet}: {item: Sheet}) => {
-    const d = app.derived(sheet);
-    return (
-      <View key={sheet.id} style={styles.row}>
-        <Pressable
-          onPress={() => onOpenSheet(sheet.id)}
-          style={styles.rowMain}>
-          <Text style={styles.sheetNo}>{sheet.number}</Text>
-          <Text style={styles.meta}>
-            {d.totalLines} {d.totalLines === 1 ? 'line' : 'lines'} ·{' '}
-            {d.totalUnits} units
-          </Text>
-          <Text style={styles.meta}>
-            picked by {sheet.assignedToName ?? 'picker'} ·{' '}
-            {atTime(sheet.pickedAt)}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={receivingId ? undefined : () => onReceive(sheet)}
-          disabled={!!receivingId}
-          style={styles.receivedBtn}>
-          <Text style={styles.receivedTxt}>
-            {receivingId === sheet.id ? '…' : 'RECEIVED'}
-          </Text>
-        </Pressable>
-      </View>
-    );
-  };
+  const {gutter} = useLayout();
 
   return (
     <FlatList
       data={desk}
-      renderItem={renderItem}
+      renderItem={({item: sheet}) => {
+        const d = app.derived(sheet);
+        return (
+          <Card gapless>
+            <Row
+              title={sheet.number}
+              sub={[
+                `${d.totalLines} ${d.totalLines === 1 ? 'line' : 'lines'} · ${
+                  d.totalUnits
+                } units`,
+                `picked by ${sheet.assignedToName ?? 'picker'} · ${atTime(
+                  sheet.pickedAt,
+                )}`,
+              ].join(' · ')}
+              onPress={() => onOpenSheet(sheet.id)}
+              trailing={
+                <View style={styles.receiveCell}>
+                  <PrimaryButton
+                    label="Received"
+                    tone="accent"
+                    onPress={() => onReceive(sheet)}
+                    busy={receivingId === sheet.id}
+                    disabled={!!receivingId}
+                  />
+                </View>
+              }
+            />
+          </Card>
+        );
+      }}
       keyExtractor={(_, index) => `desk-${index}`}
       initialNumToRender={12}
       windowSize={7}
       removeClippedSubviews={Platform.OS === 'android'}
       keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={<Kicker pad>{`At the desk · ${desk.length}`}</Kicker>}
-      ListEmptyComponent={<Text style={styles.empty}>No trolleys waiting.</Text>}
+      contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
+      ListEmptyComponent={
+        <EmptyState
+          icon="clipboard-list"
+          title="No trolleys waiting"
+          body="Picked outward sheets arrive here."
+        />
+      }
       ListFooterComponent={showRecent ? <RecentSection /> : null}
       refreshControl={
         <RefreshControl
@@ -76,3 +95,10 @@ export const DeskTab: React.FC<{
     />
   );
 };
+
+const styles = {
+  receiveCell: {minWidth: 128},
+};
+
+void Stack;
+void T;
