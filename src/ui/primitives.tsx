@@ -41,15 +41,21 @@ export const Screen: React.FC<{
   bell?: {count: number; onPress: () => void} | false;
   list?: boolean;
   liveState?: LiveState;
-  // Picker screens pass compact={false} for 13pt-minimum chrome.
+  // Picker screens pass compact={false} for a 13pt-minimum bell count.
   compact?: boolean;
-}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell, list, liveState, compact = true}) => {
+  // Primary action in header (right side, ink fill, 44px).
+  headerAction?: {label: string; onPress: () => void; disabled?: boolean};
+  // Toolbar rendered sticky under header in list mode.
+  toolbar?: React.ReactNode;
+  // Second toolbar line (chips, etc.).
+  toolbar2?: React.ReactNode;
+}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell, list, liveState, compact = true, headerAction, toolbar, toolbar2}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
-  const {onReload, busy, failed, clock, syncBit} = liveState ?? internal;
+  const {onReload, busy, failed, syncBit} = liveState ?? internal;
   const app = useAppData();
   const navigation =
     useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -75,11 +81,21 @@ export const Screen: React.FC<{
       setPulling(false);
     }
   };
-  const body = (
-    <>
-      {children}
-    </>
-  );
+
+  const body = children;
+
+  const toolbarContent = toolbar ? (
+    <View style={styles.toolbarWrapper}>
+      {toolbar}
+    </View>
+  ) : null;
+
+  const toolbar2Content = toolbar2 ? (
+    <View style={styles.toolbarWrapper}>
+      {toolbar2}
+    </View>
+  ) : null;
+
   return (
     <View style={[styles.screen, {backgroundColor: bg, paddingTop: insets.top}]}>
       {title ? (
@@ -101,33 +117,47 @@ export const Screen: React.FC<{
                 {title}
               </Text>
               {navSub ? (
-                <Text
+                <Pressable
+                  onPress={liveOn && !busy ? onReload : undefined}
+                  disabled={!liveOn || busy}
+                  hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+                  accessibilityRole={liveOn ? 'button' : undefined}
+                  accessibilityLabel={liveOn ? 'Reload live godown data' : undefined}
+                  accessibilityState={liveOn ? {busy} : undefined}
                   style={[
-                    styles.navSub,
+                    styles.navSubTap,
                     liveOn && busy && styles.navSubLive,
                     liveOn && failed && !busy && styles.navSubStale,
-                  ]}
-                  numberOfLines={1}>
-                  {navSub}
-                </Text>
+                  ]}>
+                  <Text
+                    style={[styles.navSubText, busy && styles.navSubSpin]}
+                    numberOfLines={1}>
+                    {busy ? '\u21BB ' : ''}
+                    {navSub}
+                  </Text>
+                </Pressable>
               ) : null}
             </View>
           </View>
+          {headerAction ? (
+            <Pressable
+              onPress={headerAction.onPress}
+              disabled={headerAction.disabled}
+              hitSlop={8}
+              style={[
+                styles.headerActionBtn,
+                headerAction.disabled && styles.headerActionBtnDisabled,
+              ]}>
+              <Text style={styles.headerActionBtnText}>{headerAction.label}</Text>
+            </Pressable>
+          ) : null}
           {autoBell && autoBell.count > 0 ? (
             <BellControl count={autoBell.count} onPress={autoBell.onPress} large={!compact} />
           ) : null}
-          {liveOn ? (
-            <ReloadControl
-              busy={busy}
-              failed={failed}
-              clock={clock}
-              stacked={!!mark}
-              onPress={onReload}
-              large={!compact}
-            />
-          ) : null}
         </View>
       ) : null}
+      {toolbarContent}
+      {toolbar2Content}
       {scroll && !list ? (
         <ScrollView
           style={styles.body}
@@ -172,52 +202,6 @@ const BellControl: React.FC<{count: number; onPress: () => void; large?: boolean
       accessibilityLabel={`${count} unread notifications`}
       style={({pressed}) => [styles.bell, pressed && {opacity: 0.72}]}>
       <Text style={[styles.bellText, large && styles.bellTextLarge]}>{count > 99 ? '99+' : String(count)}</Text>
-    </Pressable>
-  );
-};
-
-const ReloadControl: React.FC<{
-  busy: boolean;
-  failed: boolean;
-  clock: string;
-  stacked?: boolean;
-  onPress: () => void;
-  large?: boolean;
-}> = ({busy, failed, clock, stacked, onPress, large}) => {
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  const label = busy ? 'WAIT' : failed ? 'RETRY' : 'RELOAD';
-  const meta = busy
-    ? 'FETCHING'
-    : failed
-      ? 'STALE'
-      : clock
-        ? `LIVE ${clock}`
-        : 'TAP';
-  const typeColor = failed ? color.white : busy ? color.onInk : undefined;
-  return (
-    <Pressable
-      onPress={busy ? undefined : onPress}
-      disabled={busy}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel="Reload live godown data"
-      accessibilityState={{busy}}
-      style={({pressed}) => [
-        styles.reload,
-        stacked && styles.reloadStacked,
-        failed && styles.reloadFail,
-        busy && styles.reloadBusy,
-        pressed && !busy && {opacity: 0.72},
-      ]}>
-      <Text style={[styles.reloadText, large && styles.reloadTextLarge, typeColor && {color: typeColor}]}>
-        {label}
-      </Text>
-      {stacked ? (
-        <Text style={[styles.reloadMeta, large && styles.reloadMetaLarge, typeColor && {color: typeColor}]}>
-          {meta}
-        </Text>
-      ) : null}
     </Pressable>
   );
 };
@@ -277,10 +261,11 @@ export const SearchBar: React.FC<{
   placeholder: string;
   right?: React.ReactNode;
   compact?: boolean;
-}> = ({value, onChangeText, placeholder, right, compact}) => {
+  style?: ViewStyle;
+}> = ({value, onChangeText, placeholder, right, compact, style}) => {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.searchWrap, compact && styles.searchCompact]}>
+    <View style={[styles.searchWrap, compact && styles.searchCompact, style]}>
       <View style={{flex: 1}}>
         <Field
           value={value}
@@ -462,55 +447,13 @@ const makeStyles = (color: Colors) => {
     },
     navText: {minWidth: 0, flex: 1, justifyContent: 'center' as const},
     navTitle: {...type.screenTitle, lineHeight: 22},
-    navSub: {...type.kicker, marginTop: 1},
+    navSubTap: {minHeight: 44, justifyContent: 'center' as const},
+    navSubText: {...type.kicker, marginTop: 1},
+    navSubSpin: {fontSize: 10},
     navSubLive: {color: color.accent700},
     navSubStale: {color: color.accent700},
     navLive: {borderBottomColor: color.accent},
     navStale: {borderBottomColor: color.accent},
-    reload: {
-      minWidth: 72,
-      minHeight: 48,
-      paddingHorizontal: 10,
-      borderWidth: 1,
-      borderColor: color.ink,
-      backgroundColor: color.ground,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    reloadStacked: {
-      height: undefined,
-      minHeight: 48,
-      paddingVertical: 6,
-      alignItems: 'flex-end' as const,
-      gap: 1,
-    },
-    reloadBusy: {
-      backgroundColor: color.ink,
-      borderColor: color.ink,
-    },
-    reloadFail: {
-      backgroundColor: color.accent,
-      borderColor: color.accent,
-    },
-    reloadText: {
-      fontFamily: font.extraBold,
-      fontSize: 10,
-      letterSpacing: 0.8,
-      color: color.ink,
-    },
-    reloadTextLarge: {
-      fontSize: 13,
-    },
-    reloadMeta: {
-      fontFamily: font.regular,
-      fontSize: 9,
-      letterSpacing: 0.6,
-      color: color.n700,
-      fontVariant: ['tabular-nums' as const],
-    },
-    reloadMetaLarge: {
-      fontSize: 13,
-    },
     body: {flex: 1},
     bodyGrow: {flexGrow: 1},
     fieldLabel: {
@@ -624,5 +567,31 @@ const makeStyles = (color: Colors) => {
       padding: 18,
     },
     dashText: {fontFamily: font.regular, fontSize: 13, color: color.n800},
+    headerActionBtn: {
+      minHeight: 44,
+      minWidth: 72,
+      paddingHorizontal: 14,
+      paddingVertical: 8,
+      borderRadius: 8,
+      backgroundColor: color.ink,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    headerActionBtnDisabled: {
+      backgroundColor: color.n400,
+    },
+    headerActionBtnText: {
+      fontFamily: font.extraBold,
+      fontSize: 12,
+      letterSpacing: 0.8,
+      color: color.white,
+    },
+    toolbarWrapper: {
+      paddingHorizontal: 18,
+      paddingVertical: 8,
+      borderBottomWidth: 1,
+      borderBottomColor: color.divider,
+      backgroundColor: color.ground,
+    },
   };
 };

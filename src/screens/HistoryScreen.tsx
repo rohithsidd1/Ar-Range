@@ -6,7 +6,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Movement} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
 
@@ -55,6 +55,7 @@ export const HistoryScreen = ({navigation}: Props) => {
   const [mine, setMine] = useState(false);
   const [q, setQ] = useState('');
   const filtering = q.trim() !== '' || histType !== 'any' || rack !== '' || mine;
+
   if (!app.can('view_history')) {
     return (
       <Screen title="History" live onBack={() => navigation.goBack()}>
@@ -62,6 +63,7 @@ export const HistoryScreen = ({navigation}: Props) => {
       </Screen>
     );
   }
+
   const rows = app.movements.filter(m => {
     if (histType !== 'any' && m.type !== histType) return false;
     if (rack && m.rack !== rack) return false;
@@ -80,6 +82,36 @@ export const HistoryScreen = ({navigation}: Props) => {
     </Pressable>
   );
 
+  const toolbar = (
+    <View style={styles.toolbar}>
+      <SearchBar
+        value={q}
+        onChangeText={setQ}
+        placeholder="Search name, barcode, rack or person"
+        style={styles.searchBar}
+      />
+    </View>
+  );
+
+  const toolbar2 = (
+    <View style={styles.toolbar2}>
+      <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
+      <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
+      <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
+      <Chip label="Adj" on={histType === 'adjust'} onPress={() => setHistType('adjust')} />
+      {app.lastUsedRack ? (
+        <Chip
+          label={app.lastUsedRack}
+          on={rack === app.lastUsedRack}
+          onPress={() =>
+            setRack(v => (v === app.lastUsedRack ? '' : app.lastUsedRack))
+          }
+        />
+      ) : null}
+      <Chip label="Mine" on={mine} onPress={() => setMine(v => !v)} />
+    </View>
+);
+
   return (
     <Screen
       title="History"
@@ -87,7 +119,9 @@ export const HistoryScreen = ({navigation}: Props) => {
       live
       list
       liveState={live}
-      onBack={() => navigation.goBack()}>
+      onBack={() => navigation.goBack()}
+      toolbar={toolbar}
+      toolbar2={toolbar2}>
       <FlatList
         data={rows}
         renderItem={renderRow}
@@ -115,34 +149,11 @@ export const HistoryScreen = ({navigation}: Props) => {
           ) : null
         }
         ListHeaderComponent={
-          <>
-            <SearchBar
-              value={q}
-              onChangeText={setQ}
-              placeholder="Search name, barcode, rack or person"
-            />
-            {filtering ? (
-              <Text style={styles.filterNote}>
-                Searching loaded rows only · scroll for more
-              </Text>
-            ) : null}
-            <View style={styles.chips}>
-              <Chip label="Any" on={histType === 'any'} onPress={() => setHistType('any')} />
-              <Chip label="In" on={histType === 'in'} onPress={() => setHistType('in')} />
-              <Chip label="Out" on={histType === 'out'} onPress={() => setHistType('out')} />
-              <Chip label="Adj" on={histType === 'adjust'} onPress={() => setHistType('adjust')} />
-              {app.lastUsedRack ? (
-                <Chip
-                  label={app.lastUsedRack}
-                  on={rack === app.lastUsedRack}
-                  onPress={() =>
-                    setRack(v => (v === app.lastUsedRack ? '' : app.lastUsedRack))
-                  }
-                />
-              ) : null}
-              <Chip label="Mine" on={mine} onPress={() => setMine(v => !v)} />
-            </View>
-          </>
+          filtering ? (
+            <Text style={styles.filterNote}>
+              Searching loaded rows only · scroll for more
+            </Text>
+          ) : null
         }
         ListEmptyComponent={
           <Text style={styles.empty}>No movements match these filters.</Text>
@@ -164,13 +175,25 @@ export const HistoryScreen = ({navigation}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  chips: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
+  toolbar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+  },
+  searchBar: {
+    flex: 1,
+  },
+  toolbar2: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
     gap: 8,
     paddingHorizontal: 18,
-    paddingVertical: 12,
-    borderBottomWidth: 2,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
     borderBottomColor: color.divider,
   },
   row: {
@@ -200,42 +223,44 @@ const makeStyles = (color: Colors) => ({
     gap: 10,
   },
   kind: {
-    fontFamily: font.extraBold,
+    fontFamily: 'System',
     fontSize: 11,
+    fontWeight: '800' as const,
     letterSpacing: 0.88,
     width: 34,
     paddingTop: 2,
   },
-  name: {fontFamily: font.semibold, fontSize: 13, color: color.ink},
-  sub: {fontFamily: font.regular, fontSize: 11, color: color.n700},
+  name: {fontFamily: 'System', fontSize: 13, fontWeight: '600' as const, color: color.ink},
+  sub: {fontFamily: 'System', fontSize: 11, color: color.n700},
   delta: {
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 11,
     color: color.n600,
     fontVariant: ['tabular-nums'],
   },
   qty: {
-    fontFamily: font.extraBold,
+    fontFamily: 'System',
     fontSize: 15,
+    fontWeight: '800' as const,
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
   time: {
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 11,
     color: color.n700,
     fontVariant: ['tabular-nums'],
   },
   empty: {
     padding: 18,
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 13,
     color: color.n700,
   },
   filterNote: {
     paddingHorizontal: 18,
     paddingTop: 8,
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 12,
     color: color.n700,
   },

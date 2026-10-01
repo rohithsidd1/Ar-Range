@@ -228,8 +228,8 @@ export const ProblemPanel: React.FC<{
                   style={styles.playBtn}>
                   <Text style={styles.voiceTxt}>
                     {voice.playing
-                      ? '■ STOP'
-                      : `▶ PLAY ${formatVoiceSeconds(voice.seconds)}`}
+                      ? `■ ${tr('stopBtn')}`
+                      : `▶ ${tr('playBtn')} ${formatVoiceSeconds(voice.seconds)}`}
                   </Text>
                 </Pressable>
                 <Pressable

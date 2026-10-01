@@ -121,9 +121,9 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     return (
       <View style={[styles.root, styles.light, {paddingTop: insets.top}]}>
         <Pressable onPress={() => navigation.goBack()} style={styles.back}>
-          <Text style={t.label}>Back</Text>
+          <Text style={t.label}>{tr('back')}</Text>
         </Pressable>
-        <Text style={[t.big, styles.pad]}>Line not found.</Text>
+        <Text style={[t.big, styles.pad]}>{tr('lineNotFound')}</Text>
       </View>
     );
   }
@@ -135,7 +135,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const expectedToken = rack?.qrToken ?? '';
   const packLine =
     line.packMode && line.boxCount
-      ? `${line.boxCount} boxes × ${line.packQty} = ${line.qtyUnits}`
+      ? `${line.boxCount} ${tr('boxesWord')} × ${line.packQty} = ${line.qtyUnits}`
       : null;
 
   const {handleRackToken, handleCode} = makeScanHandlers({

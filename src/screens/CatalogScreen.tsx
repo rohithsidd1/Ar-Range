@@ -6,34 +6,39 @@ import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Sku} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {PrimaryButton, Screen, SearchBar} from '../ui/primitives';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {Screen, SearchBar} from '../ui/primitives';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
 
-const ROW_H = 68;
-
 const CatalogRow = React.memo(
-  ({item, total, racks, incoming}: {item: Sku; total: number; racks: number; incoming: number}) => {
+  ({item, total, incoming}: {item: Sku; total: number; incoming: number}) => {
     const styles = useThemedStyles(makeStyles);
     return (
-      <View style={styles.rowInner}>
-        <SkuPhoto sku={item} size={40} />
-        <View style={{flex: 1, minWidth: 0}}>
-          <Text style={styles.name}>{item.name}</Text>
+      <View style={styles.card}>
+        <SkuPhoto sku={item} size={44} />
+        <View style={styles.mid}>
+          <Text style={styles.name} numberOfLines={2}>
+            {item.name}
+          </Text>
           <Text style={styles.sub}>
-            {item.barcode} · {item.code} · pack {item.pack}
-            {incoming > 0 ? ` · ${incoming} incoming` : ''}
+            {item.barcode} · pack {item.pack.toLocaleString('en-IN')}
           </Text>
+          {incoming > 0 ? (
+            <View style={styles.chipAccentOutline}>
+              <Text style={styles.chipAccentText}>
+                +{incoming.toLocaleString('en-IN')} incoming
+              </Text>
+            </View>
+          ) : null}
         </View>
-        <View style={{alignItems: 'flex-end'}}>
-          <Text style={styles.total}>{total}</Text>
-          <Text style={styles.racks}>
-            {racks} {racks === 1 ? 'rack' : 'racks'}
-          </Text>
+        <View style={styles.right}>
+          <Text style={styles.total}>{total.toLocaleString('en-IN')}</Text>
+          <Text style={styles.unitsLabel}>units</Text>
         </View>
+        <Text style={styles.chev}>{'\u203A'}</Text>
       </View>
     );
   },
@@ -45,28 +50,61 @@ export const CatalogScreen = ({navigation}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
+
+  const headerAction = app.can('create_sku') ? {
+    label: '+ ITEM',
+    onPress: () => navigation.navigate('CreateSku', {}),
+  } : app.can('request_catalog') ? {
+    label: 'REQUEST',
+    onPress: () => navigation.navigate('CreateSku', {mode: 'request'}),
+  } : undefined;
+
   const rows = app.skus.filter(s => hit(q, s.name, s.barcode, s.code));
 
-  const renderRow = ({item}: {item: Sku}) => (
-    <Pressable
-      onPress={() => navigation.navigate('Sku', {code: item.code})}
-      style={({pressed}) => [styles.rowPress, pressed && {backgroundColor: color.n200}]}>
-      <CatalogRow
-        item={item}
-        total={app.totalOf(item.code)}
-        racks={app.racksWith(item.code).length}
-        incoming={app.racks.reduce(
-          (n, r) => n + (app.stock[r.code]?.[item.code]?.incoming || 0),
-          0,
-        )}
-      />
-    </Pressable>
-  );
+  const renderRow = ({item}: {item: Sku}) => {
+    const total = app.totalOf(item.code);
+    const incoming = app.racks.reduce(
+      (n, r) => n + (app.stock[r.code]?.[item.code]?.incoming || 0),
+      0,
+    );
+    return (
+      <Pressable
+        onPress={() => navigation.navigate('Sku', {code: item.code})}
+        style={({pressed}) => [styles.rowPress, pressed && {backgroundColor: color.n200}]}>
+        <CatalogRow item={item} total={total} incoming={incoming} />
+      </Pressable>
+    );
+  };
+
+  if (!app.can('create_sku') && !app.can('request_catalog')) {
+    return (
+      <Screen
+        title="Catalog"
+        sub={app.can('create_sku') || app.can('request_catalog') ? `${app.skus.length} items` : ''}
+        live
+        list
+        liveState={live}
+        onBack={() => navigation.goBack()}>
+        <Text style={styles.empty}>You do not have catalog access.</Text>
+      </Screen>
+    );
+  }
 
   return (
     <Screen
       title="Catalog"
-      sub={`${app.skus.length} items`}
+      sub={`${app.skus.length.toLocaleString('en-IN')} items`}
+      headerAction={headerAction}
+      toolbar={
+        <View style={styles.toolbar}>
+          <SearchBar
+            value={q}
+            onChangeText={setQ}
+            placeholder="Search name, barcode or SKU"
+            style={styles.searchBar}
+          />
+        </View>
+      }
       live
       list
       liveState={live}
@@ -75,45 +113,16 @@ export const CatalogScreen = ({navigation}: Props) => {
         data={rows}
         renderItem={renderRow}
         keyExtractor={s => s.id}
-        getItemLayout={(_, index) => ({
-          length: ROW_H,
-          offset: ROW_H * index,
-          index,
-        })}
         initialNumToRender={12}
         windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <SearchBar
-            value={q}
-            onChangeText={setQ}
-            placeholder="Search name, barcode or SKU"
-          />
-        }
         ListEmptyComponent={
           <Text style={styles.empty}>
             {q
               ? 'No items match.'
               : 'Catalog is empty. Create on first inward scan, or add an item here.'}
           </Text>
-        }
-        ListFooterComponent={
-          app.can('create_sku') ? (
-            <PrimaryButton
-              label="+ CREATE ITEM"
-              ink
-              size="md"
-              onPress={() => navigation.navigate('CreateSku', {})}
-            />
-          ) : app.can('request_catalog') ? (
-            <PrimaryButton
-              label="+ REQUEST ITEM"
-              ink
-              size="md"
-              onPress={() => navigation.navigate('CreateSku', {mode: 'request'})}
-            />
-          ) : null
         }
         refreshControl={
           <RefreshControl
@@ -132,55 +141,83 @@ export const CatalogScreen = ({navigation}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  row: {
-    minHeight: 48,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
   rowPress: {
-    minHeight: 48,
-    paddingVertical: 14,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
+    backgroundColor: 'transparent',
+  },
+  card: {
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.divider,
+    padding: 14,
+    marginHorizontal: 12,
+    marginBottom: 12,
     flexDirection: 'row',
     alignItems: 'center',
     gap: 12,
   },
-  rowInner: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  name: {fontFamily: font.semibold, fontSize: 15, color: color.ink},
+  mid: {flex: 1, minWidth: 0, gap: 2},
+  name: {fontFamily: 'System', fontSize: 16, fontWeight: '600' as const, color: color.ink},
   sub: {
-    fontFamily: font.regular,
-    fontSize: 11,
+    fontFamily: 'System',
+    fontSize: 12,
     color: color.n700,
     fontVariant: ['tabular-nums'],
   },
+  chipAccentOutline: {
+    alignSelf: 'flex-start' as const,
+    borderWidth: 1,
+    borderColor: color.accent,
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    marginTop: 4,
+  },
+  chipAccentText: {
+    fontFamily: 'System',
+    fontSize: 10,
+    fontWeight: '600' as const,
+    color: color.accent,
+  },
+  right: {alignItems: 'flex-end' as const},
   total: {
-    fontFamily: font.extraBold,
+    fontFamily: 'System',
     fontSize: 17,
+    fontWeight: '800' as const,
     color: color.ink,
     fontVariant: ['tabular-nums'],
   },
-  racks: {
-    fontFamily: font.regular,
+  unitsLabel: {
+    fontFamily: 'System',
     fontSize: 10,
     letterSpacing: 0.8,
-    textTransform: 'uppercase',
+    textTransform: 'uppercase' as const,
     color: color.n700,
+  },
+  chev: {fontFamily: 'System', fontSize: 22, color: color.n400},
+  toolbar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    borderBottomWidth: 1,
+    borderBottomColor: color.divider,
+  },
+  searchBar: {
+    flex: 1,
+  },
+  toolbarAction: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  toolbarActionText: {
+    fontFamily: 'System',
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: color.ink,
   },
   empty: {
     padding: 18,
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 13,
     color: color.n700,
   },

@@ -42,7 +42,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
           note: note.trim(),
           created_by: owner,
         })
-        .select('id, code, zone, note, fill_level, qr_token, fill_updated_at')
+        .select('id, code, zone, note, fill_level, qr_token, fill_updated_at, archived_at')
         .single();
       if (error) return friendlyError(error, 'Could not create rack.');
       const rack = mapRack(data);

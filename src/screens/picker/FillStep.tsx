@@ -34,6 +34,7 @@ export const FillStep = ({
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
+  const fillWords = [tr('fillEmpty'), tr('fillLow'), tr('fillHalf'), tr('fillHigh'), tr('fillFull')];
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
@@ -58,7 +59,7 @@ export const FillStep = ({
                   },
                 ]}
               />
-              <Text style={styles.fillLabel}>{label}</Text>
+              <Text style={styles.fillLabel}>{fillWords[level]}</Text>
             </Pressable>
           );
         })}

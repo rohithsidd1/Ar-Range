@@ -55,7 +55,7 @@ export const RackStep = ({
               {backgroundColor: color.fill.green},
             ]}
           />
-          <Text style={t.big}>Rack OK</Text>
+          <Text style={t.big}>{tr('rackOk')}</Text>
           <Text style={t.huge}>{line.rackCode}</Text>
           <Pressable
             onPress={onGotoCount}

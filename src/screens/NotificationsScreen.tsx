@@ -9,7 +9,7 @@ import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, Screen} from '../ui/primitives';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
@@ -111,6 +111,22 @@ export const NotificationsScreen = ({navigation}: Props) => {
     );
   };
 
+  const toolbar = app.unreadCount > 0 ? (
+    <View style={styles.toolbar}>
+      <Pressable
+        onPress={() =>
+          void app.markNotificationsRead({}).then(err => {
+            if (err) app.say(err);
+          })
+        }
+        style={styles.toolbarAction}>
+        <Text style={styles.toolbarActionText}>
+          {picker ? tr('markAllRead') : `MARK ALL READ · ${app.unreadCount}`}
+        </Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   return (
     <Screen
       title={picker ? tr('notifications') : 'Notifications'}
@@ -118,7 +134,8 @@ export const NotificationsScreen = ({navigation}: Props) => {
       live
       list
       liveState={live}
-      onBack={() => navigation.goBack()}>
+      onBack={() => navigation.goBack()}
+      toolbar={toolbar}>
       <FlatList
         data={rows}
         renderItem={renderRow}
@@ -126,22 +143,6 @@ export const NotificationsScreen = ({navigation}: Props) => {
         initialNumToRender={12}
         windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
-        ListHeaderComponent={
-          app.unreadCount > 0 ? (
-            <Pressable
-              onPress={() =>
-                void app.markNotificationsRead({}).then(err => {
-                  if (err) app.say(err);
-                })
-              }
-              style={styles.markAll}>
-              <Text style={styles.markAllTxt}>
-                {picker ? tr('markAllRead') : `MARK ALL READ · ${app.unreadCount}`}
-                {picker ? ` · ${app.unreadCount}` : ''}
-              </Text>
-            </Pressable>
-          ) : null
-        }
         ListEmptyComponent={<EmptyWarn text={picker ? tr('nothingYet') : 'Nothing yet.'} />}
         refreshControl={
           <RefreshControl
@@ -160,17 +161,23 @@ export const NotificationsScreen = ({navigation}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  markAll: {
-    minHeight: 48,
-    justifyContent: 'center' as const,
+  toolbar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'flex-end' as const,
     paddingHorizontal: 18,
+    paddingVertical: 8,
     borderBottomWidth: 1,
     borderBottomColor: color.divider,
   },
-  markAllTxt: {
-    fontFamily: font.extraBold,
+  toolbarAction: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  toolbarActionText: {
+    fontFamily: 'System',
     fontSize: 12,
-    letterSpacing: 0.8,
+    fontWeight: '600' as const,
     color: color.ink,
   },
   row: {
@@ -192,8 +199,9 @@ const makeStyles = (color: Colors) => ({
     gap: 12,
   },
   glyph: {
-    fontFamily: font.extraBold,
+    fontFamily: 'System',
     fontSize: 16,
+    fontWeight: '700' as const,
     color: color.n700,
     width: 20,
     textAlign: 'center' as const,
@@ -208,20 +216,21 @@ const makeStyles = (color: Colors) => ({
   title: {
     flex: 1,
     minWidth: 0,
-    fontFamily: font.extraBold,
+    fontFamily: 'System',
     fontSize: 15,
+    fontWeight: '700' as const,
     letterSpacing: -0.15,
     color: color.ink,
   },
-  titleRead: {fontFamily: font.semibold},
+  titleRead: {fontFamily: 'System', fontWeight: '600' as const},
   body: {
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 12,
     color: color.n700,
     marginTop: 2,
   },
   time: {
-    fontFamily: font.regular,
+    fontFamily: 'System',
     fontSize: 11,
     color: color.n600,
     marginTop: 3,

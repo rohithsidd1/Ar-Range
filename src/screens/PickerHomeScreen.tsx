@@ -137,7 +137,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
             <Text style={t.label}>{tr('units')}</Text>
             {l.packMode && l.boxCount ? (
               <Text style={t.label}>
-                {l.boxCount} boxes × {l.packQty}
+                {l.boxCount} {tr('boxesWord')} × {l.packQty}
               </Text>
             ) : null}
             {done ? (
@@ -168,8 +168,8 @@ export const PickerHomeScreen = ({navigation}: Props) => {
       <Pressable
         onPress={() => navigation.navigate('Settings')}
         style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>SETTINGS</Text>
-        <Text style={t.label}>Picker</Text>
+        <Text style={t.outlineTxt}>{tr('settingsBtn')}</Text>
+        <Text style={t.label}>{tr('rolePicker')}</Text>
       </Pressable>
       <View style={{height: 12}} />
       <Pressable
@@ -177,12 +177,12 @@ export const PickerHomeScreen = ({navigation}: Props) => {
           const next = dark ? 'light' : 'dark';
           toggleTheme();
           vibrateLight();
-          app.say(next === 'dark' ? 'Dark mode on.' : 'Light mode on.');
+          app.say(next === 'dark' ? tr('darkOn') : tr('lightOn'));
         }}
         style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{dark ? 'LIGHT' : 'DARK'}</Text>
+        <Text style={t.outlineTxt}>{dark ? tr('light') : tr('dark')}</Text>
         <Text style={t.label}>
-          {dark ? 'Dark now · tap for light' : 'Light now · tap for dark'}
+          {dark ? tr('themeDarkNow') : tr('themeLightNow')}
         </Text>
       </Pressable>
     </View>
@@ -239,11 +239,11 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         }}>
         <View style={styles.empty}>
           <Text style={t.huge}>{tr('nothingAssigned')}</Text>
-          <Text style={[t.big, styles.emptyReg]}>Wait for a sheet.</Text>
+          <Text style={[t.big, styles.emptyReg]}>{tr('waitForSheet')}</Text>
           <Text style={t.label}>
-            Checking every 20 seconds
+            {tr('checkingEvery')}
             {app.cloudSyncedAt
-              ? ` · last ${clockLabel(app.cloudSyncedAt)}`
+              ? ` · ${tr('lastSyncAt')} ${clockLabel(app.cloudSyncedAt)}`
               : ''}
           </Text>
         </View>
@@ -274,10 +274,10 @@ export const PickerHomeScreen = ({navigation}: Props) => {
   const cardSections: Array<{title: string; data: SheetLine[]}> = [];
   groups.forEach(g => cardSections.push({title: g.rack, data: g.lines}));
   if (escalated.length > 0) {
-    cardSections.push({title: 'Waiting', data: escalated});
+    cardSections.push({title: tr('waitingSection'), data: escalated});
   }
   if (showDone) {
-    cardSections.push({title: 'Done', data: [...doneLines, ...cancelled]});
+    cardSections.push({title: tr('doneSection'), data: [...doneLines, ...cancelled]});
   }
 
 
@@ -287,7 +287,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         {active.number}
       </Text>
       <Text style={t.big}>
-        {d.totalLines} lines · {d.totalUnits} units
+        {d.totalLines} {tr('linesWord')} · {d.totalUnits} {tr('units')}
       </Text>
       <View style={styles.track}>
         <View
@@ -301,12 +301,12 @@ export const PickerHomeScreen = ({navigation}: Props) => {
     <>
       {plate}
       {pending.length === 0 && escalated.length === 0 ? (
-        <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
+        <Text style={styles.nothingPending}>{tr('nothingPending')}</Text>
       ) : null}
       {!showDone ? (
         <Pressable onPress={() => setShowDone(true)} style={styles.showDone}>
           <Text style={styles.showDoneTxt}>
-            SHOW DONE ({doneLines.length + cancelled.length})
+            {tr('showDoneBtn')} ({doneLines.length + cancelled.length})
           </Text>
         </Pressable>
       ) : null}
@@ -316,7 +316,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
   const footer = (
     <View style={styles.bottom}>
       <Pressable onPress={() => setProblemOpen(true)} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>PROBLEM WITH THE SHEET?</Text>
+        <Text style={t.outlineTxt}>{tr('problemWithSheet')}</Text>
       </Pressable>
       <View style={{height: 12}} />
       {themeRow}
@@ -347,7 +347,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         ListEmptyComponent={
-          <Text style={styles.nothingPending}>Nothing pending — the rest is done.</Text>
+          <Text style={styles.nothingPending}>{tr('nothingPending')}</Text>
         }
       />
       {problemOpen ? (

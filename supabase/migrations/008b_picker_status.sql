@@ -1,3 +1,4 @@
+-- Run AFTER 008.
 -- 008b: v_picker_status must not depend on the caller's permission reads.
 drop view if exists public.v_picker_status;
 create view public.v_picker_status as

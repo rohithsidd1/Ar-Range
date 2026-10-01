@@ -1,12 +1,12 @@
 import React, {useRef, useState} from 'react';
 import {Alert, Pressable, Text, View} from 'react-native';
 import QRCode from 'react-native-qrcode-svg';
-import Share from 'react-native-share';
-import ViewShot, {captureRef} from 'react-native-view-shot';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {reportError} from '../lib/report';
+import {generateAndShareSingleLabel, type RackForLabel} from '../media/labels';
 import {font, useThemedStyles, type Colors} from '../theme';
 import {EmptyWarn, PrimaryButton, Screen} from '../ui/primitives';
 
@@ -50,7 +50,6 @@ export const RackLabelCard = ({
 export const RackQrScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const shotRef = useRef<ViewShot>(null);
   const [busy, setBusy] = useState(false);
   const rotateBusy = useRef(false);
   const rack = app.racks.find(r => r.code === route.params.code);
@@ -67,24 +66,22 @@ export const RackQrScreen = ({navigation, route}: Props) => {
   }
 
   const share = async () => {
-    if (busy) {
-      return;
-    }
+    if (busy) return;
     setBusy(true);
     try {
-      const uri = await captureRef(shotRef, {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-      });
-      const file = uri.startsWith('file://') ? uri : `file://${uri}`;
-      await Share.open({url: file, type: 'image/png'});
+      await (generateAndShareSingleLabel as (rack: RackForLabel, godownName: string) => Promise<'shared' | 'cancelled'>)(
+        {
+          code: rack.code,
+          qrToken: rack.qrToken,
+          zone: rack.zone || '',
+          note: rack.note || '',
+        },
+        app.godownName,
+      );
     } catch (err) {
-      if (err instanceof Error && /cancel/i.test(err.message)) {
-        // user dismissed the sheet — not an error
-      } else {
-        app.say('Could not share the label.');
-      }
+      const msg = err instanceof Error ? err.message : 'Could not share the label.';
+      app.setBanner({title: 'Label failed', text: msg});
+      reportError(err, {screen: 'RackQr'});
     } finally {
       setBusy(false);
     }
@@ -122,21 +119,15 @@ export const RackQrScreen = ({navigation, route}: Props) => {
       live
       onBack={() => navigation.goBack()}>
       <View style={styles.center}>
-        <ViewShot
-          ref={shotRef}
-          options={{format: 'png', quality: 1}}
-          style={styles.shot}>
-          <RackLabelCard
-            code={rack.code}
-            zone={rack.zone}
-            godown={app.godownName}
-            token={rack.qrToken}
-          />
-        </ViewShot>
+        <QRCode value={`ARR-RACK:${rack.qrToken}`} size={240} ecl="M" />
+        <Text style={styles.cardCode}>{rack.code}</Text>
+        <Text style={styles.cardZone}>{rack.zone || 'No zone'}</Text>
+        <Text style={styles.cardGodown}>{app.godownName}</Text>
+        <Text style={styles.cardFoot}>ARR-RACK</Text>
       </View>
       <View style={styles.pad}>
         <PrimaryButton
-          label={busy ? 'WORKING…' : 'SHARE / PRINT'}
+          label={busy ? 'BUILDING…' : 'SAVE / PRINT PDF'}
           onPress={() => void share()}
           disabled={busy}
         />

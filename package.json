@@ -21,6 +21,9 @@
     "@react-navigation/native-stack": "6.11.0",
     "@supabase/supabase-js": "^2.112.3",
     "base64-arraybuffer": "^1.0.2",
+    "date-fns": "^4.4.0",
+    "pdf-lib": "^1.17.1",
+    "qrcode": "^1.5.4",
     "react": "18.3.1",
     "react-native": "0.75.2",
     "react-native-audio-recorder-player": "^3.6.14",
@@ -33,7 +36,6 @@
     "react-native-share": "^12.3.1",
     "react-native-svg": "^15.15.5",
     "react-native-url-polyfill": "^4.0.0",
-    "react-native-view-shot": "^4.0.3",
     "react-native-vision-camera": "^4.6.4"
   },
   "devDependencies": {
@@ -45,6 +47,7 @@
     "@react-native/metro-config": "0.75.2",
     "@react-native/typescript-config": "0.75.2",
     "@types/jest": "^29.5.14",
+    "@types/qrcode": "^1.5.6",
     "@types/react": "^18.2.6",
     "@types/react-test-renderer": "^18.0.0",
     "babel-jest": "^29.6.3",

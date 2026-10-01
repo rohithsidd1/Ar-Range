@@ -50,10 +50,10 @@ export const CountStep = ({
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <Text style={t.label}>Sheet says</Text>
+      <Text style={t.label}>{tr('sheetSays')}</Text>
       <Text style={t.huge}>{line.qtyUnits}</Text>
       <Text style={t.label}>{packLine || tr('units')}</Text>
-      <Text style={[t.label, styles.mt]}>You counted</Text>
+      <Text style={[t.label, styles.mt]}>{tr('youCounted')}</Text>
       <View style={styles.counter}>
         <Pressable
           onPress={() => onCount((count ?? 0) - 10)}
@@ -98,7 +98,7 @@ export const CountStep = ({
       {itemOk === true ? <Text style={styles.okTxt}>{tr('rightItem')}</Text> : null}
       {itemOk === false ? (
         <Text style={styles.wrongTxt}>
-          Wrong item — this is not {line.skuName}
+          {tr('wrongItemNamed')} {line.skuName}
         </Text>
       ) : null}
       <View style={styles.primaryWrap}>

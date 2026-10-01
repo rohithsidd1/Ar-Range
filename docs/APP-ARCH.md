@@ -23,12 +23,12 @@
 - `store/actions/admin.ts` — `makeAdminActions`: legacy table writes (racks, users, SKUs, templates, perms).
 - `store/useCloudRefresh.ts` — `useCloudRefresh(enabled, mode)` (focus + foreground + 20s interval) and `useLiveReload(enabled, mode)` (adds pull-to-reload + sync bit). `Screen live` keeps working; `mode="full"` only on Home.
 - `store/persist.ts` — prefs + time labels.
-- `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels`.
+- `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels` (route name kept for compatibility; the screen is `LabelsPdfScreen`, PDF-only output via `media/labels.ts`).
 - `push/push.ts` — Android-only FCM client (`initPush`, `clearToken`); every export is a no-op returning `false` on iOS, Firebase required lazily.
 - `push/routing.ts` — `routeForPush(app, data)` + `PushTarget` union: the kind → screen table shared by the centre and push taps.
 - `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
 - `supabase/functions/admin-users/` — Edge Function (`index.ts`, `deno.json`, `README.md`): caller-JWT verify + `manage_users` check (service role), then `auth.admin.createUser` + `profiles` insert + `seed_permissions`, or `auth.admin.updateUserById` for resets; same shapes as the RPCs. `api.createStaff`/`api.resetStaffPassword` call it when `env.ADMIN_FUNCTIONS = true`, else the legacy RPCs (flag flip, no code change).
-- `screens/` — one file per route except the Prompt 14 Stage 2 splits (pure moves, every file ≤300 lines): `screens/inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,shared}`, `screens/sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,shared}`, `screens/stock/{StockInScreen,InLineEditor,StockOutScreen,RackPickerPanel,OutLineEditor,shared}`, `screens/picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,shared}`. Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `screens/` — one file per route except the Prompt 14 Stage 2 splits (pure moves, every file ≤300 lines): `screens/inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,shared}`, `screens/sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,shared}`, `screens/stock/{StockInScreen,InLineEditor,StockOutScreen,RackPickerPanel,OutLineEditor,shared}`, `screens/picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,shared}`. Other screens: Home, Racks, RackDetail, RackQr, LabelsPdfScreen (route `RackLabels`), Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
 - `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
 - `i18n/strings.ts` (`en`/`te`/`hi`, `// reviewed-by: pending`) + `i18n/useStrings.ts` (`useStrings()` reads `lang` from prefs/store, default `en`). Covers PickerHome, PickerLine steps, ProblemPanel, picker Settings and picker Notifications chrome; item names, rack codes, numbers and sheet numbers stay dynamic (never translated). `lang` persisted in prefs; Settings (picker and staff) has a `Language` row with three chips. Staff screens stay English.
 - `ui/primitives.tsx` — `Screen` takes `compact` (default true); picker screens pass `compact={false}` for 13pt-minimum reload pill + bell count. `Field` label is 14pt.
@@ -63,7 +63,34 @@ A screen whose main content is a `FlatList`/`SectionList` calls `useLiveReload` 
 
 ## Lists
 
-`CatalogScreen`, `HistoryScreen`, `SheetsScreen` (SectionList), `InboxScreen` (one FlatList per tab, wrapped in `InboxList`), `NotificationsScreen`, `UsersScreen`, `RacksScreen`, `PickerHomeScreen` (SectionList of rack groups), `CatalogPicker` (the list inside StockIn/StockOut) and `FindStockScreen` are `FlatList`/`SectionList` with `keyExtractor`, `initialNumToRender={12}`, `windowSize={7}`, `removeClippedSubviews` on Android, and `keyboardShouldPersistTaps="handled"` under a search bar. `getItemLayout` is used only where rows are a fixed height (Catalog 68, History 74, Users 78, Racks 80). Row bodies are `React.memo`. The remaining `ScrollView`s are deliberate: the StockIn/StockOut line editor panels (forms, not lists), the Sheets picker strip (horizontal), and `RackLabelsScreen` (a fixed print sheet that must be captured by `ViewShot`).
+`CatalogScreen`, `HistoryScreen`, `SheetsScreen` (SectionList), `InboxScreen` (one FlatList per tab, wrapped in `InboxList`), `NotificationsScreen`, `UsersScreen`, `RacksScreen`, `PickerHomeScreen` (SectionList of rack groups), `CatalogPicker` (the list inside StockIn/StockOut) and `FindStockScreen` are `FlatList`/`SectionList` with `keyExtractor`, `initialNumToRender={12}`, `windowSize={7}`, `removeClippedSubviews` on Android, and `keyboardShouldPersistTaps="handled"` under a search bar. `getItemLayout` is used only where rows are a fixed height (History 74). Racks, Catalog and Users render variable-height cards, so they omit `getItemLayout` and set `initialNumToRender` 10–12. Row bodies are `React.memo`. The remaining `ScrollView`s are deliberate: the StockIn/StockOut line editor panels (forms, not lists), the Sheets picker strip (horizontal), and `RackLabelsScreen` (a fixed print sheet that must be captured by `ViewShot`).
+
+## List screens (action placement rule)
+
+Device finding: primary actions must never sit at the bottom of a scrolling
+list. The pattern, applied to every list screen:
+
+- Primary create action lives in the header, right side, as an ink-filled
+  44 px-high button with a short uppercase label (`+ RACK`, `+ ITEM`,
+  `+ USER`). `Screen` takes it as `headerAction`. Never below a list.
+- Secondary actions (print, export, mark all read, filters) live in a toolbar
+  row directly under the header: left = `SearchBar` (when the screen
+  searches), right = one or two text actions in 12 pt uppercase semibold
+  (`PDF LABELS`, `MARK ALL READ`). The toolbar is rendered by `Screen` from
+  the `toolbar` prop as a sibling above the list, so it never scrolls away
+  (sticky by construction; `toolbar2` carries a second line for filter chips).
+- Filter chips (zones, roles, types) sit in the second toolbar line.
+- Empty state is centred in the body with one sentence and the primary action
+  repeated as a full-width button — the only time a primary action appears in
+  the body.
+- No boxed RELOAD button in any header. The `Screen` sub line already shows
+  `LIVE 16:10` / `FETCHING` / `STALE · TAP RETRY`; the sub line is tappable
+  (44 px hit area) and triggers reload, with a 10 pt ↻ glyph while busy.
+  The bell stays.
+- Numbers always carry a unit (`1,140 units`, `2 items`, `3 lines`);
+  thousands separators via `toLocaleString('en-IN')`.
+- Rows are cards: `color.paper`, 1 px `divider`, 14 px padding, 12 px between
+  cards, a `›` chevron on the right when the row navigates.
 
 ## Rules
 

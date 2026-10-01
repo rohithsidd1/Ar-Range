@@ -42,6 +42,10 @@ Run in order in the Supabase SQL Editor — each depends on the previous:
 6. `supabase/migrations/006_rpcs.sql` — every write RPC.
 7. `supabase/migrations/007_adjust.sql` — `adjust_stock` manager correction.
 8. `supabase/migrations/008_privacy.sql` — privacy RLS + `v_people` names view.
+8b. `supabase/migrations/008b_picker_status.sql` — run AFTER 008: rebuilds
+    `v_picker_status` so it never depends on the caller's permission reads
+    (`drop view if exists` … `create view` … `security_invoker = false` …
+    `grant` … `notify pgrst`).
 9. `supabase/migrations/009_config_maintenance.sql` — `app_config` min-version
    + notice, `purge_old_notifications()` + nightly `pg_cron` schedule.
 

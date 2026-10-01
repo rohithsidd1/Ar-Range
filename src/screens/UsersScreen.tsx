@@ -1,43 +1,38 @@
-import React, {useState} from 'react';
-import {FlatList, Platform, Pressable, RefreshControl, Text, View} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {Platform, Pressable, RefreshControl, SectionList, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL, type User} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {PrimaryButton, Screen, SearchBar} from '../ui/primitives';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {Chip, Screen, SearchBar} from '../ui/primitives';
 import {hit} from '../utils/search';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Users'>;
 
-const ROW_H = 78;
+const ROLE_ORDER = ['Admin', 'Manager', 'FloorManager', 'Picker', 'Custom'];
 
-const UsersRow = React.memo(
-  ({item, activeSheet}: {item: User; activeSheet: string | null}) => {
-    const {color} = useTheme();
-    const styles = useThemedStyles(makeStyles);
-    return (
-      <View style={styles.rowInner}>
-        <View style={{flex: 1, minWidth: 0}}>
-          <Text style={styles.name}>{item.name}</Text>
-          <Text style={styles.sub}>
-            {item.email} · {ROLE_LABEL[item.template]} · {item.last}
-            {activeSheet ? ` · on ${activeSheet}` : ''}
-          </Text>
-        </View>
-        <Text
-          style={[
-            styles.state,
-            {color: item.active ? color.n700 : color.accent700},
-          ]}>
-          {item.active ? 'Active' : 'Disabled'}
+const UsersRowComponent = ({item, activeSheet}: {item: User; activeSheet: string | null}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.card}>
+      <View style={styles.mid}>
+        <Text style={styles.name} numberOfLines={1}>
+          {item.name}
         </Text>
+        <Text style={styles.sub}>
+          {ROLE_LABEL[item.template]} · {item.active ? 'active' : 'disabled'}
+        </Text>
+        {activeSheet ? <Text style={styles.busy}>on {activeSheet}</Text> : null}
       </View>
-    );
-  },
-);
+      <Text style={styles.chev}>{'\u203A'}</Text>
+    </View>
+  );
+};
+
+const UsersRow = React.memo(UsersRowComponent);
 
 export const UsersScreen = ({navigation}: Props) => {
   const app = useAppData();
@@ -45,22 +40,83 @@ export const UsersScreen = ({navigation}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
+  const [roleFilter, setRoleFilter] = useState<'all' | string>('all');
+
+  const allRows = useMemo(
+    () =>
+      app.users.filter(u =>
+        hit(
+          q,
+          u.name,
+          u.email,
+          u.template,
+          ROLE_LABEL[u.template],
+          u.active ? 'active' : 'disabled',
+        ),
+      ),
+    [app.users, q],
+  );
+
+  const filteredRows = useMemo(() => {
+    if (roleFilter === 'all') {
+      return allRows;
+    }
+    return allRows.filter(u => u.template === roleFilter);
+  }, [allRows, roleFilter]);
+
+  const sections = useMemo(() => {
+    const grouped: Record<string, User[]> = {};
+    filteredRows.forEach(u => {
+      if (!grouped[u.template]) {
+        grouped[u.template] = [];
+      }
+      grouped[u.template].push(u);
+    });
+    return Object.entries(grouped)
+      .sort((a, b) => ROLE_ORDER.indexOf(a[0]) - ROLE_ORDER.indexOf(b[0]))
+      .map(([template, users]) => ({
+        title: ROLE_LABEL[template as keyof typeof ROLE_LABEL] ?? template,
+        data: users,
+        role: template,
+      }));
+  }, [filteredRows]);
+
   if (!app.can('manage_users')) {
     return (
-      <Screen title="Users & permissions" live onBack={() => navigation.goBack()}>
+      <Screen title="Users" live onBack={() => navigation.goBack()}>
         <Text style={styles.empty}>You do not have manage_users.</Text>
       </Screen>
     );
   }
-  const rows = app.users.filter(u =>
-    hit(
-      q,
-      u.name,
-      u.email,
-      u.template,
-      ROLE_LABEL[u.template],
-      u.active ? 'active' : 'disabled',
-    ),
+
+  const headerAction = {
+    label: '+ USER',
+    onPress: () => navigation.navigate('CreateUser'),
+  };
+
+  const toolbar = (
+    <View style={styles.toolbar}>
+      <SearchBar
+        value={q}
+        onChangeText={setQ}
+        placeholder="Search name, email or role"
+        style={styles.searchBar}
+      />
+    </View>
+  );
+
+  const toolbar2 = (
+    <View style={styles.toolbar2}>
+      <Chip label="All" on={roleFilter === 'all'} onPress={() => setRoleFilter('all')} />
+      {ROLE_ORDER.map(t => (
+        <Chip
+          key={t}
+          label={ROLE_LABEL[t as keyof typeof ROLE_LABEL]}
+          on={roleFilter === t}
+          onPress={() => setRoleFilter(t)}
+        />
+      ))}
+    </View>
   );
 
   const renderRow = ({item}: {item: User}) => {
@@ -77,46 +133,39 @@ export const UsersScreen = ({navigation}: Props) => {
     );
   };
 
+  const renderSectionHeader = ({section}: {section: {title: string; data: User[]; role: string}}) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionHeaderText}>
+        {section.title} · {section.data.length.toLocaleString('en-IN')}{' '}
+        {section.data.length === 1 ? 'person' : 'people'}
+      </Text>
+    </View>
+  );
+
   return (
     <Screen
-      title="Users & permissions"
-      sub={`${app.users.length} people`}
+      title="Users"
+      sub={`${app.users.length.toLocaleString('en-IN')} people`}
+      headerAction={headerAction}
+      toolbar={toolbar}
+      toolbar2={toolbar2}
       live
       list
       liveState={live}
       onBack={() => navigation.goBack()}>
-      <FlatList
-        data={rows}
+      <SectionList
+        sections={sections}
         renderItem={renderRow}
         keyExtractor={u => u.id}
-        getItemLayout={(_, index) => ({
-          length: ROW_H,
-          offset: ROW_H * index,
-          index,
-        })}
+        renderSectionHeader={renderSectionHeader}
         initialNumToRender={12}
-        windowSize={7}
         removeClippedSubviews={Platform.OS === 'android'}
         keyboardShouldPersistTaps="handled"
-        ListHeaderComponent={
-          <SearchBar
-            value={q}
-            onChangeText={setQ}
-            placeholder="Search name, email or role"
-          />
-        }
+        stickySectionHeadersEnabled={true}
         ListEmptyComponent={
-          <Text style={styles.empty}>{q ? 'No people match.' : 'No users yet.'}</Text>
-        }
-        ListFooterComponent={
-          app.can('manage_users') ? (
-            <PrimaryButton
-              label="+ CREATE USER"
-              ink
-              size="md"
-              onPress={() => navigation.navigate('CreateUser')}
-            />
-          ) : null
+          <View style={styles.empty}>
+            <Text style={styles.emptyText}>{q ? 'No people match.' : 'No users yet.'}</Text>
+          </View>
         }
         refreshControl={
           <RefreshControl
@@ -135,44 +184,84 @@ export const UsersScreen = ({navigation}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  row: {
-    minHeight: 48,
-    paddingVertical: 15,
-    paddingHorizontal: 18,
-    borderBottomWidth: 1,
-    borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
   rowPress: {
-    minHeight: 48,
-    paddingVertical: 15,
+    backgroundColor: 'transparent',
+  },
+  card: {
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.divider,
+    padding: 14,
+    marginHorizontal: 12,
+    marginBottom: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+  },
+  mid: {flex: 1, minWidth: 0, gap: 2},
+  name: {fontFamily: 'System', fontSize: 16, fontWeight: '600' as const, color: color.ink},
+  sub: {fontFamily: 'System', fontSize: 12, color: color.n700},
+  busy: {fontFamily: 'System', fontSize: 12, color: color.n700},
+  chev: {fontFamily: 'System', fontSize: 22, color: color.n400},
+  toolbar: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
     paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  searchBar: {
+    flex: 1,
+  },
+  toolbarAction: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+  },
+  toolbarActionText: {
+    fontFamily: 'System',
+    fontSize: 12,
+    fontWeight: '600' as const,
+    color: color.ink,
+  },
+  toolbar2: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    gap: 8,
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+  },
+  sectionHeader: {
+    paddingHorizontal: 18,
+    paddingVertical: 8,
+    backgroundColor: color.ground,
     borderBottomWidth: 1,
     borderBottomColor: color.divider,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
   },
-  rowInner: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 12,
-  },
-  name: {fontFamily: font.extraBold, fontSize: 16, color: color.ink},
-  sub: {fontFamily: font.regular, fontSize: 11, color: color.n700},
-  state: {
-    fontFamily: font.regular,
-    fontSize: 10,
-    letterSpacing: 0.99,
-    textTransform: 'uppercase',
+  sectionHeaderText: {
+    fontFamily: 'System',
+    fontSize: 11,
+    fontWeight: '600' as const,
+    letterSpacing: 0.5,
+    textTransform: 'uppercase' as const,
+    color: color.n700,
   },
   empty: {
-    padding: 18,
-    fontFamily: font.regular,
-    fontSize: 13,
+    flex: 1,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: 24,
+    gap: 12,
+  },
+  emptyText: {
+    fontFamily: 'System',
+    fontSize: 16,
     color: color.n700,
+    textAlign: 'center' as const,
+  },
+  emptySub: {
+    fontFamily: 'System',
+    fontSize: 13,
+    color: color.n600,
+    textAlign: 'center' as const,
   },
 });

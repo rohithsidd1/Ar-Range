@@ -257,9 +257,9 @@ describe('sheetDerived', () => {
 
 describe('racksHolding', () => {
   const racks: Rack[] = [
-    {id: 'r1', code: 'A-01', zone: 'A', note: '', fillLevel: 0, qrToken: 't1', fillUpdatedAt: null},
-    {id: 'r2', code: 'B-12', zone: 'B', note: '', fillLevel: 0, qrToken: 't2', fillUpdatedAt: null},
-    {id: 'r3', code: 'C-04', zone: 'C', note: '', fillLevel: 0, qrToken: 't3', fillUpdatedAt: null},
+    {id: 'r1', code: 'A-01', zone: 'A', note: '', fillLevel: 0, qrToken: 't1', fillUpdatedAt: null, archivedAt: null},
+    {id: 'r2', code: 'B-12', zone: 'B', note: '', fillLevel: 0, qrToken: 't2', fillUpdatedAt: null, archivedAt: null},
+    {id: 'r3', code: 'C-04', zone: 'C', note: '', fillLevel: 0, qrToken: 't3', fillUpdatedAt: null, archivedAt: null},
   ];
   const stock: StockMap = {
     'A-01': {SKU1: {onHand: 5, reserved: 0, available: 5, incoming: 0}},

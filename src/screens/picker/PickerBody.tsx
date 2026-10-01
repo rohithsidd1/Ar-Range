@@ -2,6 +2,7 @@ import React from 'react';
 import {Text, View} from 'react-native';
 import type {SheetLine} from '../../store/types';
 import {useThemedStyles} from '../../theme';
+import {useStrings} from '../../i18n/useStrings';
 import {makePickerType} from '../../ui/picker/type';
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../../ui/SkuPhoto';
@@ -60,6 +61,7 @@ export type PickerBodyProps = {
 export const PickerBody: React.FC<PickerBodyProps> = p => {
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
+  const tr = useStrings();
   return (
     <>
       <View style={styles.itemHead}>
@@ -77,7 +79,7 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
       </View>
       <View style={styles.qtyHead}>
         <Text style={[t.huge, {color: p.ink}]}>{p.qtyUnits}</Text>
-        <Text style={[t.label, {color: p.sub}]}>units</Text>
+        <Text style={[t.label, {color: p.sub}]}>{tr('units')}</Text>
         <Text style={[t.huge, {color: p.ink}]}>→ {p.rackCode}</Text>
       </View>
       {p.step === 1 ? (

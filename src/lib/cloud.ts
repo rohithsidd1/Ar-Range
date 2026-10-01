@@ -135,6 +135,7 @@ type RackRow = {
   fill_level: number;
   qr_token: string;
   fill_updated_at: string | null;
+  archived_at: string | null;
 };
 
 type SkuRow = {
@@ -414,6 +415,7 @@ export const mapRack = (row: RackRow): Rack => ({
       : 0,
   qrToken: row.qr_token || '',
   fillUpdatedAt: row.fill_updated_at,
+  archivedAt: row.archived_at,
 });
 
 export const mapSku = (row: SkuRow): Sku => ({

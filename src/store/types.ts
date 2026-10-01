@@ -61,6 +61,7 @@ export interface Rack {
   fillLevel: 0 | 1 | 2 | 3 | 4;
   qrToken: string;
   fillUpdatedAt: string | null;
+  archivedAt: string | null;
 }
 
 export interface Sku {
