@@ -5,6 +5,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {useScanSource} from '../scan/ScanSourceProvider';
 import {useAppData} from '../store/AppStore';
+import {appVersion} from '../lib/version';
 import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
 import {Chip, Screen, SearchBar} from '../ui/primitives';
@@ -28,8 +29,8 @@ export const SettingsScreen = ({navigation}: Props) => {
     {
       label: 'Profile',
       sub: pickerOnly
-        ? `${me.name} · ${ROLE_LABEL[me.template]}`
-        : `${me.email} · ${ROLE_LABEL[me.template]}`,
+        ? `${me.name} · ${ROLE_LABEL[me.template]} · v${appVersion()}`
+        : `${me.email} · ${ROLE_LABEL[me.template]} · v${appVersion()}`,
       fg: color.ink,
       onPress: () => app.say('Name and password are managed by admin.'),
     },

@@ -1,5 +1,5 @@
 import React, {useEffect} from 'react';
-import {Platform, StatusBar, View} from 'react-native';
+import {Platform, Pressable, StatusBar, Text, View} from 'react-native';
 import {NavigationContainer, useNavigation} from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -10,6 +10,7 @@ import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
 import type {RootStackParamList} from './src/navigation/types';
 import {installGlobalHandler} from './src/lib/report';
+import {appVersion, isBelowMinVersion} from './src/lib/version';
 import {routeForPush} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useAppData} from './src/store/AppStore';
@@ -190,12 +191,27 @@ function PendingRouteGate() {
 }
 
 function AppContent() {
-  const {ready: storeReady} = useAppData();
+  const {ready: storeReady, minVersion, configNotice, refreshCloud} = useAppData();
   const {ready: themeReady} = useTheme();
   const scan = useScanSource();
   const styles = useThemedStyles(makeStyles);
 
   const ready = storeReady && themeReady && scan.ready;
+  const blocked = isBelowMinVersion(appVersion(), minVersion);
+
+  if (ready && blocked) {
+    return (
+      <View style={styles.updateRoot}>
+        <Text style={styles.updateTitle}>Update required</Text>
+        {configNotice ? (
+          <Text style={styles.updateNotice}>{configNotice}</Text>
+        ) : null}
+        <Pressable onPress={() => void refreshCloud()} style={styles.updateBtn}>
+          <Text style={styles.updateBtnTxt}>RELOAD</Text>
+        </Pressable>
+      </View>
+    );
+  }
 
   return (
     <SplashGate ready={ready}>
@@ -263,6 +279,25 @@ export const App = () => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  updateRoot: {
+    flex: 1,
+    backgroundColor: color.ground,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    padding: 24,
+    gap: 12,
+  },
+  updateTitle: {fontSize: 20, fontWeight: '700' as const, color: color.ink},
+  updateNotice: {fontSize: 14, color: color.n700, textAlign: 'center' as const},
+  updateBtn: {
+    marginTop: 8,
+    minHeight: 56,
+    paddingHorizontal: 28,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: color.accent,
+  },
+  updateBtnTxt: {fontSize: 15, fontWeight: '700' as const, color: color.white},
 });
 
 export default App;

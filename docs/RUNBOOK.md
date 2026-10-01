@@ -74,3 +74,14 @@ where (status = 'draft' or (status = 'open' and assigned_to is null))
 **Two FMs, same stock.** Reservations are atomic per line; the second
 `add_sheet_line` beyond available fails with `Only N available on <code>`.
 Run `npm run race` to prove it.
+
+## Nightly notification purge
+
+`public.purge_old_notifications()` deletes read notifications older than 90
+days and unread older than 180 days, and returns the deleted count. Migration
+009 schedules it nightly at 03:00 via `pg_cron` when the extension is
+available. If your project has no `pg_cron`, run it yourself nightly:
+
+```sql
+select public.purge_old_notifications();
+```

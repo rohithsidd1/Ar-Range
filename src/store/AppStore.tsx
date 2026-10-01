@@ -142,6 +142,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [todayCount, setTodayCount] = useState(0);
   const [hasMoreHistory, setHasMoreHistory] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [minVersion, setMinVersion] = useState('2.0.0');
+  const [configNotice, setConfigNotice] = useState('');
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const liveSummaryRef = useRef('Live. No snapshot yet.');
   const refreshGen = useRef(0);
@@ -174,6 +176,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setMeId(data.meId);
     setGodownId(data.godownId);
     setGodownNameState(data.godownName);
+    setMinVersion(data.minVersion);
+    setConfigNotice(data.configNotice);
     setUsers(data.users);
     setRacks(data.racks);
     setSkus(data.skus);
@@ -418,6 +422,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setTodayCount(0);
     setHasMoreHistory(true);
     setLoadingMore(false);
+    setMinVersion('2.0.0');
+    setConfigNotice('');
     // accountDisabled survives resetLocal so Login can explain the sign-out.
     hasSyncedOnce.current = false;
     liveSummaryRef.current = 'Live. No snapshot yet.';
@@ -558,6 +564,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudError,
       sessionExpired,
       accountDisabled,
+      minVersion,
+      configNotice,
       todayCount,
       hasMoreHistory,
       loadingMore,
@@ -674,6 +682,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       cloudError,
       sessionExpired,
       accountDisabled,
+      minVersion,
+      configNotice,
       todayCount,
       hasMoreHistory,
       loadingMore,

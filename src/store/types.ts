@@ -325,6 +325,8 @@ export interface AppStore {
   cloudError: string | null;
   sessionExpired: boolean;
   accountDisabled: boolean;
+  minVersion: string;
+  configNotice: string;
   refreshCloud: () => Promise<string | null>;
   refreshSheets: () => Promise<string | null>;
   liveSummary: () => string;

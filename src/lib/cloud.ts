@@ -25,6 +25,8 @@ export type GodownSnapshot = {
   meId: string;
   godownId: string;
   godownName: string;
+  minVersion: string;
+  configNotice: string;
   users: User[];
   racks: Rack[];
   skus: Sku[];
@@ -59,12 +61,51 @@ export function snapshotSummary(data: GodownSnapshot): string {
   return `Live. ${data.racks.length} racks · ${units} units · ${data.skus.length} SKUs · ${today} today · ${people} people.`;
 }
 
+const FULL_ROW_PERMS = [
+  'manage_users',
+  'manage_permissions',
+  'assign_sheet',
+  'resolve_issue',
+  'approve_catalog',
+  'confirm_receipt',
+] as const;
+
+export const canSeeFullProfiles = (
+  meId: string,
+  meTemplate: ProfileRow['role_template'],
+  permRows: PermRow[],
+): boolean => {
+  if (meTemplate === 'admin') return true;
+  return permRows.some(
+    p =>
+      p.user_id === meId &&
+      (FULL_ROW_PERMS as readonly string[]).includes(p.permission) &&
+      !!p.granted,
+  );
+};
+
+const peopleToProfileRows = (
+  people: PeopleRow[],
+  me: ProfileRow,
+): ProfileRow[] =>
+  people.map(p =>
+    p.id === me.id
+      ? me
+      : {
+          id: p.id,
+          godown_id: p.godown_id,
+          full_name: p.full_name,
+          role_template: p.role_template,
+          active: p.active,
+        },
+  );
+
 type ProfileRow = {
   id: string;
-  org_id: string;
+  org_id?: string;
   godown_id: string;
   full_name: string;
-  email: string;
+  email?: string | null;
   role_template:
     | 'admin'
     | 'manager'
@@ -74,7 +115,16 @@ type ProfileRow = {
     | 'floor'
     | 'custom';
   active: boolean;
-  last_seen_at: string | null;
+  last_seen_at?: string | null;
+};
+
+// Row from public.v_people (names list every role may read).
+type PeopleRow = {
+  id: string;
+  full_name: string;
+  role_template: ProfileRow['role_template'];
+  active: boolean;
+  godown_id: string;
 };
 
 type RackRow = {
@@ -321,9 +371,10 @@ export const friendlyError = (
     .trim();
 };
 
-const lastLabel = (iso: string | null) => {
-  if (!iso) return 'Never';
+const lastLabel = (iso: string | null | undefined) => {
+  if (!iso) return '—';
   const d = new Date(iso);
+  if (!Number.isFinite(d.getTime())) return '—';
   const when = stamp(d);
   if (d.toDateString() === new Date().toDateString()) return when.last;
   return `${when.day} ${when.time}`;
@@ -344,7 +395,7 @@ const mapUser = (row: ProfileRow, permRows: PermRow[]): User => {
   return {
     id: row.id,
     name: row.full_name,
-    email: row.email,
+    email: row.email ?? '—',
     template: toAppTemplate(row.role_template),
     active: row.active,
     last: lastLabel(row.last_seen_at),
@@ -773,21 +824,20 @@ export async function loadGodown(): Promise<
   const me = row;
   const [
     godownRes,
-    profilesRes,
+    peopleRes,
     permsRes,
     racksRes,
     skusRes,
     movesRes,
     auditRes,
+    configRes,
     sheetResults,
   ] = await Promise.all([
     supabase.from('godowns').select('id, name').eq('id', me.godown_id).single(),
+    // Names list every role may read; full profiles only when permitted (below).
     supabase
-      .from('profiles')
-      .select(
-        'id, org_id, godown_id, full_name, email, role_template, active, last_seen_at',
-      )
-      .eq('godown_id', me.godown_id)
+      .from('v_people')
+      .select('id, full_name, role_template, active, godown_id')
       .order('full_name'),
     supabase.from('user_permissions').select('user_id, permission, granted'),
     supabase
@@ -817,12 +867,17 @@ export async function loadGodown(): Promise<
       .eq('godown_id', me.godown_id)
       .order('created_at', {ascending: false})
       .limit(1),
+    supabase
+      .from('app_config')
+      .select('min_version, notice')
+      .eq('godown_id', me.godown_id)
+      .maybeSingle(),
     loadSheetQueries(me.godown_id, me.id),
   ]);
 
   const firstErr =
     godownRes.error ||
-    profilesRes.error ||
+    peopleRes.error ||
     permsRes.error ||
     racksRes.error ||
     skusRes.error ||
@@ -835,9 +890,26 @@ export async function loadGodown(): Promise<
   const racks = ((racksRes.data || []) as RackRow[]).map(mapRack);
   const skus = ((skusRes.data || []) as SkuRow[]).map(mapSku);
   const permRows = (permsRes.data || []) as PermRow[];
-  const users = ((profilesRes.data || []) as ProfileRow[]).map(row =>
-    mapUser(row, permRows),
+  const people = ((peopleRes.data || []) as PeopleRow[]).filter(
+    p => p.godown_id === me.godown_id,
   );
+  let profileRows: ProfileRow[];
+  if (canSeeFullProfiles(me.id, me.role_template, permRows)) {
+    const {data: fullRes, error: fullErr} = await supabase
+      .from('profiles')
+      .select(
+        'id, org_id, godown_id, full_name, email, role_template, active, last_seen_at',
+      )
+      .eq('godown_id', me.godown_id)
+      .order('full_name');
+    if (fullErr) {
+      return {ok: false, error: friendlyError(fullErr, 'Could not load the godown.')};
+    }
+    profileRows = (fullRes || []) as ProfileRow[];
+  } else {
+    profileRows = peopleToProfileRows(people, me);
+  }
+  const users = profileRows.map(r => mapUser(r, permRows));
   const audit = formatAudit(
     ((auditRes.data || [])[0] as AuditRow | undefined) || null,
     users,
@@ -853,6 +925,9 @@ export async function loadGodown(): Promise<
       meId: me.id,
       godownId: me.godown_id,
       godownName: (godownRes.data as {name: string} | null)?.name || '',
+      minVersion:
+        (configRes.data as {min_version: string} | null)?.min_version ?? '2.0.0',
+      configNotice: (configRes.data as {notice: string} | null)?.notice ?? '',
       users,
       racks,
       skus,
