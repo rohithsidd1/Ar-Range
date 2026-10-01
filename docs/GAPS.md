@@ -9,12 +9,6 @@ approximate (±10).
 Re-walk (Prompt 14): every row below is marked closed with the stage that
 closed it, or left open with a reason. See "Prompt 14 re-walk" at the end.
 
-Walked SPEC §2–§14 against `src/`, `supabase/migrations/004–006`,
-`supabase/verify/*`. Status: `done` · `partial` (works, noted deviation) ·
-`missing` (no code). Anything under an hour that wasn't a new feature was
-fixed during this prompt; the rest has a proposal. Line numbers are
-approximate (±10).
-
 ## §2 Roles and permissions
 
 | Req | Status | Note |
