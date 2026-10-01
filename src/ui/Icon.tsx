@@ -1,0 +1,116 @@
+import React from 'react';
+import * as L from 'lucide-react-native';
+
+import {useColors} from '../theme';
+
+/**
+ * Icon wrapper (DESIGN SYSTEM v2, Part C). SVG via lucide-react-native
+ * (uses the already-installed react-native-svg; no native change).
+ *
+ * Icons never appear without a text label except: back, close, bell,
+ * chevron, and the five Problem glyphs on picker screens (which have
+ * a word under them).
+ */
+export const iconNames = [
+  'plus',
+  'search',
+  'bell',
+  'printer',
+  'scan-line',
+  'qr-code',
+  'chevron-right',
+  'chevron-left',
+  'x',
+  'check',
+  'minus',
+  'alert-triangle',
+  'package',
+  'boxes',
+  'archive',
+  'user',
+  'users',
+  'settings',
+  'log-out',
+  'refresh-cw',
+  'camera',
+  'mic',
+  'play',
+  'square',
+  'arrow-down-to-line',
+  'arrow-up-from-line',
+  'clipboard-list',
+  'inbox',
+  'history',
+  'map-pin',
+  'image',
+  'moon',
+  'sun',
+  'globe',
+  'info',
+] as const;
+
+export type IconName = (typeof iconNames)[number];
+
+const anyL = L as unknown as Record<string, React.ComponentType<any>>;
+
+const resolve = (...keys: string[]) => {
+  for (const k of keys) {
+    if (anyL[k]) return anyL[k];
+  }
+  return anyL.Info;
+};
+
+const map: Record<IconName, React.ComponentType<any>> = {
+  plus: resolve('Plus'),
+  search: resolve('Search'),
+  bell: resolve('Bell'),
+  printer: resolve('Printer'),
+  'scan-line': resolve('ScanLine'),
+  'qr-code': resolve('QrCode'),
+  'chevron-right': resolve('ChevronRight'),
+  'chevron-left': resolve('ChevronLeft'),
+  x: resolve('X'),
+  check: resolve('Check'),
+  minus: resolve('Minus'),
+  'alert-triangle': resolve('TriangleAlert', 'AlertTriangle'),
+  package: resolve('Package'),
+  boxes: resolve('Boxes'),
+  archive: resolve('Archive'),
+  user: resolve('User'),
+  users: resolve('Users'),
+  settings: resolve('Settings'),
+  'log-out': resolve('LogOut'),
+  'refresh-cw': resolve('RefreshCw', 'RefreshCcw'),
+  camera: resolve('Camera'),
+  mic: resolve('Mic'),
+  play: resolve('Play'),
+  square: resolve('Square'),
+  'arrow-down-to-line': resolve('ArrowDownToLine'),
+  'arrow-up-from-line': resolve('ArrowUpFromLine'),
+  'clipboard-list': resolve('ClipboardList'),
+  inbox: resolve('Inbox'),
+  history: resolve('History'),
+  'map-pin': resolve('MapPin'),
+  image: resolve('Image'),
+  moon: resolve('Moon'),
+  sun: resolve('Sun'),
+  globe: resolve('Globe'),
+  info: resolve('Info'),
+};
+
+/**
+ * Icon sizes permitted by the design (design/pages, `size` block):
+ * 20 for everything, 22 for tab-bar icons, 32 for empty-state glyphs.
+ * 24 is retained for callers that still pass it; no screen uses it.
+ */
+export type IconSize = 20 | 22 | 24 | 32;
+
+export const Icon: React.FC<{
+  name: IconName;
+  size?: IconSize;
+  color?: string;
+}> = ({name, size = 24, color}) => {
+  const c = useColors();
+  const Cmp = map[name];
+  return <Cmp size={size} color={color ?? c.ink} strokeWidth={2} />;
+};

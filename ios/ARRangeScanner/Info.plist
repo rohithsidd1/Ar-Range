@@ -40,6 +40,9 @@
 	<string>AR Range lets managers add a photo to a catalog item.</string>
 	<key>UIAppFonts</key>
 	<array>
+		<string>Onest-Regular.ttf</string>
+		<string>Onest-Medium.ttf</string>
+		<string>Onest-SemiBold.ttf</string>
 		<string>Archivo-Regular.ttf</string>
 		<string>Archivo-SemiBold.ttf</string>
 		<string>Archivo-ExtraBold.ttf</string>

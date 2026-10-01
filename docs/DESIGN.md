@@ -1,0 +1,339 @@
+# Design System v3
+
+> **Source of truth: `design/pages/`.**
+>
+> The nine files in `design/pages/` are the Claude Design **Round 5** exports.
+> Every pixel of this app implements those files. This document is *derived*
+> from them and must not be hand-tuned — if a value here is wrong, the design
+> is wrong, and the fix goes into the export and then gets re-extracted.
+>
+> The extraction, the measured occurrence counts and the provenance of every
+> value are in `design/tokens/ar-range-tokens.json`. The frame-by-frame
+> inventory, including which design frame defines each app screen, is in
+> `design/INVENTORY.md`.
+>
+> Round 5 changed the UI direction completely. The **values** in
+> `src/theme/tokens.ts` and `src/ui/primitives.tsx` from Round 2 are obsolete.
+> The **mechanics** survive unchanged: the `T` component, the `Icon` wrapper,
+> the lint bans on `fontSize:`/`fontFamily:` literals, `useLayout`, and the
+> Gallery.
+
+---
+
+## 1. The one idea
+
+**Monochrome chrome. Colour only ever means something.**
+
+- Cards and the page share the same white surface. Cards are separated by a
+  1 px `#E6E6E6` border and a 20 px radius — never by a shadow, never by a
+  fill. The bottom sheet is the *only* shadow in the app.
+- There is no brand accent. The primary button is a solid ink pill; the
+  secondary is a white pill with a hairline ink border.
+- Colour appears only as a status tint, and the design's rule is absolute:
+  **every coloured element also carries an icon or a word.** A red pill with no
+  icon and no label is a bug, because a picker on a godown floor cannot rely on
+  hue alone.
+
+## 2. Tokens
+
+All of the below is in `src/theme/tokens.ts`. Screens and primitives consume it
+through `<T>` and the primitives — never raw values.
+
+### 2.1 Colour
+
+Monochrome:
+
+| Role | Hex | Used for |
+|---|---|---|
+| `ink` | `#111111` | primary text, icon strokes, black pill fills, outlined rings |
+| `white` | `#FFFFFF` | card + page surface, text on ink |
+| `sunken` | `#F5F5F5` | sunken / secondary fill |
+| `border` | `#E6E6E6` | 1 px card and divider borders |
+| `track` | `#EEEEEE` | progress track, skeletons |
+| `textSecondary` | `#4A4A4A` | captions, meta, labels, units, placeholders (8.9:1) |
+| `muted` | `#6F6F6F` | disabled text, chevrons, empty-level icons |
+| `disabled` | `#BDBDBD` | text on ink, disabled borders |
+| `cameraPlate` | `#161616` | camera viewfinder plate |
+
+Status — text on its own tint, always:
+
+| Status | Text | Tint |
+|---|---|---|
+| red | `#C62828` | `#FDEBEB` |
+| green | `#2E7D32` | `#E8F5E9` |
+| amber | `#8A5200` (`#B26A00` for icons) | `#FFF4E0` |
+| blue | `#1E4FBF` | `#EAF1FB` |
+| grey | `#555555` | `#F0F0F0` |
+
+Badge: alert `#D32F2F`, ok `#2E7D32`. On ink: `#FFFFFF` / `#BDBDBD`.
+Scrim: `rgba(17,17,17,0.40)`.
+
+**State → colour rules**
+
+- Quantity: green = normal or enough; amber = `Low` or under 25 %; red = 0 or short.
+- Picker count: green + check + "Matches sheet"; red + alert + "N short / N over".
+- Direction: **IN is blue**, **OUT is red** (tag and icon circle alike).
+- Progress fill green; done green check; problem red; waiting/stale amber.
+- Active tab: green icon + label + a 4 dp dot.
+- Destructive: white pill, red text.
+- Fill level: Empty = muted, Low = amber, Half = green, High = green, **Full = red**.
+  A full rack is a warning, not a success.
+
+**Three colours you must not use.** The design exports contain
+`#1a56db`, `#000000` and `#767676`. These are Chrome's UA defaults leaking
+through `<a>` anchors and unstyled `<button>`/`<input>` overlays — they are not
+tokens, and `src/theme/__tests__/contrast.test.ts` asserts they never appear in
+the palette. See `design/INVENTORY.md` for the full account.
+
+Dark values are declared in the export but **no dark screens exist yet**. The
+dark palette is wired up and ready; the primitives stay theme-aware so it works
+when the screens arrive.
+
+### 2.2 Space
+
+4 dp grid. `gutter` is a **flat 20** at every breakpoint (verified at 360, 412,
+800 portrait and 800×360 landscape); only the 1280-wide two-pane frames drop the
+outer padding.
+
+| Token | Value |
+|---|---|
+| gutter | 20 |
+| cardPad (staff) | 16 |
+| cardPad (picker) | 20 |
+| betweenCards | 10 |
+| betweenSections | 24 |
+| labelToValue | 4 |
+| iconToText / rowsInCard | 12 |
+| headerTop / headerBottom | 20 / 12 |
+| searchInset | 14 |
+| tabDotGap | 2 |
+| grid | 4 |
+
+`useLayout()` keeps its shape and now reports a flat `gutter`, plus
+`isTwoPane` for the 1280 frames.
+
+### 2.3 Radii, borders, elevation
+
+| Token | Value |
+|---|---|
+| `pill` | 999 — every button, tag, chip, outlined rack pill |
+| `card` | 20 |
+| `input` | 16 |
+| `photoStaff` / `photoPicker` | 10 / 12 |
+| `progress` | 2 |
+| `sheetTop` | 28 |
+| `invertedHeaderBottom` | 24 |
+
+Borders: 1 px `#E6E6E6` cards, 1 px and 2 px ink rings, **3 px** for the picker
+rack-code pill.
+
+**Elevation: none, everywhere** — except `bottomSheet`
+(`0 -8 32 rgba(17,17,17,0.16)`).
+
+### 2.4 Component sizes
+
+| | |
+|---|---|
+| primary button | 56 |
+| picker button | 60 |
+| Home tile | 88 |
+| secondary button | 48 |
+| text button | 44 |
+| chip | 40 (48 hit) |
+| round icon button | 40 disc, 20 icon, 48 hit overhanging by 4 |
+| status tag | 24 |
+| rack code | 28 staff / 52 picker |
+| search + input | 48 |
+| list icon | 20 glyph in a 36 circle |
+| header row | 40 |
+| tab bar | 56, icon 22, dot 4 |
+| progress | 4 |
+| picker counter | key 60, box 52 |
+| photo frame | 48 staff / 64 picker |
+| minimum tap | 48 |
+
+### 2.5 Typography
+
+**Onest** (SIL OFL 1.1), weights 400 / 500 / 600. There is no bold — `600` is
+the heaviest. Files: `assets/fonts/Onest-{Regular,Medium,SemiBold}.ttf`,
+static instances cut from the Onest variable font, registered for iOS
+(`Info.plist` `UIAppFonts` + Xcode resources) and Android (`assets/fonts`).
+
+The declared fallback chain is `Onest, "Noto Sans", "Noto Sans Telugu",
+"Noto Sans Devanagari", system-ui, sans-serif`. Onest carries **no Telugu or
+Devanagari glyphs** — verified against its cmap — so the localised boards in
+`design/pages/08-responsive.html` render entirely in the fallback. This is the
+reason the picker scale exists.
+
+**Staff scale** (`staffType`, verbatim from the design):
+
+| Role | size/lineHeight | weight | notes |
+|---|---|---|---|
+| `root` | 24/30 | 500 | screen title |
+| `child` | 13/16 | 500 | caps, 0.8 tracking — section kicker |
+| `ctitle`, `sheet`, `amount` | 16/22 | 500 | card title |
+| `section`, `btn`, `chip` | 15/20 | 500 | |
+| `body` | 14/20 | 400 | |
+| `bodym` | 14/20 | 500 | |
+| `cap`, `capm`, `lab`, `btn2` | 13/18 | 400/500 | |
+| `tag` | 12/14 | 500 | caps, 0.6 tracking |
+| `badge` | 12/14 | 500 | |
+| `stat` / `stat2` | 22/26, 20/24 | 500 | |
+| `input` | 15/20 | 400 | |
+| `tab` | 11/14 | 500 | |
+
+**Picker scale** (`pickerType`) — nothing below 15 except `tag` (12), `tab`
+(11) and the Count column label (13):
+
+| Role | size/lineHeight | weight |
+|---|---|---|
+| `pchild` | 15/20 | 500, caps 0.8 |
+| `pname` | 18/24 | 500 |
+| `pmeta` / `pmetam` | 15/20 | 400 / 500 |
+| `pbtn` | 16/20 | 500 |
+| `pkey` | 20/24 | 500 |
+| `pcode` | 32/36 | 600 |
+| `pcount` | 36/40 | 600 |
+
+**How the two scales are wired.** `<T>` takes `scale?: 'staff' | 'picker'`,
+defaulting to `staff`. The design's `pickerMap` is applied automatically, so a
+staff role like `ctitle` resolves to `pname` under the picker scale without the
+screen knowing. Picker screens pass `scale="picker"`.
+
+Two live `<T>` role names carry the v2 API so that no screen had to change:
+`typeScale` / `pickerScale` map `hero`, `display`, `h1`… onto the design roles.
+`hero` → `pcount`, `h1` → `root`, `label` → `child` (the caps kicker),
+`caption` → `cap`, `numeral` → `amount`, and so on; see `roleMap` in
+`src/theme/tokens.ts`. Additive design roles (`tag`, `badge`, `tab`, `btn`,
+`chip`, `amount`, `stat`) exist so primitives can name real design roles.
+
+**Rules**
+
+- Max 4 distinct sizes per screen. Exceptions: tag 12, badge 12, tab label 11.
+- Minimum 13 (staff). Picker never below 15 outside tag/tab/Count label.
+- OS font scaling caps at **1.3×**. `08-responsive.html` has a board of 130 %
+  frames proving that is the ceiling before rows wrap.
+- Numerals are tabular everywhere.
+- Stat values: 22/26; if all three do not fit, **all three** drop to 20/24.
+  Never abbreviated — `1,24,500`, not `1.2L`.
+
+### 2.6 Optical pill centring
+
+Onest is not vertically centred by `justifyContent: center`. The design puts
+the text baseline at **0.62 × the pill height**:
+
+```
+top = 0.62h − (h/2 + 0.33 × size)
+```
+
+with Onest metrics `ascent 0.97, descent 0.31, cap 0.71, x 0.53`. The one
+exception is the **picker rack code**: 32 pt in a 52 pill is cap-centred,
+because 0.62 h would sit it 5 px high. `pillCentring.offset(h, size)` in
+`tokens.ts` and `RackPill` implement both.
+
+## 3. Component anatomy
+
+Straight from the design's `anatomy` block:
+
+- **Row** — `[frame 48 staff / 64 picker, centred on the text block]`
+  `[title 16/22 (2 lines with a frame), sub 13/18, tags 24 with 8 above]`
+  `[trailing: qty + chevron 20, right-aligned, centred on the block]`
+- **List icon** — 20 glyph in a 36 circle.
+- **Header buttons** — 40 disc, 20 icon, 48 hit area overhanging by 4.
+- **Search** — 48 high, icon 20 at 14 from the left edge, scan icon mirrored
+  at 14 from the right.
+- **Tab bar** — five equal items, icon 22, label 11/14 500, 4 px dot 2 below
+  the label.
+- **Progress** — 4 high, radius 2, green.
+- **Stat cards** — label 13, value 22, unit 13; widths follow content, gap 10.
+- **Summary card** (detail screens) — one card, columns of label 13 over
+  value 16 + unit 13.
+
+### Motion and haptics
+
+Press 100 ms ease-out · sheet 220 ms `cubic-bezier(.2,.8,.2,1)` · toast in 180,
+hold 4000, out 140 · reduced motion is fade only. Only opacity and
+`translateY ≤ 8` are permitted. Success haptic `[80]`; error
+`[40,60,40,60,40]`.
+
+### Copy
+
+Root title ≤ 2 words, one line · child title is the object, uppercase · staff
+captions are only a number or a time · picker instructions ≤ 4 words · buttons
+are verb + object, second line a number only · **separators are a comma or a
+second line, never a middle dot.**
+
+## 4. Primitives (`src/ui/primitives.tsx`)
+
+Props and behaviour are unchanged from v2. Only the look changed.
+
+| Primitive | New look |
+|---|---|
+| `AppHeader` | white, hairline under, 24/30 title, 13/18 secondary sub, round disc buttons |
+| `Card` | 20 radius, 1 px border, **no shadow**, 16 pad (20 picker) |
+| `Row` | 48 min, 12 icon-to-text |
+| `Pill` | status tag: 24 high, 12 caps on 0.6 tracking, **tint fill** + status text (was a solid or outlined pill) |
+| `RackPill` | **new** — outlined black pill, 28 staff / 52 picker with a 3 px ring, cap-centred on picker |
+| `PrimaryButton` | solid **ink** pill, 56, white label (was accent) |
+| `SecondaryButton` | white pill, 1 px ink border, 48 |
+| `RoundButton` | **new** — 40 bordered disc, 20 glyph, 48 hit |
+| `Progress` | **new** — 4 high, radius 2, green on the grey track |
+| `TabBar` | **new** — 56 high, five items, green active icon + label + 4 px dot |
+| `SearchField` | 48 high, 16 radius, muted 20 icon |
+| `Field` | 48 default, 16 radius, 2 px ink focus ring, 2 px red error ring |
+| `FillBar` | five blocks; Empty muted, Low amber, Half/High green, Full red |
+| `Stat` | label/unit 13 secondary, value 22 |
+| `Banner` | 20-radius bordered card, tinted stripe |
+| `Toast` | ink, 16 radius |
+| `BottomSheet` | 28 top radius, scrim `rgba(17,17,17,.40)`, the only shadow |
+| `Skeleton` | `#EEEEEE` |
+
+The `TabBar` primitive is **not yet wired to a navigator** — the app still uses
+a native stack. It exists so the Gallery shows the real anatomy and the shell
+can adopt it. The design's five-tab shell is otherwise unbuilt.
+
+## 5. Icons
+
+Whitelist unchanged: `plus, search, bell, printer, scan-line, qr-code,
+chevron-right, chevron-left, x, check, minus, alert-triangle, package, boxes,
+archive, user, users, settings, log-out, refresh-cw, camera, mic, play, square,
+arrow-down-to-line, arrow-up-from-line, clipboard-list, inbox, history,
+map-pin, image, moon, sun, globe, info`.
+
+Sizes: **20** is the design default, **22** for tab icons, 32 for empty-state
+glyphs. Icons never appear without a text label except back, close, bell,
+chevron, and the picker Problem glyphs (which have a word under them).
+
+## 6. Screen → design frame
+
+Full mapping in `design/INVENTORY.md`. Screens with **NO DESIGN — ask**:
+
+| Screen | Question |
+|---|---|
+| `EditGodownScreen` | The export has no godown / warehouse-settings screen. Does `6 — Settings` cover it? |
+| `dev/GalleryScreen` | Dev-only; not part of the product design. |
+| `inbox/RecentSection` | No dedicated frame; reuses the `5 — List` row style. Confirm. |
+
+## 7. Do / don't
+
+- No raw `Text` — only `<T>`.
+- No `fontSize:`/`fontFamily:` literals outside `theme/`.
+- No hardcoded hex in `src/screens` or `src/ui` — the Jest hex-scan enforces it.
+- **No status colour without an icon or a word.**
+- No elevation on cards. If something needs to float, it is a bottom sheet.
+- No grey text below 13 pt; never grey-on-grey under 4.5:1.
+- Picker screens never drop below 15 pt outside tag/tab/Count label.
+- Gutter owns horizontal position: no `marginHorizontal` on primitives (only
+  `bleed` escapes); sibling spacing via `Stack`, never margins.
+- Numbers always carry a unit.
+- 48×48 minimum taps.
+- The print palettes in `RackQr`, `LabelsPdf` and `media/labels.ts` are the one
+  hex exception: a printed label must look identical in both themes.
+
+## 8. Regenerating
+
+The exports are multi-megabyte single-file bundles with base64-inlined assets;
+`.gitattributes` marks them `-diff`. To re-extract: render each file in headless
+Chromium, walk every element inside each `div.v2-screen` (the phone frames —
+**not** the canvas chrome around them), read the computed styles, and reconcile
+against the "Tokens JSON" board in `design/pages/02-system.html`.

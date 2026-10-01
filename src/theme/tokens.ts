@@ -1,0 +1,447 @@
+import {StyleSheet} from 'react-native';
+
+/**
+ * DESIGN SYSTEM v3 — tokens.
+ *
+ * Source of truth: `design/pages/` (the Claude Design Round 5 exports).
+ * Every value below was extracted from the rendered frames and cross-checked
+ * against the designer's own `ar-range-tokens-v2.json`; see
+ * `design/tokens/ar-range-tokens.json` for the extraction, the measured
+ * occurrence counts and the list of browser-UA colours that are NOT tokens.
+ *
+ * Do not hand-tune anything here. If a value is wrong, the design is wrong:
+ * change `design/pages/` and re-extract.
+ *
+ * Mechanics carried over from v2 are unchanged: the `T` component, the `Icon`
+ * wrapper, the lint bans on `fontSize:`/`fontFamily:` literals, `useLayout`
+ * and the Gallery. Only the values are new.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Colour — monochrome chrome, status is the only colour               */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The design is monochrome by default. There is no brand accent: ink and white
+ * carry the chrome, and colour appears only as a status tint that always
+ * travels with an icon or a word (design rule: "every coloured element also
+ * carries an icon or a word").
+ */
+export const mono = {
+  ink: '#111111',
+  white: '#FFFFFF',
+  /** Card and page surface. Both are white in this design — cards are
+   *  separated by 1 px borders, never by fill or shadow. */
+  surface: '#FFFFFF',
+  border: '#E6E6E6',
+  /** Sunken / secondary fill. */
+  sunken: '#F5F5F5',
+  /** Captions, meta, labels, units, placeholders. 8.9:1 on white. */
+  textSecondary: '#4A4A4A',
+  /** Disabled text, chevrons, empty-level icons. */
+  muted: '#6F6F6F',
+  /** Text on ink, disabled borders. */
+  disabled: '#BDBDBD',
+  /** Progress track behind the green fill. */
+  track: '#EEEEEE',
+  /** Camera viewfinder plate. Measured in the frames, absent from the
+   *  designer's token board — carried here so the scan surface is not lost. */
+  cameraPlate: '#161616',
+} as const;
+
+/** Status text + tint. Red/green/amber/blue/grey, exactly as declared. */
+export const status = {
+  red: {text: '#C62828', tint: '#FDEBEB'},
+  green: {text: '#2E7D32', tint: '#E8F5E9'},
+  amber: {text: '#8A5200', icon: '#B26A00', tint: '#FFF4E0'},
+  blue: {text: '#1E4FBF', tint: '#EAF1FB'},
+  grey: {text: '#555555', tint: '#F0F0F0'},
+} as const;
+
+export type StatusName = keyof typeof status;
+
+/** Notification count badge. */
+export const badge = {
+  alert: '#D32F2F',
+  ok: status.green.text,
+} as const;
+
+/** Text sitting on an ink fill. */
+export const onInk = {
+  text: '#FFFFFF',
+  secondary: mono.disabled,
+} as const;
+
+export const scrim = 'rgba(17,17,17,0.40)';
+
+/**
+ * Tag tone per status word. Screens read this instead of hard-coding a tone;
+ * an unknown word falls back to `grey`.
+ */
+export const tagTone = {
+  IN: 'blue',
+  OUT: 'red',
+  DRAFT: 'grey',
+  'NEEDS PICKER': 'amber',
+  ASSIGNED: 'blue',
+  'IN PROGRESS': 'blue',
+  'AT DESK': 'amber',
+  DONE: 'green',
+  CANCELLED: 'grey',
+  PROBLEM: 'red',
+  STALE: 'amber',
+  FREE: 'green',
+  BUSY: 'grey',
+  INCOMING: 'blue',
+  RESERVED: 'amber',
+  LOW: 'amber',
+  HALF: 'green',
+  FULL: 'red',
+} as const satisfies Record<string, StatusName>;
+
+/* ------------------------------------------------------------------ */
+/* Space — everything on a 4 dp grid                                   */
+/* ------------------------------------------------------------------ */
+
+export const space = {
+  x1: 4,
+  x2: 8,
+  x3: 12,
+  x4: 16,
+  x5: 20,
+  x6: 24,
+  x7: 32,
+  x8: 40,
+  x9: 48,
+} as const;
+
+/** Layout conventions. Gutter is 20 in this design, not 16. */
+export const layout = {
+  /** Screen gutter. */
+  gutter: 20,
+  /** Card padding, staff. */
+  cardPadding: 16,
+  /** Card padding, picker. */
+  cardPaddingPicker: 20,
+  /** Gap between cards. */
+  cardGap: 10,
+  /** Gap between sections. */
+  sectionGap: 24,
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Radii and borders                                                    */
+/* ------------------------------------------------------------------ */
+
+export const radius = {
+  none: 0,
+  /** Every button, tag, chip and outlined rack pill. */
+  pill: 999,
+  /** Cards. Bordered, never shadowed. */
+  card: 20,
+  input: 16,
+  photoStaff: 10,
+  photoPicker: 12,
+  progress: 2,
+  sheetTop: 28,
+  invertedHeaderBottom: 24,
+} as const;
+
+/** Borders: hairline via StyleSheet; card 1 px divider; emphasis 2 px ink. */
+export const hair = StyleSheet.hairlineWidth;
+export const border = {
+  card: 1,
+  emphasis: 2,
+  /** The outlined black rack-code pill on picker screens. */
+  rackCode: 3,
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Component sizes                                                      */
+/* ------------------------------------------------------------------ */
+
+export const buttonMetrics = {
+  /** Staff pill button. */
+  primaryHeight: 56,
+  /** Picker pill button. */
+  pickerHeight: 60,
+  /** The 88-high Home quick-action tile. */
+  tileHeight: 88,
+  secondaryHeight: 48,
+  textHeight: 44,
+  /** Minimum tap target anywhere. */
+  minTap: 48,
+  /** Round icon button: 40 disc, 20 icon, 48 hit area. */
+  roundButton: 40,
+  roundHit: 48,
+  roundIcon: 20,
+  /** Filter chip. */
+  chip: 40,
+  chipHit: 48,
+  /** Status tag. */
+  tag: 24,
+  /** Outlined rack-code pill, staff then picker. */
+  rackStaff: 28,
+  rackPicker: 52,
+  /** Search field and text input. */
+  input: 48,
+  search: 48,
+  /** List icon: 20 glyph in a 36 circle. */
+  listIcon: 20,
+  listIconFrame: 36,
+  headerRow: 40,
+  /** Tab bar. */
+  tabBar: 56,
+  tabIcon: 22,
+  tabDot: 4,
+  /** Progress bar. */
+  progress: 4,
+  /** Picker counter. */
+  counterKey: 60,
+  countBox: 52,
+  /** Photo frames. */
+  photoStaff: 48,
+  photoPicker: 64,
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Typography                                                           */
+/* ------------------------------------------------------------------ */
+
+export type TypeWeight = 'regular' | 'medium' | 'semibold';
+
+export interface TypeSpec {
+  size: number;
+  lineHeight: number;
+  weight: TypeWeight;
+  uppercase?: boolean;
+  letterSpacing?: number;
+  tabular?: boolean;
+}
+
+/**
+ * Two scales. `staff` is the default; picker screens pass `scale="picker"`
+ * to `<T>` (via the picker primitives) so that nothing drops below 15.
+ *
+ * Onest has no Telugu or Devanagari glyphs, so localised screens render in
+ * the fallback chain below. Picker sizes exist to keep those scripts legible —
+ * that is the whole reason the picker scale is larger.
+ */
+export type Scale = 'staff' | 'picker';
+
+/** Staff roles, verbatim from the design's `type` block. */
+export const staffType = {
+  root: {size: 24, lineHeight: 30, weight: 'medium'},
+  child: {size: 13, lineHeight: 16, weight: 'medium', uppercase: true, letterSpacing: 0.8},
+  sheet: {size: 16, lineHeight: 22, weight: 'medium'},
+  ctitle: {size: 16, lineHeight: 22, weight: 'medium'},
+  section: {size: 15, lineHeight: 20, weight: 'medium'},
+  body: {size: 14, lineHeight: 20, weight: 'regular'},
+  bodym: {size: 14, lineHeight: 20, weight: 'medium'},
+  cap: {size: 13, lineHeight: 18, weight: 'regular'},
+  capm: {size: 13, lineHeight: 18, weight: 'medium'},
+  lab: {size: 13, lineHeight: 18, weight: 'regular'},
+  tag: {size: 12, lineHeight: 14, weight: 'medium', uppercase: true, letterSpacing: 0.6},
+  badge: {size: 12, lineHeight: 14, weight: 'medium'},
+  amount: {size: 16, lineHeight: 22, weight: 'medium'},
+  stat: {size: 22, lineHeight: 26, weight: 'medium'},
+  stat2: {size: 20, lineHeight: 24, weight: 'medium'},
+  btn: {size: 15, lineHeight: 20, weight: 'medium'},
+  chip: {size: 15, lineHeight: 20, weight: 'medium'},
+  btn2: {size: 13, lineHeight: 18, weight: 'regular'},
+  ctitle4: {size: 16, lineHeight: 22, weight: 'regular'},
+  input: {size: 15, lineHeight: 20, weight: 'regular'},
+  tab: {size: 11, lineHeight: 14, weight: 'medium'},
+  tabon: {size: 11, lineHeight: 14, weight: 'medium'},
+} as const satisfies Record<string, TypeSpec>;
+
+/**
+ * Picker roles, verbatim from the design's `p*` roles. Only `tag`, `tab` and
+ * `countLabel` are allowed below 15.
+ */
+export const pickerType = {
+  pchild: {size: 15, lineHeight: 20, weight: 'medium', uppercase: true, letterSpacing: 0.8},
+  pname: {size: 18, lineHeight: 24, weight: 'medium'},
+  pmeta: {size: 15, lineHeight: 20, weight: 'regular'},
+  pmetam: {size: 15, lineHeight: 20, weight: 'medium'},
+  pbtn: {size: 16, lineHeight: 20, weight: 'medium'},
+  pkey: {size: 20, lineHeight: 24, weight: 'medium'},
+  pcode: {size: 32, lineHeight: 36, weight: 'semibold'},
+  pcount: {size: 36, lineHeight: 40, weight: 'semibold'},
+  /** The one picker exception: the Count column label is 13. */
+  countLabel: {size: 13, lineHeight: 18, weight: 'regular'},
+  /** Unchanged from staff. */
+  tag: staffType.tag,
+  tab: staffType.tab,
+} as const satisfies Record<string, TypeSpec>;
+
+/** Raw role names the design actually uses — the v2 role names are mapped
+ *  onto these below so screens keep compiling untouched. */
+export type DesignRole = keyof typeof staffType;
+
+/**
+ * Which design role each v2 `<T v="...">` role resolves to, per scale.
+ *
+ * This is the seam that lets every screen change appearance without a single
+ * line being touched in `src/screens`.
+ */
+const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
+  staff: {
+    // Picker count — the largest type in the app.
+    hero: pickerType.pcount,
+    // Stat card value. (The design's `anatomy` block still says 26; the
+    // rendered frames are 22/26, so 22 is what ships.)
+    display: staffType.stat,
+    // Screen title.
+    h1: staffType.root,
+    // Oversized card title.
+    h2: pickerType.pname,
+    // Row / card title.
+    h3: staffType.ctitle,
+    body: staffType.body,
+    bodyStrong: staffType.bodym,
+    // Section kicker — caps, 0.8 tracking.
+    label: staffType.child,
+    // Meta line.
+    caption: staffType.cap,
+    // Trailing quantity on a row.
+    numeral: staffType.amount,
+    numeralLg: staffType.stat2,
+    // Codes and inputs.
+    mono: {...staffType.input, tabular: true},
+    // Design roles the primitives use directly.
+    tag: staffType.tag,
+    badge: staffType.badge,
+    tab: staffType.tab,
+    btn: staffType.btn,
+    chip: staffType.chip,
+    amount: staffType.amount,
+    stat: staffType.stat,
+  },
+  picker: {
+    hero: pickerType.pcount,
+    display: pickerType.pname,
+    h1: staffType.root,
+    h2: pickerType.pname,
+    h3: pickerType.pname,
+    body: pickerType.pmeta,
+    bodyStrong: pickerType.pmetam,
+    label: pickerType.pchild,
+    caption: pickerType.pmeta,
+    numeral: pickerType.pname,
+    numeralLg: pickerType.pname,
+    mono: {...pickerType.pmeta, tabular: true},
+    tag: pickerType.tag,
+    badge: staffType.badge,
+    tab: pickerType.tab,
+    btn: pickerType.pbtn,
+    chip: pickerType.pmetam,
+    amount: pickerType.pname,
+    stat: pickerType.pname,
+  },
+};
+
+export type TypeRole =
+  | 'hero'
+  | 'display'
+  | 'h1'
+  | 'h2'
+  | 'h3'
+  | 'body'
+  | 'bodyStrong'
+  | 'label'
+  | 'caption'
+  | 'numeral'
+  | 'numeralLg'
+  | 'mono'
+  // Additive design roles. Existing screens keep working unchanged; these
+  // exist so primitives can name the real design roles instead of borrowing.
+  | 'tag'
+  | 'badge'
+  | 'tab'
+  | 'btn'
+  | 'chip'
+  | 'amount'
+  | 'stat';
+
+/** Staff scale, kept as the default export for existing callers. */
+export const typeScale: Record<TypeRole, TypeSpec> = roleMap.staff;
+
+export const pickerScale: Record<TypeRole, TypeSpec> = roleMap.picker;
+
+/** Resolve a v2 role for a given scale. */
+export const typeForScale = (scale: Scale, role: TypeRole): TypeSpec =>
+  (scale === 'picker' ? pickerScale : typeScale)[role];
+
+/** Direct access to a design role by name, for picker primitives. */
+export const designRole = (
+  scale: Scale,
+  role: keyof typeof staffType,
+): TypeSpec => staffType[role];
+
+/** Picker-role accessor. */
+export const pickerRole = (
+  role: keyof typeof pickerType,
+): TypeSpec => pickerType[role];
+
+/**
+ * Minimum font size permitted anywhere. 13 for staff; the picker scale never
+ * goes below 15 except `tag` (12), `tab` (11) and the Count column label (13).
+ */
+export const minFontSize = 13;
+
+/**
+ * OS font scaling is capped at 1.3x. The design's `08-responsive.html` has a
+ * whole board of 130 % frames proving that is the ceiling before rows wrap.
+ */
+export const maxFontScale = 1.3;
+
+/**
+ * Optical pill centring. Onest is not vertically centred by a plain
+ * `justifyContent: center`; the design puts the text baseline at 0.62 x the
+ * pill height.
+ */
+export const pillCentring = {
+  baselineRatio: 0.62,
+  /** Padding-top offset for text of `size` inside a pill of height `h`. */
+  offset: (h: number, size: number) =>
+    Math.round(0.62 * h - (h / 2 + 0.33 * size)),
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Motion and haptics                                                   */
+/* ------------------------------------------------------------------ */
+
+export const duration = {
+  fast: 100,
+  base: 220,
+  toastIn: 180,
+  toastOut: 140,
+} as const;
+
+/** Only opacity and translateY <= 8 px transitions are permitted. */
+export const motion = {
+  maxTranslateY: 8,
+} as const;
+
+export const haptic = {
+  success: [80],
+  error: [40, 60, 40, 60, 40],
+} as const;
+
+/* ------------------------------------------------------------------ */
+/* Semantic text tones used by <T color="...">                         */
+/* ------------------------------------------------------------------ */
+
+export type TextTone =
+  | 'primary'
+  | 'secondary'
+  | 'inverse'
+  | 'accent'
+  | 'ok'
+  | 'warn'
+  | 'bad'
+  | 'info'
+  | 'neutral';
+
+export type PillTone = 'neutral' | 'in' | 'out' | 'ok' | 'warn' | 'bad';

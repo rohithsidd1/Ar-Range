@@ -15,6 +15,9 @@
 		4DE21731199C0D933403B8BF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */; };
 		7699B88040F8A987B510C191 /* libPods-ARRangeScanner-ARRangeScannerTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 19F6CBCC0A4E27FBF8BF4A61 /* libPods-ARRangeScanner-ARRangeScannerTests.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
+		A11F0A011000000000000021 /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000031 /* Onest-Regular.ttf */; };
+		A11F0A021000000000000022 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000032 /* Onest-Medium.ttf */; };
+		A11F0A031000000000000023 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000033 /* Onest-SemiBold.ttf */; };
 		A11F0A011000000000000001 /* Archivo-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000011 /* Archivo-Regular.ttf */; };
 		A11F0A021000000000000002 /* Archivo-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000012 /* Archivo-SemiBold.ttf */; };
 		A11F0A031000000000000003 /* Archivo-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */; };
@@ -53,6 +56,9 @@
 		5DCACB8F33CDC322A6C60F78 /* libPods-ARRangeScanner.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = ARRangeScanner/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		89C6BE57DB24E9ADA2F236DE /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; sourceTree = "<group>"; };
+		A11F0A011000000000000031 /* Onest-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Regular.ttf"; path = "ARRangeScanner/Fonts/Onest-Regular.ttf"; sourceTree = "<group>"; };
+		A11F0A011000000000000032 /* Onest-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Medium.ttf"; path = "ARRangeScanner/Fonts/Onest-Medium.ttf"; sourceTree = "<group>"; };
+		A11F0A011000000000000033 /* Onest-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Onest-SemiBold.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000011 /* Archivo-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-Regular.ttf"; path = "ARRangeScanner/Fonts/Archivo-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000012 /* Archivo-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-SemiBold.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-ExtraBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-ExtraBold.ttf"; sourceTree = "<group>"; };
@@ -110,6 +116,9 @@
 				13B07FB71A68108700A75B9A /* main.m */,
 				13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */,
 				F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */,
+				A11F0A011000000000000031 /* Onest-Regular.ttf */,
+				A11F0A011000000000000032 /* Onest-Medium.ttf */,
+				A11F0A011000000000000033 /* Onest-SemiBold.ttf */,
 				A11F0A011000000000000011 /* Archivo-Regular.ttf */,
 				A11F0A011000000000000012 /* Archivo-SemiBold.ttf */,
 				A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */,
@@ -279,6 +288,9 @@
 				81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */,
 				13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */,
 				4DE21731199C0D933403B8BF /* PrivacyInfo.xcprivacy in Resources */,
+				A11F0A011000000000000021 /* Onest-Regular.ttf in Resources */,
+				A11F0A021000000000000022 /* Onest-Medium.ttf in Resources */,
+				A11F0A031000000000000023 /* Onest-SemiBold.ttf in Resources */,
 				A11F0A011000000000000001 /* Archivo-Regular.ttf in Resources */,
 				A11F0A021000000000000002 /* Archivo-SemiBold.ttf in Resources */,
 				A11F0A031000000000000003 /* Archivo-ExtraBold.ttf in Resources */,
