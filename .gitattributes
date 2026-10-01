@@ -1,0 +1,3 @@
+# Claude Design Round 5 exports: single-file bundles, ~1-3 MB each with
+# base64-inlined fonts and images. Never render them as text diffs.
+design/pages/*.html -diff
