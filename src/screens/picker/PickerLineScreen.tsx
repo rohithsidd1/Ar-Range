@@ -10,6 +10,7 @@ import {useCameraPermission} from 'react-native-vision-camera';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useCloudRefresh} from '../../store/useCloudRefresh';
 import type {SheetLine} from '../../store/types';
@@ -29,6 +30,7 @@ type Props = PickerLineProps;
 
 export const PickerLineScreen = ({navigation, route}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
   const renderCount = useRef(0);
   useEffect(() => {
     if (__DEV__) {
@@ -101,10 +103,10 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     if (s && (s.status === 'completed' || s.status === 'picked')) {
       navigation.goBack();
     } else {
-      a.say('Sheet was taken back');
+      a.say(tr('takenBack'));
       navigation.popToTop();
     }
-  }, [activeId, lineId, navigation]);
+  }, [activeId, lineId, navigation, tr]);
 
   useEffect(() => {
     const timer = flashTimer.current;
@@ -142,6 +144,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     line,
     racks: appRef.current.racks,
     say: app.say,
+    tr,
     setRackBanner,
     setConfirmError,
     setVerified,
@@ -184,6 +187,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     confirmLine: a => appRef.current.confirmLine(a),
     refreshSheets: () => void appRef.current.refreshSheets(),
     say: app.say,
+    tr,
     setBusy,
     setConfirmError,
     setVerified,
@@ -208,7 +212,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     if (r) {
       handleRackToken(r.qrToken);
     } else {
-      appRef.current.say('Unknown rack code');
+      appRef.current.say(tr('unknownRack'));
     }
   };
 
@@ -227,7 +231,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
       ]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <Pressable onPress={back} style={styles.back}>
-        <Text style={[t.label, {color: ink}]}>Back</Text>
+        <Text style={[t.label, {color: ink}]}>{tr('back')}</Text>
       </Pressable>
       <PickerBody
         line={line}
@@ -273,7 +277,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
           vibrateLight();
         }}
         onCloseChecking={() => setCheckingItem(false)}
-        onRackLabelDuringCheck={() => app.say('Scan the item, not the rack.')}
+        onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
         onNext={goNext}
         onProblem={openProblem}
         onConfirm={doConfirm}

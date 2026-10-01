@@ -8,6 +8,7 @@ export type ScanHandlerDeps = {
   line: SheetLine;
   racks: Array<{qrToken: string; code: string}>;
   say: (t: string) => void;
+  tr: (key: string) => string;
   setRackBanner: (b: {title: string; body: string} | null) => void;
   setConfirmError: (s: string | null) => void;
   setVerified: (b: boolean) => void;
@@ -24,7 +25,7 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
   const handleRackToken = (payload: string) => {
     const token = stripToken(payload);
     if (d.checkingItem) {
-      d.say('Scan the item, not the rack.');
+      d.say(d.tr('scanItemNotRack'));
       return;
     }
     if (!token) {
@@ -47,12 +48,12 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
     const other = d.racks.find(r => r.qrToken === token);
     if (other) {
       d.setRackBanner({
-        title: 'Wrong rack',
+        title: d.tr('wrongRack'),
         body: `This is ${other.code}. Go to ${d.line.rackCode}.`,
       });
     } else {
       d.setRackBanner({
-        title: 'Wrong rack',
+        title: d.tr('wrongRack'),
         body: 'That label is not from this godown.',
       });
     }
@@ -70,7 +71,7 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
       d.setCheckingItem(false);
       return;
     }
-    d.say('Scan the rack label first.');
+    d.say(d.tr('scanRackFirst'));
   };
   return {handleRackToken, handleCode};
 };

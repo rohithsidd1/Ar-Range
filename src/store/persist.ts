@@ -5,9 +5,12 @@ const PREFS_KEY = '@arrange/prefs';
 
 export type CountMode = 'unit' | 'box';
 
+export type Lang = 'en' | 'te' | 'hi';
+
 export type Prefs = {
   lastUsedRack: string;
   countMode: CountMode;
+  lang: Lang;
 };
 
 export async function clearLegacyInventory(): Promise<void> {
@@ -21,15 +24,18 @@ export async function clearLegacyInventory(): Promise<void> {
 export async function loadPrefs(): Promise<Prefs> {
   try {
     const raw = await AsyncStorage.getItem(PREFS_KEY);
-    if (!raw) return {lastUsedRack: '', countMode: 'unit'};
+    if (!raw) return {lastUsedRack: '', countMode: 'unit', lang: 'en'};
     const parsed = JSON.parse(raw) as Partial<Prefs>;
+    const lang: Lang =
+      parsed.lang === 'te' || parsed.lang === 'hi' ? parsed.lang : 'en';
     return {
       lastUsedRack:
         typeof parsed.lastUsedRack === 'string' ? parsed.lastUsedRack : '',
       countMode: parsed.countMode === 'box' ? 'box' : 'unit',
+      lang,
     };
   } catch {
-    return {lastUsedRack: '', countMode: 'unit'};
+    return {lastUsedRack: '', countMode: 'unit', lang: 'en'};
   }
 }
 

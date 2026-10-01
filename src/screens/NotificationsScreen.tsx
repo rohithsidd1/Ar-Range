@@ -5,6 +5,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {routeForPush, type PushData} from '../push/routing';
 import {clockLabel, todayLabel, useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
@@ -35,6 +36,8 @@ const stampOf = (iso: string): string => {
 
 export const NotificationsScreen = ({navigation}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
+  const picker = app.isPickerOnly();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
@@ -110,7 +113,8 @@ export const NotificationsScreen = ({navigation}: Props) => {
 
   return (
     <Screen
-      title="Notifications"
+      title={picker ? tr('notifications') : 'Notifications'}
+      compact={picker ? false : undefined}
       live
       list
       liveState={live}
@@ -132,12 +136,13 @@ export const NotificationsScreen = ({navigation}: Props) => {
               }
               style={styles.markAll}>
               <Text style={styles.markAllTxt}>
-                MARK ALL READ · {app.unreadCount}
+                {picker ? tr('markAllRead') : `MARK ALL READ · ${app.unreadCount}`}
+                {picker ? ` · ${app.unreadCount}` : ''}
               </Text>
             </Pressable>
           ) : null
         }
-        ListEmptyComponent={<EmptyWarn text="Nothing yet." />}
+        ListEmptyComponent={<EmptyWarn text={picker ? tr('nothingYet') : 'Nothing yet.'} />}
         refreshControl={
           <RefreshControl
             refreshing={live.busy}

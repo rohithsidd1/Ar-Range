@@ -25,7 +25,7 @@ export const makePickerType = (color: Colors) => ({
   },
   barcode: {
     fontFamily: font.regular,
-    fontSize: 12,
+    fontSize: 13,
     color: color.n700,
     fontVariant: ['tabular-nums' as const],
   },

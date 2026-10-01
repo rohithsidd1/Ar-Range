@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
+import {useStrings} from '../../i18n/useStrings';
 import {makePickerType} from '../../ui/picker/type';
 import {font, useThemedStyles, type Colors} from '../../theme';
 import type {SheetLine} from '../../store/types';
@@ -45,12 +46,13 @@ export const CountStep = ({
 }: CountStepProps) => {
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
+  const tr = useStrings();
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
       <Text style={t.label}>Sheet says</Text>
       <Text style={t.huge}>{line.qtyUnits}</Text>
-      <Text style={t.label}>{packLine || 'units'}</Text>
+      <Text style={t.label}>{packLine || tr('units')}</Text>
       <Text style={[t.label, styles.mt]}>You counted</Text>
       <View style={styles.counter}>
         <Pressable
@@ -76,10 +78,10 @@ export const CountStep = ({
         </Pressable>
       </View>
       <Pressable onPress={onSameAsSheet} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>SAME AS SHEET · {line.qtyUnits}</Text>
+        <Text style={t.outlineTxt}>{tr('sameAsSheet')} · {line.qtyUnits}</Text>
       </Pressable>
       <Pressable onPress={onToggleChecking} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>CHECK THE ITEM</Text>
+        <Text style={t.outlineTxt}>{tr('checkItem')}</Text>
       </Pressable>
       {checkingItem ? (
         <ScanChrome
@@ -87,13 +89,13 @@ export const CountStep = ({
           title=""
           sub=""
           paused={pausedForProblem}
-          hint="SCAN THE ITEM"
+          hint={tr('scanItem')}
           onClose={onCloseChecking}
           onCode={onCode}
           onRackLabel={onRackLabelDuringCheck}
         />
       ) : null}
-      {itemOk === true ? <Text style={styles.okTxt}>✓ Right item</Text> : null}
+      {itemOk === true ? <Text style={styles.okTxt}>{tr('rightItem')}</Text> : null}
       {itemOk === false ? (
         <Text style={styles.wrongTxt}>
           Wrong item — this is not {line.skuName}
@@ -102,18 +104,18 @@ export const CountStep = ({
       <View style={styles.primaryWrap}>
         {count == null ? (
           <View style={[t.primaryBtn, styles.primaryOff]}>
-            <Text style={t.primaryTxt}>ENTER YOUR COUNT</Text>
+            <Text style={t.primaryTxt}>{tr('enterCount')}</Text>
           </View>
         ) : count === line.qtyUnits ? (
           <Pressable
             onPress={onNext}
             style={[t.primaryBtn, {backgroundColor: accent}]}>
-            <Text style={t.primaryTxt}>NEXT</Text>
+            <Text style={t.primaryTxt}>{tr('next')}</Text>
           </Pressable>
         ) : (
           <Pressable onPress={onProblem} style={styles.reportBtn}>
             <Text style={styles.reportTxt}>
-              REPORT PROBLEM · COUNTED {count}
+              {tr('reportProblem')} · {count}
             </Text>
           </Pressable>
         )}

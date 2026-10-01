@@ -1,4 +1,4 @@
-# AR Range — App Architecture (after Prompt 14 Stage 5)
+# AR Range — App Architecture (after Prompt 14 Stage 6)
 
 ## File map of `src/`
 
@@ -29,6 +29,8 @@
 - `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
 - `screens/` — one file per route except the Prompt 14 Stage 2 splits (pure moves, every file ≤300 lines): `screens/inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,shared}`, `screens/sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,shared}`, `screens/stock/{StockInScreen,InLineEditor,StockOutScreen,RackPickerPanel,OutLineEditor,shared}`, `screens/picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,shared}`. Other screens: Home, Racks, RackDetail, Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
 - `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
+- `i18n/strings.ts` (`en`/`te`/`hi`, `// reviewed-by: pending`) + `i18n/useStrings.ts` (`useStrings()` reads `lang` from prefs/store, default `en`). Covers PickerHome, PickerLine steps, ProblemPanel, picker Settings and picker Notifications chrome; item names, rack codes, numbers and sheet numbers stay dynamic (never translated). `lang` persisted in prefs; Settings (picker and staff) has a `Language` row with three chips. Staff screens stay English.
+- `ui/primitives.tsx` — `Screen` takes `compact` (default true); picker screens pass `compact={false}` for 13pt-minimum reload pill + bell count. `Field` label is 14pt.
 - `ui/VoiceNotePlayer.tsx` — `{path}` ▶/■ + duration over signed URLs; stops on unmount; one active player at a time.
 - `scan/` — camera source + hardware ingress (untouched). `theme/`, `ui/` — design system + `Screen` + `GlobalOverlays` (untouched except `Screen mode` prop and the `actionSheet` rename). `utils/` — `search.ts`, `haptics.ts` only.
 - `types/images.d.ts` — image module declarations.

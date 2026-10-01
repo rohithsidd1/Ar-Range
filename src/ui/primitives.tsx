@@ -41,7 +41,9 @@ export const Screen: React.FC<{
   bell?: {count: number; onPress: () => void} | false;
   list?: boolean;
   liveState?: LiveState;
-}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell, list, liveState}) => {
+  // Picker screens pass compact={false} for 13pt-minimum chrome.
+  compact?: boolean;
+}> = ({children, title, sub, onBack, dark, scroll = true, live, mark, mode = 'sheets', footer, bell, list, liveState, compact = true}) => {
   const insets = useSafeAreaInsets();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -112,7 +114,7 @@ export const Screen: React.FC<{
             </View>
           </View>
           {autoBell && autoBell.count > 0 ? (
-            <BellControl count={autoBell.count} onPress={autoBell.onPress} />
+            <BellControl count={autoBell.count} onPress={autoBell.onPress} large={!compact} />
           ) : null}
           {liveOn ? (
             <ReloadControl
@@ -121,6 +123,7 @@ export const Screen: React.FC<{
               clock={clock}
               stacked={!!mark}
               onPress={onReload}
+              large={!compact}
             />
           ) : null}
         </View>
@@ -155,9 +158,10 @@ export const Screen: React.FC<{
   );
 };
 
-const BellControl: React.FC<{count: number; onPress: () => void}> = ({
+const BellControl: React.FC<{count: number; onPress: () => void; large?: boolean}> = ({
   count,
   onPress,
+  large,
 }) => {
   const styles = useThemedStyles(makeStyles);
   return (
@@ -167,7 +171,7 @@ const BellControl: React.FC<{count: number; onPress: () => void}> = ({
       accessibilityRole="button"
       accessibilityLabel={`${count} unread notifications`}
       style={({pressed}) => [styles.bell, pressed && {opacity: 0.72}]}>
-      <Text style={styles.bellText}>{count > 99 ? '99+' : String(count)}</Text>
+      <Text style={[styles.bellText, large && styles.bellTextLarge]}>{count > 99 ? '99+' : String(count)}</Text>
     </Pressable>
   );
 };
@@ -178,7 +182,8 @@ const ReloadControl: React.FC<{
   clock: string;
   stacked?: boolean;
   onPress: () => void;
-}> = ({busy, failed, clock, stacked, onPress}) => {
+  large?: boolean;
+}> = ({busy, failed, clock, stacked, onPress, large}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const label = busy ? 'WAIT' : failed ? 'RETRY' : 'RELOAD';
@@ -205,11 +210,11 @@ const ReloadControl: React.FC<{
         busy && styles.reloadBusy,
         pressed && !busy && {opacity: 0.72},
       ]}>
-      <Text style={[styles.reloadText, typeColor && {color: typeColor}]}>
+      <Text style={[styles.reloadText, large && styles.reloadTextLarge, typeColor && {color: typeColor}]}>
         {label}
       </Text>
       {stacked ? (
-        <Text style={[styles.reloadMeta, typeColor && {color: typeColor}]}>
+        <Text style={[styles.reloadMeta, large && styles.reloadMetaLarge, typeColor && {color: typeColor}]}>
           {meta}
         </Text>
       ) : null}
@@ -445,6 +450,9 @@ const makeStyles = (color: Colors) => {
       color: color.ink,
       fontVariant: ['tabular-nums' as const],
     },
+    bellTextLarge: {
+      fontSize: 13,
+    },
     navLead: {
       flex: 1,
       minWidth: 0,
@@ -490,6 +498,9 @@ const makeStyles = (color: Colors) => {
       letterSpacing: 0.8,
       color: color.ink,
     },
+    reloadTextLarge: {
+      fontSize: 13,
+    },
     reloadMeta: {
       fontFamily: font.regular,
       fontSize: 9,
@@ -497,11 +508,14 @@ const makeStyles = (color: Colors) => {
       color: color.n700,
       fontVariant: ['tabular-nums' as const],
     },
+    reloadMetaLarge: {
+      fontSize: 13,
+    },
     body: {flex: 1},
     bodyGrow: {flexGrow: 1},
     fieldLabel: {
       fontFamily: font.regular,
-      fontSize: 12,
+      fontSize: 14,
       letterSpacing: 1.08,
       textTransform: 'uppercase' as const,
       color: color.n700,

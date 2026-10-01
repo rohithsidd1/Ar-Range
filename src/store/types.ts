@@ -1,4 +1,4 @@
-import type {CountMode} from './persist';
+import type {CountMode, Lang} from './persist';
 
 export type Permission =
   | 'stock_in'
@@ -318,6 +318,8 @@ export interface AppStore {
   setLastUsedRack: (code: string) => void;
   countMode: CountMode;
   setCountMode: (mode: CountMode) => void;
+  lang: Lang;
+  setLang: (lang: Lang) => void;
   me: User | null;
   can: (p: Permission) => boolean;
   cloudBusy: boolean;

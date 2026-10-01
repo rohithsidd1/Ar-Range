@@ -3,6 +3,7 @@ import {Pressable, Text, View} from 'react-native';
 import {Field} from '../../ui/primitives';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
 import {makePickerType} from '../../ui/picker/type';
+import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import type {SheetLine} from '../../store/types';
 import type {RackBannerState} from './shared';
@@ -41,6 +42,7 @@ export const RackStep = ({
   onGotoCount,
 }: RackStepProps) => {
   const {color} = useTheme();
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
   if (verified) {
@@ -58,7 +60,7 @@ export const RackStep = ({
           <Pressable
             onPress={onGotoCount}
             style={[t.primaryBtn, {backgroundColor: accent}]}>
-            <Text style={t.primaryTxt}>COUNT</Text>
+            <Text style={t.primaryTxt}>{tr('enterCount')}</Text>
           </Pressable>
         </View>
       </>
@@ -71,7 +73,7 @@ export const RackStep = ({
         title=""
         sub=""
         paused={paused}
-        hint="SCAN THE RACK LABEL"
+        hint={tr('scanRack')}
         onClose={onCloseScan}
         onCode={onCode}
         onRackLabel={onRackToken}
@@ -84,7 +86,7 @@ export const RackStep = ({
         <View style={styles.devRow}>
           <View style={styles.devInput}>
             <Field
-              label="Type rack code"
+              label={tr('typeRackCode')}
               value={devCode}
               onChangeText={setDevCode}
               autoCapitalize="characters"
@@ -92,7 +94,7 @@ export const RackStep = ({
             />
           </View>
           <Pressable onPress={onDevGo} style={styles.devGo}>
-            <Text style={t.label}>Go</Text>
+            <Text style={t.label}>{tr('go')}</Text>
           </Pressable>
         </View>
       ) : null}

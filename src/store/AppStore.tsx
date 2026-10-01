@@ -63,7 +63,7 @@ import type {
   StockMap,
   User,
 } from './types';
-import type {CountMode} from './persist';
+import type {CountMode, Lang} from './persist';
 import {makeAdminActions} from './actions/admin';
 import {makeCatalogActions} from './actions/catalog';
 import {type ActionCtx, type Snapshot} from './actions/ctx';
@@ -134,6 +134,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
   const [countMode, setCountMode] = useState<CountMode>('unit');
+  const [lang, setLang] = useState<Lang>('en');
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -437,6 +438,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       if (!live) return;
       setLastUsedRack(prefs.lastUsedRack);
       setCountMode(prefs.countMode);
+      setLang(prefs.lang);
       const {data} = await supabase.auth.getSession();
       if (data.session) {
         const loaded = await loadGodown();
@@ -457,8 +459,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   useEffect(() => {
     if (!ready) return;
-    savePrefs({lastUsedRack, countMode});
-  }, [ready, lastUsedRack, countMode]);
+    savePrefs({lastUsedRack, countMode, lang});
+  }, [ready, lastUsedRack, countMode, lang]);
 
   useEffect(() => {
     api.setAccountDisabledHandler(() => setAccountDisabled(true));
@@ -557,6 +559,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       setLastUsedRack,
       countMode,
       setCountMode,
+      lang,
+      setLang,
       me,
       can,
       cloudBusy,
@@ -686,6 +690,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       pendingRoute,
       lastUsedRack,
       countMode,
+      lang,
       cloudBusy,
       cloudSyncedAt,
       cloudError,

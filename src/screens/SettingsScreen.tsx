@@ -5,6 +5,8 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {useScanSource} from '../scan/ScanSourceProvider';
 import {useAppData} from '../store/AppStore';
+import {LANGS} from '../i18n/strings';
+import {useStrings} from '../i18n/useStrings';
 import {appVersion} from '../lib/version';
 import {ROLE_LABEL} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -16,6 +18,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 
 export const SettingsScreen = ({navigation}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
   const scan = useScanSource();
   const {color, scheme, toggleTheme} = useTheme();
   const dark = scheme === 'dark';
@@ -140,8 +143,7 @@ export const SettingsScreen = ({navigation}: Props) => {
       />
       {showSource ? (
         <View style={styles.source}>
-          <Text style={styles.sourceKicker}>Scan source</Text>
-          <Text style={styles.sourceActive}>{scan.activeLabel}</Text>
+          <Text style={styles.sourceKicker}>Scan source</Text>          <Text style={styles.sourceActive}>{scan.activeLabel}</Text>
           <Text style={styles.sourceHelp}>{sourceHelp}</Text>
           <View style={styles.chips}>
             <Chip
@@ -163,6 +165,19 @@ export const SettingsScreen = ({navigation}: Props) => {
           {scan.model ? <Text style={styles.sourceModel}>{scan.model}</Text> : null}
         </View>
       ) : null}
+      <View style={styles.source}>
+        <Text style={styles.sourceKicker}>{tr('language')}</Text>
+        <View style={styles.chips}>
+          {LANGS.map(l => (
+            <Chip
+              key={l.code}
+              label={l.label}
+              on={app.lang === l.code}
+              onPress={() => app.setLang(l.code)}
+            />
+          ))}
+        </View>
+      </View>
       {visible.map(s => (
         <Pressable
           key={s.label}

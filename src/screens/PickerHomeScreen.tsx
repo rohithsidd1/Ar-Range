@@ -4,6 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {clockLabel, useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {SheetLine} from '../store/types';
 import {font, useTheme, useThemedStyles, type Colors} from '../theme';
@@ -34,6 +35,7 @@ const LinePhoto = ({line}: {line: SheetLine}) => {
 
 export const PickerHomeScreen = ({navigation}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
   const renderCount = useRef(0);
   useEffect(() => {
     if (__DEV__) {
@@ -119,7 +121,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
             tappable
               ? () => navigation.navigate('PickerLine', {lineId: l.id})
               : done || waiting
-                ? () => say('Manager is looking at this')
+                ? () => say(tr('managerLooking'))
                 : undefined
           }
           disabled={dead}
@@ -132,7 +134,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
             </Text>
             <Text style={t.barcode}>{l.barcode}</Text>
             <Text style={t.huge}>{l.qtyUnits}</Text>
-            <Text style={t.label}>units</Text>
+            <Text style={t.label}>{tr('units')}</Text>
             {l.packMode && l.boxCount ? (
               <Text style={t.label}>
                 {l.boxCount} boxes × {l.packQty}
@@ -142,7 +144,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
               <Text style={styles.doneQty}>✓ {l.pickedQty ?? l.qtyUnits}</Text>
             ) : null}
             {waiting ? (
-              <Text style={t.label}>Waiting for manager</Text>
+              <Text style={t.label}>{tr('waitingManager')}</Text>
             ) : null}
           </View>
           <View style={styles.rackBox}>
@@ -153,7 +155,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         </Pressable>
       );
     },
-    [say, color, navigation, styles, t],
+    [tr, say, color, navigation, styles, t],
   );
 
   const me = app.me;
@@ -190,7 +192,8 @@ export const PickerHomeScreen = ({navigation}: Props) => {
     const done = finished.type === 'in';
     return (
       <Screen
-        title="My work"
+        title={tr('myWork')}
+        compact={false}
         live
         bell={{
           count: app.unreadCount,
@@ -214,7 +217,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
             ]}
           />
           <Text style={t.huge}>
-            {done ? 'All shelved' : 'Take the trolley to the desk'}
+            {done ? tr('allShelved') : tr('takeTrolley')}
           </Text>
           <Text style={[t.big, styles.finishedSub]}>
             {finished.number} · {finished.units} units
@@ -227,14 +230,15 @@ export const PickerHomeScreen = ({navigation}: Props) => {
   if (!active) {
     return (
       <Screen
-        title="My work"
+        title={tr('myWork')}
+        compact={false}
         live
         bell={{
           count: app.unreadCount,
           onPress: () => navigation.navigate('Notifications'),
         }}>
         <View style={styles.empty}>
-          <Text style={t.huge}>Nothing yet</Text>
+          <Text style={t.huge}>{tr('nothingAssigned')}</Text>
           <Text style={[t.big, styles.emptyReg]}>Wait for a sheet.</Text>
           <Text style={t.label}>
             Checking every 20 seconds
@@ -321,7 +325,8 @@ export const PickerHomeScreen = ({navigation}: Props) => {
 
   return (
     <Screen
-      title="My work"
+      title={tr('myWork')}
+      compact={false}
       live
       list
       liveState={live}

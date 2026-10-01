@@ -18,6 +18,7 @@ export type ConfirmDeps = {
   }) => Promise<string | null>;
   refreshSheets: () => void;
   say: (t: string) => void;
+  tr: (key: string) => string;
   setBusy: (b: boolean) => void;
   setConfirmError: (s: string | null) => void;
   setVerified: (b: boolean) => void;
@@ -51,7 +52,7 @@ export const makeDoConfirm = (d: ConfirmDeps) => async () => {
   if (isAlreadyDone(err)) {
     vibrateSuccess();
     void d.refreshSheets();
-    d.say('Already recorded');
+    d.say(d.tr('alreadyRecorded'));
     d.markDone();
     d.goBack();
     return;

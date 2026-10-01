@@ -3,6 +3,7 @@ import {Pressable, StyleSheet, Text, View} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../../media/useVoiceNote';
 import {isAlreadyDone} from '../../lib/idempotent';
+import {useStrings} from '../../i18n/useStrings';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
@@ -10,12 +11,12 @@ import {Field} from '../primitives';
 import {vibrateLight, vibrateSuccess} from '../../utils/haptics';
 import {makePickerType} from './type';
 
-const KINDS: Array<{kind: IssueKind; glyph: string; word: string}> = [
-  {kind: 'rack_full', glyph: '▣', word: 'Rack full'},
-  {kind: 'short_stock', glyph: '↓', word: 'Less stock'},
-  {kind: 'wrong_item', glyph: '✕', word: 'Wrong item'},
-  {kind: 'damaged', glyph: '⚠', word: 'Damaged'},
-  {kind: 'other', glyph: '…', word: 'Other'},
+const KIND_KEYS: Array<{kind: IssueKind; glyph: string; key: string}> = [
+  {kind: 'rack_full', glyph: '▣', key: 'rackFull'},
+  {kind: 'short_stock', glyph: '↓', key: 'lessStock'},
+  {kind: 'wrong_item', glyph: '✕', key: 'wrongItem'},
+  {kind: 'damaged', glyph: '⚠', key: 'damaged'},
+  {kind: 'other', glyph: '…', key: 'other'},
 ];
 
 const NEEDS_COUNT: IssueKind[] = ['short_stock', 'wrong_item'];
@@ -39,6 +40,7 @@ export const ProblemPanel: React.FC<{
 }) => {
   const app = useAppData();
   const ui = useAppUi();
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
   const voice = useVoiceNote();
@@ -70,14 +72,14 @@ export const ProblemPanel: React.FC<{
     setBusy(false);
     if (!err) {
       vibrateSuccess();
-      app.say('Sent. Carry on with the next line.');
+      app.say(tr('sentNext'));
       onSent();
       return;
     }
     if (isAlreadyDone(err)) {
       vibrateSuccess();
       void app.refreshSheets();
-      app.say('Already recorded');
+      app.say(tr('alreadyRecorded'));
       onSent();
       return;
     }
@@ -94,11 +96,11 @@ export const ProblemPanel: React.FC<{
       if (!path) {
         setBusy(false);
         ui.setActionSheet({
-          title: 'Voice note failed',
-          body: 'The recording did not upload. Send the problem without it, or try again.',
+          title: tr('voiceFailed'),
+          body: tr('voiceFailedBody'),
           actions: [
             {
-              label: 'SEND WITHOUT VOICE',
+              label: tr('sendWithoutVoice'),
               kind: 'accent',
               onPress: () => {
                 ui.setActionSheet(null);
@@ -106,7 +108,7 @@ export const ProblemPanel: React.FC<{
               },
             },
             {
-              label: 'TRY AGAIN',
+              label: tr('tryAgain'),
               kind: 'plain',
               onPress: () => {
                 ui.setActionSheet(null);
@@ -114,7 +116,7 @@ export const ProblemPanel: React.FC<{
               },
             },
             {
-              label: 'CANCEL',
+              label: tr('cancel'),
               kind: 'plain',
               onPress: () => ui.setActionSheet(null),
             },
@@ -137,10 +139,10 @@ export const ProblemPanel: React.FC<{
     <View style={styles.root}>
       <Pressable style={styles.dim} onPress={onClose} />
       <View style={styles.card}>
-        <Text style={t.label}>What is wrong? · {sheetNumber}</Text>
+        <Text style={t.label}>{tr('whatWrong')} · {sheetNumber}</Text>
         {line == null ? (
           <>
-            <Text style={t.big}>Which one?</Text>
+            <Text style={t.big}>{tr('whichOne')}</Text>
             {lines.map(l => (
               <Pressable
                 key={l.id}
@@ -153,12 +155,12 @@ export const ProblemPanel: React.FC<{
                   {l.skuName}
                 </Text>
                 <Text style={t.label}>
-                  {l.qtyUnits} units → {l.rackCode}
+                  {l.qtyUnits} {tr('units')} → {l.rackCode}
                 </Text>
               </Pressable>
             ))}
             <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={t.outlineTxt}>CANCEL</Text>
+              <Text style={t.outlineTxt}>{tr('cancel')}</Text>
             </Pressable>
           </>
         ) : (
@@ -167,7 +169,7 @@ export const ProblemPanel: React.FC<{
               {line.skuName} → {line.rackCode}
             </Text>
             <View style={styles.kinds}>
-              {KINDS.map(k => {
+              {KIND_KEYS.map(k => {
                 const on = kind === k.kind;
                 return (
                   <Pressable
@@ -181,7 +183,7 @@ export const ProblemPanel: React.FC<{
                       {k.glyph}
                     </Text>
                     <Text style={[styles.word, on && styles.kindOnTxt]}>
-                      {k.word}
+                      {tr(k.key)}
                     </Text>
                   </Pressable>
                 );
@@ -189,7 +191,7 @@ export const ProblemPanel: React.FC<{
             </View>
             {showCount ? (
               <>
-                <Text style={t.label}>How many did you find?</Text>
+                <Text style={t.label}>{tr('howMany')}</Text>
                 <View style={styles.counter}>
                   <Pressable
                     onPress={() => bump(-1)}
@@ -210,7 +212,7 @@ export const ProblemPanel: React.FC<{
                 onPressOut={() => void voice.stop()}
                 style={[styles.voiceBtn, styles.voiceLive]}>
                 <Text style={[styles.voiceTxt, styles.voiceLiveTxt]}>
-                  RECORDING · {formatVoiceSeconds(voice.seconds)}
+                  {tr('recording')} · {formatVoiceSeconds(voice.seconds)}
                 </Text>
               </Pressable>
             ) : voice.localUri ? (
@@ -242,14 +244,14 @@ export const ProblemPanel: React.FC<{
                 onPressIn={() => void voice.start()}
                 onPressOut={() => void voice.stop()}
                 style={styles.voiceBtn}>
-                <Text style={styles.voiceTxt}>HOLD TO RECORD</Text>
+                <Text style={styles.voiceTxt}>{tr('holdRecord')}</Text>
               </Pressable>
             )}
             <Field
-              label="Type a note (optional)"
+              label={tr('noteOptional')}
               value={note}
               onChangeText={setNote}
-              placeholder="Anything the manager should know"
+              placeholder={tr('noteHint')}
             />
             <Pressable
               onPress={send}
@@ -260,11 +262,11 @@ export const ProblemPanel: React.FC<{
                 !ready && styles.sendOff,
               ]}>
               <Text style={t.primaryTxt}>
-                {busy ? 'SENDING…' : 'SEND TO MANAGER'}
+                {busy ? tr('sending') : tr('sendManager')}
               </Text>
             </Pressable>
             <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={t.outlineTxt}>CANCEL</Text>
+              <Text style={t.outlineTxt}>{tr('cancel')}</Text>
             </Pressable>
           </>
         )}

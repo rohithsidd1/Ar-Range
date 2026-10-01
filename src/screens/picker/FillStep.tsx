@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, Text, View} from 'react-native';
 import {makePickerType} from '../../ui/picker/type';
+import {useStrings} from '../../i18n/useStrings';
 import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
 import {vibrateLight} from '../../utils/haptics';
 import type {SheetLine} from '../../store/types';
@@ -24,18 +25,19 @@ export const FillStep = ({
   setFill,
   confirmError,
   busy,
-  isOut,
+  isOut: _isOut,
   accent,
   count,
   onConfirm,
 }: FillStepProps) => {
   const {color} = useTheme();
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const t = useThemedStyles(makePickerType);
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <Text style={t.label}>How full is {line.rackCode} now?</Text>
+      <Text style={t.label}>{tr('howFull')}</Text>
       <View style={styles.fills}>
         {FILL_LABELS.map((label, level) => {
           const on = fill === level;
@@ -71,11 +73,7 @@ export const FillStep = ({
             {backgroundColor: busy ? color.n400 : accent},
           ]}>
           <Text style={t.primaryTxt} numberOfLines={1}>
-            {busy
-              ? 'WORKING…'
-              : isOut
-                ? `CONFIRM TAKE ${count} FROM ${line.rackCode}`
-                : `CONFIRM ${count} → ${line.rackCode}`}
+            {busy ? tr('sending') : `${tr('confirm')} ${count} → ${line.rackCode}`}
           </Text>
         </Pressable>
       </View>
