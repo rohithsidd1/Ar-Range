@@ -103,6 +103,15 @@ export const tagTone = {
 /* Space — everything on a 4 dp grid                                   */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Fill gauge geometry, measured on the Racks and fill group.
+ *
+ * Five segments, and the filled count is **not** `level + 1`: Low fills one,
+ * not two, and there is no two-segment state. The board renders
+ * Empty 0, Low 1, Half 3, High 4, Full 5.
+ */
+export const fillSegments = [0, 1, 3, 4, 5] as const;
+
 export const space = {
   x1: 4,
   x2: 8,
@@ -152,8 +161,13 @@ export const hair = StyleSheet.hairlineWidth;
 export const border = {
   card: 1,
   emphasis: 2,
-  /** The outlined black rack-code pill on picker screens. */
-  rackCode: 3,
+  /**
+   * The outlined black rack-code pill. Measured at 2 px on the Components
+   * board and on every picker phone frame — the designer's own token board
+   * says 3 px, which does not render. See `borders.rackCodePill` in
+   * `design/tokens/ar-range-tokens.json`.
+   */
+  rackCode: 2,
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -186,6 +200,16 @@ export const buttonMetrics = {
   /** Search field and text input. */
   input: 48,
   search: 48,
+  /**
+   * Status tag side padding. Measured at 10 on the Components board and on
+   * every frame that carries a tag. Deliberately off the 4 dp grid: a 12 pt
+   * tag needs 10 px of air to breathe at 24 high.
+   */
+  tagPadding: 10,
+  /** Filter chip side padding. Measured at 12 on the Components board. */
+  chipPadding: 12,
+  /** Search glyph inset from each end. */
+  searchInset: 14,
   /** List icon: 20 glyph in a 36 circle. */
   listIcon: 20,
   listIconFrame: 36,
@@ -312,8 +336,11 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     // Design roles the primitives use directly.
     tag: staffType.tag,
     badge: staffType.badge,
+    /** Rack code: 13/18 medium on staff, 32/36 semibold on picker. */
+    code: staffType.capm,
     tab: staffType.tab,
     btn: staffType.btn,
+    btn2: staffType.btn2,
     chip: staffType.chip,
     amount: staffType.amount,
     stat: staffType.stat,
@@ -333,8 +360,10 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     mono: {...pickerType.pmeta, tabular: true},
     tag: pickerType.tag,
     badge: staffType.badge,
+    code: pickerType.pcode,
     tab: pickerType.tab,
     btn: pickerType.pbtn,
+    btn2: pickerType.pmeta,
     chip: pickerType.pmetam,
     amount: pickerType.pname,
     stat: pickerType.pname,
@@ -358,8 +387,10 @@ export type TypeRole =
   // exist so primitives can name the real design roles instead of borrowing.
   | 'tag'
   | 'badge'
+  | 'code'
   | 'tab'
   | 'btn'
+  | 'btn2'
   | 'chip'
   | 'amount'
   | 'stat';

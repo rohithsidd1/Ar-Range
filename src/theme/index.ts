@@ -63,6 +63,12 @@ export interface Colors {
   fill: {green: string; orange: string; red: string};
   /** Status text colours. The export declares a dark value for every one. */
   statusText: {red: string; green: string; amber: string; blue: string; grey: string};
+  /**
+   * Status *icon/glyph* tones. The export declares `amber.icon` separately
+   * from `amber.text` because amber text is deliberately darkened for
+   * legibility, while amber graphics (the fill gauge) use the pure tone.
+   */
+  statusIcon: {red: string; green: string; amber: string; blue: string; grey: string};
   /** Status tag fills. Status tags are tint-filled, not solid. */
   tint: {red: string; green: string; amber: string; blue: string; grey: string};
   /** Notification count badge. */
@@ -118,6 +124,13 @@ export const light: Colors = {
     blue: statusTokens.blue.text,
     grey: statusTokens.grey.text,
   },
+  statusIcon: {
+    red: statusTokens.red.text,
+    green: statusTokens.green.text,
+    amber: statusTokens.amber.icon,
+    blue: statusTokens.blue.text,
+    grey: statusTokens.grey.text,
+  },
   tint: {
     red: statusTokens.red.tint,
     green: statusTokens.green.tint,
@@ -170,6 +183,13 @@ export const dark: Colors = {
     red: '#FF8A80',
     green: '#81C784',
     amber: '#FFC46B',
+    blue: '#8AB4F8',
+    grey: '#BDBDBD',
+  },
+  statusIcon: {
+    red: '#FF8A80',
+    green: '#81C784',
+    amber: '#FFB74D',
     blue: '#8AB4F8',
     grey: '#BDBDBD',
   },

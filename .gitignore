@@ -63,3 +63,6 @@ ios/Podfile.lock
 .env.*.local
 src/lib/env.ts
 
+
+# Design reference renders (regenerate with the headless script, never commit)
+design/renders/

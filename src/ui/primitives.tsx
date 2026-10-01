@@ -28,7 +28,10 @@ import {
 } from '../theme';
 import {
   buttonMetrics,
+  fillSegments,
   layout,
+  onInk as onInkToken,
+  tagTone,
   pillCentring,
   radius,
   space,
@@ -43,11 +46,11 @@ import {T} from './T';
 /* Design constants that are not on the 4 dp grid.                      */
 /* ------------------------------------------------------------------ */
 
-/** Search field: the icon sits 14 from each end, per the design anatomy. */
-const layoutSearchInset = 14;
-
 /** Icon-to-text gap inside a row. */
 const layoutIconToText = 12;
+
+/** Ring for a round button sitting on an ink surface. Measured 45 % white. */
+const onInkRing = 'rgba(255,255,255,0.45)';
 
 /* ------------------------------------------------------------------ */
 /* Shared press feedback: Android ripple (divider), iOS opacity 0.72.  */
@@ -335,7 +338,12 @@ export const SearchField: React.FC<{
   value: string;
   onChange: (t: string) => void;
   placeholder: string;
-}> = ({value, onChange, placeholder}) => {
+  /**
+   * The board mirrors a scan glyph at 14 from the right edge. It replaces the
+   * clear affordance while the field is empty, matching the design.
+   */
+  onScan?: () => void;
+}> = ({value, onChange, placeholder, onScan}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -359,6 +367,16 @@ export const SearchField: React.FC<{
           android_ripple={ripple(color)}
           style={state => [styles.clearBtn, pressedOpacity(state)]}>
           <Icon name="x" size={20} color={color.n600} />
+        </Pressable>
+      ) : onScan ? (
+        <Pressable
+          onPress={onScan}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Scan"
+          android_ripple={ripple(color)}
+          style={state => [styles.clearBtn, pressedOpacity(state)]}>
+          <Icon name="scan-line" size={20} color={color.ink} />
         </Pressable>
       ) : null}
     </View>
@@ -627,9 +645,13 @@ export const Pill: React.FC<{text: string; tone?: PillTone}> = ({
 /* ------------------------------------------------------------------ */
 
 /**
- * Fill level. The design's rule is explicit: Empty is muted, Low is amber,
- * Half and High are green, and Full is red — a full rack is a warning, not a
- * success.
+ * Fill level. The design's rule: Empty is muted, Low is amber, Half and High
+ * are green, and Full is red — a full rack is a warning, not a success.
+ *
+ * Two details are measured, not inferred. Low fills **one** segment (not two),
+ * and the filled amber is the palette's `statusIcon.amber` rather than the
+ * darker `statusText.amber` used for amber *text*. The gauge is a graphic, so
+ * it takes the icon tone. See `fillSegments` in tokens.ts.
  */
 const FILL_WORDS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
 
@@ -637,7 +659,7 @@ const fillLevelColor = (c: Colors, level: 0 | 1 | 2 | 3 | 4) =>
   level === 0
     ? c.n600
     : level === 1
-      ? c.statusText.amber
+      ? c.statusIcon.amber
       : level === 4
         ? c.statusText.red
         : c.statusText.green;
@@ -649,9 +671,7 @@ export const FillBar: React.FC<{level: 0 | 1 | 2 | 3 | 4; showWord?: boolean}> =
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const levelColor = fillLevelColor(color, level);
-  // Five segments. `level` is the word index, so `level + 1` are filled —
-  // the design's `High` renders four green blocks and one grey.
-  const filledCount = Math.min(Math.max(level + 1, 0), 5);
+  const filledCount = fillSegments[level];
   return (
     <View style={styles.fillWrap}>
       <View style={styles.fillSegs}>
@@ -732,6 +752,164 @@ export const EmptyState: React.FC<{
   );
 };
 
+/**
+ * Toggle — 52 x 32, radius 16, green when on and the hairline grey when off.
+ * Measured on the Components board. Used by setting rows (Gun capture).
+ */
+export const Toggle: React.FC<{
+  value: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}> = ({value, onChange, label, disabled}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={disabled ? undefined : () => onChange(!value)}
+      disabled={disabled}
+      accessibilityRole="switch"
+      accessibilityLabel={label}
+      accessibilityState={{checked: value, disabled: !!disabled}}
+      android_ripple={ripple(color)}
+      style={[styles.toggleTrack, value ? styles.toggleTrackOn : null]}>
+      <View style={[styles.toggleKnob, value ? styles.toggleKnobOn : null]} />
+    </Pressable>
+  );
+};
+
+/**
+ * Success plate — the 72 px green disc the scan viewfinder shows on a
+ * successful read. Green circle, white check.
+ */
+export const SuccessPlate: React.FC<{size?: number}> = ({size = 72}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View
+      style={[
+        styles.successPlate,
+        {width: size, height: size, borderRadius: size / 2},
+      ]}>
+      <Icon name="check" size={32} color={color.white} />
+    </View>
+  );
+};
+
+/**
+ * Outlined tag — white fill with a hairline ink border. Used where a status
+ * word would be noise: a sheet number, a zone code. The design shows
+ * `IN-0042` and `ZONE C` in this form.
+ */
+export const OutlinedTag: React.FC<{text: string}> = ({text}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.outlinedTag}>
+      <T v="tag" color="primary" numberOfLines={1}>
+        {text}
+      </T>
+    </View>
+  );
+};
+
+/**
+ * Child header — the picker shell. A round close on the left, a centred caps
+ * label, a round overflow on the right. The label uses the `child` role
+ * (13/16 caps on 0.8 tracking; 15/20 on the picker scale).
+ */
+export const ChildHeader: React.FC<{
+  label: string;
+  onClose: () => void;
+  onMore?: () => void;
+}> = ({label, onClose, onMore}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={[styles.header, styles.childHeaderRow]}>
+      <RoundButton icon="x" onPress={onClose} label="Close" />
+      <View style={styles.childHeaderLabel}>
+        <T v="label" color="primary" align="center" numberOfLines={1}>
+          {label}
+        </T>
+      </View>
+      {onMore ? (
+        <RoundButton icon="info" onPress={onMore} label="More" />
+      ) : (
+        <View style={styles.iconBtn} />
+      )}
+    </View>
+  );
+};
+
+/**
+ * Inverted header — the ink sheet header used on detail screens. Carries the
+ * back and overflow round buttons, the title, status tags, a meta line and a
+ * trailing unit pill on the on-ink surface.
+ */
+export const InvertedHeader: React.FC<{
+  title: string;
+  tags?: string[];
+  meta?: string;
+  trailing?: string;
+  onBack?: () => void;
+  onMore?: () => void;
+}> = ({title, tags, meta, trailing, onBack, onMore}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.inverted}>
+      <View style={styles.invertedRow}>
+        {onBack ? (
+          <RoundButton icon="chevron-left" onPress={onBack} label="Back" onInk />
+        ) : (
+          <View style={styles.iconBtn} />
+        )}
+        {onMore ? (
+          <RoundButton icon="info" onPress={onMore} label="More" onInk />
+        ) : null}
+      </View>
+      <View style={styles.invertedTitle}>
+        <T v="h2" color="inverse" numberOfLines={1}>
+          {title}
+        </T>
+      </View>
+      {tags && tags.length ? (
+        <Stack direction="row" gap="x2" style={styles.invertedTags}>
+          {tags.map(t => (
+            <Pill key={t} text={t} tone={toneForTag(t)} />
+          ))}
+        </Stack>
+      ) : null}
+      <View style={styles.invertedFooter}>
+        {meta ? (
+          <T v="caption" color="inverse" numberOfLines={1}>
+            {meta}
+          </T>
+        ) : null}
+        {trailing ? (
+          <View style={styles.invertedPill}>
+            <T v="caption" color="primary" numberOfLines={1}>
+              {trailing}
+            </T>
+          </View>
+        ) : null}
+      </View>
+    </View>
+  );
+};
+
+/** Map a status word to its PillTone, using the design's tag table. */
+export const toneForTag = (word: string): PillTone => {
+  const name = tagTone[word.toUpperCase() as keyof typeof tagTone] ?? 'grey';
+  return name === 'blue'
+    ? 'in'
+    : name === 'red'
+      ? 'out'
+      : name === 'green'
+        ? 'ok'
+        : name === 'amber'
+          ? 'warn'
+          : 'neutral';
+};
+
 /* ------------------------------------------------------------------ */
 /* Buttons                                                             */
 /* ------------------------------------------------------------------ */
@@ -751,11 +929,18 @@ export const PrimaryButton: React.FC<{
   ink?: boolean;
   /** @deprecated — size is fixed. */
   size?: 'lg' | 'md';
-}> = ({label, onPress, tone, icon, disabled, busy, tall, size}) => {
+  /**
+   * The board shows three pills: `solid` (ink fill), `outline` (white +
+   * hairline) and `destructive` (white + hairline with a red label). Only the
+   * label changes on destructive — the pill is deliberately not red.
+   */
+  variant?: 'solid' | 'outline' | 'destructive';
+}> = ({label, onPress, tone, icon, disabled, busy, tall, size, variant}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Primary = solid ink pill, white label. There is no accent fill.
-  const outline = tone === 'accent';
+  const outline = variant === 'outline' || tone === 'accent';
+  const destructive = variant === 'destructive';
   return (
     <Pressable
       onPress={disabled || busy ? undefined : onPress}
@@ -767,7 +952,7 @@ export const PrimaryButton: React.FC<{
       android_ripple={ripple(color)}
       style={state => [
         styles.primary,
-        outline && styles.primaryOutline,
+        (outline || destructive) && styles.primaryOutline,
         tall && styles.tile,
         size === 'md' && styles.primaryMd,
         disabled && styles.btnDisabled,
@@ -787,13 +972,71 @@ export const PrimaryButton: React.FC<{
           ) : null}
           <T
             v="btn"
-            color={disabled ? 'secondary' : outline ? 'primary' : 'inverse'}
+            color={
+              disabled
+                ? 'secondary'
+                : destructive
+                  ? 'bad'
+                  : outline
+                    ? 'primary'
+                    : 'inverse'
+            }
             align="center"
             numberOfLines={1}>
             {label}
           </T>
         </>
       )}
+    </Pressable>
+  );
+};
+
+/**
+ * Tertiary — a bare icon and label with no pill at all. The board shows it for
+ * low-emphasis in-row actions (`Report a problem`).
+ */
+export const TertiaryButton: React.FC<{
+  label: string;
+  onPress: () => void;
+  icon?: IconName;
+  disabled?: boolean;
+  destructive?: boolean;
+}> = ({label, onPress, icon, disabled, destructive}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Pressable
+      onPress={disabled ? undefined : onPress}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityState={{disabled: !!disabled}}
+      android_ripple={ripple(color)}
+      style={state => [
+        styles.tertiary,
+        disabled && styles.disabled,
+        pressedOpacity(state),
+      ]}>
+      {icon ? (
+        <Icon
+          name={icon}
+          size={buttonMetrics.roundIcon}
+          color={
+            disabled
+              ? color.n700
+              : destructive
+                ? color.statusText.red
+                : color.ink
+          }
+        />
+      ) : null}
+      <T
+        v="btn"
+        color={disabled ? 'secondary' : destructive ? 'bad' : 'primary'}
+        numberOfLines={1}>
+        {label}
+      </T>
     </Pressable>
   );
 };
@@ -859,7 +1102,14 @@ export const RoundButton: React.FC<{
   disabled?: boolean;
   /** Ink disc with a white glyph. */
   filled?: boolean;
-}> = ({icon, onPress, label, disabled, filled}) => {
+  /**
+   * The board shows four discs: the default (white + hairline), `filled`
+   * (ink), `muted` (sunken, for a sheet close) and `onInk` (transparent with a
+   * 45 % white ring, for use on an ink surface).
+   */
+  onInk?: boolean;
+  muted?: boolean;
+}> = ({icon, onPress, label, disabled, filled, onInk, muted}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -877,13 +1127,23 @@ export const RoundButton: React.FC<{
         styles.roundBtnHit,
         styles.roundBtn,
         filled && styles.roundBtnFilled,
+        muted && styles.roundBtnMuted,
+        onInk && styles.roundBtnOnInk,
         disabled && styles.disabled,
         pressedOpacity(state),
       ]}>
       <Icon
         name={icon}
         size={buttonMetrics.roundIcon}
-        color={disabled ? color.n700 : filled ? color.onInk : color.ink}
+        color={
+          disabled
+            ? color.n700
+            : onInk
+              ? onInkToken.text
+              : filled
+                ? color.onInk
+                : color.ink
+        }
       />
     </Pressable>
   );
@@ -913,9 +1173,10 @@ export const RackPill: React.FC<{code: string; picker?: boolean}> = ({
   const styles = useThemedStyles(makeStyles);
   const h = picker ? buttonMetrics.rackPicker : buttonMetrics.rackStaff;
   return (
-    <View style={[styles.rackPill, {height: h, borderWidth: picker ? 3 : 1}]}>
+    <View style={[styles.rackPill, {height: h, borderWidth: 2}]}>
       <T
-        v={picker ? 'hero' : 'bodyStrong'}
+        v="code"
+        scale={picker ? 'picker' : 'staff'}
         align="center"
         numberOfLines={1}
         style={picker ? rackCodeStyle(h) : undefined}>
@@ -1240,18 +1501,53 @@ export const Segmented: React.FC<{
 export const Banner: React.FC<{
   tone: PillTone;
   text: string;
+  /** Glyph in the 36 px tinted circle. Defaults to the tone's icon. */
+  icon?: IconName;
+  /** Optional second line under the text. */
+  sub?: string;
+  /** Optional trailing action, e.g. `Retry`. */
+  action?: {label: string; onPress: () => void};
   onDismiss?: () => void;
-}> = ({tone, text, onDismiss}) => {
+}> = ({tone, text, icon, sub, action, onDismiss}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const name = pillStatus(tone);
   const stripe = color.statusText[name];
+  const glyph: IconName =
+    icon ??
+    (name === 'red'
+      ? 'alert-triangle'
+      : name === 'amber'
+        ? 'refresh-cw'
+        : name === 'green'
+          ? 'check'
+          : 'info');
   return (
     <View style={styles.banner}>
-      <View style={[styles.bannerStripe, {backgroundColor: stripe}]} />
+      <View style={[styles.bannerIcon, {backgroundColor: color.tint[name]}]}>
+        <Icon name={glyph} size={20} color={stripe} />
+      </View>
       <View style={styles.bannerText}>
         <T v="body">{text}</T>
+        {sub ? (
+          <T v="caption" color="secondary" numberOfLines={1}>
+            {sub}
+          </T>
+        ) : null}
       </View>
+      {action ? (
+        <Pressable
+          onPress={action.onPress}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          android_ripple={ripple(color)}
+          style={state => [styles.bannerAction, pressedOpacity(state)]}>
+          <T v="btn2" color="primary">
+            {action.label}
+          </T>
+        </Pressable>
+      ) : null}
       {onDismiss ? (
         <Pressable
           onPress={onDismiss}
@@ -1558,6 +1854,89 @@ const makeStyles = (color: Colors) => {
       backgroundColor: color.ink,
       borderColor: color.ink,
     },
+    /** Sunken disc, for a sheet close. */
+    roundBtnMuted: {
+      backgroundColor: color.sunken,
+      borderColor: color.sunken,
+    },
+    /** Transparent disc with a 45 % white ring, for use on ink. */
+    roundBtnOnInk: {
+      backgroundColor: 'transparent',
+      borderColor: onInkRing,
+    },
+    /* Toggle — 52 x 32, radius 16. */
+    toggleTrack: {
+      width: 52,
+      height: 32,
+      borderRadius: 16,
+      padding: 3,
+      justifyContent: 'center',
+      backgroundColor: color.divider,
+    },
+    toggleTrackOn: {backgroundColor: color.statusText.green},
+    toggleKnob: {
+      width: 26,
+      height: 26,
+      borderRadius: 13,
+      backgroundColor: color.paper,
+    },
+    toggleKnobOn: {alignSelf: 'flex-end'},
+    /* Success plate — the green disc on a successful scan read. */
+    successPlate: {
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      backgroundColor: color.statusText.green,
+    },
+    /* Outlined tag — white with a hairline ink ring. */
+    outlinedTag: {
+      height: buttonMetrics.tag,
+      paddingHorizontal: buttonMetrics.tagPadding,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      borderColor: color.ink,
+      backgroundColor: color.paper,
+      justifyContent: 'center' as const,
+      alignItems: 'center' as const,
+      alignSelf: 'flex-start' as const,
+    },
+    /* Child header — close left, caps label centred, overflow right. */
+    childHeaderRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: space.x2,
+      paddingHorizontal: space.x3,
+      paddingVertical: space.x2,
+    },
+    childHeaderLabel: {flex: 1, alignItems: 'center' as const},
+    /* Inverted header — the ink sheet header. */
+    inverted: {
+      backgroundColor: color.ink,
+      borderBottomLeftRadius: radius.invertedHeaderBottom,
+      borderBottomRightRadius: radius.invertedHeaderBottom,
+      padding: space.x4,
+      gap: space.x2,
+    },
+    invertedRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+    },
+    invertedTitle: {paddingTop: space.x2},
+    invertedTags: {flexDirection: 'row' as const, gap: space.x2},
+    invertedFooter: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: space.x3,
+      paddingTop: space.x2,
+    },
+    invertedPill: {
+      borderRadius: radius.pill,
+      backgroundColor: color.paper,
+      paddingHorizontal: space.x3,
+      paddingVertical: space.x1,
+    },
     /* Notification badge — a red dot, top-right of the disc. */
     bellBadge: {
       position: 'absolute' as const,
@@ -1600,7 +1979,7 @@ const makeStyles = (color: Colors) => {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: space.x2,
-      paddingHorizontal: layoutSearchInset,
+      paddingHorizontal: buttonMetrics.searchInset,
       borderRadius: radius.input,
       borderWidth: 1,
       borderColor: color.divider,
@@ -1619,7 +1998,7 @@ const makeStyles = (color: Colors) => {
     chipRow: {gap: space.x2, paddingVertical: space.x2},
     chipPill: {
       height: buttonMetrics.chip,
-      paddingHorizontal: space.x4,
+      paddingHorizontal: buttonMetrics.chipPadding,
       borderRadius: radius.pill,
       borderWidth: 1,
       justifyContent: 'center' as const,
@@ -1674,10 +2053,10 @@ const makeStyles = (color: Colors) => {
     numeralWrap: {alignItems: 'flex-end' as const, minWidth: 72},
     stat: {flex: 1, minWidth: 0, gap: space.x1},
 
-    /* Tag — 24 high, fully rounded, tint fill. */
+    /* Tag — 24 high, fully rounded, tint fill, 10 px sides (measured). */
     pill: {
       height: buttonMetrics.tag,
-      paddingHorizontal: space.x2,
+      paddingHorizontal: buttonMetrics.tagPadding,
       borderRadius: radius.pill,
       justifyContent: 'center' as const,
       alignItems: 'center' as const,
@@ -1774,6 +2153,15 @@ const makeStyles = (color: Colors) => {
     tile: {height: buttonMetrics.tileHeight, borderRadius: radius.card},
 
     /* Secondary — white pill, hairline ink border. */
+    /* Tertiary — no pill, no border, icon + label. */
+    tertiary: {
+      minHeight: buttonMetrics.textHeight,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      gap: space.x2,
+      paddingHorizontal: space.x2,
+    },
     secondary: {
       height: buttonMetrics.secondaryHeight,
       borderRadius: radius.pill,
@@ -1885,8 +2273,18 @@ const makeStyles = (color: Colors) => {
       borderColor: color.divider,
       overflow: 'hidden' as const,
     },
-    bannerStripe: {width: 4, alignSelf: 'stretch' as const},
-    bannerText: {flex: 1, minWidth: 0, padding: space.x4},
+    /** 36 px tinted circle carrying the glyph — the board has no stripe. */
+    bannerIcon: {
+      width: buttonMetrics.listIconFrame,
+      height: buttonMetrics.listIconFrame,
+      borderRadius: buttonMetrics.listIconFrame / 2,
+      marginLeft: space.x4,
+      alignSelf: 'center' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+    },
+    bannerText: {flex: 1, minWidth: 0, paddingVertical: space.x4, paddingRight: space.x2},
+    bannerAction: {paddingRight: space.x4, paddingVertical: space.x2},
     toastWrap: {
       position: 'absolute' as const,
       left: space.x5,
@@ -1896,7 +2294,7 @@ const makeStyles = (color: Colors) => {
     },
     toast: {
       backgroundColor: color.ink,
-      borderRadius: radius.input,
+      borderRadius: radius.pill,
       paddingVertical: space.x3,
       paddingHorizontal: space.x4,
     },

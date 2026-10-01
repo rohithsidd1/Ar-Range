@@ -124,8 +124,9 @@ outer padding.
 | `sheetTop` | 28 |
 | `invertedHeaderBottom` | 24 |
 
-Borders: 1 px `#E6E6E6` cards, 1 px and 2 px ink rings, **3 px** for the picker
-rack-code pill.
+Borders: 1 px `#E6E6E6` cards, 1 px ink rings, and **2 px** for the rack-code
+pill. (The designer's own token board says 3 px; every rendered frame says 2 px,
+so 2 px ships. See `borders.rackCodePill` in the token JSON.)
 
 **Elevation: none, everywhere** — except `bottomSheet`
 (`0 -8 32 rgba(17,17,17,0.16)`).
@@ -139,11 +140,11 @@ rack-code pill.
 | Home tile | 88 |
 | secondary button | 48 |
 | text button | 44 |
-| chip | 40 (48 hit) |
+| chip | 40, 12 px sides (48 hit) |
 | round icon button | 40 disc, 20 icon, 48 hit overhanging by 4 |
-| status tag | 24 |
-| rack code | 28 staff / 52 picker |
-| search + input | 48 |
+| status tag | 24, 10 px sides |
+| rack code | 28 staff / 52 picker, 2 px ring |
+| search + input | 48, 14 px glyph inset |
 | list icon | 20 glyph in a 36 circle |
 | header row | 40 |
 | tab bar | 56, icon 22, dot 4 |
@@ -281,12 +282,18 @@ Props and behaviour are unchanged from v2. Only the look changed.
 | `TabBar` | **new** — 56 high, five items, green active icon + label + 4 px dot |
 | `SearchField` | 48 high, 16 radius, muted 20 icon |
 | `Field` | 48 default, 16 radius, 2 px ink focus ring, 2 px red error ring |
-| `FillBar` | five blocks; Empty muted, Low amber, Half/High green, Full red |
+| `FillBar` | five blocks filling 0/1/3/4/5; Empty muted, Low amber (the *icon* tone `#B26A00`), Half/High green, Full red |
 | `Stat` | label/unit 13 secondary, value 22 |
-| `Banner` | 20-radius bordered card, tinted stripe |
-| `Toast` | ink, 16 radius |
+| `Banner` | 20-radius bordered card with a 36 px status-tinted circle; optional `sub` line and `action` |
+| `Toast` | ink **pill** |
 | `BottomSheet` | 28 top radius, scrim `rgba(17,17,17,.40)`, the only shadow |
 | `Skeleton` | `#EEEEEE` |
+
+Added to close gaps found against the board: `Toggle` (52 × 32, green/grey),
+`SuccessPlate` (72 green disc on a successful read), `OutlinedTag`,
+`TertiaryButton`, `PrimaryButton variant="outline" | "destructive"`,
+`RoundButton muted | onInk`, `ChildHeader`, `InvertedHeader`, `toneForTag`,
+and an optional `onScan` affordance on `SearchField`.
 
 The `TabBar` primitive is **not yet wired to a navigator** — the app still uses
 a native stack. It exists so the Gallery shows the real anatomy and the shell
@@ -301,7 +308,9 @@ arrow-down-to-line, arrow-up-from-line, clipboard-list, inbox, history,
 map-pin, image, moon, sun, globe, info`.
 
 Sizes: **20** is the design default, **22** for tab icons, 32 for empty-state
-glyphs. Icons never appear without a text label except back, close, bell,
+glyphs — and every glyph is drawn at a **1.75** stroke, not 2.
+
+Icons never appear without a text label except back, close, bell,
 chevron, and the picker Problem glyphs (which have a word under them).
 
 ## 6. Screen → design frame
@@ -330,7 +339,25 @@ Full mapping in `design/INVENTORY.md`. Screens with **NO DESIGN — ask**:
 - The print palettes in `RackQr`, `LabelsPdf` and `media/labels.ts` are the one
   hex exception: a printed label must look identical in both themes.
 
-## 8. Regenerating
+## 8. Proving parity
+
+The token layer is checked against the rendered board, not against prose.
+Reference PNGs of both system boards, at 2x, live in `design/renders/step1/`
+(generated, gitignored). `src/theme/__tests__/designParity.test.ts` asserts the
+measured values, so a refactor cannot quietly move a number back onto the 4 dp
+grid or "correct" the rack pill to the designer's 3 px.
+
+Three places where the designer's own token board and the rendered frames
+disagree. **The frames win**; the designer's values are flagged in
+`design/tokens/ar-range-tokens.json` under `crossCheck`.
+
+| Item | Designer board | Rendered frames | Shipped |
+|---|---|---|---|
+| Rack-code pill border | 3 px | 2 px | **2 px** |
+| Fill gauge, Low | not stated | 1 of 5 segments | **1** |
+| Fill gauge, amber | `#8A5200` (text) | `#B26A00` (icon) | **icon tone** |
+
+## 9. Regenerating
 
 The exports are multi-megabyte single-file bundles with base64-inlined assets;
 `.gitattributes` marks them `-diff`. To re-extract: render each file in headless

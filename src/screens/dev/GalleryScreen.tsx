@@ -5,355 +5,763 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../../navigation/types';
 import {useTheme} from '../../theme';
 import {
-  pickerScale,
+  mono,
+  onInk,
+  pickerType,
+  radius,
+  space,
   staffType,
-  typeScale,
-  type TypeRole,
+  status as statusTokens,
+  type StatusName,
 } from '../../theme/tokens';
 import {Icon, iconNames} from '../../ui/Icon';
 import {
-  AppHeader,
   Banner,
   BottomBar,
   BottomSheet,
   BottomSheetAction,
   Card,
+  ChildHeader,
   ChipRow,
-  EmptyState,
   Field,
   FillBar,
+  InvertedHeader,
   Numeral,
+  OutlinedTag,
   Pill,
   PrimaryButton,
   Progress,
   RackPill,
   RoundButton,
-  Row,
   SearchField,
   SecondaryButton,
-  SectionHeader,
-  Segmented,
   Skeleton,
   Stack,
   Stat,
   Stepper,
+  SuccessPlate,
   TabBar,
-  TextButton,
+  TertiaryButton,
+  Toggle,
   Toolbar,
+  toneForTag,
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Gallery'>;
 
-const ROLES: TypeRole[] = [
-  'hero',
-  'display',
-  'h1',
-  'h2',
-  'h3',
-  'body',
-  'bodyStrong',
-  'label',
-  'caption',
-  'numeral',
-  'numeralLg',
-  'mono',
-  'tag',
-  'badge',
-  'tab',
-  'btn',
-  'chip',
-  'amount',
-  'stat',
+/**
+ * Dev-only mirror of the design's **Components and states** board.
+ *
+ * The board in `design/pages/02-system.html` is the contract. This screen
+ * reproduces it group for group, in the same order, with the same titles and
+ * the same sample content, so any divergence is a bug you can see by holding
+ * the two side by side. Reference renders live in `design/renders/step1/`.
+ *
+ * Nothing here is product code. No screen imports it.
+ */
+
+/* ------------------------------------------------------------------ */
+/* Palette strip                                                       */
+/* ------------------------------------------------------------------ */
+
+const PALETTE: Array<{name: string; hex: string}> = [
+  {name: 'ink', hex: mono.ink},
+  {name: 'white', hex: mono.white},
+  {name: 'sunken', hex: mono.sunken},
+  {name: 'border', hex: mono.border},
+  {name: 'track', hex: mono.track},
+  {name: 'textSecondary', hex: mono.textSecondary},
+  {name: 'muted', hex: mono.muted},
+  {name: 'disabled', hex: mono.disabled},
+  {name: 'cameraPlate', hex: mono.cameraPlate},
 ];
 
-/** Picker roles, shown side by side with their staff counterparts. */
-const PICKER_ROLES: TypeRole[] = [
-  'h1',
-  'h2',
-  'h3',
-  'body',
-  'bodyStrong',
-  'label',
-  'caption',
-  'numeral',
-  'mono',
-  'btn',
-  'hero',
+const STATUS_PALETTE: Array<{name: StatusName; text: string; tint: string}> = (
+  ['red', 'green', 'amber', 'blue', 'grey'] as StatusName[]
+).map(n => ({
+  name: n,
+  text: statusTokens[n].text,
+  tint: statusTokens[n].tint,
+}));
+
+/* ------------------------------------------------------------------ */
+/* Board groups — titles and sample content copied from the board       */
+/* ------------------------------------------------------------------ */
+
+const BOARD_TAGS = [
+  'IN',
+  'OUT',
+  'DRAFT',
+  'NEEDS PICKER',
+  'ASSIGNED',
+  'IN PROGRESS',
+  'AT DESK',
+  'DONE',
+  'CANCELLED',
+  'PROBLEM',
+  'STALE',
+  'FREE',
+  'BUSY',
+  'INCOMING',
+  'RESERVED',
+  'LOW',
+  'HALF',
+  'FULL',
 ];
 
-const TABS = [
-  {key: 'home', label: 'Home', icon: 'inbox' as const},
-  {key: 'sheets', label: 'Sheets', icon: 'clipboard-list' as const},
-  {key: 'inbox', label: 'Inbox', icon: 'archive' as const},
-  {key: 'stock', label: 'Stock', icon: 'boxes' as const},
-  {key: 'more', label: 'More', icon: 'settings' as const},
-];
+const TYPE_ROLES = Object.keys(staffType) as Array<keyof typeof staffType>;
+const PICKER_ROLES = Object.keys(pickerType) as Array<keyof typeof pickerType>;
 
-/** Every gallery section is a Card holding a SectionHeader + Stack. */
-const Section: React.FC<{title: string; meta?: string; children: React.ReactNode}> = ({
-  title,
-  meta,
-  children,
-}) => (
-  <Card>
-    <SectionHeader title={title} meta={meta} />
-    <Stack gap="x3">{children}</Stack>
-  </Card>
+/* ------------------------------------------------------------------ */
+/* Section scaffolding                                                 */
+/* ------------------------------------------------------------------ */
+
+const Label: React.FC<{children: string}> = ({children}) => (
+  <T v="caption" color="secondary" numberOfLines={1}>
+    {children}
+  </T>
 );
 
-/**
- * Dev-only gallery (reachable from Settings when __DEV__).
- * Renders every primitive in every state, every T role with its
- * size, both palettes via the theme toggle, and a useLayout() readout.
- * Body content sits inside the layout gutter; only AppHeader, Toolbar
- * and BottomBar are full-bleed.
- */
+/** One board group. `sub` is the board's own specimen caption. */
+const Group: React.FC<{
+  title: string;
+  sub?: string;
+  children: React.ReactNode;
+}> = ({title, sub, children}) => (
+  <View style={groupStyles.group}>
+    <T v="h3">{title}</T>
+    {sub ? <Label>{sub}</Label> : null}
+    <Stack gap="x3">{children}</Stack>
+  </View>
+);
+
+/** One specimen inside a group: a caption above, the sample below. */
+const Spec: React.FC<{
+  caption: string;
+  children: React.ReactNode;
+}> = ({caption, children}) => (
+  <View style={groupStyles.spec}>
+    <Label>{caption}</Label>
+    {children}
+  </View>
+);
+
+const groupStyles = {
+  group: {
+    paddingVertical: space.x4,
+    gap: space.x2,
+    borderBottomWidth: 1,
+    borderBottomColor: mono.border,
+  },
+  spec: {gap: space.x2},
+  swatch: {
+    width: 56,
+    height: 40,
+    borderRadius: radius.card,
+    borderWidth: 1,
+    borderColor: mono.border,
+  },
+} as const;
+
 export const GalleryScreen = ({navigation}: Props) => {
   const {color, scheme, toggleTheme} = useTheme();
   const layout = useLayout();
   const [q, setQ] = useState('');
-  const [chip, setChip] = useState('a');
+  const [chip, setChip] = useState('all');
   const [seg, setSeg] = useState('one');
-  const [step, setStep] = useState(3);
+  const [step, setStep] = useState(18);
   const [field, setField] = useState('');
   const [sheet, setSheet] = useState(false);
   const [tab, setTab] = useState('home');
+  const [gun, setGun] = useState(true);
+  const [auto, setAuto] = useState(false);
+
+  const tabs = [
+    {key: 'home', label: 'Home', icon: 'inbox' as const},
+    {key: 'sheets', label: 'Sheets', icon: 'clipboard-list' as const},
+    {key: 'inbox', label: 'Inbox', icon: 'archive' as const},
+    {key: 'stock', label: 'Stock', icon: 'boxes' as const},
+    {key: 'more', label: 'More', icon: 'info' as const},
+  ];
 
   return (
     <View style={{flex: 1}}>
-      <AppHeader
-        title="Gallery"
-        sub={__DEV__ ? 'dev only' : undefined}
-        onBack={() => navigation.goBack()}
-        action={{label: scheme === 'dark' ? 'Light' : 'Dark', onPress: toggleTheme}}
-        bell={{count: 3, onPress: () => {}}}
-        syncState={{kind: 'live', clock: '16:10'}}
-      />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
-        contentContainerStyle={{paddingHorizontal: layout.gutter, paddingBottom: 32}}>
-        <SectionHeader title="Body" meta={`gutter ${layout.gutter}`} />
-
-        <Section title="Gutter check" meta="accent = gutter edge">
-          <T v="body" color="secondary">
-            The accent box edges sit exactly on the gutter. Anything sticking
-            out past it touches the screen edge and is a bug — except
-            header, toolbar and bottom bar.
-          </T>
-          <View style={{borderWidth: 1, borderColor: color.accent, padding: 12}}>
-            <T v="body">Box edges = gutter ({layout.gutter})</T>
-          </View>
-          <View
-            style={{
-              marginHorizontal: -layout.gutter,
-              height: 1,
-              backgroundColor: color.accent,
-            }}
-          />
+        contentContainerStyle={{
+          paddingHorizontal: layout.gutter,
+          paddingBottom: 32,
+        }}>
+        {/* ---- Palette ---- */}
+        <Group title="Palette">
           <T v="caption" color="secondary">
-            Full-bleed accent hairline (bleed reference).
+            {`mono · gutter ${layout.gutter} · card r${radius.card} · input r${radius.input}`}
           </T>
-          <T v="mono">
-            {`compact ${String(layout.isCompact)} regular ${String(layout.isRegular)} wide ${String(layout.isWide)} tablet ${String(layout.isTablet)} landscape ${String(layout.isLandscape)} cols ${layout.columns}`}
-          </T>
-        </Section>
-
-        <Section title="Type roles — staff scale" meta="size / lineHeight / weight">
-          {ROLES.map(r => (
-            <View key={r}>
-              <T v={r}>{r}</T>
-              <T v="caption" color="secondary">
-                {`${typeScale[r].size}/${typeScale[r].lineHeight} ${typeScale[r].weight}`}
-              </T>
-            </View>
-          ))}
-        </Section>
-
-        <Section title="Type roles — picker scale" meta="nothing below 15 except tag/tab">
-          {PICKER_ROLES.map(r => (
-            <View key={r}>
-              <T v={r} scale="picker">
-                {r}
-              </T>
-              <T v="caption" color="secondary">
-                {`staff ${typeScale[r].size}/${typeScale[r].lineHeight} → picker ${pickerScale[r].size}/${pickerScale[r].lineHeight}`}
-              </T>
-            </View>
-          ))}
-        </Section>
-
-        <Section title="Design roles (raw)" meta="as named in the token file">
-          {(Object.keys(staffType) as Array<keyof typeof staffType>).map(k => {
-            const v = staffType[k];
-            return (
-              <View key={k}>
-                <T v="body">{k}</T>
-                <T v="caption" color="secondary">
-                  {`${v.size}/${v.lineHeight} ${v.weight}${
-                    'uppercase' in v && v.uppercase ? ' CAPS' : ''
-                  }`}
+          <View style={paletteStyles.row}>
+            {PALETTE.map(c => (
+              <View key={c.name} style={paletteStyles.cell}>
+                <View
+                  style={[
+                    groupStyles.swatch,
+                    {backgroundColor: c.hex},
+                  ]}
+                />
+                <T v="caption" color="secondary" numberOfLines={1}>
+                  {c.name}
+                </T>
+                <T v="mono" color="secondary" numberOfLines={1}>
+                  {c.hex.toUpperCase()}
                 </T>
               </View>
-            );
-          })}
-        </Section>
+            ))}
+          </View>
+          <T v="caption" color="secondary">
+            status
+          </T>
+          <View style={paletteStyles.row}>
+            {STATUS_PALETTE.map(c => (
+              <View key={c.name} style={paletteStyles.cell}>
+                <View
+                  style={[
+                    groupStyles.swatch,
+                    {
+                      backgroundColor: c.tint,
+                      borderColor: c.tint,
+                    },
+                  ]}
+                />
+                <T v="caption" color="secondary" numberOfLines={1}>
+                  {c.name}
+                </T>
+                <T v="mono" color="secondary" numberOfLines={1}>
+                  {c.text.toUpperCase()}
+                </T>
+                <T v="mono" color="secondary" numberOfLines={1}>
+                  {c.tint.toUpperCase()}
+                </T>
+              </View>
+            ))}
+          </View>
+          <T v="caption" color="secondary">
+            onInk {onInk.text.toUpperCase()} · secondary{' '}
+            {onInk.secondary.toUpperCase()}
+          </T>
+        </Group>
 
-        <Section title="Search + chips" meta="search 48 / radius 16, chip 40">
-          <SearchField value={q} onChange={setQ} placeholder="Search the gallery" />
-          <ChipRow
-            items={[
-              {label: 'Alpha', value: 'a', count: 12},
-              {label: 'Beta', value: 'b'},
-              {label: 'Gamma', value: 'c', count: 3},
-            ]}
-            selected={chip}
-            onSelect={setChip}
-          />
-        </Section>
-
-        <View style={{marginHorizontal: -layout.gutter}}>
-          <Toolbar>
-            <T v="label" color="secondary">
-              Toolbar (full-bleed)
+        {/* ---- Type ---- */}
+        <Group title="Type" sub="Onest 400/500/600 · staff and picker scales">
+          <View>
+            <T v="label" color="primary">
+              STAFF SCALE
             </T>
-          </Toolbar>
-        </View>
-
-        <Section title="Cards + rows" meta="radius 20, 1px border, no shadow">
-          <Card gapless emphasis="in" onPress={() => {}}>
-            <T v="h3">Card with chevron</T>
-            <T v="caption" color="secondary">
-              In emphasis, 4px left stripe
+            {TYPE_ROLES.map(k => {
+              const spec = staffType[k];
+              return (
+                <View key={k} style={typeStyles.row}>
+                  <T v="body">{k}</T>
+                  <T v="mono" color="secondary">
+                    {`${spec.size}/${spec.lineHeight} ${spec.weight}${
+                      'uppercase' in spec && spec.uppercase ? ' CAPS' : ''
+                    }`}
+                  </T>
+                </View>
+              );
+            })}
+          </View>
+          <View>
+            <T v="label" color="primary">
+              PICKER SCALE
             </T>
-          </Card>
-          <Card gapless emphasis="out">
-            <T v="h3">Out emphasis</T>
-          </Card>
-          <Card gapless emphasis="warn">
-            <T v="h3">Warn emphasis</T>
-          </Card>
-          <Row title="Row title" sub="Caption sub" trailing={<Numeral value={12345} unit="units" />} onPress={() => {}} />
-          <Row title="Plain row" trailing={<Pill text="In" tone="in" />} />
-        </Section>
+            {PICKER_ROLES.map(k => {
+              const spec = pickerType[k];
+              return (
+                <View key={k} style={typeStyles.row}>
+                  <T v="body" scale="picker">
+                    {k}
+                  </T>
+                  <T v="mono" color="secondary">
+                    {`${spec.size}/${spec.lineHeight} ${spec.weight}`}
+                  </T>
+                </View>
+              );
+            })}
+          </View>
+          <T v="caption" color="secondary">
+            {`<T v="..."> roles resolve per scale · hero→pcount · h1→root · label→child · caption→cap`}
+          </T>
+          <View style={typeStyles.row}>
+            <T v="body">legacy v2 roles</T>
+            <T v="caption" color="secondary" numberOfLines={1}>
+              staff only shown
+            </T>
+          </View>
+        </Group>
 
-        <Section title="Numerals + stats">
-          <Row title="md" trailing={<Numeral value={987654} unit="pcs" size="md" />} />
-          <Row title="lg" trailing={<Numeral value={987654} unit="pcs" size="lg" />} />
-          <Stack direction="row" gap="x3">
-            <Stat label="Stock" value="1,240" unit="units" />
-            <Stat label="Racks" value="36" />
-          </Stack>
-        </Section>
+        {/* ---- 1 Buttons ---- */}
+        <Group title="Buttons">
+          <Spec caption="primary">
+            <PrimaryButton label="Assign picker" onPress={() => {}} />
+          </Spec>
+          <Spec caption="primary, 2 lines">
+            <PrimaryButton label="Done" onPress={() => {}} />
+            <PrimaryButton label="3 lines, 170 units" onPress={() => {}} tall />
+          </Spec>
+          <Spec caption="secondary">
+            <SecondaryButton label="Take back" onPress={() => {}} />
+          </Spec>
+          <Spec caption="tertiary">
+            <TertiaryButton
+              label="Report a problem"
+              icon="alert-triangle"
+              onPress={() => {}}
+            />
+          </Spec>
+          <Spec caption="destructive">
+            <PrimaryButton
+              label="Cancel sheet"
+              variant="destructive"
+              onPress={() => {}}
+            />
+          </Spec>
+          <Spec caption="disabled">
+            <PrimaryButton label="Confirm count" onPress={() => {}} disabled />
+          </Spec>
+          <Spec caption="busy">
+            <PrimaryButton label="Saving" onPress={() => {}} busy />
+          </Spec>
+          <Spec caption="two-up">
+            <Stack direction="row" gap="x2">
+              <View style={{flex: 1}}>
+                <SecondaryButton label="Take back" onPress={() => {}} />
+              </View>
+              <View style={{flex: 1}}>
+                <PrimaryButton label="Assign picker" onPress={() => {}} />
+              </View>
+            </Stack>
+          </Spec>
+          <Spec caption="picker 60">
+            <PrimaryButton label="Go to B‑14" onPress={() => {}} tall />
+          </Spec>
+        </Group>
 
-        <Section title="Tags + fill" meta="tag 24 on tint, 5 segments 16x8">
+        {/* ---- 2 Round buttons ---- */}
+        <Group title="Round buttons">
+          <Spec caption="round primary">
+            <RoundButton
+              icon="plus"
+              label="Add"
+              filled
+              onPress={() => {}}
+            />
+          </Spec>
+          <Spec caption="round secondary">
+            <RoundButton icon="search" label="Search" onPress={() => {}} />
+          </Spec>
+          <Spec caption="with badge">
+            <Stack direction="row" gap="x2">
+              <RoundButton icon="bell" label="Bell" onPress={() => {}} />
+              <OutlinedTag text="4" />
+            </Stack>
+          </Spec>
+          <Spec caption="grey (sheet close)">
+            <RoundButton icon="x" label="Close" muted onPress={() => {}} />
+          </Spec>
+          <Spec caption="on ink">
+            <View style={supportStyles.inkSwatch}>
+              <RoundButton icon="info" label="More" onInk onPress={() => {}} />
+            </View>
+          </Spec>
+        </Group>
+
+        {/* ---- 3 Inputs ---- */}
+        <Group title="Inputs">
+          <Spec caption="search">
+            <SearchField
+              value=""
+              onChange={setQ}
+              placeholder="Name or barcode"
+              onScan={() => {}}
+            />
+          </Spec>
+          <Spec caption="search, value">
+            <SearchField
+              value={q}
+              onChange={setQ}
+              placeholder="Name or barcode"
+            />
+          </Spec>
+          <Spec caption="field">
+            <Field
+              label="Rack code"
+              value={field}
+              onChange={setField}
+              placeholder="e.g. B‑12"
+            />
+          </Spec>
+          <Spec caption="focus">
+            <Field label="Name" value="Jaggery cubes 1 kg" onChange={setField} />
+          </Spec>
+          <Spec caption="error">
+            <Field
+              label="Rack code"
+              value="B‑12"
+              onChange={setField}
+              error="B‑12 exists"
+            />
+          </Spec>
+          <Spec caption="disabled">
+            <Field
+              label="Email"
+              value="priya@kompally.in"
+              onChange={setField}
+              disabled
+            />
+          </Spec>
+        </Group>
+
+        {/* ---- 4 Selection ---- */}
+        <Group title="Selection">
+          <Spec caption="chips">
+            <ChipRow
+              items={[
+                {label: 'All', value: 'all'},
+                {label: 'In', value: 'in'},
+                {label: 'Out', value: 'out'},
+                {label: 'Mine', value: 'mine'},
+              ]}
+              selected={chip}
+              onSelect={setChip}
+            />
+          </Spec>
+          <Spec caption="chips, counts">
+            <ChipRow
+              items={[
+                {label: 'Problems', value: 'p', count: 2},
+                {label: 'Requests', value: 'r', count: 1},
+                {label: 'Desk', value: 'd', count: 1},
+              ]}
+              selected={seg}
+              onSelect={setSeg}
+            />
+          </Spec>
+          <Spec caption="toggle">
+            <Stack direction="row" gap="x4">
+              <Toggle value onChange={() => {}} label="On" />
+              <Toggle value={false} onChange={() => {}} label="Off" />
+            </Stack>
+          </Spec>
+          <Spec caption="stepper">
+            <Stepper value={step} onChange={setStep} min={0} max={99} />
+          </Spec>
+        </Group>
+
+        {/* ---- 5 Headers ---- */}
+        <Group title="Headers">
+          <Spec caption="root">
+            <Card gapless>
+              <View style={headerStyles.row}>
+                <View style={{flex: 1}}>
+                  <T v="h1">Sheets</T>
+                  <Stack direction="row" gap="x2">
+                    <View style={headerStyles.dot} />
+                    <T v="caption" color="secondary">
+                      Live
+                    </T>
+                  </Stack>
+                </View>
+                <RoundButton
+                  icon="plus"
+                  label="Add"
+                  filled
+                  onPress={() => {}}
+                />
+              </View>
+            </Card>
+          </Spec>
+          <Spec caption="child">
+            <ChildHeader label="STOCK IN" onClose={() => {}} onMore={() => {}} />
+          </Spec>
+          <Spec caption="inverted">
+            <InvertedHeader
+              title="IN‑0042"
+              tags={['IN', 'IN PROGRESS']}
+              meta="Lakshmi, since 10:24"
+              trailing="358 units"
+              onBack={() => {}}
+              onMore={() => {}}
+            />
+          </Spec>
+        </Group>
+
+        {/* ---- 6 Cards and rows ---- */}
+        <Group title="Cards and rows">
+          <Spec caption="list card, sheet">
+            <Card onPress={() => {}}>
+              <View style={cardsStyles.row}>
+                <View style={{flex: 1}}>
+                  <T v="h3">IN‑0042</T>
+                  <T v="caption" color="secondary">
+                    Lakshmi, 6 lines
+                  </T>
+                  <Stack direction="row" gap="x2" style={cardsStyles.tags}>
+                    <Pill text="IN" tone="in" />
+                    <Pill text="IN PROGRESS" tone="in" />
+                  </Stack>
+                </View>
+                <Numeral value={358} unit="units" />
+              </View>
+            </Card>
+          </Spec>
+          <Spec caption="list card, item with frame">
+            <Card onPress={() => {}}>
+              <View style={cardsStyles.row}>
+                <View style={cardsStyles.frame}>
+                  <Icon name="package" size={20} color={mono.ink} />
+                </View>
+                <View style={{flex: 1}}>
+                  <T v="h3">Detergent powder 500 g</T>
+                  <T v="mono" color="secondary">
+                    8901234500048
+                  </T>
+                  <Stack direction="row" gap="x2" style={cardsStyles.tags}>
+                    <OutlinedTag text="C‑03" />
+                    <FillBar level={1} showWord />
+                  </Stack>
+                </View>
+                <Numeral value={96} unit="units" />
+              </View>
+            </Card>
+          </Spec>
+          <Spec caption="stat cards (Home only)">
+            <Stack direction="row" gap="x2">
+              <Stat label="Racks" value="148" unit="racks" />
+              <Stat label="On hand" value="1,24,500" unit="units" />
+              <Stat label="Moved" value="2,310" unit="units" />
+            </Stack>
+          </Spec>
+          <Spec caption="summary card (detail screens)">
+            <Card>
+              <Stack direction="row" gap="x4">
+                <Summary label="Items" value="5" unit="items" />
+                <Summary label="Reserved" value="48" unit="units" tone="warn" />
+                <Summary label="Incoming" value="240" unit="units" />
+              </Stack>
+            </Card>
+          </Spec>
+          <Spec caption="setting rows">
+            <Card>
+              <SettingRow
+                icon="scan-line"
+                title="Scan with"
+                sub="Auto"
+                trailing={
+                  <Toggle value={auto} onChange={setAuto} label="Scan with Auto" />
+                }
+              />
+              <Hairline />
+              <SettingRow
+                icon="info"
+                title="Gun capture"
+                trailing={
+                  <Toggle value={gun} onChange={setGun} label="Gun capture" />
+                }
+              />
+            </Card>
+          </Spec>
+          <Spec caption="attention rows">
+            <Card>
+              <AttentionRow
+                tone="red"
+                title="Problems"
+                sub="Oldest 11:42"
+                count={2}
+              />
+              <Hairline />
+              <AttentionRow tone="amber" title="Need picker" count={3} />
+            </Card>
+          </Spec>
+        </Group>
+
+        {/* ---- 7 Tags ---- */}
+        <Group title="Tags (uppercase, single words)">
+          <View style={cardsStyles.tagWrap}>
+            {BOARD_TAGS.map(w => (
+              <Pill key={w} text={w} tone={toneForTag(w)} />
+            ))}
+          </View>
           <Stack direction="row" gap="x2">
-            <Pill text="In" tone="in" />
-            <Pill text="Assigned" tone="in" />
-            <Pill text="At desk" tone="warn" />
-            <Pill text="Done" tone="ok" />
-            <Pill text="Problem" tone="bad" />
-            <Pill text="Draft" tone="neutral" />
+            <OutlinedTag text="IN‑0042" />
+            <OutlinedTag text="ZONE C" />
           </Stack>
-          <FillBar level={0} showWord />
-          <FillBar level={1} showWord />
-          <FillBar level={2} showWord />
-          <FillBar level={3} showWord />
-          <FillBar level={4} showWord />
-        </Section>
+          <T v="caption" color="secondary">
+            {`18 status words · outlined for non-status values`}
+          </T>
+        </Group>
 
-        <Section title="Rack code + progress" meta="rack pill 28/52, progress 4">
-          <Stack direction="row" gap="x3">
-            <RackPill code="B-14" />
-            <RackPill code="B-14" picker />
-          </Stack>
-          <Progress value={0.34} />
-          <Progress value={1} />
-        </Section>
-
-        <Section title="Round buttons" meta="40 disc, 20 icon, 48 hit">
-          <Stack direction="row" gap="x3">
-            <RoundButton icon="search" onPress={() => {}} label="Search" />
-            <RoundButton icon="bell" onPress={() => {}} label="Bell" />
-            <RoundButton icon="x" onPress={() => {}} label="Close" />
-            <RoundButton icon="plus" onPress={() => {}} label="Add" filled />
-            <RoundButton icon="scan-line" onPress={() => {}} label="Scan" disabled />
-          </Stack>
-        </Section>
-
-        <Section title="Buttons" meta="pill shape · primary 56 / secondary 48">
-          <PrimaryButton label="Go to B-14" onPress={() => {}} />
-          <PrimaryButton label="With icon" onPress={() => {}} icon="plus" />
-          <SecondaryButton label="Report a problem" onPress={() => {}} icon="alert-triangle" />
-          <TextButton label="Text button" onPress={() => {}} />
-          <PrimaryButton label="Home tile 88" onPress={() => {}} tall />
-        </Section>
-
-        <Section title="Disabled vs busy" meta="sunken + secondary vs tone + spinner">
-          <Stack direction="row" gap="x3">
-            <View style={{flex: 1}}>
-              <Stack gap="x3">
-                <T v="label" color="secondary">
-                  Disabled
-                </T>
-                <PrimaryButton label="Primary" onPress={() => {}} disabled />
-                <SecondaryButton label="Secondary" onPress={() => {}} disabled />
-                <TextButton label="Text" onPress={() => {}} disabled />
-                <Field label="Field" value="no edit" onChange={() => {}} disabled />
-              </Stack>
+        {/* ---- 8 Racks and fill ---- */}
+        <Group title="Racks and fill">
+          <Spec caption="rack, staff">
+            <RackPill code="B‑12" />
+          </Spec>
+          <Spec caption="rack, picker">
+            <RackPill code="B‑14" picker />
+          </Spec>
+          <Spec caption="wrong rack (you scanned)">
+            <View
+              style={[
+                racksStyles.wrongPill,
+                {borderColor: color.statusText.red},
+              ]}>
+              <T v="code" scale="picker" color="bad" align="center">
+                C‑04
+              </T>
             </View>
-            <View style={{flex: 1}}>
-              <Stack gap="x3">
-                <T v="label" color="secondary">
-                  Busy
-                </T>
-                <PrimaryButton label="Primary" onPress={() => {}} busy />
-                <SecondaryButton label="Secondary" onPress={() => {}} busy />
-                <TextButton label="Text" onPress={() => {}} disabled />
-                <Field label="Field" value={field} onChange={setField} placeholder="Type here" />
-              </Stack>
+          </Spec>
+          <Spec caption="gauges">
+            <View style={racksStyles.gauges}>
+              <FillBar level={0} showWord />
+              <FillBar level={1} showWord />
+              <FillBar level={2} showWord />
+              <FillBar level={3} showWord />
+              <FillBar level={4} showWord />
             </View>
-          </Stack>
-        </Section>
+          </Spec>
+          <Spec caption="picker gauge">
+            <Stack direction="row" gap="x2">
+              <T v="body" scale="picker" color="secondary">
+                Low
+              </T>
+              <FillBar level={1} />
+            </Stack>
+          </Spec>
+        </Group>
 
-        <Section title="Fields + steppers + segmented" meta="input 48, segmented 48">
-          <Field label="Name" value={field} onChange={setField} placeholder="Type here" helper="Helper text" />
-          <Field label="Error state" value={field} onChange={setField} error="Something is wrong" />
-          <Stepper value={step} onChange={setStep} min={0} max={9} />
-          <Stepper value={step} onChange={setStep} min={0} max={9} big />
-          <Segmented
-            options={[
-              {label: 'One', value: 'one'},
-              {label: 'Two', value: 'two'},
-            ]}
-            value={seg}
-            onChange={setSeg}
-          />
-        </Section>
+        {/* ---- 9 Feedback ---- */}
+        <Group title="Feedback">
+          <Spec caption="banners">
+            <Stack gap="x2">
+              <Banner tone="in" text="Goes to Priya" />
+              <Banner
+                tone="warn"
+                text="Offline"
+                sub="Synced 10:52"
+                action={{label: 'Retry', onPress: () => {}}}
+              />
+              <Banner tone="bad" text="Wrong item" sub="Toor dal 1 kg" />
+              <Banner tone="ok" text="Sheet ready" sub="3 lines, 170 units" />
+            </Stack>
+          </Spec>
+          <Spec caption="toast">
+            <View style={feedbackStyles.toast}>
+              <Icon name="check" size={20} color={onInk.text} />
+              <T v="btn" color="inverse">
+                Already recorded
+              </T>
+            </View>
+          </Spec>
+          <Spec caption="bottom sheet">
+            <SecondaryButton
+              label="Open sheet"
+              onPress={() => setSheet(true)}
+            />
+          </Spec>
+          <Spec caption="empty">
+            <Card>
+              <View style={feedbackStyles.empty}>
+                <RoundButton icon="inbox" label="Empty" onPress={() => {}} />
+                <T v="h3" align="center">
+                  No racks yet
+                </T>
+                <PrimaryButton label="Create rack" onPress={() => {}} />
+              </View>
+            </Card>
+          </Spec>
+          <Spec caption="skeleton">
+            <Card>
+              <View style={feedbackStyles.skeleton}>
+                <Skeleton h={40} w={40} />
+                <Stack gap="x2" style={{flex: 1}}>
+                  <Skeleton h={14} w="60%" />
+                  <Skeleton h={14} w="40%" />
+                </Stack>
+                <Skeleton h={20} w={64} />
+              </View>
+            </Card>
+          </Spec>
+          <Spec caption="live">
+            <Stack gap="x2">
+              <LiveRow tone="ok" text="Live" icon="check" />
+              <LiveRow tone="warn" text="Synced 11:04" icon="refresh-cw" />
+              <LiveRow tone="bad" text="Offline" icon="alert-triangle" />
+            </Stack>
+          </Spec>
+        </Group>
 
-        <Section title="Banner + empty + skeleton">
-          <Banner tone="warn" text="Warn banner" onDismiss={() => {}} />
-          <Banner tone="ok" text="Ok banner, no dismiss" />
-          <EmptyState
-            icon="inbox"
-            title="Nothing here"
-            body="Empty state body copy."
-            action={{label: 'Do it', onPress: () => {}}}
-          />
-          <Skeleton h={64} />
-          <Skeleton h={24} w={120} />
-        </Section>
+        {/* ---- 10 Media, scanning, navigation ---- */}
+        <Group title="Media, scanning, navigation">
+          <Spec caption="photo frames, 48 staff and 64 picker">
+            <Stack direction="row" gap="x2">
+              <View style={mediaStyles.photoStaff}>
+                <Icon name="package" size={20} color={mono.ink} />
+              </View>
+              <View style={mediaStyles.photoPicker}>
+                <Icon name="package" size={20} color={mono.ink} />
+              </View>
+            </Stack>
+          </Spec>
+          <Spec caption="finder, live">
+            <FinderPlate label="Point at a barcode" />
+          </Spec>
+          <Spec caption="finder, paused">
+            <FinderPlate label="Paused" />
+          </Spec>
+          <Spec caption="finder, read">
+            <View style={mediaStyles.finder}>
+              <SuccessPlate />
+            </View>
+          </Spec>
+          <Spec caption="gun">
+            <GunPlate live />
+          </Spec>
+          <Spec caption="gun, off">
+            <GunPlate />
+          </Spec>
+          <Spec caption="voice, recording">
+            <VoiceRow recording />
+          </Spec>
+          <Spec caption="voice, player">
+            <VoiceRow />
+          </Spec>
+          <Spec caption="progress">
+            <Progress value={0.34} />
+          </Spec>
+          <Spec caption="label (PDF)">
+            <Card>
+              <Stack direction="row" gap="x3">
+                <View style={mediaStyles.qr} />
+                <View style={{flex: 1}}>
+                  <T v="h2">B‑12</T>
+                  <T v="body">Zone B</T>
+                  <T v="caption" color="secondary">
+                    Kompally
+                  </T>
+                </View>
+              </Stack>
+            </Card>
+          </Spec>
+          <Spec caption="tab bar">
+            <TabBar items={tabs} active={tab} onSelect={setTab} />
+          </Spec>
+        </Group>
 
-        <Section title="Tab bar" meta="56 high, green active + 4px dot">
-          <TabBar items={TABS} active={tab} onSelect={setTab} />
-        </Section>
-
-        <Section title="Icons" meta={`${iconNames.length} names · 20 in the design`}>
-          <View style={{flexDirection: 'row', flexWrap: 'wrap'}}>
+        {/* ---- Icons (not a board group, kept last) ---- */}
+        <Group title="Icons" sub={`${iconNames.length} names · 20 · stroke 1.75`}>
+          <View style={cardsStyles.iconWrap}>
             {iconNames.map(n => (
-              <View key={n} style={{width: 72, alignItems: 'center', paddingVertical: 8}}>
+              <View key={n} style={cardsStyles.icon}>
                 <Icon name={n} size={20} />
                 <T v="caption" color="secondary" numberOfLines={1}>
                   {n}
@@ -361,24 +769,397 @@ export const GalleryScreen = ({navigation}: Props) => {
               </View>
             ))}
           </View>
-        </Section>
+        </Group>
 
-        <Section title="Sheet">
-          <SecondaryButton label="Open sheet" onPress={() => setSheet(true)} />
-        </Section>
-      </ScrollView>
-      <BottomBar>
-        <PrimaryButton label="Flow CTA lives here" onPress={() => {}} />
-      </BottomBar>
-      {sheet ? (
-        <BottomSheet title="Sheet title" onClose={() => setSheet(false)}>
-          <T v="body" color="secondary">
-            Sheet body copy.
+        <Toolbar>
+          <T v="label" color="secondary">
+            {`${scheme} · gutter ${layout.gutter} · ${layout.columns} cols`}
           </T>
-          <BottomSheetAction label="Plain action" onPress={() => setSheet(false)} />
-          <BottomSheetAction label="Accent action" kind="accent" onPress={() => setSheet(false)} />
+        </Toolbar>
+      </ScrollView>
+
+      <BottomBar>
+        <Stack direction="row" gap="x2">
+          <View style={{flex: 1}}>
+            <SecondaryButton
+              label={scheme === 'dark' ? 'Light' : 'Dark'}
+              onPress={toggleTheme}
+            />
+          </View>
+          <View style={{flex: 1}}>
+            <PrimaryButton label="Back" onPress={() => navigation.goBack()} />
+          </View>
+        </Stack>
+      </BottomBar>
+
+      {sheet ? (
+        <BottomSheet title="Cancel IN‑0043" onClose={() => setSheet(false)}>
+          <Stack gap="x2">
+            <SecondaryButton label="Keep" onPress={() => setSheet(false)} />
+            <PrimaryButton
+              label="Cancel sheet"
+              variant="destructive"
+              onPress={() => setSheet(false)}
+            />
+            <BottomSheetAction label="Plain action" onPress={() => setSheet(false)} />
+            <BottomSheetAction
+              label="Destructive action"
+              kind="accent"
+              onPress={() => setSheet(false)}
+            />
+          </Stack>
         </BottomSheet>
       ) : null}
     </View>
   );
 };
+
+/* ------------------------------------------------------------------ */
+/* Small board-specific composites                                     */
+/* ------------------------------------------------------------------ */
+
+const Summary: React.FC<{
+  label: string;
+  value: string;
+  unit: string;
+  tone?: 'warn';
+}> = ({label, value, unit, tone}) => (
+  <View style={{flex: 1}}>
+    <T v="caption" color="secondary">
+      {label}
+    </T>
+    <T v="amount" color={tone === 'warn' ? 'warn' : 'primary'}>
+      {value}
+    </T>
+    <T v="caption" color="secondary">
+      {unit}
+    </T>
+  </View>
+);
+
+const Hairline = () => (
+  <View style={supportStyles.hairline} />
+);
+
+const SettingRow: React.FC<{
+  icon: 'scan-line' | 'info';
+  title: string;
+  sub?: string;
+  trailing?: React.ReactNode;
+}> = ({icon, title, sub, trailing}) => (
+  <View style={supportStyles.settingRow}>
+    <View style={supportStyles.settingIcon}>
+      <Icon name={icon} size={20} color={mono.ink} />
+    </View>
+    <View style={{flex: 1}}>
+      <T v="h3">{title}</T>
+      {sub ? (
+        <T v="caption" color="secondary">
+          {sub}
+        </T>
+      ) : null}
+    </View>
+    {trailing}
+  </View>
+);
+
+const AttentionRow: React.FC<{
+  tone: 'red' | 'amber';
+  title: string;
+  sub?: string;
+  count: number;
+}> = ({tone, title, sub, count}) => {
+  const {color} = useTheme();
+  return (
+    <View style={supportStyles.settingRow}>
+      <View
+        style={[
+          supportStyles.attentionIcon,
+          {
+            backgroundColor:
+              tone === 'red' ? color.tint.red : color.tint.amber,
+          },
+        ]}>
+        <Icon
+          name={tone === 'red' ? 'alert-triangle' : 'user'}
+          size={20}
+          color={tone === 'red' ? color.statusText.red : color.statusText.amber}
+        />
+      </View>
+      <View style={{flex: 1}}>
+        <T v="h3">{title}</T>
+        {sub ? (
+          <T v="caption" color="secondary">
+            {sub}
+          </T>
+        ) : null}
+      </View>
+      <T v="amount">{String(count)}</T>
+      <Icon name="chevron-right" size={20} color={mono.muted} />
+    </View>
+  );
+};
+
+const LiveRow: React.FC<{
+  tone: 'ok' | 'warn' | 'bad';
+  text: string;
+  icon: 'check' | 'refresh-cw' | 'alert-triangle';
+}> = ({tone, text, icon}) => {
+  const {color} = useTheme();
+  const tint =
+    tone === 'ok'
+      ? color.statusText.green
+      : tone === 'warn'
+        ? color.statusText.amber
+        : color.statusText.red;
+  return (
+    <Stack direction="row" gap="x2">
+      <Icon name={icon} size={20} color={tint} />
+      <T
+        v="caption"
+        color={tone === 'ok' ? 'ok' : tone === 'warn' ? 'warn' : 'bad'}>
+        {text}
+      </T>
+    </Stack>
+  );
+};
+
+const FinderPlate: React.FC<{label: string}> = ({label}) => (
+  <View style={mediaStyles.finder}>
+    <View style={supportStyles.finderBrackets} />
+    <View style={supportStyles.finderPill}>
+      <Icon name="info" size={20} color={onInk.text} />
+      <T v="btn2" color="inverse">
+        {label}
+      </T>
+    </View>
+  </View>
+);
+
+const GunPlate: React.FC<{live?: boolean}> = ({live}) => (
+  <Card>
+    <View style={feedbackStyles.gun}>
+      <RoundButton icon="info" label="Gun" filled onPress={() => {}} />
+      <Stack direction="row" gap="x2">
+        <T v="h3">Gun</T>
+        <Pill text={live ? 'LIVE' : 'OFF'} tone={live ? 'ok' : 'neutral'} />
+      </Stack>
+      <T v="caption" color="secondary">
+        {live ? 'Press the trigger' : 'Pair in Bluetooth'}
+      </T>
+    </View>
+  </Card>
+);
+
+const VoiceRow: React.FC<{recording?: boolean}> = ({recording}) => (
+  <View style={supportStyles.voice}>
+    <RoundButton
+      icon={recording ? 'mic' : 'play'}
+      label={recording ? 'Stop recording' : 'Play'}
+      filled={recording}
+      onPress={() => {}}
+    />
+    <View style={supportStyles.waveform}>
+      {[10, 18, 8, 14, 20, 6, 12, 16, 8, 10].map((h, i) => (
+        <View
+          key={i}
+          style={[
+            supportStyles.waveBar,
+            {height: h, backgroundColor: recording ? statusTokens.red.text : mono.track},
+          ]}
+        />
+      ))}
+    </View>
+    <T v="caption" color={recording ? 'bad' : 'secondary'}>
+      {recording ? '0:07' : '0:12'}
+    </T>
+  </View>
+);
+
+/* ------------------------------------------------------------------ */
+/* Styles                                                               */
+/* ------------------------------------------------------------------ */
+
+const paletteStyles = {
+  row: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
+  cell: {width: 92, gap: 2},
+} as const;
+
+const typeStyles = {
+  row: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: space.x3,
+  },
+} as const;
+
+const headerStyles = {
+  row: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  dot: {
+    width: 6,
+    height: 6,
+    borderRadius: 3,
+    backgroundColor: statusTokens.green.text,
+  },
+} as const;
+
+const cardsStyles = {
+  row: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  tags: {flexDirection: 'row' as const, gap: space.x2},
+  tagWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
+  frame: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: mono.border,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  iconWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
+  icon: {width: 76, alignItems: 'center' as const, paddingVertical: space.x2, gap: 2},
+} as const;
+
+const racksStyles = {
+  wrongPill: {
+    height: 52,
+    paddingHorizontal: space.x4,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    justifyContent: 'center' as const,
+    alignItems: 'center' as const,
+    alignSelf: 'flex-start' as const,
+    backgroundColor: mono.white,
+  },
+  gauges: {gap: space.x2},
+} as const;
+
+const feedbackStyles = {
+  toast: {
+    alignSelf: 'flex-start' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    backgroundColor: mono.ink,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.x4,
+    paddingVertical: space.x4,
+  },
+  empty: {alignItems: 'center' as const, gap: space.x4, paddingVertical: space.x6},
+  skeleton: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  gun: {alignItems: 'center' as const, gap: space.x2, paddingVertical: space.x4},
+} as const;
+
+const mediaStyles = {
+  photoStaff: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderColor: mono.border,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  photoPicker: {
+    width: 64,
+    height: 64,
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: mono.border,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  finder: {
+    height: 200,
+    borderRadius: radius.card,
+    backgroundColor: mono.cameraPlate,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  qr: {
+    width: 96,
+    height: 96,
+    borderRadius: 12,
+    backgroundColor: mono.ink,
+  },
+} as const;
+
+const supportStyles = {
+  hairline: {height: 1, backgroundColor: mono.border, marginVertical: space.x2},
+  settingRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+    paddingVertical: space.x2,
+  },
+  settingIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: mono.sunken,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  attentionIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  finderBrackets: {
+    width: 160,
+    height: 64,
+    borderWidth: 2,
+    borderColor: onInk.secondary,
+    borderRadius: 8,
+  },
+  finderPill: {
+    position: 'absolute' as const,
+    bottom: space.x4,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: onInk.secondary,
+    paddingHorizontal: space.x3,
+    paddingVertical: space.x2,
+  },
+  voice: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+    borderWidth: 1,
+    borderColor: mono.border,
+    borderRadius: radius.pill,
+    paddingHorizontal: space.x3,
+    paddingVertical: space.x2,
+  },
+  waveform: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: 2,
+    flex: 1,
+  },
+  waveBar: {width: 2, borderRadius: 1},
+  inkSwatch: {
+    alignSelf: 'flex-start' as const,
+    backgroundColor: mono.ink,
+    borderRadius: radius.pill,
+    padding: space.x2,
+  },
+} as const;

@@ -102,15 +102,21 @@ const map: Record<IconName, React.ComponentType<any>> = {
  * Icon sizes permitted by the design (design/pages, `size` block):
  * 20 for everything, 22 for tab-bar icons, 32 for empty-state glyphs.
  * 24 is retained for callers that still pass it; no screen uses it.
+ *
+ * Measured on the Components and states board: every glyph is 20 x 20 with a
+ * **1.75** stroke. The default is therefore 20, not 24.
  */
 export type IconSize = 20 | 22 | 24 | 32;
+
+/** Stroke weight the design draws every glyph at. */
+export const ICON_STROKE = 1.75;
 
 export const Icon: React.FC<{
   name: IconName;
   size?: IconSize;
   color?: string;
-}> = ({name, size = 24, color}) => {
+}> = ({name, size = 20, color}) => {
   const c = useColors();
   const Cmp = map[name];
-  return <Cmp size={size} color={color ?? c.ink} strokeWidth={2} />;
+  return <Cmp size={size} color={color ?? c.ink} strokeWidth={ICON_STROKE} />;
 };
