@@ -399,8 +399,6 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
             tintColor={color.accent}
             colors={[color.accent]}
             progressBackgroundColor={color.ground}
-            title="Release for live stock"
-            titleColor={color.n700}
           />
         }
       />

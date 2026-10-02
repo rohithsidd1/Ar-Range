@@ -1,0 +1,211 @@
+import fs from 'fs';
+import path from 'path';
+
+/**
+ * THE TOP INSET IS APPLIED EXACTLY ONCE, IN `AppHeader`.
+ *
+ * The app draws its own headers and draws edge to edge, so exactly one
+ * component may add the notch inset. Three things made that untrue:
+ *
+ *   1. `scrollDefaults` asked iOS for `contentInsetAdjustmentBehavior:
+ *      'automatic'`, which makes UIKit start *every* scroll's content below
+ *      the safe area. Our content already starts at the top of the window —
+ *      `AppHeader` is the first child of the scroll and pads by `insets.top`
+ *      itself — so on iOS the notch height was applied twice and the whole
+ *      screen sat one inset too low, while Android looked right. Fixed in
+ *      `platform/scroll.ts`: `'never'`, on both platforms.
+ *
+ *   2. Only the root header applied the inset. `ChildHeader` and
+ *      `InvertedHeader` had none, so every screen that draws one reached for
+ *      `useSafeAreaInsets().top` itself — the inset was the screen's business
+ *      in three files at once, and one screen adding its own was a double
+ *      inset away. All three variants now take it from `AppHeader`.
+ *
+ *   3. `KeyboardShell` could pad the top of a screen with no input on it.
+ *      It no longer can, and it is only wrapped around screens that own a
+ *      `TextInput` (asserted below).
+ *
+ * Reading source is not a shortcut here: `primitives.tsx` imports
+ * `lucide-react-native`, whose untranspiled `.mjs` jest cannot parse, so a
+ * rendered assertion is not available and these invariants would otherwise
+ * have no test at all.
+ */
+
+const ROOT = path.join(__dirname, '..', '..');
+
+const read = (...p: string[]): string =>
+  fs.readFileSync(path.join(ROOT, ...p), 'utf8');
+
+const walk = (dir: string): string[] =>
+  fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) {
+      // tests never render, and the board is a specimen, not a screen
+      if (e.name === '__tests__' || e.name === 'dev') return [];
+      return walk(p);
+    }
+    return /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
+  });
+
+/** Screens that wrap their body in a `KeyboardShell`. */
+const INPUT_SCREENS = new Set([
+  'LoginScreen.tsx',
+  'CreateRackScreen.tsx',
+  'CreateSkuScreen.tsx',
+  'CreateUserScreen.tsx',
+  'EditRackScreen.tsx',
+  'RackDetailScreen.tsx',
+  'UserDetailScreen.tsx',
+  'PickerLineScreen.tsx',
+  'StockInScreen.tsx',
+  'StockOutScreen.tsx',
+]);
+
+describe('the top inset — applied once, in AppHeader', () => {
+  const primitives = read('ui', 'primitives.tsx');
+  const scroll = read('platform', 'scroll.ts');
+  const keyboard = read('platform', 'keyboard.tsx');
+
+  it('lives in AppHeader, which reads it once and hands it to every variant', () => {
+    // One read, one owner.
+    expect(primitives).toMatch(
+      /const topInset = useEdges\(\)\.top;[\s\S]*?<ChildHeaderWithCaption[\s\S]*?topInset=\{topInset\}[\s\S]*?<InvertedHeader[\s\S]*?topInset=\{topInset\}/,
+    );
+    expect(primitives).toMatch(/<RootHeader[\s\S]*?topInset=\{topInset\}/);
+    // Each of the three variants is handed the inset, on its own call site.
+    expect(
+      primitives.match(/topInset=\{topInset\}/g),
+    ).toHaveLength(4); // three variants + the child header they delegate to
+  });
+
+  it('reaches all three header variants, not just the root one', () => {
+    expect(primitives).toMatch(
+      /ChildHeader[\s\S]*?style=\{\[styles\.header, \{paddingTop: topInset\}/,
+    );
+    expect(primitives).toMatch(
+      /style=\{\[styles\.inverted, \{paddingTop: space\.x4 \+ topInset\}\]\}/,
+    );
+    expect(primitives).toMatch(/<View style=\{\[styles\.header, \{paddingTop: topInset\}\]\}>/);
+  });
+
+  it('never lets a screen apply the top inset when it draws an AppHeader', () => {
+    const offenders: string[] = [];
+    for (const file of walk(ROOT)) {
+      const src = fs.readFileSync(file, 'utf8');
+      if (!/paddingTop:\s*insets\.top/.test(src)) continue;
+      // A screen that pads itself is only correct when it draws no AppHeader
+      // — the dark scan chrome (ScanChrome), the login screen and the picker
+      // line flow are the three, and each owns its own header block.
+      if (/<AppHeader|<Screen\b|from '\.\.\/ui\/primitives'/.test(src)) {
+        if (/<AppHeader\b/.test(src)) {
+          offenders.push(path.relative(ROOT, file));
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
+  it('leaves exactly the three headerless screens owning their own inset', () => {
+    // Login, the scanner and the picker line flow each build their own header
+    // block, so they still pad their root. Everything else clears the notch
+    // through a header: `AppHeader`, or `ScanChrome` for the dark chrome —
+    // Stock In and Stock Out moved off their own padding when `ScanChrome`
+    // took it, because both of those screens also render an `AppHeader` in
+    // their "Not allowed" state and were one edit away from a double inset.
+    const owners = walk(ROOT)
+      .filter(f => /paddingTop:\s*insets\.top/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(ROOT, f))
+      .sort();
+    expect(owners).toEqual([
+      'screens/FindScanScreen.tsx',
+      'screens/LoginScreen.tsx',
+      'screens/picker/PickerLineScreen.tsx',
+    ]);
+  });
+
+  it('has the scan chrome clear the notch for the screens that use it', () => {
+    const chrome = read('ui', 'scan', 'ScanChrome.tsx');
+    expect(code(chrome)).toMatch(/paddingTop: space\.x2 \+ top/);
+    // `bare` returns the finder alone, so it must add nothing.
+    expect(chrome).toMatch(/if \(bare\) return finder;/);
+  });
+
+  it('stops iOS adding the inset a second time under the header', () => {
+    expect(scroll).toMatch(/contentInsetAdjustmentBehavior: 'never' as const/);
+    expect(keyboard).toMatch(/contentInsetAdjustmentBehavior: 'never' as const/);
+  });
+
+  it('keeps Screen itself at zero, so only the header pads', () => {
+    expect(primitives).toMatch(/styles\.screen, \{backgroundColor: bg, paddingTop: 0\}/);
+  });
+});
+
+/** Strip comments so the prose that *describes* a rule does not trip it. */
+const code = (src: string): string =>
+  src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+describe('KeyboardShell — never the top, and only where there is an input', () => {
+  const keyboard = read('platform', 'keyboard.tsx');
+
+  it('adds no top padding of its own', () => {
+    expect(code(keyboard)).not.toMatch(/paddingTop/);
+    expect(code(keyboard)).toMatch(/style=\{\[\{flex: 1\}, style\]\}/);
+  });
+
+  it('never carries a top pad of its own into a screen', () => {
+    // The shell's own contribution is `flex: 1` and nothing else, so no screen
+    // can inherit a top pad from it — the four defects this hotfix closed all
+    // ended up as one header pushed down for no reason.
+    const users = walk(ROOT).filter(f =>
+      /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(
+        fs.readFileSync(f, 'utf8'),
+      ),
+    );
+    expect(users.length).toBe(INPUT_SCREENS.size);
+    for (const file of users) {
+      const name = path.basename(file);
+      expect(INPUT_SCREENS).toContain(name);
+    }
+  });
+
+  it('does not let a shell-wrapped screen pad the top on its own', () => {
+    // `PickerLineScreen` is the one that does — it draws its own back row and
+    // has no header component to carry the inset — and it must not also render
+    // an `AppHeader`, or the inset lands twice.
+    const offenders = walk(ROOT)
+      .filter(f => {
+        const src = fs.readFileSync(f, 'utf8');
+        return (
+          /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(src) &&
+          /paddingTop:\s*insets\.top/.test(src) &&
+          /<AppHeader\b/.test(src)
+        );
+      })
+      .map(f => path.relative(ROOT, f));
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('the Gallery proves the inset by measuring it', () => {
+  const gallery = read('screens', 'dev', 'GalleryScreen.tsx');
+
+  it('pins an AppHeader to the top of the window and measures its title', () => {
+    expect(gallery).toContain('useHeaderInsetProbe');
+    expect(gallery).toMatch(/measureInWindow\(/);
+    expect(gallery).toMatch(/titleRef=\{inset\.titleRef\}/);
+  });
+
+  it('reports the measurement next to the expected inset', () => {
+    expect(gallery).toContain('title y');
+    expect(gallery).toContain('top inset');
+    expect(gallery).toContain('inset applied exactly once');
+  });
+
+  it('keeps the probe invisible but measurable', () => {
+    // opacity, never display:none — an un-laid-out view cannot be measured.
+    expect(gallery).toMatch(/probe: \{[\s\S]*?opacity: 0/);
+    expect(gallery).not.toMatch(/probe: \{[\s\S]*?display: 'none'/);
+  });
+});

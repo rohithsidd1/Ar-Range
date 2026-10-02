@@ -163,8 +163,6 @@ export const NotificationsScreen = ({navigation}: Props) => {
             tintColor={color.accent}
             colors={[color.accent]}
             progressBackgroundColor={color.ground}
-            title="Release for live stock"
-            titleColor={color.n700}
           />
         }
       />

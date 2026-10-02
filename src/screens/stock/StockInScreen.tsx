@@ -3,7 +3,6 @@ import React, {useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import type {Sku} from '../../store/types';
@@ -46,7 +45,6 @@ export const StockInScreen = ({navigation, route}: Props) => {
   const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
-  const insets = useSafeAreaInsets();
 
   const appRef = useRef(app);
   appRef.current = app;
@@ -233,7 +231,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
 
   return (
     <KeyboardShell
-      style={[styles.root, {paddingTop: insets.top}]}>
+      style={styles.root}>
       <ScanChrome
         title={`IN · ${sheet ? sheet.number : 'new'}`}
         sub={`${liveLines.length} lines · ${lineUnits} units`}

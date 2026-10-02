@@ -1,24 +1,22 @@
 import React from 'react';
-import {Pressable, StyleSheet, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 
 import {useTheme} from '../theme';
-import {badge as badgeTokens, mono, space, status as statusTokens} from '../theme/tokens';
+import {badge as badgeTokens, mono, status as statusTokens} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
 import {T} from '../ui/T';
 import {useEdges} from './edges';
 import {select, tapLight} from './haptics';
+import {TAB_BAR_ICON, tabBarHeight, tabStyles} from './tabMetrics';
 import {pressedStyle, rippleFor} from './press';
 
 /**
  * TAB BAR — the renderer for `@react-navigation/bottom-tabs`.
  *
- * Built here rather than styled through `tabBarStyle` because the design's
- * bar has a per-item active treatment (green icon, green label and a 4 px
- * dot) that the navigator's option API cannot express.
- *
- * Anatomy from `08-responsive.html` and the Media group of the Components
- * board: 56 high plus the bottom inset, icon 22, label 11/14, active green
- * with a 4 px dot 2 below the label, and an 18 px red badge.
+ * Built here rather than styled through `tabBarStyle` because the design's bar
+ * has a per-item active treatment (green icon, green label, 4 px dot) that
+ * the navigator's option API cannot express. The geometry is in
+ * `tabMetrics.ts`, measured off the design's Home phone frame.
  */
 
 /**
@@ -85,7 +83,7 @@ export const TabBar: React.FC<TabBarProps> = ({
       style={[
         tabStyles.bar,
         {
-          height: 56 + edges.bottomInset,
+          height: tabBarHeight(edges.bottomInset),
           paddingBottom: edges.bottomInset,
           backgroundColor: color.paper,
           borderTopColor: color.divider,
@@ -120,61 +118,41 @@ export const TabBar: React.FC<TabBarProps> = ({
               }
             }}
             android_ripple={rippleFor('row', color.divider)}
-            style={pressedStyle('row')}
+            style={press => [tabStyles.item, pressedStyle('row')(press)]}
             testID={`tab-${route.name}`}>
-            <View style={tabStyles.item}>
-              <View>
-                <Icon
-                  name={icons?.[route.name] ?? ICON_FOR[route.name] ?? 'inbox'}
-                  size={22}
-                  color={tint}
-                />
-                {typeof badge === 'number' && badge > 0 ? (
-                  <View
-                    style={[tabStyles.badge, {backgroundColor: badgeAlert}]}>
-                    <T v="caption" color="inverse" align="center">
-                      {badge > 99 ? '99+' : String(badge)}
-                    </T>
-                  </View>
-                ) : null}
-              </View>
-              <T v="tab" color={on ? 'ok' : 'secondary'} align="center" numberOfLines={1}>
-                {label}
-              </T>
-              <View
-                style={[
-                  tabStyles.dot,
-                  {
-                    backgroundColor: on ? statusTokens.green.text : 'transparent',
-                  },
-                ]}
+            <View style={tabStyles.iconHolder}>
+              <Icon
+                name={icons?.[route.name] ?? ICON_FOR[route.name] ?? 'inbox'}
+                size={TAB_BAR_ICON}
+                color={tint}
               />
+              {typeof badge === 'number' && badge > 0 ? (
+                <View style={[tabStyles.badge, {backgroundColor: badgeAlert}]}>
+                  <T v="caption" color="inverse" align="center">
+                    {badge > 99 ? '99+' : String(badge)}
+                  </T>
+                </View>
+              ) : null}
             </View>
+            <T
+              v="tab"
+              color={on ? 'ok' : 'secondary'}
+              align="center"
+              numberOfLines={1}
+              style={tabStyles.label}>
+              {label}
+            </T>
+            <View
+              style={[
+                tabStyles.dot,
+                {
+                  backgroundColor: on ? statusTokens.green.text : 'transparent',
+                },
+              ]}
+            />
           </Pressable>
         );
       })}
     </View>
   );
 };
-
-const tabStyles = StyleSheet.create({
-  bar: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    borderTopWidth: 1,
-    paddingTop: space.x2,
-  },
-  item: {flex: 1, alignItems: 'center', justifyContent: 'center', gap: 2},
-  dot: {width: 4, height: 4, borderRadius: 2},
-  badge: {
-    position: 'absolute',
-    top: -4,
-    right: -10,
-    minWidth: 18,
-    height: 18,
-    paddingHorizontal: 4,
-    borderRadius: 9,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-});

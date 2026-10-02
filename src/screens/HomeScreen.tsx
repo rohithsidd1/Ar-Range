@@ -237,8 +237,9 @@ export const HomeScreen = ({}: Props) => {
       tintColor={color.accent}
       colors={[color.accent]}
       progressBackgroundColor={color.ground}
-      title="Release for live stock"
-      titleColor={color.n700}
+      // No `title`: the iOS spinner caption is the platform's to draw. Ours
+      // carried a line from before the release, which sat under the stats row
+      // on pull and read as part of the design.
     />
   );
 
@@ -246,7 +247,7 @@ export const HomeScreen = ({}: Props) => {
     <View style={styles.root}>
       <AppHeader
         title={app.godownName || 'Godown'}
-        sub={`${me.name} · ${ROLE_LABEL[me.template]}`}
+        sub={`${me.name}, ${ROLE_LABEL[me.template]}`}
         bell={
           app.unreadCount > 0
             ? {
@@ -338,21 +339,41 @@ export const HomeScreen = ({}: Props) => {
         {canSheets ? (
           <>
             <SectionHeader title="Actions" />
-            <Stack gap="x3">
-              <PrimaryButton
-                label="STOCK IN"
-                icon="arrow-down-to-line"
-                tone="ink"
-                tall
-                onPress={() => go('StockIn', {})}
-              />
-              <PrimaryButton
-                label="STOCK OUT"
-                icon="arrow-up-from-line"
-                tone="accent"
-                tall
-                onPress={() => go('StockOut', {})}
-              />
+            {/*
+              Two equal halves holding a plain 56 px `PrimaryButton`.
+
+              They rendered as two full-width pills on the `tall` 88 px tile
+              variant, stacked in a column — which is neither the shell's
+              button rule (a button is `buttonMetrics.primaryHeight`, never a
+              share of its column) nor the design's two-up pair. A fixed
+              `height` is the only thing that survives an ancestor that grows,
+              so the fix is the shape rather than a number: the row's
+              `alignItems: 'stretch'` divides the width between the two
+              *cells*, and each button keeps its own `height` with no flex
+              anywhere in its chain (`ui/buttonStyle.ts`, pinned by
+              `buttonStyle.test.ts`; the layout by `homeActions.test.ts`).
+
+              The frame draws this pair as 88 px cards with an icon disc. That
+              is a `Card`, not a button — `HomeActionsTile` in Step 4 — so it
+              is left here as the 56 px primary pill the rule asks for.
+            */}
+            <Stack direction="row" gap="x3" style={styles.actionsRow}>
+              <View style={styles.actionCell}>
+                <PrimaryButton
+                  label="STOCK IN"
+                  icon="arrow-down-to-line"
+                  tone="ink"
+                  onPress={() => go('StockIn', {})}
+                />
+              </View>
+              <View style={styles.actionCell}>
+                <PrimaryButton
+                  label="STOCK OUT"
+                  icon="arrow-up-from-line"
+                  tone="accent"
+                  onPress={() => go('StockOut', {})}
+                />
+              </View>
             </Stack>
           </>
         ) : null}
@@ -420,6 +441,9 @@ const makeStyles = (color: Colors) => ({
   statCell: {flexGrow: 1, flexBasis: '30%' as const, minWidth: 96},
   flowRow: {flexDirection: 'row' as const, gap: space.x3},
   flowCell: {flex: 1, minWidth: 0},
+  /** The two quick actions share the row; the buttons keep their own height. */
+  actionsRow: {alignItems: 'stretch' as const},
+  actionCell: {flex: 1, minWidth: 0},
   grid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
   cell: {padding: space.x1, minHeight: 96},
   emptyWrap: {flex: 1},

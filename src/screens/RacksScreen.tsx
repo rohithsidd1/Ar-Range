@@ -307,8 +307,6 @@ export const RacksScreen = ({navigation, embedded}: Props & {embedded?: boolean}
             tintColor={color.accent}
             colors={[color.accent]}
             progressBackgroundColor={color.ground}
-            title="Release for live stock"
-            titleColor={color.n700}
           />
         }
       />

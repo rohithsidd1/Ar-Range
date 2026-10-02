@@ -5,8 +5,8 @@ import type {Colors} from '../theme';
 /**
  * SCROLL — the platform's scroll and pull-to-refresh defaults.
  *
- * iOS bounces and lets the system inset the content under the notch. Android
- * over-scrolls and clips, which is what makes a long list feel right there.
+ * iOS bounces and over-scrolls; Android clips, which is what makes a long list
+ * feel right there.
  */
 
 export const scrollDefaults = {
@@ -17,10 +17,18 @@ export const scrollDefaults = {
     | 'always'
     | 'auto'
     | 'never',
-  /** iOS: keep content clear of the notch and home indicator. */
-  contentInsetAdjustmentBehavior: (Platform.OS === 'ios'
-    ? 'automatic'
-    : 'never') as 'automatic' | 'never',
+  /**
+   * iOS only, and the value matters: **never**.
+   *
+   * `'automatic'` makes UIKit start the scroll content below the safe area.
+   * Our content already starts at the top of the window — `AppHeader` is the
+   * first child of the scroll and it pads itself by `insets.top` — so
+   * `'automatic'` applied the notch inset a *second* time, dropping the whole
+   * screen by one inset height on iOS while Android looked correct. The app
+   * owns both edges explicitly: the top by `AppHeader`, the bottom by
+   * `TabBar` / `BottomBar` reading `bottomInset`.
+   */
+  contentInsetAdjustmentBehavior: 'never' as const,
   /** Android clips off-screen children; iOS does not need to. */
   removeClippedSubviews: Platform.OS === 'android',
   showsVerticalScrollIndicator: false,
@@ -33,10 +41,14 @@ export const scrollProps = (): ScrollViewProps => ({...scrollDefaults});
 
 /**
  * Pull-to-refresh, tinted to the design: an ink spinner on white.
- * `titleColor` is the secondary text colour for the iOS spinner label.
- *
  * `refreshing` is passed in rather than held here, so this stays a pure
  * props factory with no state of its own.
+ *
+ * No `title`. Every `RefreshControl` in the app used to pass one — the same
+ * line of stale copy, "Release for live stock", thirteen times — which put a
+ * sentence under the stats row on every list screen, on iOS only, where it is
+ * the spinner's own caption. The spinner needs no caption; if it ever needs
+ * one again it belongs to the screen that pulls, not to this factory.
  */
 export const refreshControlProps = (
   c: Colors,
@@ -46,8 +58,6 @@ export const refreshControlProps = (
   tintColor: c.ink,
   colors: [c.ink],
   progressBackgroundColor: c.paper,
-  title: 'Release for live stock',
-  titleColor: c.n700,
 });
 
 /**

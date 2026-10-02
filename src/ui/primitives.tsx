@@ -44,6 +44,11 @@ import {
   type StatusName,
 } from '../theme/tokens';
 import {Icon, type IconName} from './Icon';
+import {
+  buttonStyles,
+  primaryButtonStyle,
+  secondaryButtonStyle,
+} from './buttonStyle';
 import {useLayout} from './responsive';
 import {T} from './T';
 
@@ -119,6 +124,12 @@ export const AppHeader: React.FC<{
   /** inverted: status tags, meta line and trailing key number. */
   tags?: string[];
   trailing?: string;
+  /**
+   * The header title, for the Gallery's inset probe. `AppHeader` owns the top
+   * safe-area inset; this only lets a dev screen measure where the title
+   * actually landed in the window.
+   */
+  titleRef?: React.Ref<View>;
 }> = ({
   title,
   sub,
@@ -132,7 +143,17 @@ export const AppHeader: React.FC<{
   metaRight,
   tags,
   trailing,
+  titleRef,
 }) => {
+  // THE TOP INSET IS APPLIED HERE, ONCE, FOR ALL THREE VARIANTS.
+  //
+  // It used to be applied by `RootHeader` alone, so the child and inverted
+  // headers had none and every screen that draws one reached for
+  // `useSafeAreaInsets().top` itself — StockIn and StockOut each padded their
+  // root, which meant the inset was the screen's business in three files at
+  // once and a double inset was always one edit away. Nothing below this line
+  // may add it again; `headerInset.test.ts` fails if it does.
+  const topInset = useEdges().top;
   if (variant === 'child') {
     return (
       <ChildHeaderWithCaption
@@ -140,6 +161,7 @@ export const AppHeader: React.FC<{
         captionLeft={metaLeft}
         captionRight={metaRight}
         onClose={onBack ?? noop}
+        topInset={topInset}
       />
     );
   }
@@ -152,18 +174,23 @@ export const AppHeader: React.FC<{
         trailing={trailing}
         onBack={onBack}
         onMore={actions?.[0] ? () => actions[0].onPress() : undefined}
+        topInset={topInset}
       />
     );
   }
-  return <RootHeader
-    title={title}
-    sub={sub}
-    onBack={onBack}
-    action={action}
-    bell={bell}
-    syncState={syncState}
-    actions={actions}
-  />;
+  return (
+    <RootHeader
+      title={title}
+      sub={sub}
+      onBack={onBack}
+      action={action}
+      bell={bell}
+      syncState={syncState}
+      actions={actions}
+      topInset={topInset}
+      titleRef={titleRef}
+    />
+  );
 };
 
 /** Decorative callbacks (a header glyph with nothing to do) still need a target. */
@@ -174,11 +201,12 @@ const ChildHeaderWithCaption: React.FC<{
   captionLeft?: string;
   captionRight?: string;
   onClose: () => void;
-}> = ({label, captionLeft, captionRight, onClose}) => {
+  topInset: number;
+}> = ({label, captionLeft, captionRight, onClose, topInset}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View>
-      <ChildHeader label={label} onClose={onClose} />
+      <ChildHeader label={label} onClose={onClose} topInset={topInset} />
       {captionLeft || captionRight ? (
         <View style={styles.childCaptionRow}>
           {captionLeft ? (
@@ -207,22 +235,27 @@ const RootHeader: React.FC<{
   bell?: {count: number; onPress: () => void};
   syncState?: SyncState;
   actions?: Array<{icon: IconName; label: string; onPress: () => void; filled?: boolean}>;
-}> = ({title, sub, onBack, action, bell, syncState, actions}) => {
-  const edges = useEdges();
+  topInset: number;
+  titleRef?: React.Ref<View>;
+}> = ({title, sub, onBack, action, bell, syncState, actions, topInset, titleRef}) => {
   const {gutter} = useLayout();
   const {color} = useTheme();
   const s = semantic(color);
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.header, {paddingTop: edges.top}]}>
+    <View style={[styles.header, {paddingTop: topInset}]}>
       <View style={[styles.headerRow, {paddingHorizontal: gutter}]}>
         {onBack ? (
           <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
         ) : null}
         <View style={styles.headerText}>
-          <T v="h1" numberOfLines={1}>
-            {title}
-          </T>
+          {/* `collapsable={false}` keeps the wrapper measurable, which is what
+              the Gallery's inset probe reads; it lays out identically. */}
+          <View ref={titleRef} collapsable={false}>
+            <T v="h1" numberOfLines={1}>
+              {title}
+            </T>
+          </View>
           {sub ? (
             <T v="caption" color="secondary" numberOfLines={1}>
               {sub}
@@ -957,10 +990,15 @@ export const ChildHeader: React.FC<{
   label: string;
   onClose: () => void;
   onMore?: () => void;
-}> = ({label, onClose, onMore}) => {
+  /**
+   * The top safe-area inset. `AppHeader` passes it; it defaults to 0 so a
+   * specimen drawn mid-scroll (the Gallery board) carries no notch padding.
+   */
+  topInset?: number;
+}> = ({label, onClose, onMore, topInset = 0}) => {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.header, styles.childHeaderRow]}>
+    <View style={[styles.header, {paddingTop: topInset}, styles.childHeaderRow]}>
       <RoundButton icon="x" onPress={onClose} label="Close" />
       <View style={styles.childHeaderLabel}>
         <T v="label" color="primary" align="center" numberOfLines={1}>
@@ -988,10 +1026,12 @@ export const InvertedHeader: React.FC<{
   trailing?: string;
   onBack?: () => void;
   onMore?: () => void;
-}> = ({title, tags, meta, trailing, onBack, onMore}) => {
+  /** Top safe-area inset, owned by `AppHeader`. Defaults to 0. */
+  topInset?: number;
+}> = ({title, tags, meta, trailing, onBack, onMore, topInset = 0}) => {
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={styles.inverted}>
+    <View style={[styles.inverted, {paddingTop: space.x4 + topInset}]}>
       <View style={styles.invertedRow}>
         {onBack ? (
           <RoundButton icon="chevron-left" onPress={onBack} label="Back" onInk />
@@ -1073,7 +1113,6 @@ export const PrimaryButton: React.FC<{
   variant?: 'solid' | 'outline' | 'destructive';
 }> = ({label, onPress, tone, icon, disabled, busy, tall, size, variant}) => {
   const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
   // Primary = solid ink pill, white label. There is no accent fill.
   const outline = variant === 'outline' || tone === 'accent';
   const destructive = variant === 'destructive';
@@ -1087,12 +1126,14 @@ export const PrimaryButton: React.FC<{
       accessibilityState={{disabled: !!disabled, busy: !!busy}}
       android_ripple={ripple(color)}
       style={state => [
-        styles.primary,
-        (outline || destructive) && styles.primaryOutline,
-        tall && styles.tile,
-        size === 'md' && styles.primaryMd,
-        disabled && styles.btnDisabled,
-        busy && styles.btnBusy,
+        ...primaryButtonStyle(color, {
+          outline,
+          destructive,
+          tall,
+          md: size === 'md',
+          disabled: !!disabled,
+          busy: !!busy,
+        }),
         pressedStyle('pill')(state),
       ]}>
       {busy ? (
@@ -1185,7 +1226,6 @@ export const SecondaryButton: React.FC<{
   busy?: boolean;
 }> = ({label, onPress, icon, disabled, busy}) => {
   const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
   // Secondary = white pill, hairline ink border.
   return (
     <Pressable
@@ -1197,9 +1237,7 @@ export const SecondaryButton: React.FC<{
       accessibilityState={{disabled: !!disabled, busy: !!busy}}
       android_ripple={ripple(color)}
       style={state => [
-        styles.secondary,
-        disabled && styles.btnDisabled,
-        busy && styles.btnBusy,
+        ...secondaryButtonStyle(color, {disabled: !!disabled, busy: !!busy}),
         pressedStyle('pill')(state),
       ]}>
       {busy ? (
@@ -2276,63 +2314,14 @@ const makeStyles = (color: Colors) => {
     },
     emptyAction: {alignSelf: 'stretch' as const},
 
-    /* Primary — solid ink pill. */
-    primary: {
-      height: buttonMetrics.primaryHeight,
-      borderRadius: radius.pill,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      gap: space.x2,
-      paddingHorizontal: space.x5,
-      backgroundColor: color.ink,
-    },
-    /** The deprecated accent variant: white pill, hairline ink border. */
-    primaryOutline: {
-      backgroundColor: color.paper,
-      borderWidth: 1,
-      borderColor: color.ink,
-    },
-    primaryMd: {height: buttonMetrics.primaryHeight},
-    tile: {height: buttonMetrics.tileHeight, borderRadius: radius.card},
+    /**
+     * Every button's geometry lives in `ui/buttonStyle`, where a test can
+     * assert the resolved height and the absence of `flex`. Spreading keeps
+     * `styles.primary` and friends working here without a second copy.
+     */
+    ...buttonStyles(color),
 
-    /* Secondary — white pill, hairline ink border. */
-    /* Tertiary — no pill, no border, icon + label. */
-    tertiary: {
-      minHeight: buttonMetrics.textHeight,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      gap: space.x2,
-      paddingHorizontal: space.x2,
-    },
-    secondary: {
-      height: buttonMetrics.secondaryHeight,
-      borderRadius: radius.pill,
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-      gap: space.x2,
-      paddingHorizontal: space.x5,
-      borderWidth: 1,
-      borderColor: color.ink,
-      backgroundColor: color.paper,
-    },
-    textBtn: {
-      minHeight: buttonMetrics.textHeight,
-      paddingHorizontal: space.x4,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
     disabled: {opacity: 0.55},
-    /** Disabled: sunken surface, hairline border, secondary label. */
-    btnDisabled: {
-      backgroundColor: color.sunken,
-      borderWidth: 1,
-      borderColor: color.divider,
-    },
-    btnBusy: {opacity: 0.9},
-    textBtnDisabled: {backgroundColor: color.sunken},
 
     /* BottomBar — white, hairline top, no shadow. */
     bottomBar: {

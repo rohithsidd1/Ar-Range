@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -16,11 +16,10 @@ import {
   error as hapticError,
   tapLight,
   select as hapticSelect,
+  useEdges,
   type Detent,
 } from '../../platform';
-import {
-  mono,
-  onInk,
+import {buttonMetrics, mono, onInk,
   pickerType,
   radius,
   space,
@@ -30,6 +29,7 @@ import {
 } from '../../theme/tokens';
 import {Icon, iconNames} from '../../ui/Icon';
 import {
+  AppHeader,
   Banner,
   BottomBar,
   BottomSheet,
@@ -198,6 +198,7 @@ export const GalleryScreen = ({navigation}: Props) => {
   const [confirmed, setConfirmed] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [fontLang, setFontLang] = useState<Lang>('en');
+  const inset = useHeaderInsetProbe();
 
   const tabs = [
     {key: 'home', label: 'Home', icon: 'inbox' as const},
@@ -209,6 +210,16 @@ export const GalleryScreen = ({navigation}: Props) => {
 
   return (
     <View style={{flex: 1}}>
+      {/* The probe itself: an `AppHeader` pinned to y=0 of the window, so its
+          title's measured y-offset *is* the top inset — once, or not at all.
+          `pointerEvents="none"` and zero opacity keep it out of the way; a
+          `position: absolute` view does not affect layout, and opacity does
+          not affect measurement. If a navigator ever draws its own header
+          above us, this number grows by that header's height and the board
+          below says so. */}
+      <View pointerEvents="none" style={insetStyles.probe}>
+        <AppHeader title="Godown" sub="Priya · Admin" titleRef={inset.titleRef} />
+      </View>
       <ScrollView
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
@@ -326,7 +337,7 @@ export const GalleryScreen = ({navigation}: Props) => {
           <Spec caption="primary">
             <PrimaryButton label="Assign picker" onPress={() => {}} />
           </Spec>
-          <Spec caption="primary, 2 lines">
+          <Spec caption={`primary, ${buttonMetrics.primaryHeight}, and the ${buttonMetrics.tileHeight} tile`}>
             <PrimaryButton label="Done" onPress={() => {}} />
             <PrimaryButton label="3 lines, 170 units" onPress={() => {}} tall />
           </Spec>
@@ -363,8 +374,15 @@ export const GalleryScreen = ({navigation}: Props) => {
               </View>
             </Stack>
           </Spec>
-          <Spec caption="picker 60">
-            <PrimaryButton label="Go to B‑14" onPress={() => {}} tall />
+          <Spec caption="two-up, as Home draws its quick actions">
+            <Stack direction="row" gap="x3">
+              <View style={insetStyles.cell}>
+                <PrimaryButton label="STOCK IN" onPress={() => {}} />
+              </View>
+              <View style={insetStyles.cell}>
+                <PrimaryButton label="STOCK OUT" onPress={() => {}} />
+              </View>
+            </Stack>
           </Spec>
         </Group>
 
@@ -514,6 +532,32 @@ export const GalleryScreen = ({navigation}: Props) => {
               onBack={() => {}}
               onMore={() => {}}
             />
+          </Spec>
+        </Group>
+
+        {/* ---- Header inset: measured, not asserted ---- */}
+        <Group
+          title="Header inset"
+          sub="the top safe-area inset, applied exactly once">
+          <Spec caption="AppHeader title, measured in the window">
+            <Stack gap="x2">
+              <T v="mono">{`title y  = ${inset.y === null ? '—' : `${inset.y} px`}`}</T>
+              <T v="mono">{`top inset = ${inset.inset} px`}</T>
+              <T
+                v="mono"
+                color={inset.delta === 0 ? 'ok' : 'bad'}>
+                {inset.delta === null
+                  ? 'measuring…'
+                  : inset.delta === 0
+                    ? 'inset applied exactly once'
+                    : `OFFSET BY ${inset.delta} px — the inset is applied twice, or a header sits above it`}
+              </T>
+              <T v="caption" color="secondary">
+                An `AppHeader` pinned to the top of this window; the Gallery
+                reads where its title actually landed.
+              </T>
+              <SecondaryButton label="Measure again" onPress={inset.measure} />
+            </Stack>
           </Spec>
         </Group>
 
@@ -1003,6 +1047,75 @@ export const GalleryScreen = ({navigation}: Props) => {
       ) : null}
     </View>
   );
+};
+
+/* ------------------------------------------------------------------ */
+/* Header-inset probe                                                   */
+/* ------------------------------------------------------------------ */
+
+/**
+ * MEASURE, DO NOT ASSERT — the top inset, read off a real `AppHeader`.
+ *
+ * The header is the only component allowed to apply `insets.top`, and a rule
+ * nobody measures is a rule that quietly comes back. This pins an `AppHeader`
+ * to the top of the window and reads back the title's window offset, so a
+ * second application of the inset (or a navigator's own header above it) shows
+ * up as a number on this screen instead of as a gap on Home.
+ */
+type InsetProbe = {
+  /** Ref for the probe's title, handed to `AppHeader`. */
+  titleRef: React.RefObject<View>;
+  /** Measured y of the title in the window, or null before the first read. */
+  y: number | null;
+  /** The top inset the measurement should equal. */
+  inset: number;
+  /** `y - inset`. Zero means applied exactly once. */
+  delta: number | null;
+  measure: () => void;
+};
+
+const useHeaderInsetProbe = (): InsetProbe => {
+  const titleRef = useRef<View>(null);
+  const {top} = useEdges();
+  const [y, setY] = useState<number | null>(null);
+
+  const measure = useCallback(() => {
+    titleRef.current?.measureInWindow((_x, measuredY) => {
+      setY(Math.round(measuredY));
+    });
+  }, []);
+
+  // Re-read whenever the inset changes (rotation, an iPad split view) and once
+  // on mount, after the first layout.
+  useEffect(() => {
+    const id = setTimeout(measure, 60);
+    return () => clearTimeout(id);
+  }, [measure, top]);
+
+  return {
+    titleRef,
+    y,
+    inset: Math.round(top),
+    delta: y === null ? null : y - Math.round(top),
+    measure,
+  };
+};
+
+const insetStyles = {
+  /** Two equal halves, the shape Home's quick actions take. */
+  cell: {flex: 1, minWidth: 0},
+  /**
+   * Pinned to the top of the window and invisible. `opacity: 0` rather than
+   * `display: 'none'`, because an un-laid-out view cannot be measured.
+   */
+  probe: {
+    position: 'absolute' as const,
+    top: 0,
+    left: 0,
+    right: 0,
+    zIndex: 10,
+    opacity: 0,
+  },
 };
 
 /* ------------------------------------------------------------------ */

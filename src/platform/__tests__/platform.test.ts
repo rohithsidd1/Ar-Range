@@ -238,10 +238,12 @@ describe('platform/scroll — per-OS defaults', () => {
       });
     });
 
-  it('bounces and auto-adjusts on iOS', async () => {
+  it('bounces but never auto-insets on iOS', async () => {
     const {scrollDefaults} = await loadFor('ios');
     expect(scrollDefaults.bounces).toBe(true);
-    expect(scrollDefaults.contentInsetAdjustmentBehavior).toBe('automatic');
+    // 'automatic' would add the notch inset a second time: AppHeader is the
+    // first child of the scroll and pads by insets.top itself.
+    expect(scrollDefaults.contentInsetAdjustmentBehavior).toBe('never');
     expect(scrollDefaults.removeClippedSubviews).toBe(false);
     expect(scrollDefaults.overScrollMode).toBe('auto');
   });
@@ -268,7 +270,17 @@ describe('platform/scroll — per-OS defaults', () => {
     );
     expect(p.tintColor).toBe('#111111');
     expect(p.colors).toEqual(['#111111']);
-    expect(p.titleColor).toBe('#4A4A4A');
+    expect(p.progressBackgroundColor).toBe('#FFFFFF');
     expect(p.refreshing).toBe(false);
+  });
+
+  it('carries no spinner caption', async () => {
+    // The caption was "Release for live stock" on every list screen, and it
+    // landed under the stats row on Home on pull. `title` must stay unset:
+    // if a caption is ever wanted it belongs to the screen that pulls.
+    const {refreshControlProps} = await loadFor('ios');
+    const p = refreshControlProps({ink: '#111111', paper: '#FFFFFF'} as never);
+    expect(p.title).toBeUndefined();
+    expect(p.titleColor).toBeUndefined();
   });
 });

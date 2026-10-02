@@ -1,7 +1,8 @@
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {View} from 'react-native';
 import {NavigationContainer, useNavigation} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
@@ -40,6 +41,7 @@ import {
   stackScreenOptions,
   SystemBars,
   TabBar,
+  tabScreenOptions,
 } from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
@@ -82,6 +84,16 @@ const StockStack = createNativeStackNavigator<StockStackParamList>();
 const MoreStack = createNativeStackNavigator<MoreStackParamList>();
 const PickerStack = createNativeStackNavigator<PickerStackParamList>();
 
+/**
+ * The options every nested stack runs with: our header, never the
+ * navigator's. Memoised so a re-render does not hand the navigator a fresh
+ * options object to diff.
+ */
+const useStackOptions = (): NativeStackNavigationOptions => {
+  const {color} = useTheme();
+  return useMemo(() => stackScreenOptions(color), [color]);
+};
+
 const HomeB = withBoundary(HomeScreen, 'Home');
 const StockInB = withBoundary(StockInScreen, 'StockIn');
 const StockOutB = withBoundary(StockOutScreen, 'StockOut');
@@ -119,6 +131,17 @@ const StockB = withBoundary(StockScreen, 'Stock');
  * its own history so moving Home → Sheets → SheetDetail leaves Home's stack
  * untouched. Flow screens hide the tab bar (`FLOW_ROUTES`), because a flow has
  * one primary CTA and the bar is only noise.
+ *
+ * EVERY navigator in here is headerless, and it has to be said at every
+ * level. `headerShown` is not inherited by a nested navigator from the
+ * navigator above it: the five tab stacks were declared with no
+ * `screenOptions` at all, while only the two top-level shells passed any, so
+ * each tab stack fell back to the library default and drew React
+ * Navigation's own header — the route name centred at 17 pt — above the
+ * `AppHeader` the app draws itself. That is the `Home` above the real header
+ * on the device, plus the gap under it. `useStackOptions` gives every nested
+ * stack the same options, and `headerless.test.ts` fails if a `.Navigator`
+ * ever loses them.
  */
 function RootNavigator() {
   const app = useAppData();
@@ -169,6 +192,8 @@ const flowOptions = (name: string): FlowOptions | undefined =>
 
 function StaffTabs() {
   const app = useAppData();
+  const {color} = useTheme();
+  const tabs = useMemo(() => tabScreenOptions(color), [color]);
   // Tab badge: open issues + pending requests + picked-but-not-received OUT
   // sheets. Each term is already selected in the store.
   const badge =
@@ -177,9 +202,11 @@ function StaffTabs() {
     app.sheets.filter(s => s.type === 'out' && s.status === 'picked').length;
 
   return (
+    // `tabScreenOptions` already carries `headerShown: false`; the bar itself
+    // is rendered by `platform/tabbar`, which is why it is a `tabBar` prop.
     <Tab.Navigator
       tabBar={props => <TabBar {...props} />}
-      screenOptions={{headerShown: false}}>
+      screenOptions={tabs}>
       <Tab.Screen
         name="Home"
         component={HomeStackNav}
@@ -209,127 +236,142 @@ function StaffTabs() {
   );
 }
 
-const HomeStackNav = () => (
-  <HomeStack.Navigator>
-    <HomeStack.Screen name="Home" component={HomeB} />
-    <HomeStack.Screen name="SheetDetail" component={SheetDetailB} />
-    <HomeStack.Screen name="Notifications" component={NotificationsB} />
-    <HomeStack.Screen
-      name="StockIn"
-      component={StockInB}
-      options={flowOptions('StockIn')}
-    />
-    <HomeStack.Screen
-      name="StockOut"
-      component={StockOutB}
-      options={flowOptions('StockOut')}
-    />
-    <HomeStack.Screen name="Sku" component={SkuB} />
-    <HomeStack.Screen name="RackDetail" component={RackDetailB} />
-    <HomeStack.Screen name="MoveDetail" component={MoveDetailB} />
-  </HomeStack.Navigator>
-);
+const HomeStackNav = () => {
+  const stack = useStackOptions();
+  return (
+    <HomeStack.Navigator screenOptions={stack}>
+      <HomeStack.Screen name="Home" component={HomeB} />
+      <HomeStack.Screen name="SheetDetail" component={SheetDetailB} />
+      <HomeStack.Screen name="Notifications" component={NotificationsB} />
+      <HomeStack.Screen
+        name="StockIn"
+        component={StockInB}
+        options={flowOptions('StockIn')}
+      />
+      <HomeStack.Screen
+        name="StockOut"
+        component={StockOutB}
+        options={flowOptions('StockOut')}
+      />
+      <HomeStack.Screen name="Sku" component={SkuB} />
+      <HomeStack.Screen name="RackDetail" component={RackDetailB} />
+      <HomeStack.Screen name="MoveDetail" component={MoveDetailB} />
+      </HomeStack.Navigator>
+  );
+};
 
-const SheetsStackNav = () => (
-  <SheetsStack.Navigator>
-    <SheetsStack.Screen name="Sheets" component={SheetsB} />
-    <SheetsStack.Screen name="SheetDetail" component={SheetDetailB} />
-    <SheetsStack.Screen
-      name="StockIn"
-      component={StockInB}
-      options={flowOptions('StockIn')}
-    />
-    <SheetsStack.Screen
-      name="StockOut"
-      component={StockOutB}
-      options={flowOptions('StockOut')}
-    />
-    <SheetsStack.Screen name="Notifications" component={NotificationsB} />
-  </SheetsStack.Navigator>
-);
+const SheetsStackNav = () => {
+  const stack = useStackOptions();
+  return (
+    <SheetsStack.Navigator screenOptions={stack}>
+      <SheetsStack.Screen name="Sheets" component={SheetsB} />
+      <SheetsStack.Screen name="SheetDetail" component={SheetDetailB} />
+      <SheetsStack.Screen
+        name="StockIn"
+        component={StockInB}
+        options={flowOptions('StockIn')}
+      />
+      <SheetsStack.Screen
+        name="StockOut"
+        component={StockOutB}
+        options={flowOptions('StockOut')}
+      />
+      <SheetsStack.Screen name="Notifications" component={NotificationsB} />
+      </SheetsStack.Navigator>
+  );
+};
 
-const InboxStackNav = () => (
-  <InboxStack.Navigator>
-    <InboxStack.Screen name="Inbox" component={InboxB} />
-    <InboxStack.Screen name="SheetDetail" component={SheetDetailB} />
-    <InboxStack.Screen name="Sku" component={SkuB} />
-    <InboxStack.Screen name="RackDetail" component={RackDetailB} />
-  </InboxStack.Navigator>
-);
+const InboxStackNav = () => {
+  const stack = useStackOptions();
+  return (
+    <InboxStack.Navigator screenOptions={stack}>
+      <InboxStack.Screen name="Inbox" component={InboxB} />
+      <InboxStack.Screen name="SheetDetail" component={SheetDetailB} />
+      <InboxStack.Screen name="Sku" component={SkuB} />
+      <InboxStack.Screen name="RackDetail" component={RackDetailB} />
+      </InboxStack.Navigator>
+  );
+};
 
-const StockStackNav = () => (
-  <StockStack.Navigator>
-    <StockStack.Screen name="Stock" component={StockB} />
-    <StockStack.Screen name="RackDetail" component={RackDetailB} />
-    <StockStack.Screen name="Sku" component={SkuB} />
-    <StockStack.Screen name="MoveDetail" component={MoveDetailB} />
-    <StockStack.Screen
-      name="CreateRack"
-      component={CreateRackB}
-      options={flowOptions('CreateRack')}
-    />
-    <StockStack.Screen
-      name="EditRack"
-      component={EditRackB}
-      options={flowOptions('EditRack')}
-    />
-    <StockStack.Screen
-      name="CreateSku"
-      component={CreateSkuB}
-      options={flowOptions('CreateSku')}
-    />
-    <StockStack.Screen
-      name="RackQr"
-      component={RackQrB}
-      options={flowOptions('RackQr')}
-    />
-    <StockStack.Screen
-      name="RackLabels"
-      component={RackLabelsB}
-      options={flowOptions('RackLabels')}
-    />
-    <StockStack.Screen
-      name="FindScan"
-      component={FindScanB}
-      // The scan plate is dark, so the status-bar glyphs invert.
-      options={{
-        ...flowOptions('FindScan'),
-        contentStyle: {backgroundColor: '#161616'},
-        statusBarStyle: 'light',
-      }}
-    />
-    <StockStack.Screen
-      name="StockIn"
-      component={StockInB}
-      options={flowOptions('StockIn')}
-    />
-    <StockStack.Screen
-      name="StockOut"
-      component={StockOutB}
-      options={flowOptions('StockOut')}
-    />
-  </StockStack.Navigator>
-);
+const StockStackNav = () => {
+  const stack = useStackOptions();
+  return (
+    <StockStack.Navigator screenOptions={stack}>
+      <StockStack.Screen name="Stock" component={StockB} />
+      <StockStack.Screen name="RackDetail" component={RackDetailB} />
+      <StockStack.Screen name="Sku" component={SkuB} />
+      <StockStack.Screen name="MoveDetail" component={MoveDetailB} />
+      <StockStack.Screen
+        name="CreateRack"
+        component={CreateRackB}
+        options={flowOptions('CreateRack')}
+      />
+      <StockStack.Screen
+        name="EditRack"
+        component={EditRackB}
+        options={flowOptions('EditRack')}
+      />
+      <StockStack.Screen
+        name="CreateSku"
+        component={CreateSkuB}
+        options={flowOptions('CreateSku')}
+      />
+      <StockStack.Screen
+        name="RackQr"
+        component={RackQrB}
+        options={flowOptions('RackQr')}
+      />
+      <StockStack.Screen
+        name="RackLabels"
+        component={RackLabelsB}
+        options={flowOptions('RackLabels')}
+      />
+      <StockStack.Screen
+        name="FindScan"
+        component={FindScanB}
+        // The scan plate is dark, so the status-bar glyphs invert.
+        options={{
+          ...flowOptions('FindScan'),
+          contentStyle: {backgroundColor: '#161616'},
+          statusBarStyle: 'light',
+        }}
+      />
+      <StockStack.Screen
+        name="StockIn"
+        component={StockInB}
+        options={flowOptions('StockIn')}
+      />
+      <StockStack.Screen
+        name="StockOut"
+        component={StockOutB}
+        options={flowOptions('StockOut')}
+      />
+      </StockStack.Navigator>
+  );
+};
 
-const MoreStackNav = () => (
-  <MoreStack.Navigator>
-    <MoreStack.Screen name="More" component={MoreB} />
-    <MoreStack.Screen name="Users" component={UsersB} />
-    <MoreStack.Screen name="UserDetail" component={UserDetailB} />
-    <MoreStack.Screen
-      name="CreateUser"
-      component={CreateUserB}
-      options={flowOptions('CreateUser')}
-    />
-    <MoreStack.Screen name="Settings" component={SettingsB} />
-    <MoreStack.Screen
-      name="RackLabels"
-      component={RackLabelsB}
-      options={flowOptions('RackLabels')}
-    />
-    <MoreStack.Screen name="Gallery" component={GalleryB} />
-  </MoreStack.Navigator>
-);
+const MoreStackNav = () => {
+  const stack = useStackOptions();
+  return (
+    <MoreStack.Navigator screenOptions={stack}>
+      <MoreStack.Screen name="More" component={MoreB} />
+      <MoreStack.Screen name="Users" component={UsersB} />
+      <MoreStack.Screen name="UserDetail" component={UserDetailB} />
+      <MoreStack.Screen
+        name="CreateUser"
+        component={CreateUserB}
+        options={flowOptions('CreateUser')}
+      />
+      <MoreStack.Screen name="Settings" component={SettingsB} />
+      <MoreStack.Screen
+        name="RackLabels"
+        component={RackLabelsB}
+        options={flowOptions('RackLabels')}
+      />
+      <MoreStack.Screen name="Gallery" component={GalleryB} />
+      </MoreStack.Navigator>
+  );
+};
 
 function PendingRouteGate() {
   const app = useAppData();

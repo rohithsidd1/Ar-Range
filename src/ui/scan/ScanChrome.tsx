@@ -18,11 +18,23 @@ import {HardwarePlate} from '../../scan/HardwarePlate';
 import {useScanIngress} from '../../scan/useScanIngress';
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
+import {useEdges} from '../../platform/edges';
 import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
 import {Icon} from '../Icon';
 import {T} from '../T';
 import {useLayout} from '../responsive';
+
+/**
+ * THE SCAN CHROME'S HEADER OWNS THE TOP INSET.
+ *
+ * `AppHeader` owns it for the light screens, and this is the same rule for the
+ * dark one: a header clears the notch, and nothing else does. Stock In and
+ * Stock Out used to pad their own root by `insets.top` instead, which meant
+ * the moment either screen fell back to `AppHeader` for its "Not allowed"
+ * state it applied the inset twice. `bare` (the finder with no chrome, used by
+ * the picker's steps) applies nothing: its screen owns that layout already.
+ */
 
 /** Finder height: 240 default, 200 compact, 320 tablet. */
 export const finderHeight = (isCompact: boolean, isTablet: boolean) =>
@@ -52,6 +64,7 @@ export const ScanChrome: React.FC<{
 }) => {
   const app = useAppData();
   const {color: c} = useTheme();
+  const {top} = useEdges();
   const {isCompact, isTablet} = useLayout();
   const focused = useIsFocused();
   const device = useCameraDevice('back');
@@ -185,7 +198,7 @@ export const ScanChrome: React.FC<{
 
   return (
     <>
-      <View style={[styles.header, {backgroundColor: c.scanBg}]}>
+      <View style={[styles.header, {backgroundColor: c.scanBg, paddingTop: space.x2 + top}]}>
         <Pressable
           onPress={onClose}
           hitSlop={8}
@@ -261,7 +274,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: space.x3,
     paddingHorizontal: space.x4,
-    paddingVertical: space.x2,
+    paddingBottom: space.x2,
     borderBottomWidth: 2,
     borderBottomColor: 'rgba(255,255,255,0.35)',
   },
