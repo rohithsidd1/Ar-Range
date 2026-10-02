@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useEffect, useState} from 'react';
 import {
   Image,
@@ -37,6 +38,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
  * Flow screen: the single CTA lives in the BottomBar.
  */
 export const CreateSkuScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -220,7 +222,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                           label="SCAN"
                           onPress={() => {
                             tapLight();
-                            navigation.navigate('FindScan', {fill: 'CreateSku'});
+                            go('FindScan', {fill: 'CreateSku'});
                           }}
                         />
                       ) : undefined

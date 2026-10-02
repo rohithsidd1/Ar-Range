@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useEffect, useState} from 'react';
 import {
   FlatList,
@@ -50,7 +51,8 @@ type Loc = {
 };
 
 /** Inventory — FindStock. Toolbar carries search + SCAN; no BottomBar. */
-export const FindStockScreen = ({navigation, route}: Props) => {
+export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded?: boolean}) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -67,7 +69,9 @@ export const FindStockScreen = ({navigation, route}: Props) => {
   if (!app.can('find_stock')) {
     return (
       <View style={styles.root}>
-        <AppHeader title="Find stock" onBack={() => navigation.goBack()} />
+        {embedded ? null : (
+          <AppHeader title="Find stock" onBack={() => navigation.goBack()} />
+        )}
         <EmptyState
           icon="alert-triangle"
           title="Not allowed"
@@ -175,7 +179,9 @@ export const FindStockScreen = ({navigation, route}: Props) => {
 
   const neverSeen = !!q && !found && !foundRack && !foundUser;
 
-  const header = (
+  // When embedded in StockScreen the root header and the sub-tab row come
+  // from the parent, so this screen contributes its list only.
+  const header = embedded ? null : (
     <AppHeader
       title="Find stock"
       sub="Where is it?"
@@ -200,7 +206,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
         />
         <TextButton
           label="SCAN"
-          onPress={() => navigation.navigate('FindScan', {})}
+          onPress={() => go('FindScan', {})}
         />
       </View>
     </Toolbar>
@@ -303,7 +309,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
                           <TextButton
                             label="OUT"
                             onPress={() =>
-                              navigation.navigate('StockOut', {
+                              go('StockOut', {
                                 sku: found.code,
                                 rack: l.rack,
                               })
@@ -312,7 +318,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
                         ) : null}
                       </View>
                     }
-                    onPress={() => navigation.navigate('RackDetail', {code: l.rack})}
+                    onPress={() => go('RackDetail', {code: l.rack})}
                   />
                 ))}
               </Stack>
@@ -372,7 +378,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
           <View style={{paddingHorizontal: gutter, paddingBottom: space.x2}}>
             <Card
               gapless
-              onPress={() => navigation.navigate('MoveDetail', {id: item.id})}>
+              onPress={() => go('MoveDetail', {id: item.id})}>
               <Row
                 leading={
                   <Pill

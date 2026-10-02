@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useRef, useState} from 'react';
 import {
   ScrollView,
@@ -52,6 +53,7 @@ type Contents = {
 
 /** Inventory — RackDetail. BottomBar launches the in/out flows. */
 export const RackDetailScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -162,7 +164,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           app.can('edit_rack')
             ? {
                 label: 'Edit',
-                onPress: () => navigation.navigate('EditRack', {code}),
+                onPress: () => go('EditRack', {code}),
               }
             : undefined
         }
@@ -225,7 +227,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
               <SecondaryButton
                 label="QR label"
                 icon="qr-code"
-                onPress={() => navigation.navigate('RackQr', {code})}
+                onPress={() => go('RackQr', {code})}
               />
             </View>
             <View style={styles.half}>
@@ -253,7 +255,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                 <Card
                   key={c.code}
                   gapless
-                  onPress={() => navigation.navigate('Sku', {code: c.code})}>
+                  onPress={() => go('Sku', {code: c.code})}>
                   <View style={styles.contentsRow}>
                     {skuOf(c.code) ? <SkuPhoto sku={skuOf(c.code)!} size={44} /> : null}
                     <View style={styles.contentsText}>
@@ -302,7 +304,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                     }
                     title={`${moveQtyLabel(m)} · ${m.name}`}
                     sub={`${moveTypeLabel(m.type)} · ${m.time}`}
-                    onPress={() => navigation.navigate('MoveDetail', {id: m.id})}
+                    onPress={() => go('MoveDetail', {id: m.id})}
                   />
                 ))}
               </Stack>
@@ -320,7 +322,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                 label="Stock in here"
                 icon="arrow-down-to-line"
                 tone="ink"
-                onPress={() => navigation.navigate('StockIn', {rack: code})}
+                onPress={() => go('StockIn', {rack: code})}
               />
             </View>
             <View style={styles.half}>
@@ -328,7 +330,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
                 label="Stock out"
                 icon="arrow-up-from-line"
                 tone="accent"
-                onPress={() => navigation.navigate('StockOut', {rack: code})}
+                onPress={() => go('StockOut', {rack: code})}
               />
             </View>
           </Stack>

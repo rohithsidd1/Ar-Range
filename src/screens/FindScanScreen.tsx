@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useEffect, useRef} from 'react';
 import {StyleSheet, View} from 'react-native';
 import {
@@ -27,6 +28,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
  * No other chrome. All colours come from the theme (no literals).
  */
 export const FindScanScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const c = useColors();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -50,7 +52,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
       });
       return;
     }
-    navigation.navigate('Find', {q: value});
+    go('Find', {q: value});
   };
 
   const ingress = useScanIngress(accept, focused);

@@ -3,7 +3,11 @@ import {FlatList, RefreshControl, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {routeForPush, type PushData} from '../push/routing';
+import {
+  navigateToPushTarget,
+  routeForPush,
+  type PushData,
+} from '../push/routing';
 import {clockLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
@@ -73,26 +77,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
       requestId: n.requestId ?? undefined,
     } satisfies PushData);
     if (!target) return;
-    switch (target.screen) {
-      case 'PickerHome':
-        navigation.navigate('PickerHome');
-        break;
-      case 'PickerLine':
-        navigation.navigate('PickerLine', target.params);
-        break;
-      case 'SheetDetail':
-        navigation.navigate('SheetDetail', target.params);
-        break;
-      case 'Inbox':
-        navigation.navigate('Inbox', target.params);
-        break;
-      case 'Sku':
-        navigation.navigate('Sku', target.params);
-        break;
-      case 'Catalog':
-        navigation.navigate('Catalog');
-        break;
-    }
+    navigateToPushTarget(navigation, target);
   };
 
   const toolbar =

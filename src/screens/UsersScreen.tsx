@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useMemo, useState} from 'react';
 import {
   RefreshControl,
@@ -61,6 +62,7 @@ const Avatar = ({name}: {name: string}) => {
  * (list screen), Toolbar = search + role filter.
  */
 export const UsersScreen = ({navigation}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -124,7 +126,7 @@ export const UsersScreen = ({navigation}: Props) => {
           ? {
               label: 'User',
               icon: 'plus',
-              onPress: () => navigation.navigate('CreateUser'),
+              onPress: () => go('CreateUser'),
             }
           : undefined
       }
@@ -190,7 +192,7 @@ export const UsersScreen = ({navigation}: Props) => {
             <View style={item.active ? undefined : styles.disabledUser}>
               <Card
                 gapless
-                onPress={() => navigation.navigate('UserDetail', {id: item.id})}>
+                onPress={() => go('UserDetail', {id: item.id})}>
                 <Row
                   leading={<Avatar name={item.name} />}
                   title={item.name}

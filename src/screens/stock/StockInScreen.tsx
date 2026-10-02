@@ -1,3 +1,4 @@
+import {useGo} from '../../navigation/go';
 import React, {useCallback, useRef, useState} from 'react';
 import {View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
@@ -40,6 +41,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'StockIn'>;
 
 /** Stock In — a flow screen, so the single CTA lives in the BottomBar. */
 export const StockInScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
@@ -103,7 +105,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
   openEditorRef.current = openEditor;
 
   const accept = (code: string) => {
-    acceptInCode({appRef: appRef as any, editorRef: editorRef as any, actionSheet: ui.actionSheet, openEditor, flashBanner, pendingBarcode, navigation: navigation as any}, code);
+    acceptInCode({appRef: appRef as any, editorRef: editorRef as any, actionSheet: ui.actionSheet, openEditor, flashBanner, pendingBarcode, go: go as any}, code);
   };
 
   const acceptRef = useRef(accept);

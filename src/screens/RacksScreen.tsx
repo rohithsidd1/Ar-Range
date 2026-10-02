@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useMemo, useState} from 'react';
 import {RefreshControl, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -91,7 +92,8 @@ const RackCard = ({
 };
 
 /** Inventory — Racks. List screen: CTA in the header, filters in Toolbars. */
-export const RacksScreen = ({navigation}: Props) => {
+export const RacksScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -155,7 +157,9 @@ export const RacksScreen = ({navigation}: Props) => {
   );
   const canCreate = app.can('create_rack');
 
-  const header = (
+  // When embedded in StockScreen the root header and the sub-tab row come
+  // from the parent, so this screen contributes its list only.
+  const header = embedded ? null : (
     <AppHeader
       title="Racks"
       sub={`${totalRacks.toLocaleString('en-IN')} racks · ${totalUnits.toLocaleString('en-IN')} units`}
@@ -165,7 +169,7 @@ export const RacksScreen = ({navigation}: Props) => {
           ? {
               label: 'Rack',
               icon: 'plus',
-              onPress: () => navigation.navigate('CreateRack'),
+              onPress: () => go('CreateRack'),
             }
           : undefined
       }
@@ -195,7 +199,7 @@ export const RacksScreen = ({navigation}: Props) => {
             canCreate
               ? {
                   label: 'CREATE RACK',
-                  onPress: () => navigation.navigate('CreateRack'),
+                  onPress: () => go('CreateRack'),
                 }
               : undefined
           }
@@ -217,7 +221,7 @@ export const RacksScreen = ({navigation}: Props) => {
           {app.can('edit_rack') ? (
             <TextButton
               label="PDF labels"
-              onPress={() => navigation.navigate('RackLabels')}
+              onPress={() => go('RackLabels')}
             />
           ) : null}
         </View>
@@ -273,7 +277,7 @@ export const RacksScreen = ({navigation}: Props) => {
                 0,
               )}
               stacked={isTablet}
-              onPress={() => navigation.navigate('RackDetail', {code: r.code})}
+              onPress={() => go('RackDetail', {code: r.code})}
             />
           );
           if (Array.isArray(item)) {

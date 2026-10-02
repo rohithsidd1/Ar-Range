@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {Pressable, SectionList, Text, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -33,7 +34,8 @@ const LinePhoto = ({line}: {line: SheetLine}) => {
   return <SkuPhoto sku={sku} size={96} />;
 };
 
-export const PickerHomeScreen = ({navigation}: Props) => {
+export const PickerHomeScreen = ({}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const tr = useStrings();
   const renderCount = useRef(0);
@@ -119,7 +121,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         <Pressable
           onPress={
             tappable
-              ? () => navigation.navigate('PickerLine', {lineId: l.id})
+              ? () => go('PickerLine', {lineId: l.id})
               : done || waiting
                 ? () => say(tr('managerLooking'))
                 : undefined
@@ -155,7 +157,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         </Pressable>
       );
     },
-    [tr, say, color, navigation, styles, t],
+    [tr, say, color, go, styles, t],
   );
 
   const me = app.me;
@@ -166,7 +168,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
   const themeRow = (
     <View style={styles.bottom}>
       <Pressable
-        onPress={() => navigation.navigate('Settings')}
+        onPress={() => go('Settings')}
         style={t.outlineBtn}>
         <Text style={t.outlineTxt}>{tr('settingsBtn')}</Text>
         <Text style={t.label}>{tr('rolePicker')}</Text>
@@ -197,7 +199,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         live
         bell={{
           count: app.unreadCount,
-          onPress: () => navigation.navigate('Notifications'),
+          onPress: () => go('Notifications'),
         }}>
         <Pressable
           onPress={() => {
@@ -235,7 +237,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         live
         bell={{
           count: app.unreadCount,
-          onPress: () => navigation.navigate('Notifications'),
+          onPress: () => go('Notifications'),
         }}>
         <View style={styles.empty}>
           <Text style={t.huge}>{tr('nothingAssigned')}</Text>
@@ -332,7 +334,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
       liveState={live}
       bell={{
         count: app.unreadCount,
-        onPress: () => navigation.navigate('Notifications'),
+        onPress: () => go('Notifications'),
       }}>
       <SectionList
         sections={cardSections}

@@ -1,3 +1,4 @@
+import {useGo} from '../../navigation/go';
 import React, {useState} from 'react';
 import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -34,6 +35,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
 
 /** Inbox — a list screen, so no BottomBar; panels come in BottomSheets. */
 export const InboxScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -185,7 +187,7 @@ export const InboxScreen = ({navigation, route}: Props) => {
           showRecent={showRecent}
           receivingId={null}
           onReceive={sheet => setConfirmSheet(sheet)}
-          onOpenSheet={id => navigation.navigate('SheetDetail', {id})}
+          onOpenSheet={id => go('SheetDetail', {id})}
         />
       )}
 

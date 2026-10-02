@@ -21,16 +21,41 @@ import {pressedStyle, rippleFor} from './press';
  * with a 4 px dot 2 below the label, and an 18 px red badge.
  */
 
+/**
+ * The props bottom-tabs hands its tab bar. Typed loosely on purpose: the
+ * library's own types are wider than we consume (`tabBarLabel` may be a
+ * render function), and narrowing them here would make the renderer
+ * unusable. We only read `tabBarBadge`, a string `tabBarLabel`, `title`,
+ * `state.index` and the `tabPress` event.
+ */
 export type TabBarProps = {
   state: {index: number; routes: Array<{key: string; name: string}>};
-  descriptors: Record<string, {options: {tabBarLabel?: string; tabBarBadge?: number; title?: string}}>;
+  descriptors: Record<
+    string,
+    {
+      options: {
+        tabBarLabel?: unknown;
+        tabBarBadge?: string | number;
+        title?: string;
+      };
+    }
+  >;
   navigation: {
     navigate: (name: string) => void;
-    /** Returns the emitted event, whose `defaultPrevented` gates the switch. */
-    emit: (
-      event: 'tabPress',
-      payload: {target: string; canPreventDefault: boolean},
-    ) => {defaultPrevented: boolean};
+    /**
+     * The real bottom-tabs signature: a single options object, not
+     * `(event, payload)`. Returns the emitted event, whose
+     * `defaultPrevented` is what gates the switch.
+     */
+    // `type` is the library's own event union; we only ever pass 'tabPress',
+    // and widening it here keeps the renderer's prop type honest without
+    // importing the library's generics into a presentational module.
+    emit: (options: {
+      type: 'tabPress';
+      target: string;
+      canPreventDefault: true;
+      data?: undefined;
+    }) => {defaultPrevented: boolean};
   };
   /** icon name per route name. Routes without one fall back to `inbox`. */
   icons?: Record<string, IconName>;
@@ -69,7 +94,9 @@ export const TabBar: React.FC<TabBarProps> = ({
       {state.routes.map((route, index) => {
         const {options} = descriptors[route.key];
         const label =
-          options.tabBarLabel ?? options.title ?? route.name;
+          typeof options.tabBarLabel === 'string'
+            ? options.tabBarLabel
+            : (options.title ?? route.name);
         const on = index === state.index;
         const tint = on ? statusTokens.green.text : mono.textSecondary;
         const badge = options.tabBarBadge;
@@ -80,7 +107,8 @@ export const TabBar: React.FC<TabBarProps> = ({
             accessibilityState={{selected: on}}
             accessibilityLabel={label}
             onPress={() => {
-              const event = navigation.emit('tabPress', {
+              const event = navigation.emit({
+                type: 'tabPress',
                 target: route.key,
                 canPreventDefault: true,
               });
@@ -101,7 +129,7 @@ export const TabBar: React.FC<TabBarProps> = ({
                   size={22}
                   color={tint}
                 />
-                {badge != null && badge > 0 ? (
+                {typeof badge === 'number' && badge > 0 ? (
                   <View
                     style={[tabStyles.badge, {backgroundColor: badgeAlert}]}>
                     <T v="caption" color="inverse" align="center">

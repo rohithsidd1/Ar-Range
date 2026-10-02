@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useEffect} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -40,7 +41,8 @@ type GoCell = {
  * permission-driven component). Zones: 1 stats · 2 needs attention ·
  * 3 flow · 4 actions · 5 go-to grid.
  */
-export const HomeScreen = ({navigation}: Props) => {
+export const HomeScreen = ({}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -99,25 +101,25 @@ export const HomeScreen = ({navigation}: Props) => {
   if (app.can('resolve_issue') && openIssues.length > 0) {
     attention.push({
       title: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need you`,
-      go: () => navigation.navigate('Inbox', {tab: 'problems'}),
+      go: () => go('Inbox', {tab: 'problems'}),
     });
   }
   if (app.can('approve_catalog') && pendingRequests.length > 0) {
     attention.push({
       title: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
-      go: () => navigation.navigate('Inbox', {tab: 'requests'}),
+      go: () => go('Inbox', {tab: 'requests'}),
     });
   }
   if (app.can('confirm_receipt') && trolleys.length > 0) {
     attention.push({
       title: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
-      go: () => navigation.navigate('Inbox', {tab: 'desk'}),
+      go: () => go('Inbox', {tab: 'desk'}),
     });
   }
   if (app.can('assign_sheet') && unassigned.length > 0) {
     attention.push({
       title: `${unassigned.length} ${unassigned.length === 1 ? 'sheet' : 'sheets'} not assigned`,
-      go: () => navigation.navigate('Sheets'),
+      go: () => go('Sheets'),
     });
   }
   if (app.can('assign_sheet')) {
@@ -130,7 +132,7 @@ export const HomeScreen = ({navigation}: Props) => {
     if (staleHolding > 0) {
       attention.push({
         title: `${staleHolding} stale sheet${staleHolding === 1 ? '' : 's'} holding stock`,
-        go: () => navigation.navigate('Sheets'),
+        go: () => go('Sheets'),
       });
     }
   }
@@ -141,7 +143,7 @@ export const HomeScreen = ({navigation}: Props) => {
     icon: 'clipboard-list',
     title: 'Sheets',
     meta: `${activeCount} active`,
-    go: () => navigation.navigate('Sheets'),
+    go: () => go('Sheets'),
   });
   if (app.can('find_stock')) {
     cells.push({
@@ -149,7 +151,7 @@ export const HomeScreen = ({navigation}: Props) => {
       icon: 'search',
       title: 'Find stock',
       meta: 'Where is this code?',
-      go: () => navigation.navigate('Find', {}),
+      go: () => go('Find', {}),
     });
   }
   cells.push({
@@ -157,7 +159,7 @@ export const HomeScreen = ({navigation}: Props) => {
     icon: 'package',
     title: 'Catalog',
     meta: `${app.skus.length} items`,
-    go: () => navigation.navigate('Catalog'),
+    go: () => go('Catalog'),
   });
   if (app.can('create_rack') || app.can('edit_rack') || app.can('archive_rack')) {
     cells.push({
@@ -165,7 +167,7 @@ export const HomeScreen = ({navigation}: Props) => {
       icon: 'boxes',
       title: 'Racks',
       meta: `${app.racks.length} racks`,
-      go: () => navigation.navigate('Racks'),
+      go: () => go('Racks'),
     });
   }
   if (app.can('view_history')) {
@@ -174,7 +176,7 @@ export const HomeScreen = ({navigation}: Props) => {
       icon: 'history',
       title: 'History',
       meta: 'Full ledger',
-      go: () => navigation.navigate('History'),
+      go: () => go('History'),
     });
   }
   if (app.can('resolve_issue') || app.can('approve_catalog')) {
@@ -183,7 +185,7 @@ export const HomeScreen = ({navigation}: Props) => {
       icon: 'inbox',
       title: 'Inbox',
       meta: `${openIssues.length + pendingRequests.length} waiting`,
-      go: () => navigation.navigate('Inbox'),
+      go: () => go('Inbox'),
     });
   }
   if (app.can('manage_users')) {
@@ -192,7 +194,7 @@ export const HomeScreen = ({navigation}: Props) => {
       icon: 'users',
       title: 'Users',
       meta: `${app.users.length} people`,
-      go: () => navigation.navigate('Users'),
+      go: () => go('Users'),
     });
   }
   cells.push({
@@ -200,7 +202,7 @@ export const HomeScreen = ({navigation}: Props) => {
     icon: 'settings',
     title: 'Settings',
     meta: ROLE_LABEL[me.template],
-    go: () => navigation.navigate('Settings'),
+    go: () => go('Settings'),
   });
   // Pad to a whole number of rows so the grid never leaves a hole.
   const pad = (columns - (cells.length % columns)) % columns;
@@ -249,7 +251,7 @@ export const HomeScreen = ({navigation}: Props) => {
           app.unreadCount > 0
             ? {
                 count: app.unreadCount,
-                onPress: () => navigation.navigate('Notifications'),
+                onPress: () => go('Notifications'),
               }
             : undefined
         }
@@ -300,7 +302,7 @@ export const HomeScreen = ({navigation}: Props) => {
             <View style={styles.flowRow}>
               {app.incomingUnits > 0 ? (
                 <View style={styles.flowCell}>
-                  <Card onPress={() => navigation.navigate('Sheets', {filter: 'in'})}>
+                  <Card onPress={() => go('Sheets', {filter: 'in'})}>
                     <Stack gap="x2">
                       <T v="label" color="secondary">
                         Incoming · not shelved
@@ -315,7 +317,7 @@ export const HomeScreen = ({navigation}: Props) => {
               ) : null}
               {app.reservedUnits > 0 ? (
                 <View style={styles.flowCell}>
-                  <Card onPress={() => navigation.navigate('Sheets', {filter: 'out'})}>
+                  <Card onPress={() => go('Sheets', {filter: 'out'})}>
                     <Stack gap="x2">
                       <T v="label" color="secondary">
                         Reserved for dispatch
@@ -342,14 +344,14 @@ export const HomeScreen = ({navigation}: Props) => {
                 icon="arrow-down-to-line"
                 tone="ink"
                 tall
-                onPress={() => navigation.navigate('StockIn', {})}
+                onPress={() => go('StockIn', {})}
               />
               <PrimaryButton
                 label="STOCK OUT"
                 icon="arrow-up-from-line"
                 tone="accent"
                 tall
-                onPress={() => navigation.navigate('StockOut', {})}
+                onPress={() => go('StockOut', {})}
               />
             </Stack>
           </>
@@ -370,7 +372,7 @@ export const HomeScreen = ({navigation}: Props) => {
                 app.can('create_rack')
                   ? {
                       label: 'CREATE RACK',
-                      onPress: () => navigation.navigate('CreateRack'),
+                      onPress: () => go('CreateRack'),
                     }
                   : undefined
               }

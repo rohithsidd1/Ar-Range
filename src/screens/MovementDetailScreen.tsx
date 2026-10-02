@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React from 'react';
 import {ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -23,6 +24,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveDetail'>;
 
 /** Inventory — MovementDetail. Read-only immutable record; no BottomBar. */
 export const MovementDetailScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -91,7 +93,7 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
               onPress={
                 m.sheetId && sheetNumber
                   ? () =>
-                      navigation.navigate('SheetDetail', {id: m.sheetId as string})
+                      go('SheetDetail', {id: m.sheetId as string})
                   : undefined
               }
             />

@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
 import {Linking, ScrollView, Switch, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -34,6 +35,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
  * flow screen: no BottomBar.
  */
 export const SettingsScreen = ({navigation}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const tr = useStrings();
   const scan = useScanSource();
@@ -142,7 +144,7 @@ export const SettingsScreen = ({navigation}: Props) => {
               <Row
                 title="Users"
                 sub={`${app.users.length} ${app.users.length === 1 ? 'person' : 'people'}`}
-                onPress={() => navigation.navigate('Users')}
+                onPress={() => go('Users')}
               />
             </Card>
           </>
@@ -242,7 +244,7 @@ export const SettingsScreen = ({navigation}: Props) => {
               <Row
                 title="Design gallery"
                 sub="Every primitive, every state"
-                onPress={() => navigation.navigate('Gallery')}
+                onPress={() => go('Gallery')}
               />
             </Card>
           </>

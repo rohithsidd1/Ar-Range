@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
 import {
   RefreshControl,
@@ -38,7 +39,8 @@ const pillTone = (type: Movement['type']) =>
   type === 'out' ? ('out' as const) : type === 'adjust' ? ('neutral' as const) : ('in' as const);
 
 /** Inventory — History. List screen: filters in Toolbars, no BottomBar. */
-export const HistoryScreen = ({navigation}: Props) => {
+export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -52,7 +54,9 @@ export const HistoryScreen = ({navigation}: Props) => {
   if (!app.can('view_history')) {
     return (
       <View style={styles.root}>
-        <AppHeader title="History" onBack={() => navigation.goBack()} />
+        {embedded ? null : (
+          <AppHeader title="History" onBack={() => navigation.goBack()} />
+        )}
         <EmptyState
           icon="alert-triangle"
           title="Not allowed"
@@ -81,18 +85,20 @@ export const HistoryScreen = ({navigation}: Props) => {
 
   return (
     <View style={styles.root}>
-      <AppHeader
-        title="History"
-        sub={`Today ${todayIn} in · ${todayOut} out`}
-        onBack={() => navigation.goBack()}
-        syncState={
-          live.busy
-            ? {kind: 'syncing'}
-            : live.failed
-              ? {kind: 'offline', onRetry: live.onReload}
-              : {kind: 'live', clock: live.clock}
-        }
-      />
+      {embedded ? null : (
+        <AppHeader
+          title="History"
+          sub={`Today ${todayIn} in · ${todayOut} out`}
+          onBack={() => navigation.goBack()}
+          syncState={
+            live.busy
+              ? {kind: 'syncing'}
+              : live.failed
+                ? {kind: 'offline', onRetry: live.onReload}
+                : {kind: 'live', clock: live.clock}
+          }
+        />
+      )}
       <Toolbar>
         <View style={styles.toolbarCol}>
           <SearchField
@@ -174,7 +180,7 @@ export const HistoryScreen = ({navigation}: Props) => {
         renderItem={({item: m}) => (
           <Card
             gapless
-            onPress={() => navigation.navigate('MoveDetail', {id: m.id})}>
+            onPress={() => go('MoveDetail', {id: m.id})}>
             <Row
               leading={<Pill text={moveTypeLabel(m.type)} tone={pillTone(m.type)} />}
               title={`${m.before} → ${m.after} · ${m.name}`}

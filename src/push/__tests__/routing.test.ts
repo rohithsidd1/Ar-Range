@@ -1,4 +1,9 @@
-import {routeForPush, type PushData} from '../routing';
+import {
+  navigateToPushTarget,
+  routeForPush,
+  tabForScreen,
+  type PushData,
+} from '../routing';
 import type {AppStore, Sheet, SheetLine, User} from '../../store/types';
 
 const perms = (list: string[]) => {
@@ -125,13 +130,22 @@ describe('routeForPush', () => {
   it.each(sheetKinds)('staff: %s → SheetDetail', kind => {
     const app = makeApp(staff);
     const target = routeForPush(app, {kind, sheetId: 'sh1'} satisfies PushData);
-    expect(target).toEqual({screen: 'SheetDetail', params: {id: 'sh1'}});
+    expect(target).toEqual({
+      picker: false,
+      tab: 'Home',
+      screen: 'SheetDetail',
+      params: {id: 'sh1'},
+    });
   });
 
   it.each(sheetKinds)('picker: %s → PickerHome', kind => {
     const app = makeApp(picker);
     const target = routeForPush(app, {kind, sheetId: 'sh1'} satisfies PushData);
-    expect(target).toEqual({screen: 'PickerHome', params: undefined});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
   });
 
   it('picker: sheet kind with pending line → PickerLine', () => {
@@ -143,7 +157,11 @@ describe('routeForPush', () => {
       sheetId: 'sh1',
       lineId: 'l1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'PickerLine', params: {lineId: 'l1'}});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerLine',
+      params: {lineId: 'l1'},
+    });
   });
 
   it('picker: sheet kind with done line → PickerHome', () => {
@@ -156,7 +174,11 @@ describe('routeForPush', () => {
       sheetId: 'sh1',
       lineId: 'l1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'PickerHome', params: undefined});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
   });
 
   it('staff: sheet kind without sheetId → null', () => {
@@ -170,7 +192,12 @@ describe('routeForPush', () => {
       kind: 'line_escalated',
       issueId: 'i1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'Inbox', params: {issueId: 'i1'}});
+    expect(target).toEqual({
+      picker: false,
+      tab: 'Inbox',
+      screen: 'Inbox',
+      params: {issueId: 'i1'},
+    });
   });
 
   it('picker: line_escalated → PickerHome', () => {
@@ -179,7 +206,11 @@ describe('routeForPush', () => {
       kind: 'line_escalated',
       issueId: 'i1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'PickerHome', params: undefined});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
   });
 
   it('staff: catalog_request → Inbox {requestId}', () => {
@@ -188,7 +219,12 @@ describe('routeForPush', () => {
       kind: 'catalog_request',
       requestId: 'q1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'Inbox', params: {requestId: 'q1'}});
+    expect(target).toEqual({
+      picker: false,
+      tab: 'Inbox',
+      screen: 'Inbox',
+      params: {requestId: 'q1'},
+    });
   });
 
   it('picker: catalog_request → PickerHome', () => {
@@ -197,7 +233,11 @@ describe('routeForPush', () => {
       kind: 'catalog_request',
       requestId: 'q1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'PickerHome', params: undefined});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
   });
 
   it('staff: catalog_approved with sku → Sku', () => {
@@ -235,10 +275,15 @@ describe('routeForPush', () => {
       kind: 'catalog_approved',
       requestId: 'q1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'Sku', params: {code: 'SKU1'}});
+    expect(target).toEqual({
+      picker: false,
+      tab: 'Home',
+      screen: 'Sku',
+      params: {code: 'SKU1'},
+    });
   });
 
-  it('staff: catalog_rejected without sku → Catalog', () => {
+  it('staff: catalog_rejected without sku → Stock tab root', () => {
     const app = makeApp(staff, {
       requests: [
         {
@@ -264,7 +309,13 @@ describe('routeForPush', () => {
       kind: 'catalog_rejected',
       requestId: 'q1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'Catalog', params: undefined});
+    // Catalog is a Stock sub-tab now, so the fallback is the Stock root.
+    expect(target).toEqual({
+      picker: false,
+      tab: 'Stock',
+      screen: 'Stock',
+      params: undefined,
+    });
   });
 
   it('picker: catalog_approved → PickerHome', () => {
@@ -273,11 +324,91 @@ describe('routeForPush', () => {
       kind: 'catalog_approved',
       requestId: 'q1',
     } satisfies PushData);
-    expect(target).toEqual({screen: 'PickerHome', params: undefined});
+    expect(target).toEqual({
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
   });
 
   it('unknown kind → null', () => {
     const app = makeApp(staff);
     expect(routeForPush(app, {kind: 'mystery'})).toBeNull();
+  });
+});
+
+describe('tabForScreen', () => {
+  it.each([
+    ['SheetDetail', 'Home'],
+    ['Sku', 'Home'],
+    ['Inbox', 'Inbox'],
+    ['CreateSku', 'Stock'],
+    ['RackQr', 'Stock'],
+    ['Settings', 'More'],
+    ['Users', 'More'],
+  ] as const)('%s belongs to the %s tab', (screen, tab) => {
+    expect(tabForScreen(screen)).toBe(tab);
+  });
+
+  it('falls back to Home for an unknown screen', () => {
+    expect(tabForScreen('Mystery')).toBe('Home');
+  });
+});
+
+describe('navigateToPushTarget', () => {
+  const spy = () => {
+    const calls: Array<[string, object | undefined]> = [];
+    return {
+      calls,
+      navigation: {
+        navigate: (name: string, params?: object) => {
+          calls.push([name, params]);
+        },
+      },
+    };
+  };
+
+  it('picker PickerHome navigates without params', () => {
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, {
+      picker: true,
+      screen: 'PickerHome',
+      params: undefined,
+    });
+    expect(calls).toEqual([['PickerHome', undefined]]);
+  });
+
+  it('picker PickerLine carries the line id', () => {
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, {
+      picker: true,
+      screen: 'PickerLine',
+      params: {lineId: 'l1'},
+    });
+    expect(calls).toEqual([['PickerLine', {lineId: 'l1'}]]);
+  });
+
+  it('staff target switches tab and nests the screen in one call', () => {
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, {
+      picker: false,
+      tab: 'Home',
+      screen: 'SheetDetail',
+      params: {id: 'sh1'},
+    });
+    expect(calls).toEqual([
+      ['Home', {screen: 'SheetDetail', params: {id: 'sh1'}}],
+    ]);
+  });
+
+  it('a push for a screen owned by Stock lands on the Stock tab', () => {
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, {
+      picker: false,
+      tab: 'Stock',
+      screen: 'Stock',
+      params: undefined,
+    });
+    expect(calls).toEqual([['Stock', {screen: 'Stock', params: undefined}]]);
   });
 });

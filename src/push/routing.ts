@@ -1,3 +1,4 @@
+import {TAB_FOR, type TabName} from '../navigation/types';
 import type {AppStore} from '../store/types';
 
 export interface PushData {
@@ -8,13 +9,82 @@ export interface PushData {
   requestId?: string;
 }
 
+/**
+ * Where a push lands.
+ *
+ * Picker targets stay a bare screen name: the picker has one stack and no
+ * tabs. Staff targets carry the **tab** as well, because a bare screen name is
+ * ambiguous across five stacks — `SheetDetail` lives in Home, Sheets and
+ * Inbox, and `Sku` in Home, Inbox and Stock. `TAB_FOR` resolves which one.
+ */
 export type PushTarget =
-  | {screen: 'PickerHome'; params: undefined}
-  | {screen: 'PickerLine'; params: {lineId: string}}
-  | {screen: 'SheetDetail'; params: {id: string}}
-  | {screen: 'Inbox'; params: {issueId: string} | {requestId: string}}
-  | {screen: 'Sku'; params: {code: string}}
-  | {screen: 'Catalog'; params: undefined};
+  | {picker: true; screen: 'PickerHome'; params: undefined}
+  | {picker: true; screen: 'PickerLine'; params: {lineId: string}}
+  | {
+      picker: false;
+      tab: TabName;
+      screen: 'SheetDetail';
+      params: {id: string};
+    }
+  | {
+      picker: false;
+      tab: TabName;
+      screen: 'Inbox';
+      params: {
+        issueId?: string;
+        requestId?: string;
+        tab?: 'problems' | 'requests' | 'desk';
+      };
+    }
+  | {picker: false; tab: TabName; screen: 'Sku'; params: {code: string}}
+  | {picker: false; tab: 'Stock'; screen: 'Stock'; params: undefined};
+
+/** The tab that owns a staff screen; falls back to Home for safety. */
+export const tabForScreen = (screen: string): TabName =>
+  TAB_FOR[screen] ?? 'Home';
+
+/**
+ * The navigation surface a push needs.
+ *
+ * Deliberately loose. Every real navigation object in the app is a
+ * `NativeStackNavigationProp` or `BottomTabNavigationProp`, whose `navigate`
+ * is a generic overload set keyed to its own param list; TypeScript cannot
+ * prove such an overload set satisfies a non-generic
+ * `(name: string, params?: object) => void`. Typing the parameter as
+ * `{navigate: unknown}` accepts the real objects unchanged, and the single
+ * narrowing cast then lives inside this function instead of at each call site.
+ */
+export type PushNavigation = {navigate: unknown};
+
+/**
+ * Perform a push target. The startup gate and the notifications list need this
+ * exact walk, so it lives here once: written inline at both sites, the two
+ * copies drifted apart.
+ *
+ * Staff targets use the nested form `navigate(tab, {screen, params})`, which
+ * switches tab and pushes in one step. React Navigation bubbles an unhandled
+ * route name to the parent, so this works from a screen nested at any depth.
+ */
+export const navigateToPushTarget = (
+  navigation: PushNavigation,
+  target: PushTarget,
+): void => {
+  const nav = navigation as {
+    navigate: (name: string, params?: object) => void;
+  };
+  if (target.picker) {
+    if (target.screen === 'PickerLine') {
+      nav.navigate('PickerLine', target.params);
+    } else {
+      nav.navigate('PickerHome');
+    }
+    return;
+  }
+  nav.navigate(target.tab, {
+    screen: target.screen,
+    params: target.params,
+  });
+};
 
 const SHEET_KINDS = new Set([
   'sheet_assigned',
@@ -51,26 +121,47 @@ export const routeForPush = (
         line &&
         line.status === 'pending'
       ) {
-        return {screen: 'PickerLine', params: {lineId: line.id}};
+        return {picker: true, screen: 'PickerLine', params: {lineId: line.id}};
       }
-      return {screen: 'PickerHome', params: undefined};
+      return {picker: true, screen: 'PickerHome', params: undefined};
     }
-    return {screen: 'SheetDetail', params: {id: data.sheetId}};
+    return {
+      picker: false,
+      tab: tabForScreen('SheetDetail'),
+      screen: 'SheetDetail',
+      params: {id: data.sheetId},
+    };
   }
   // The picker stack holds only PickerHome/PickerLine/Notifications/Settings,
   // so non-sheet kinds fall back to PickerHome there (the body carries the news).
   if (data.kind === 'line_escalated') {
-    if (app.isPickerOnly()) return {screen: 'PickerHome', params: undefined};
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
     if (!data.issueId) return null;
-    return {screen: 'Inbox', params: {issueId: data.issueId}};
+    return {
+      picker: false,
+      tab: tabForScreen('Inbox'),
+      screen: 'Inbox',
+      params: {issueId: data.issueId},
+    };
   }
   if (data.kind === 'catalog_request') {
-    if (app.isPickerOnly()) return {screen: 'PickerHome', params: undefined};
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
     if (!data.requestId) return null;
-    return {screen: 'Inbox', params: {requestId: data.requestId}};
+    return {
+      picker: false,
+      tab: tabForScreen('Inbox'),
+      screen: 'Inbox',
+      params: {requestId: data.requestId},
+    };
   }
   if (data.kind === 'catalog_approved' || data.kind === 'catalog_rejected') {
-    if (app.isPickerOnly()) return {screen: 'PickerHome', params: undefined};
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
     const request = data.requestId
       ? (app.requests.find(r => r.id === data.requestId) ?? null)
       : null;
@@ -80,8 +171,16 @@ export const routeForPush = (
         app.skuByBar(request.barcode) ||
         null)
       : null;
-    if (sku) return {screen: 'Sku', params: {code: sku.code}};
-    return {screen: 'Catalog', params: undefined};
+    if (sku) {
+      return {
+        picker: false,
+        tab: tabForScreen('Sku'),
+        screen: 'Sku',
+        params: {code: sku.code},
+      };
+    }
+    // Catalog is a Stock sub-tab now, so the target is the Stock tab root.
+    return {picker: false, tab: 'Stock', screen: 'Stock', params: undefined};
   }
   return null;
 };

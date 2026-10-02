@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useCallback, useEffect, useState} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -54,6 +55,7 @@ const atDay = (iso: string | null): string => {
 
 /** Sheets board — a list screen: no BottomBar, no header CTA. */
 export const SheetsScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -90,7 +92,7 @@ export const SheetsScreen = ({navigation, route}: Props) => {
         <Card
           emphasis={s.type === 'out' ? 'out' : 'in'}
           gapless
-          onPress={() => navigation.navigate('SheetDetail', {id: s.id})}>
+          onPress={() => go('SheetDetail', {id: s.id})}>
           <View style={styles.cardRow}>
             <View style={styles.cardMain}>
               <T v="h2" numberOfLines={1}>
@@ -146,7 +148,7 @@ export const SheetsScreen = ({navigation, route}: Props) => {
         </Card>
       );
     },
-    [derived, app.issues, color, navigation, styles],
+    [derived, app.issues, color, go, styles],
   );
 
   if (!me) return null;

@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
 import {
   FlatList,
@@ -29,7 +30,8 @@ import {scrollDefaults} from '../platform';
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
 
 /** Inventory — Catalog. List screen: CTA in the header, search in the Toolbar. */
-export const CatalogScreen = ({navigation}: Props) => {
+export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
+  const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -41,7 +43,9 @@ export const CatalogScreen = ({navigation}: Props) => {
   const canRequest = app.can('request_catalog');
   const rows = app.skus.filter(s => hit(q, s.name, s.barcode, s.code));
 
-  const header = (
+  // When embedded in StockScreen the root header and the sub-tab row come
+  // from the parent, so this screen contributes its list only.
+  const header = embedded ? null : (
     <AppHeader
       title="Catalog"
       sub={`${app.skus.length.toLocaleString('en-IN')} items`}
@@ -51,12 +55,12 @@ export const CatalogScreen = ({navigation}: Props) => {
           ? {
               label: 'Item',
               icon: 'plus',
-              onPress: () => navigation.navigate('CreateSku', {}),
+              onPress: () => go('CreateSku', {}),
             }
           : canRequest
             ? {
                 label: 'Request',
-                onPress: () => navigation.navigate('CreateSku', {mode: 'request'}),
+                onPress: () => go('CreateSku', {mode: 'request'}),
               }
             : undefined
       }
@@ -113,7 +117,7 @@ export const CatalogScreen = ({navigation}: Props) => {
           return (
             <Card
               gapless
-              onPress={() => navigation.navigate('Sku', {code: item.code})}>
+              onPress={() => go('Sku', {code: item.code})}>
               <Row
                 leading={<SkuPhoto sku={item} size={44} />}
                 title={item.name}

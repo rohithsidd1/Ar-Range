@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React from 'react';
 import {ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
@@ -25,6 +26,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
 
 /** Inventory — SkuDetail. CTA in the header (EDIT); no BottomBar. */
 export const SkuDetailScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -84,7 +86,7 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
             ? {
                 label: 'Edit',
                 onPress: () =>
-                  navigation.navigate('CreateSku', {editCode: sku.code}),
+                  go('CreateSku', {editCode: sku.code}),
               }
             : undefined
         }
@@ -160,7 +162,7 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
                           <TextButton
                             label="OUT"
                             onPress={() =>
-                              navigation.navigate('StockOut', {
+                              go('StockOut', {
                                 sku: sku.code,
                                 rack: r.code,
                               })
@@ -191,7 +193,7 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
                   key={m.id}
                   title={`${moveQtyLabel(m)} · ${m.rack}`}
                   sub={`${moveTypeLabel(m.type)} · ${m.time}`}
-                  onPress={() => navigation.navigate('MoveDetail', {id: m.id})}
+                  onPress={() => go('MoveDetail', {id: m.id})}
                 />
               ))}
             </Stack>

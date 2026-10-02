@@ -1,3 +1,4 @@
+import {useGo} from '../../navigation/go';
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
@@ -34,6 +35,7 @@ import {statusLabel, type Props} from './shared';
 export {eventSentence} from './shared';
 
 export const SheetDetailScreen = ({navigation, route}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const ui = useAppUi();
   const {color} = useTheme();
@@ -288,7 +290,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
               <SectionHeader title="Problems" meta={`${openIssues.length}`} />
               <SheetIssues
                 issues={openIssues}
-                onOpenIssue={id => navigation.navigate('Inbox', {issueId: id})}
+                onOpenIssue={id => go('Inbox', {issueId: id})}
               />
             </>
           ) : null}

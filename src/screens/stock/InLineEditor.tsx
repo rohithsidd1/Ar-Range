@@ -29,7 +29,14 @@ export type InAcceptDeps = {
   openEditor: (sku: Sku) => void;
   flashBanner: (t: string, x: string) => void;
   pendingBarcode: {current: string};
-  navigation: {navigate: (s: string, p: any) => void};
+  /**
+   * Tab-aware navigate, i.e. the value from `useGo()`.
+   *
+   * StockIn is registered in the Home, Sheets and Stock stacks, so a bare
+   * `navigate('CreateSku')` would be dropped whenever the flow was entered
+   * from Home or Sheets; CreateSku belongs to the Stock tab.
+   */
+  go: (s: string, p: any) => void;
 };
 
 export const acceptInCode = (d: InAcceptDeps, code: string) => {
@@ -60,7 +67,7 @@ export const acceptInCode = (d: InAcceptDeps, code: string) => {
       kind: 'accent',
       onPress: () => {
         a.setActionSheet(null);
-        d.navigation.navigate('CreateSku', {barcode: code});
+        d.go('CreateSku', {barcode: code});
       },
     });
   } else if (a.can('request_catalog')) {
@@ -69,7 +76,7 @@ export const acceptInCode = (d: InAcceptDeps, code: string) => {
       kind: 'accent',
       onPress: () => {
         a.setActionSheet(null);
-        d.navigation.navigate('CreateSku', {barcode: code, mode: 'request'});
+        d.go('CreateSku', {barcode: code, mode: 'request'});
       },
     });
   }

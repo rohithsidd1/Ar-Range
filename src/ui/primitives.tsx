@@ -10,10 +10,8 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import {useNavigation} from '@react-navigation/native';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import {useGo} from '../navigation/go';
 
-import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {
@@ -86,6 +84,19 @@ export type SyncState =
   | {kind: 'syncing'}
   | {kind: 'offline'; onRetry: () => void};
 
+/**
+ * APP HEADER — the three headers the design defines, behind one component.
+ *
+ * `root`     title 24 left, caption 13 under it, up to two 40 px round
+ *            buttons right (render: design/renders/step3/8-list.png)
+ * `child`    centred 13 pt caps title, 40 px back chevron left, optional
+ *            left/right caption row under it (step3/31-matches.png)
+ * `inverted` ink block, white title, tag row, meta row, key-number pill,
+ *            24 px bottom radius (step3/23-in-progress.png)
+ *
+ * child and inverted delegate to `ChildHeader` / `InvertedHeader` so the
+ * geometry lives in exactly one place.
+ */
 export const AppHeader: React.FC<{
   title: string;
   sub?: string;
@@ -93,7 +104,110 @@ export const AppHeader: React.FC<{
   action?: {label: string; icon?: IconName; onPress: () => void; disabled?: boolean};
   bell?: {count: number; onPress: () => void};
   syncState?: SyncState;
-}> = ({title, sub, onBack, action, bell, syncState}) => {
+  /** Which header to draw. Defaults to `root`, so existing callers are fine. */
+  variant?: 'root' | 'child' | 'inverted';
+  /** Extra round icon buttons, right side, root only. The design shows two. */
+  actions?: Array<{
+    icon: IconName;
+    label: string;
+    onPress: () => void;
+    filled?: boolean;
+  }>;
+  /** child: the context row under the title. */
+  metaLeft?: string;
+  metaRight?: string;
+  /** inverted: status tags, meta line and trailing key number. */
+  tags?: string[];
+  trailing?: string;
+}> = ({
+  title,
+  sub,
+  onBack,
+  action,
+  bell,
+  syncState,
+  variant = 'root',
+  actions,
+  metaLeft,
+  metaRight,
+  tags,
+  trailing,
+}) => {
+  if (variant === 'child') {
+    return (
+      <ChildHeaderWithCaption
+        label={title}
+        captionLeft={metaLeft}
+        captionRight={metaRight}
+        onClose={onBack ?? noop}
+      />
+    );
+  }
+  if (variant === 'inverted') {
+    return (
+      <InvertedHeader
+        title={title}
+        tags={tags}
+        meta={sub}
+        trailing={trailing}
+        onBack={onBack}
+        onMore={actions?.[0] ? () => actions[0].onPress() : undefined}
+      />
+    );
+  }
+  return <RootHeader
+    title={title}
+    sub={sub}
+    onBack={onBack}
+    action={action}
+    bell={bell}
+    syncState={syncState}
+    actions={actions}
+  />;
+};
+
+/** Decorative callbacks (a header glyph with nothing to do) still need a target. */
+const noop = () => {};
+
+const ChildHeaderWithCaption: React.FC<{
+  label: string;
+  captionLeft?: string;
+  captionRight?: string;
+  onClose: () => void;
+}> = ({label, captionLeft, captionRight, onClose}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View>
+      <ChildHeader label={label} onClose={onClose} />
+      {captionLeft || captionRight ? (
+        <View style={styles.childCaptionRow}>
+          {captionLeft ? (
+            <T v="amount" numberOfLines={1}>
+              {captionLeft}
+            </T>
+          ) : (
+            <View style={styles.childCaptionSpacer} />
+          )}
+          {captionRight ? (
+            <T v="amount" color="secondary" align="right" numberOfLines={1}>
+              {captionRight}
+            </T>
+          ) : null}
+        </View>
+      ) : null}
+    </View>
+  );
+};
+
+const RootHeader: React.FC<{
+  title: string;
+  sub?: string;
+  onBack?: () => void;
+  action?: {label: string; icon?: IconName; onPress: () => void; disabled?: boolean};
+  bell?: {count: number; onPress: () => void};
+  syncState?: SyncState;
+  actions?: Array<{icon: IconName; label: string; onPress: () => void; filled?: boolean}>;
+}> = ({title, sub, onBack, action, bell, syncState, actions}) => {
   const edges = useEdges();
   const {gutter} = useLayout();
   const {color} = useTheme();
@@ -159,6 +273,15 @@ export const AppHeader: React.FC<{
             </T>
           </Pressable>
         ) : null}
+        {actions?.map(a => (
+          <RoundButton
+            key={a.label}
+            icon={a.icon}
+            onPress={a.onPress}
+            label={a.label}
+            filled={a.filled}
+          />
+        ))}
         {bell && bell.count > 0 ? (
           <View>
             <RoundButton
@@ -235,13 +358,15 @@ export const Screen: React.FC<{
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, syncBit} = liveState ?? internal;
   const app = useAppData();
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  // `go` rather than `navigation.navigate`: this shell is a tab root, so a bare
+  // 'Notifications' would bubble to the tab navigator, which has no such route,
+  // and be dropped. `go` resolves the owning tab.
+  const go = useGo();
   const autoBell =
     liveOn && bell === undefined
       ? {
           count: app.unreadCount,
-          onPress: () => navigation.navigate('Notifications'),
+          onPress: () => go('Notifications'),
         }
       : bell === false
         ? undefined
@@ -843,7 +968,7 @@ export const ChildHeader: React.FC<{
         </T>
       </View>
       {onMore ? (
-        <RoundButton icon="info" onPress={onMore} label="More" />
+        <RoundButton icon="more-horizontal" onPress={onMore} label="More" />
       ) : (
         <View style={styles.iconBtn} />
       )}
@@ -1918,6 +2043,16 @@ const makeStyles = (color: Colors) => {
       paddingVertical: space.x2,
     },
     childHeaderLabel: {flex: 1, alignItems: 'center' as const},
+    /** The child's second row: left context, right count. */
+    childCaptionRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: space.x3,
+      paddingHorizontal: space.x5,
+      paddingBottom: space.x3,
+    },
+    childCaptionSpacer: {flex: 1},
     /* Inverted header — the ink sheet header. */
     inverted: {
       backgroundColor: color.ink,

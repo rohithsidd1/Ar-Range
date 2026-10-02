@@ -1,3 +1,4 @@
+import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
 import {
   ScrollView,
@@ -24,6 +25,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
 
 /** Inventory — CreateRack. Flow screen: the CTA lives in the BottomBar. */
 export const CreateRackScreen = ({navigation}: Props) => {
+  const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -42,7 +44,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
       setError(err);
       return;
     }
-    navigation.navigate('RackQr', {code: code.trim().toUpperCase()});
+    go('RackQr', {code: code.trim().toUpperCase()});
   };
 
   return (

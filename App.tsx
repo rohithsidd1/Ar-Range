@@ -1,18 +1,30 @@
 import React, {useEffect} from 'react';
 import {View} from 'react-native';
 import {NavigationContainer, useNavigation} from '@react-navigation/native';
-import {
-  createNativeStackNavigator,
-  type NativeStackNavigationProp,
-} from '@react-navigation/native-stack';
+import {createNativeStackNavigator} from '@react-navigation/native-stack';
+import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
-import type {RootStackParamList} from './src/navigation/types';
+import {
+  FLOW_ROUTES,
+  type AuthStackParamList,
+  type HomeStackParamList,
+  type InboxStackParamList,
+  type MoreStackParamList,
+  type PickerStackParamList,
+  type SheetsStackParamList,
+  type StockStackParamList,
+  type TabParamList,
+} from './src/navigation/types';
 import {installGlobalHandler} from './src/lib/report';
 import {appVersion, isBelowMinVersion} from './src/lib/version';
 import {recordTouch} from './src/store/useCloudRefresh';
-import {routeForPush} from './src/push/routing';
+import {
+  navigateToPushTarget,
+  routeForPush,
+  type PushNavigation,
+} from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
 import {AppStoreProvider, useAppData} from './src/store/AppStore';
 import {isPickerOnly} from './src/store/selectors';
@@ -23,7 +35,12 @@ import {
   useThemedStyles,
   type Colors,
 } from './src/theme';
-import {statusBarStyleFor, SystemBars} from './src/platform';
+import {
+  hideTabBar,
+  stackScreenOptions,
+  SystemBars,
+  TabBar,
+} from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
 import {UpdateRequired, UpdateRequiredBar} from './src/ui/UpdateRequired';
@@ -39,13 +56,9 @@ import {InboxScreen} from './src/screens/inbox/InboxScreen';
 import {NotificationsScreen} from './src/screens/NotificationsScreen';
 import {RackQrScreen} from './src/screens/RackQrScreen';
 import {RackLabelsScreen} from './src/screens/RackLabelsScreen';
-import {RacksScreen} from './src/screens/RacksScreen';
 import {RackDetailScreen} from './src/screens/RackDetailScreen';
-import {FindStockScreen} from './src/screens/FindStockScreen';
 import {FindScanScreen} from './src/screens/FindScanScreen';
-import {CatalogScreen} from './src/screens/CatalogScreen';
 import {SkuDetailScreen} from './src/screens/SkuDetailScreen';
-import {HistoryScreen} from './src/screens/HistoryScreen';
 import {MovementDetailScreen} from './src/screens/MovementDetailScreen';
 import {SettingsScreen} from './src/screens/SettingsScreen';
 import {UsersScreen} from './src/screens/UsersScreen';
@@ -53,13 +66,21 @@ import {UserDetailScreen} from './src/screens/UserDetailScreen';
 import {CreateRackScreen} from './src/screens/CreateRackScreen';
 import {CreateUserScreen} from './src/screens/CreateUserScreen';
 import {CreateSkuScreen} from './src/screens/CreateSkuScreen';
-import {EditGodownScreen} from './src/screens/EditGodownScreen';
 import {EditRackScreen} from './src/screens/EditRackScreen';
+import {MoreScreen} from './src/screens/MoreScreen';
+import {StockScreen} from './src/screens/StockScreen';
 import {GalleryScreen} from './src/screens/dev/GalleryScreen';
 
 installGlobalHandler();
 
-const Stack = createNativeStackNavigator<RootStackParamList>();
+const Tab = createBottomTabNavigator<TabParamList>();
+const AuthStack = createNativeStackNavigator<AuthStackParamList>();
+const HomeStack = createNativeStackNavigator<HomeStackParamList>();
+const SheetsStack = createNativeStackNavigator<SheetsStackParamList>();
+const InboxStack = createNativeStackNavigator<InboxStackParamList>();
+const StockStack = createNativeStackNavigator<StockStackParamList>();
+const MoreStack = createNativeStackNavigator<MoreStackParamList>();
+const PickerStack = createNativeStackNavigator<PickerStackParamList>();
 
 const HomeB = withBoundary(HomeScreen, 'Home');
 const StockInB = withBoundary(StockInScreen, 'StockIn');
@@ -72,13 +93,9 @@ const InboxB = withBoundary(InboxScreen, 'Inbox');
 const NotificationsB = withBoundary(NotificationsScreen, 'Notifications');
 const RackQrB = withBoundary(RackQrScreen, 'RackQr');
 const RackLabelsB = withBoundary(RackLabelsScreen, 'RackLabels');
-const RacksB = withBoundary(RacksScreen, 'Racks');
 const RackDetailB = withBoundary(RackDetailScreen, 'RackDetail');
-const FindB = withBoundary(FindStockScreen, 'Find');
 const FindScanB = withBoundary(FindScanScreen, 'FindScan');
-const CatalogB = withBoundary(CatalogScreen, 'Catalog');
 const SkuB = withBoundary(SkuDetailScreen, 'Sku');
-const HistoryB = withBoundary(HistoryScreen, 'History');
 const MoveDetailB = withBoundary(MovementDetailScreen, 'MoveDetail');
 const SettingsB = withBoundary(SettingsScreen, 'Settings');
 const UsersB = withBoundary(UsersScreen, 'Users');
@@ -86,89 +103,237 @@ const UserDetailB = withBoundary(UserDetailScreen, 'UserDetail');
 const CreateRackB = withBoundary(CreateRackScreen, 'CreateRack');
 const CreateUserB = withBoundary(CreateUserScreen, 'CreateUser');
 const CreateSkuB = withBoundary(CreateSkuScreen, 'CreateSku');
-const EditGodownB = withBoundary(EditGodownScreen, 'EditGodown');
 const EditRackB = withBoundary(EditRackScreen, 'EditRack');
 const GalleryB = withBoundary(GalleryScreen, 'Gallery');
+const MoreB = withBoundary(MoreScreen, 'More');
+const StockB = withBoundary(StockScreen, 'Stock');
 
+/**
+ * ROOT NAVIGATOR — three shells, chosen by who is signed in.
+ *
+ *   signed out  a single Login screen
+ *   picker      one stack, no tabs
+ *   staff       five tabs, each with its own native stack
+ *
+ * The staff shell is the design's shape: five equal tabs, each stack keeping
+ * its own history so moving Home → Sheets → SheetDetail leaves Home's stack
+ * untouched. Flow screens hide the tab bar (`FLOW_ROUTES`), because a flow has
+ * one primary CTA and the bar is only noise.
+ */
 function RootNavigator() {
-  const {me} = useAppData();
-  // `color` is enough: the status-bar glyph style is derived from the ink, so
-  // it follows the theme without reading `scheme` separately.
+  const app = useAppData();
   const {color} = useTheme();
-  const baseOptions = {
-    headerShown: false,
-    contentStyle: {backgroundColor: color.ground},
-    animation: 'none',
-    navigationBarColor: color.ground,
-    statusBarStyle: statusBarStyleFor(color),
-    statusBarColor: color.ground,
-    statusBarAnimation: 'none',
-  } as const;
-  if (!me) {
+  const stack = stackScreenOptions(color);
+  // The picker never sees a tab bar, so its options must not carry one.
+  const pickerStack = {...stack, tabBarStyle: undefined};
+
+  if (!app.me) {
     return (
-      <Stack.Navigator screenOptions={baseOptions} initialRouteName="Login">
-        <Stack.Screen name="Login" component={LoginScreen} />
-      </Stack.Navigator>
+      <AuthStack.Navigator screenOptions={stack} initialRouteName="Login">
+        <AuthStack.Screen name="Login" component={LoginScreen} />
+      </AuthStack.Navigator>
     );
   }
-  if (isPickerOnly(me)) {
+
+  if (isPickerOnly(app.me)) {
     return (
-      <Stack.Navigator screenOptions={baseOptions} initialRouteName="PickerHome">
-        <Stack.Screen name="PickerHome" component={PickerHomeB} />
-        <Stack.Screen name="PickerLine" component={PickerLineB} />
-        <Stack.Screen name="Notifications" component={NotificationsB} />
-        <Stack.Screen name="Settings" component={SettingsB} />
-      </Stack.Navigator>
+      <PickerStack.Navigator screenOptions={pickerStack} initialRouteName="PickerHome">
+        <PickerStack.Screen name="PickerHome" component={PickerHomeB} />
+        <PickerStack.Screen name="PickerLine" component={PickerLineB} />
+        <PickerStack.Screen name="Notifications" component={NotificationsB} />
+        <PickerStack.Screen name="Settings" component={SettingsB} />
+      </PickerStack.Navigator>
     );
   }
+
+  return <StaffTabs />;
+}
+
+/**
+ * Flow screens hide the tab bar: a flow has one primary CTA, so the bar is
+ * only noise (design: "flowScreenOptions variant that hides the tab bar").
+ *
+ * `tabBarStyle` is not in `NativeStackNavigationOptions`' type, but
+ * bottom-tabs reads it from the focused route's options at runtime, so the
+ * cast is load-bearing rather than a way to dodge the compiler. Type it once
+ * here so the 11 call sites stay clean.
+ */
+type FlowOptions = ReturnType<typeof stackScreenOptions> & {
+  tabBarStyle?: {display: 'none'};
+};
+
+const flowOptions = (name: string): FlowOptions | undefined =>
+  (FLOW_ROUTES as readonly string[]).includes(name)
+    ? (hideTabBar as FlowOptions)
+    : undefined;
+
+function StaffTabs() {
+  const app = useAppData();
+  // Tab badge: open issues + pending requests + picked-but-not-received OUT
+  // sheets. Each term is already selected in the store.
+  const badge =
+    app.openIssues().length +
+    app.pendingRequests().length +
+    app.sheets.filter(s => s.type === 'out' && s.status === 'picked').length;
+
   return (
-    <Stack.Navigator screenOptions={baseOptions} initialRouteName="Home">
-      <Stack.Screen name="Home" component={HomeB} />
-      <Stack.Screen name="StockIn" component={StockInB} />
-      <Stack.Screen name="StockOut" component={StockOutB} />
-      <Stack.Screen name="Sheets" component={SheetsB} />
-      <Stack.Screen name="SheetDetail" component={SheetDetailB} />
-      {/* PickerHome is intentionally absent: a staff user never enters the
-          picker shell. It is reachable only in the picker-only stack above,
-          and via a picker's own device. */}
-      <Stack.Screen name="Inbox" component={InboxB} />
-      <Stack.Screen name="Notifications" component={NotificationsB} />
-      <Stack.Screen name="RackQr" component={RackQrB} />
-      <Stack.Screen name="RackLabels" component={RackLabelsB} />
-      <Stack.Screen name="Racks" component={RacksB} />
-      <Stack.Screen name="RackDetail" component={RackDetailB} />
-      <Stack.Screen name="Find" component={FindB} />
-      <Stack.Screen
-        name="FindScan"
-        component={FindScanB}
-        options={{
-          contentStyle: {backgroundColor: color.scanBg},
-          navigationBarColor: color.scanBg,
-          statusBarStyle: 'light',
-          statusBarColor: color.scanBg,
-        }}
+    <Tab.Navigator
+      tabBar={props => <TabBar {...props} />}
+      screenOptions={{headerShown: false}}>
+      <Tab.Screen
+        name="Home"
+        component={HomeStackNav}
+        options={{title: 'Home'}}
       />
-      <Stack.Screen name="Catalog" component={CatalogB} />
-      <Stack.Screen name="Sku" component={SkuB} />
-      <Stack.Screen name="History" component={HistoryB} />
-      <Stack.Screen name="MoveDetail" component={MoveDetailB} />
-      <Stack.Screen name="Settings" component={SettingsB} />
-      <Stack.Screen name="Users" component={UsersB} />
-      <Stack.Screen name="UserDetail" component={UserDetailB} />
-      <Stack.Screen name="CreateRack" component={CreateRackB} />
-      <Stack.Screen name="CreateUser" component={CreateUserB} />
-      <Stack.Screen name="CreateSku" component={CreateSkuB} />
-      <Stack.Screen name="EditGodown" component={EditGodownB} />
-      <Stack.Screen name="EditRack" component={EditRackB} />
-      <Stack.Screen name="Gallery" component={GalleryB} />
-    </Stack.Navigator>
+      <Tab.Screen
+        name="Sheets"
+        component={SheetsStackNav}
+        options={{title: 'Sheets'}}
+      />
+      <Tab.Screen
+        name="Inbox"
+        component={InboxStackNav}
+        options={{title: 'Inbox', tabBarBadge: badge || undefined}}
+      />
+      <Tab.Screen
+        name="Stock"
+        component={StockStackNav}
+        options={{title: 'Stock'}}
+      />
+      <Tab.Screen
+        name="More"
+        component={MoreStackNav}
+        options={{title: 'More'}}
+      />
+    </Tab.Navigator>
   );
 }
 
+const HomeStackNav = () => (
+  <HomeStack.Navigator>
+    <HomeStack.Screen name="Home" component={HomeB} />
+    <HomeStack.Screen name="SheetDetail" component={SheetDetailB} />
+    <HomeStack.Screen name="Notifications" component={NotificationsB} />
+    <HomeStack.Screen
+      name="StockIn"
+      component={StockInB}
+      options={flowOptions('StockIn')}
+    />
+    <HomeStack.Screen
+      name="StockOut"
+      component={StockOutB}
+      options={flowOptions('StockOut')}
+    />
+    <HomeStack.Screen name="Sku" component={SkuB} />
+    <HomeStack.Screen name="RackDetail" component={RackDetailB} />
+    <HomeStack.Screen name="MoveDetail" component={MoveDetailB} />
+  </HomeStack.Navigator>
+);
+
+const SheetsStackNav = () => (
+  <SheetsStack.Navigator>
+    <SheetsStack.Screen name="Sheets" component={SheetsB} />
+    <SheetsStack.Screen name="SheetDetail" component={SheetDetailB} />
+    <SheetsStack.Screen
+      name="StockIn"
+      component={StockInB}
+      options={flowOptions('StockIn')}
+    />
+    <SheetsStack.Screen
+      name="StockOut"
+      component={StockOutB}
+      options={flowOptions('StockOut')}
+    />
+    <SheetsStack.Screen name="Notifications" component={NotificationsB} />
+  </SheetsStack.Navigator>
+);
+
+const InboxStackNav = () => (
+  <InboxStack.Navigator>
+    <InboxStack.Screen name="Inbox" component={InboxB} />
+    <InboxStack.Screen name="SheetDetail" component={SheetDetailB} />
+    <InboxStack.Screen name="Sku" component={SkuB} />
+    <InboxStack.Screen name="RackDetail" component={RackDetailB} />
+  </InboxStack.Navigator>
+);
+
+const StockStackNav = () => (
+  <StockStack.Navigator>
+    <StockStack.Screen name="Stock" component={StockB} />
+    <StockStack.Screen name="RackDetail" component={RackDetailB} />
+    <StockStack.Screen name="Sku" component={SkuB} />
+    <StockStack.Screen name="MoveDetail" component={MoveDetailB} />
+    <StockStack.Screen
+      name="CreateRack"
+      component={CreateRackB}
+      options={flowOptions('CreateRack')}
+    />
+    <StockStack.Screen
+      name="EditRack"
+      component={EditRackB}
+      options={flowOptions('EditRack')}
+    />
+    <StockStack.Screen
+      name="CreateSku"
+      component={CreateSkuB}
+      options={flowOptions('CreateSku')}
+    />
+    <StockStack.Screen
+      name="RackQr"
+      component={RackQrB}
+      options={flowOptions('RackQr')}
+    />
+    <StockStack.Screen
+      name="RackLabels"
+      component={RackLabelsB}
+      options={flowOptions('RackLabels')}
+    />
+    <StockStack.Screen
+      name="FindScan"
+      component={FindScanB}
+      // The scan plate is dark, so the status-bar glyphs invert.
+      options={{
+        ...flowOptions('FindScan'),
+        contentStyle: {backgroundColor: '#161616'},
+        statusBarStyle: 'light',
+      }}
+    />
+    <StockStack.Screen
+      name="StockIn"
+      component={StockInB}
+      options={flowOptions('StockIn')}
+    />
+    <StockStack.Screen
+      name="StockOut"
+      component={StockOutB}
+      options={flowOptions('StockOut')}
+    />
+  </StockStack.Navigator>
+);
+
+const MoreStackNav = () => (
+  <MoreStack.Navigator>
+    <MoreStack.Screen name="More" component={MoreB} />
+    <MoreStack.Screen name="Users" component={UsersB} />
+    <MoreStack.Screen name="UserDetail" component={UserDetailB} />
+    <MoreStack.Screen
+      name="CreateUser"
+      component={CreateUserB}
+      options={flowOptions('CreateUser')}
+    />
+    <MoreStack.Screen name="Settings" component={SettingsB} />
+    <MoreStack.Screen
+      name="RackLabels"
+      component={RackLabelsB}
+      options={flowOptions('RackLabels')}
+    />
+    <MoreStack.Screen name="Gallery" component={GalleryB} />
+  </MoreStack.Navigator>
+);
+
 function PendingRouteGate() {
   const app = useAppData();
-  const navigation =
-    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
+  const navigation = useNavigation<PushNavigation>();
   const pending = app.pendingRoute;
   const ready = app.ready;
   useEffect(() => {
@@ -176,26 +341,7 @@ function PendingRouteGate() {
     const target = routeForPush(app, pending);
     app.setPendingRoute(null);
     if (!target) return;
-    switch (target.screen) {
-      case 'PickerHome':
-        navigation.navigate('PickerHome');
-        break;
-      case 'PickerLine':
-        navigation.navigate('PickerLine', target.params);
-        break;
-      case 'SheetDetail':
-        navigation.navigate('SheetDetail', target.params);
-        break;
-      case 'Inbox':
-        navigation.navigate('Inbox', target.params);
-        break;
-      case 'Sku':
-        navigation.navigate('Sku', target.params);
-        break;
-      case 'Catalog':
-        navigation.navigate('Catalog');
-        break;
-    }
+    navigateToPushTarget(navigation, target);
   }, [pending, ready, app, navigation]);
   return null;
 }
