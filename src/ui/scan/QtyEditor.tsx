@@ -4,7 +4,7 @@ import {Segmented, Stack, Stepper} from '../primitives';
 import type {CountMode} from '../../store/persist';
 import type {Sku} from '../../store/types';
 import {T} from '../T';
-import {vibrateLight} from '../../utils/haptics';
+import {tapLight} from '../../platform';
 
 export const QtyEditor: React.FC<{
   mode: CountMode;
@@ -34,7 +34,7 @@ export const QtyEditor: React.FC<{
         value={mode}
         onChange={v => {
           onMode(v as CountMode);
-          vibrateLight();
+          tapLight();
         }}
       />
       {isBox ? (

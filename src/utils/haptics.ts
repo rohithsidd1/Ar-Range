@@ -1,3 +1,14 @@
+/**
+ * @deprecated Moved to `src/platform/haptics.ts` in Step 2. This module
+ * duplicates the platform layer and, worse, contradicts the design: its
+ * patterns are `success [0,100,50,100]` and `error [0,200,100,200,100,200]`,
+ * while `haptic.success` / `haptic.error` in the token file declare `[80]` and
+ * `[40,60,40,60,40]` — the values the design actually specifies.
+ *
+ * Still imported by screen modules that were out of scope for Step 2. Migrate
+ * those to `platform/haptics` and delete this file; the design's patterns are
+ * authoritative, not the ones below.
+ */
 import { Vibration, Platform } from 'react-native';
 
 const PATTERNS = {

@@ -1,25 +1,42 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Animated, Easing, Platform, StyleSheet, View} from 'react-native';
+import {Animated, Easing, StyleSheet, View} from 'react-native';
 
 import {useTheme} from '../theme';
+import {mono, space} from '../theme/tokens';
 import {BrandMark} from './BrandMark';
+import {T} from './T';
 
-const ENTER_MS = Platform.OS === 'ios' ? 780 : 320;
-const HOLD_MS = Platform.OS === 'ios' ? 1680 : 500;
-const EXIT_MS = Platform.OS === 'ios' ? 460 : 240;
-const EXIT_PAUSE_MS = Platform.OS === 'ios' ? 220 : 0;
-const MARK_FROM = Platform.OS === 'ios' ? 0.9 : 0.96;
+/**
+ * SPLASH — the launch veil.
+ *
+ * Matched to `1 — Splash` in `design/pages/04-shared.html`
+ * (render: `design/renders/step2/1-splash.png`): a centred ink disc with the
+ * warehouse glyph beside the `AR Range` wordmark, a two-segment progress
+ * track 40 px below it, and the version centred at the bottom.
+ *
+ * The platform timings live in `src/platform` rather than here; this file is
+ * only the visual.
+ */
+
+const ENTER_MS = 780;
+const HOLD_MS = 1680;
+const EXIT_MS = 460;
+const EXIT_PAUSE_MS = 220;
+const MARK_FROM = 0.9;
 
 type Props = {
   ready: boolean;
   children: React.ReactNode;
+  /** Shown bottom-centre. Omitted when unknown. */
+  version?: string;
 };
 
-export const SplashGate = ({ready, children}: Props) => {
+export const SplashGate = ({ready, children, version}: Props) => {
   const {color} = useTheme();
   const [veilOn, setVeilOn] = useState(true);
   const markOpacity = useRef(new Animated.Value(0)).current;
   const markScale = useRef(new Animated.Value(MARK_FROM)).current;
+  const progress = useRef(new Animated.Value(0.4)).current;
   const veil = useRef(new Animated.Value(1)).current;
   const born = useRef(Date.now());
 
@@ -33,12 +50,18 @@ export const SplashGate = ({ready, children}: Props) => {
       }),
       Animated.timing(markScale, {
         toValue: 1,
-        duration: Platform.OS === 'ios' ? ENTER_MS + 80 : ENTER_MS,
+        duration: ENTER_MS + 80,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
     ]).start();
-  }, [markOpacity, markScale]);
+      Animated.timing(progress, {
+        toValue: 1,
+        duration: ENTER_MS + 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }).start();
+  }, [markOpacity, markScale, progress]);
 
   useEffect(() => {
     if (!ready || !veilOn) return;
@@ -47,10 +70,7 @@ export const SplashGate = ({ready, children}: Props) => {
       Animated.timing(veil, {
         toValue: 0,
         duration: EXIT_MS,
-        easing:
-          Platform.OS === 'ios'
-            ? Easing.inOut(Easing.cubic)
-            : Easing.out(Easing.cubic),
+        easing: Easing.inOut(Easing.cubic),
         useNativeDriver: true,
       }).start(({finished}) => {
         if (finished) setVeilOn(false);
@@ -70,13 +90,31 @@ export const SplashGate = ({ready, children}: Props) => {
             styles.veil,
             {backgroundColor: color.ground, opacity: veil},
           ]}>
-          <Animated.View
-            style={{
-              opacity: markOpacity,
-              transform: [{scale: markScale}],
-            }}>
-            <BrandMark size={88} />
+          <Animated.View style={{opacity: markOpacity}}>
+            <Animated.View style={{transform: [{scale: markScale}]}}>
+              <View style={styles.lockup}>
+                <BrandMark size={48} />
+                <T v="h2">AR Range</T>
+              </View>
+            </Animated.View>
+            {/* Two-segment track: the first fills as the app boots. */}
+            <View style={[styles.track, {backgroundColor: color.n200}]}>
+              <Animated.View
+                style={[
+                  styles.trackFill,
+                  {backgroundColor: mono.ink, width: progress.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: ['0%', '100%'],
+                  })},
+                ]}
+              />
+            </View>
           </Animated.View>
+          {version ? (
+            <T v="caption" color="secondary" style={styles.version}>
+              {version}
+            </T>
+          ) : null}
         </Animated.View>
       ) : null}
     </View>
@@ -86,4 +124,20 @@ export const SplashGate = ({ready, children}: Props) => {
 const styles = StyleSheet.create({
   root: {flex: 1},
   veil: {alignItems: 'center', justifyContent: 'center'},
+  lockup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space.x3,
+  },
+  track: {
+    flexDirection: 'row',
+    width: 120,
+    height: 4,
+    borderRadius: 2,
+    marginTop: space.x5,
+    overflow: 'hidden',
+  },
+  trackFill: {height: 4, borderRadius: 2},
+  version: {position: 'absolute', bottom: space.x6},
 });

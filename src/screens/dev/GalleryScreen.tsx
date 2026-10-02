@@ -1,9 +1,23 @@
 import React, {useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {Pressable, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
+import type {Lang} from '../../store/persist';
 import type {RootStackParamList} from '../../navigation/types';
 import {useTheme} from '../../theme';
+import {
+  confirm as confirmDialog,
+  pressRadius,
+  hapticsEnabled as hapticsOn,
+  pressedStyle,
+  rippleFor,
+  setHapticsEnabled,
+  success as hapticSuccess,
+  error as hapticError,
+  tapLight,
+  select as hapticSelect,
+  type Detent,
+} from '../../platform';
 import {
   mono,
   onInk,
@@ -48,6 +62,7 @@ import {
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
+import {FONT_BY_LANG, useLang} from '../../ui/useLang';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Gallery'>;
 
@@ -168,6 +183,7 @@ const groupStyles = {
 export const GalleryScreen = ({navigation}: Props) => {
   const {color, scheme, toggleTheme} = useTheme();
   const layout = useLayout();
+  const langInfo = useLang();
   const [q, setQ] = useState('');
   const [chip, setChip] = useState('all');
   const [seg, setSeg] = useState('one');
@@ -177,6 +193,11 @@ export const GalleryScreen = ({navigation}: Props) => {
   const [tab, setTab] = useState('home');
   const [gun, setGun] = useState(true);
   const [auto, setAuto] = useState(false);
+  const [detent, setDetent] = useState<Detent>('content');
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const [confirmed, setConfirmed] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [fontLang, setFontLang] = useState<Lang>('en');
 
   const tabs = [
     {key: 'home', label: 'Home', icon: 'inbox' as const},
@@ -757,6 +778,160 @@ export const GalleryScreen = ({navigation}: Props) => {
           </Spec>
         </Group>
 
+        {/* ---- Behaviours: the platform layer ---- */}
+        <Group title="Press feedback" sub="hold each to see it">
+          <Stack direction="row" gap="x3">
+            {(['pill', 'card', 'row', 'icon'] as const).map(shape => (
+              <Pressable
+                key={shape}
+                accessibilityRole="button"
+                accessibilityLabel={shape}
+                android_ripple={rippleFor(shape, mono.border)}
+                style={({pressed: p}) => [
+                  behaviourStyles.press,
+                  shape === 'pill' && behaviourStyles.pill,
+                  shape === 'card' && behaviourStyles.card,
+                  shape === 'row' && behaviourStyles.row,
+                  shape === 'icon' && behaviourStyles.icon,
+                  pressedStyle(shape)({pressed: p}),
+                ]}>
+                <T v="caption" align="center">
+                  {shape}
+                </T>
+              </Pressable>
+            ))}
+          </Stack>
+          <T v="caption" color="secondary">
+            {`ripple radius · pill ${pressRadius.pill} / card ${pressRadius.card} / icon ${pressRadius.icon} / row ${pressRadius.row}`}
+          </T>
+          <T v="caption" color="secondary">
+            iOS dims to 0.72; Android gets a bounded ripple masked to the shape.
+          </T>
+        </Group>
+
+        <Group title="Haptics" sub="iOS Taptic Engine / Android vibrate">
+          <Stack direction="row" gap="x2">
+            <View style={{flex: 1}}>
+              <SecondaryButton label="Tap" onPress={tapLight} />
+            </View>
+            <View style={{flex: 1}}>
+              <PrimaryButton label="Success" onPress={hapticSuccess} />
+            </View>
+            <View style={{flex: 1}}>
+              <PrimaryButton
+                label="Error"
+                variant="destructive"
+                onPress={hapticError}
+              />
+            </View>
+          </Stack>
+          <SecondaryButton label="Select" onPress={hapticSelect} />
+          <SecondaryButton
+            label="Turn haptics off (pref)"
+            onPress={() => setHapticsEnabled(!hapticsOn())}
+          />
+          <T v="caption" color="secondary">
+            {`currently ${hapticsOn() ? 'on' : 'off'} · Android patterns come from tokens`}
+          </T>
+        </Group>
+
+        <Group title="Sheet" sub="drag down to dismiss, Android back closes">
+          <Stack direction="row" gap="x2">
+            {(['content', 'half', 'full'] as Detent[]).map(d => (
+              <View key={d} style={{flex: 1}}>
+                <SecondaryButton
+                  label={d}
+                  onPress={() => {
+                    setDetent(d);
+                    setSheetOpen(true);
+                  }}
+                />
+              </View>
+            ))}
+          </Stack>
+          <T v="caption" color="secondary">
+            {`current detent: ${detent} · handle 36×4 · radius 28 · spring 220 ms`}
+          </T>
+        </Group>
+
+        <Group title="Confirm" sub="native Alert, promise-returning">
+          <Stack direction="row" gap="x2">
+            <View style={{flex: 1}}>
+              <SecondaryButton
+                label="Normal"
+                onPress={async () => {
+                  const yes = await confirmDialog({
+                    title: 'Publish this sheet?',
+                    body: 'Everyone on the floor will see it.',
+                    ok: 'Publish',
+                    cancel: 'Not yet',
+                  });
+                  setConfirmed(yes ? 'published' : 'cancelled');
+                }}
+              />
+            </View>
+            <View style={{flex: 1}}>
+              <PrimaryButton
+                label="Destructive"
+                variant="destructive"
+                onPress={async () => {
+                  const yes = await confirmDialog({
+                    title: 'Cancel IN-0043?',
+                    body: 'Three lines will be returned to stock.',
+                    ok: 'Cancel sheet',
+                    cancel: 'Keep',
+                    destructive: true,
+                  });
+                  setConfirmed(yes ? 'cancelled' : 'kept');
+                }}
+              />
+            </View>
+          </Stack>
+          <T v="caption" color="secondary">
+            {`last result: ${confirmed ?? 'none yet'}`}
+          </T>
+        </Group>
+
+        <Group title="Keyboard shell" sub="a field at the bottom of a scroll">
+          <Field
+            label="Note"
+            value={draft}
+            onChange={setDraft}
+            placeholder="Type to raise the keyboard"
+          />
+          <View style={behaviourStyles.spacer} />
+          <View style={behaviourStyles.spacer} />
+          <View style={behaviourStyles.spacer} />
+          <SecondaryButton label="Bottom" onPress={() => {}} />
+        </Group>
+
+        <Group title="Fonts" sub="Onest, with Noto for Telugu and Devanagari">
+          {(['en', 'te', 'hi'] as Lang[]).map(l => (
+            <Spec key={l} caption={LANG_LABEL[l]}>
+              <T v="h3" scale="picker">
+                {SAMPLE[l]}
+              </T>
+              <T v="body">{SAMPLE[l]}</T>
+              <T v="caption" color="secondary">
+                {`${FONT_BY_LANG_FOR(l)} · 16/20`}
+              </T>
+            </Spec>
+          ))}
+          <Stack direction="row" gap="x2">
+            {(['en', 'te', 'hi'] as Lang[]).map(l => (
+              <View key={l} style={{flex: 1}}>
+                <SecondaryButton
+                  label={LANG_LABEL[l]}
+                  onPress={() => setFontLang(l)}
+                />
+              </View>
+            ))}
+          </Stack>
+          <T v="caption" color="secondary">
+            {`app language is ${langInfo.lang} (${langInfo.family}); the picker above is forced to ${fontLang} for comparison`}
+          </T>
+        </Group>
+
         {/* ---- Icons (not a board group, kept last) ---- */}
         <Group title="Icons" sub={`${iconNames.length} names · 20 · stroke 1.75`}>
           <View style={cardsStyles.iconWrap}>
@@ -792,6 +967,22 @@ export const GalleryScreen = ({navigation}: Props) => {
         </Stack>
       </BottomBar>
 
+      <BottomSheet
+        visible={sheetOpen}
+        title="Cancel IN‑0043"
+        detents={['content', 'half', 'full']}
+        onClose={() => setSheetOpen(false)}>
+        <Stack gap="x2">
+          <T v="body">Drag me down, or press the Android back button.</T>
+          <SecondaryButton label="Keep" onPress={() => setSheetOpen(false)} />
+          <PrimaryButton
+            label="Cancel sheet"
+            variant="destructive"
+            onPress={() => setSheetOpen(false)}
+          />
+        </Stack>
+      </BottomSheet>
+
       {sheet ? (
         <BottomSheet title="Cancel IN‑0043" onClose={() => setSheet(false)}>
           <Stack gap="x2">
@@ -812,6 +1003,21 @@ export const GalleryScreen = ({navigation}: Props) => {
       ) : null}
     </View>
   );
+};
+
+/* ------------------------------------------------------------------ */
+/* Behaviour-section helpers                                           */
+/* ------------------------------------------------------------------ */
+
+const LANG_LABEL: Record<Lang, string> = {en: 'English', te: 'Telugu', hi: 'Hindi'};
+
+const FONT_BY_LANG_FOR = (l: Lang): string => FONT_BY_LANG[l];
+
+/** One sentence, so the three scripts can be compared word for word. */
+const SAMPLE: Record<Lang, string> = {
+  en: 'Rack B-14 has 358 units on hand',
+  te: 'రాక్ B-14లో 358 యూనిట్లు ఉన్నాయి',
+  hi: 'रैक B-14 में 358 यूनिट उपलब्ध हैं',
 };
 
 /* ------------------------------------------------------------------ */
@@ -1095,6 +1301,27 @@ const mediaStyles = {
     borderRadius: 12,
     backgroundColor: mono.ink,
   },
+} as const;
+
+const behaviourStyles = {
+  press: {
+    flex: 1,
+    minHeight: 56,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    paddingHorizontal: space.x2,
+  },
+  pill: {borderRadius: 999, borderWidth: 1, borderColor: mono.ink},
+  card: {borderRadius: radius.card, borderWidth: 1, borderColor: mono.border},
+  row: {borderBottomWidth: 1, borderBottomColor: mono.border, paddingHorizontal: 0},
+  icon: {
+    borderRadius: 20,
+    borderWidth: 1,
+    borderColor: mono.border,
+    minHeight: 40,
+    maxWidth: 56,
+  },
+  spacer: {height: space.x6},
 } as const;
 
 const supportStyles = {

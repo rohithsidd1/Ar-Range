@@ -8,7 +8,7 @@ import {useAppData, useAppUi} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
 import {font, useThemedStyles, type Colors} from '../../theme';
 import {Field} from '../primitives';
-import {vibrateLight, vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess, tapLight} from '../../platform';
 import {makePickerType} from './type';
 
 const KIND_KEYS: Array<{kind: IssueKind; glyph: string; key: string}> = [
@@ -71,13 +71,13 @@ export const ProblemPanel: React.FC<{
     });
     setBusy(false);
     if (!err) {
-      vibrateSuccess();
+      hapticSuccess();
       app.say(tr('sentNext'));
       onSent();
       return;
     }
     if (isAlreadyDone(err)) {
-      vibrateSuccess();
+      hapticSuccess();
       void app.refreshSheets();
       app.say(tr('alreadyRecorded'));
       onSent();
@@ -132,7 +132,7 @@ export const ProblemPanel: React.FC<{
 
   const bump = (delta: number) => {
     setCounted(c => Math.max(0, c + delta));
-    vibrateLight();
+    tapLight();
   };
 
   return (
@@ -148,7 +148,7 @@ export const ProblemPanel: React.FC<{
                 key={l.id}
                 onPress={() => {
                   setLineId(l.id);
-                  vibrateLight();
+                  tapLight();
                 }}
                 style={styles.pickRow}>
                 <Text style={t.big} numberOfLines={1}>
@@ -176,7 +176,7 @@ export const ProblemPanel: React.FC<{
                     key={k.kind}
                     onPress={() => {
                       setKind(k.kind);
-                      vibrateLight();
+                      tapLight();
                     }}
                     style={[styles.kindBtn, on && styles.kindOn]}>
                     <Text style={[styles.glyph, on && styles.kindOnTxt]}>

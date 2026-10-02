@@ -1,9 +1,10 @@
 import React, {useEffect, useRef} from 'react';
-import {Platform, Pressable} from 'react-native';
+import {Pressable} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../media/useVoiceNote';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
+import {pressedStyle, rippleFor} from '../platform';
 import {Icon} from './Icon';
 import {T} from './T';
 
@@ -39,11 +40,8 @@ export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
       onPress={toggle}
       accessibilityRole="button"
       accessibilityLabel={voice.playing ? 'Stop voice note' : 'Play voice note'}
-      android_ripple={{color: color.divider}}
-      style={({pressed}) => [
-        styles.btn,
-        Platform.OS === 'ios' && pressed && {opacity: 0.72},
-      ]}>
+      android_ripple={rippleFor('pill', color.divider)}
+      style={({pressed}) => [styles.btn, pressedStyle('pill')({pressed})]}>
       <Icon
         name={voice.playing ? 'square' : 'play'}
         size={20}

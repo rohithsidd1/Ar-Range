@@ -1,7 +1,6 @@
 import React, {useRef, useState} from 'react';
 import {
   ActivityIndicator,
-  Platform,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -11,13 +10,21 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
+import {
+  pressedStyle,
+  refreshControlProps,
+  rippleFor,
+  scrollDefaults,
+  useEdges,
+  BottomSheet as PlatformSheet,
+  type Detent,
+} from '../platform';
 import {
   inputTextStyle,
   labelSmStyle,
@@ -53,13 +60,22 @@ const layoutIconToText = 12;
 const onInkRing = 'rgba(255,255,255,0.45)';
 
 /* ------------------------------------------------------------------ */
-/* Shared press feedback: Android ripple (divider), iOS opacity 0.72.  */
+/* Press feedback — delegated to the platform layer.                   */
+/*                                                                     */
+/* `pressShapes` below maps each primitive to the shape the Android     */
+/* ripple is masked to. Nothing here branches on the OS.               */
 /* ------------------------------------------------------------------ */
 
-const ripple = (c: Colors) => ({color: c.divider});
+const ripple = (c: Colors) => rippleFor('pill', c.divider);
 
-const pressedOpacity = ({pressed}: {pressed: boolean}) =>
-  Platform.OS === 'ios' ? {opacity: pressed ? 0.72 : 1} : null;
+/** Ripple masked to a card outline. */
+const cardRipple = (c: Colors) => rippleFor('card', c.divider);
+
+/** Ripple masked to a square row. */
+const rowRipple = (c: Colors) => rippleFor('row', c.divider);
+
+/** Ripple masked to a round icon disc. */
+const iconRipple = (c: Colors) => rippleFor('icon', c.divider);
 
 /* ------------------------------------------------------------------ */
 /* AppHeader                                                           */
@@ -78,13 +94,13 @@ export const AppHeader: React.FC<{
   bell?: {count: number; onPress: () => void};
   syncState?: SyncState;
 }> = ({title, sub, onBack, action, bell, syncState}) => {
-  const insets = useSafeAreaInsets();
+  const edges = useEdges();
   const {gutter} = useLayout();
   const {color} = useTheme();
   const s = semantic(color);
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.header, {paddingTop: insets.top}]}>
+    <View style={[styles.header, {paddingTop: edges.top}]}>
       <View style={[styles.headerRow, {paddingHorizontal: gutter}]}>
         {onBack ? (
           <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
@@ -133,7 +149,7 @@ export const AppHeader: React.FC<{
             style={state => [
               styles.headerAction,
               action.disabled && styles.disabled,
-              pressedOpacity(state),
+              pressedStyle('pill')(state),
             ]}>
             {action.icon ? (
               <Icon name={action.icon} size={20} color={s.text.inverse} />
@@ -211,7 +227,7 @@ export const Screen: React.FC<{
   toolbar,
   toolbar2,
 }) => {
-  const insets = useSafeAreaInsets();
+  const edges = useEdges();
   const {gutter} = useLayout();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -267,18 +283,13 @@ export const Screen: React.FC<{
         <ScrollView
           style={styles.body}
           contentContainerStyle={[styles.bodyGrow, {paddingHorizontal: gutter}]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          {...scrollDefaults}
           refreshControl={
             liveOn ? (
               <RefreshControl
+                {...refreshControlProps(color)}
                 refreshing={pulling}
                 onRefresh={onPull}
-                tintColor={color.accent}
-                colors={[color.accent]}
-                progressBackgroundColor={color.ground}
-                title="Release for live stock"
-                titleColor={color.n700}
               />
             ) : undefined
           }>
@@ -288,7 +299,7 @@ export const Screen: React.FC<{
         <View style={[styles.body, {paddingHorizontal: gutter}]}>{children}</View>
       )}
       {footer}
-      <View style={{height: Math.max(insets.bottom, 8)}} />
+      <View style={{height: Math.max(edges.bottomInset, space.x2)}} />
     </View>
   );
 };
@@ -365,7 +376,7 @@ export const SearchField: React.FC<{
           accessibilityRole="button"
           accessibilityLabel="Clear search"
           android_ripple={ripple(color)}
-          style={state => [styles.clearBtn, pressedOpacity(state)]}>
+          style={state => [styles.clearBtn, pressedStyle('pill')(state)]}>
           <Icon name="x" size={20} color={color.n600} />
         </Pressable>
       ) : onScan ? (
@@ -375,7 +386,7 @@ export const SearchField: React.FC<{
           accessibilityRole="button"
           accessibilityLabel="Scan"
           android_ripple={ripple(color)}
-          style={state => [styles.clearBtn, pressedOpacity(state)]}>
+          style={state => [styles.clearBtn, pressedStyle('pill')(state)]}>
           <Icon name="scan-line" size={20} color={color.ink} />
         </Pressable>
       ) : null}
@@ -414,7 +425,7 @@ export const ChipRow: React.FC<{
               styles.chipPill,
               {borderColor: on ? color.ink : color.divider},
               on && {backgroundColor: s.text.primary},
-              pressedOpacity(state),
+              pressedStyle('pill')(state),
             ]}>
             <T v="chip" color={on ? 'inverse' : 'primary'}>
               {it.label}
@@ -488,8 +499,8 @@ export const Card: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      android_ripple={ripple(color)}
-      style={state => [frame, pressedOpacity(state)]}>
+      android_ripple={cardRipple(color)}
+      style={state => [frame, pressedStyle('card')(state)]}>
       {inner}
     </Pressable>
   );
@@ -538,8 +549,8 @@ export const Row: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      android_ripple={ripple(color)}
-      style={state => [frame, pressedOpacity(state)]}>
+      android_ripple={rowRipple(color)}
+      style={state => [frame, pressedStyle('row')(state)]}>
       {inner}
     </Pressable>
   );
@@ -610,8 +621,8 @@ export const Stat: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      android_ripple={ripple(color)}
-      style={state => [styles.stat, pressedOpacity(state)]}>
+      android_ripple={cardRipple(color)}
+      style={state => [styles.stat, pressedStyle('card')(state)]}>
       {inner}
     </Pressable>
   );
@@ -957,7 +968,7 @@ export const PrimaryButton: React.FC<{
         size === 'md' && styles.primaryMd,
         disabled && styles.btnDisabled,
         busy && styles.btnBusy,
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       {busy ? (
         <ActivityIndicator size="small" color={color.onInk} />
@@ -1016,7 +1027,7 @@ export const TertiaryButton: React.FC<{
       style={state => [
         styles.tertiary,
         disabled && styles.disabled,
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       {icon ? (
         <Icon
@@ -1064,7 +1075,7 @@ export const SecondaryButton: React.FC<{
         styles.secondary,
         disabled && styles.btnDisabled,
         busy && styles.btnBusy,
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       {busy ? (
         <ActivityIndicator size="small" color={color.ink} />
@@ -1122,7 +1133,7 @@ export const RoundButton: React.FC<{
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{disabled: !!disabled}}
-      android_ripple={ripple(color)}
+      android_ripple={iconRipple(color)}
       style={state => [
         styles.roundBtnHit,
         styles.roundBtn,
@@ -1130,7 +1141,7 @@ export const RoundButton: React.FC<{
         muted && styles.roundBtnMuted,
         onInk && styles.roundBtnOnInk,
         disabled && styles.disabled,
-        pressedOpacity(state),
+        pressedStyle('icon')(state),
       ]}>
       <Icon
         name={icon}
@@ -1275,7 +1286,7 @@ export const TextButton: React.FC<{
       style={state => [
         styles.textBtn,
         disabled && styles.textBtnDisabled,
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       <T v="btn" color={disabled ? 'secondary' : 'primary'} align="center" numberOfLines={1}>
         {label}
@@ -1289,11 +1300,20 @@ export const TextButton: React.FC<{
 /* ------------------------------------------------------------------ */
 
 export const BottomBar: React.FC<{children: React.ReactNode}> = ({children}) => {
-  const insets = useSafeAreaInsets();
+  const edges = useEdges();
   const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.bottomBar, {paddingHorizontal: gutter, paddingBottom: Math.max(insets.bottom, space.x3)}]}>
+    <View
+      style={[
+        styles.bottomBar,
+        {
+          paddingHorizontal: gutter,
+          // The merged inset clears the iOS home indicator and the Android
+          // navigation bar with one number.
+          paddingBottom: Math.max(edges.bottomInset, space.x3),
+        },
+      ]}>
       {children}
     </View>
   );
@@ -1433,7 +1453,7 @@ export const Stepper: React.FC<{
       android_ripple={ripple(color)}
       style={state => [
         big ? styles.stepBig : styles.step,
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       <Icon name={glyph} size={big ? 32 : 20} color={color.ink} />
     </Pressable>
@@ -1482,7 +1502,7 @@ export const Segmented: React.FC<{
             style={state => [
               styles.segment,
               on && {backgroundColor: color.ink},
-              pressedOpacity(state),
+              pressedStyle('pill')(state),
             ]}>
             <T v="chip" color={on ? 'inverse' : 'primary'} align="center" numberOfLines={1}>
               {o.label}
@@ -1541,8 +1561,8 @@ export const Banner: React.FC<{
           hitSlop={8}
           accessibilityRole="button"
           accessibilityLabel={action.label}
-          android_ripple={ripple(color)}
-          style={state => [styles.bannerAction, pressedOpacity(state)]}>
+          android_ripple={cardRipple(color)}
+          style={state => [styles.bannerAction, pressedStyle('card')(state)]}>
           <T v="btn2" color="primary">
             {action.label}
           </T>
@@ -1555,7 +1575,7 @@ export const Banner: React.FC<{
           accessibilityRole="button"
           accessibilityLabel="Dismiss"
           android_ripple={ripple(color)}
-          style={state => [styles.clearBtn, pressedOpacity(state)]}>
+          style={state => [styles.clearBtn, pressedStyle('card')(state)]}>
           <Icon name="x" size={20} color={color.n600} />
         </Pressable>
       ) : null}
@@ -1582,33 +1602,22 @@ export const Toast: React.FC<{text: string | null}> = ({text}) => {
 /* ------------------------------------------------------------------ */
 
 export const BottomSheet: React.FC<{
-  title: string;
+  title?: string;
   children: React.ReactNode;
   onClose: () => void;
-}> = ({title, children, onClose}) => {
-  const insets = useSafeAreaInsets();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.sheetRoot}>
-      <Pressable
-        style={styles.sheetDim}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close sheet"
-      />
-      <View style={[styles.sheet, {paddingBottom: Math.max(insets.bottom, space.x4)}]}>
-        <View style={styles.sheetHandle} />
-        <View style={styles.sheetHead}>
-          <T v="h2" numberOfLines={2}>
-            {title}
-          </T>
-          <RoundButton icon="x" onPress={onClose} label="Close" />
-        </View>
-        {children}
-      </View>
-    </View>
-  );
-};
+  /** Ordered shortest to tallest. Defaults to `['content']`. */
+  detents?: Detent[];
+  /** The platform sheet is mounted only when visible; this stays true. */
+  visible?: boolean;
+}> = ({title, children, onClose, detents, visible = true}) => (
+  <PlatformSheet
+    visible={visible}
+    onClose={onClose}
+    title={title}
+    detents={detents}>
+    {children}
+  </PlatformSheet>
+);
 
 export const BottomSheetAction: React.FC<{
   label: string;
@@ -1627,7 +1636,7 @@ export const BottomSheetAction: React.FC<{
       style={state => [
         styles.sheetAction,
         accent && styles.sheetActionDestructive,
-        pressedOpacity(state),
+        pressedStyle('row')(state),
       ]}>
       <T v="btn" color={accent ? 'bad' : 'primary'}>
         {label}
@@ -1684,7 +1693,7 @@ export const Chip: React.FC<{label: string; on: boolean; onPress: () => void}> =
         styles.chipLegacy,
         {borderColor: on ? color.ink : color.divider},
         on && {backgroundColor: color.ink},
-        pressedOpacity(state),
+        pressedStyle('pill')(state),
       ]}>
       <T v="chip" color={on ? 'inverse' : 'primary'}>
         {label}
@@ -1744,7 +1753,7 @@ export const OutlineButton: React.FC<{
       accessibilityRole="button"
       accessibilityLabel={label}
       android_ripple={ripple(color)}
-      style={state => [styles.outlineLegacy, pressedOpacity(state)]}>
+      style={state => [styles.outlineLegacy, pressedStyle('pill')(state)]}>
       <T v="h2" numberOfLines={1}>
         {label}
       </T>

@@ -404,16 +404,19 @@ export const pickerScale: Record<TypeRole, TypeSpec> = roleMap.picker;
 export const typeForScale = (scale: Scale, role: TypeRole): TypeSpec =>
   (scale === 'picker' ? pickerScale : typeScale)[role];
 
-/** Direct access to a design role by name, for picker primitives. */
-export const designRole = (
-  scale: Scale,
-  role: keyof typeof staffType,
-): TypeSpec => staffType[role];
+/**
+ * Direct access to a design role by name.
+ *
+ * `staffRole` resolves against the staff scale and `pickerRole` against the
+ * picker scale. There is deliberately no combined `(scale, role)` accessor:
+ * the scale is always explicit at the call site, and a function that quietly
+ * ignored its `scale` argument would render the wrong size with no error.
+ */
+export const staffRole = (role: keyof typeof staffType): TypeSpec =>
+  staffType[role];
 
-/** Picker-role accessor. */
-export const pickerRole = (
-  role: keyof typeof pickerType,
-): TypeSpec => pickerType[role];
+export const pickerRole = (role: keyof typeof pickerType): TypeSpec =>
+  pickerType[role];
 
 /**
  * Minimum font size permitted anywhere. 13 for staff; the picker scale never

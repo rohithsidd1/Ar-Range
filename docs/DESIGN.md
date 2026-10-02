@@ -339,7 +339,43 @@ Full mapping in `design/INVENTORY.md`. Screens with **NO DESIGN — ask**:
 - The print palettes in `RackQr`, `LabelsPdf` and `media/labels.ts` are the one
   hex exception: a printed label must look identical in both themes.
 
-## 8. Proving parity
+## 8. Platform adapters
+
+`src/platform/` is the only place `Platform.OS` is allowed to matter, one
+module per behaviour, each with a tiny API and a header explaining the rule:
+
+| Module | API |
+|---|---|
+| `press.ts` | `pressFeedback(shape)` / `rippleFor(shape, colour)` / `pressedStyle(shape)` |
+| `haptics.ts` | `tapLight()`, `success()`, `error()`, `select()`, `setHapticsEnabled()` |
+| `confirm.ts` | `confirm({title, body?, ok, cancel?, destructive?}): Promise<boolean>` |
+| `sheet.tsx` | `BottomSheet` — Animated + PanResponder, 220 ms spring, drag and back-button dismiss |
+| `navigation.ts` | `stackScreenOptions`, `flowScreenOptions`, `hideTabBar`, `tabScreenOptions` |
+| `tabbar.tsx` | `TabBar` renderer for `@react-navigation/bottom-tabs` |
+| `edges.ts` | `useEdges()`, `applyEdgeToEdge()`, `SystemBars` |
+| `scroll.ts` | `scrollDefaults`, `refreshControlProps`, `androidTextMetrics` |
+| `keyboard.tsx` | `KeyboardShell`, `keyboardScrollProps` |
+| `sheetMath.ts` | the sheet's pure geometry — unit-tested, no mounting |
+
+Rules that follow from it:
+
+- iOS presses dim to 0.72; Android gets a bounded ripple masked to the shape's
+  radius, so the mask follows the outline rather than the bounding box.
+- Haptics: iOS asks the Taptic Engine (`impactLight`, `notificationSuccess`,
+  `notificationError`, `selection`); Android vibrates the patterns in
+  `haptic` — `[80]` for success, `[40,60,40,60,40]` for error, and a 10 ms tick
+  for tap and select, which is as close as a motor gets to a click.
+- `confirm` never rejects. A dismissed dialog is `false`.
+- Android draws edge to edge via the theme (`styles.xml`), not from JS: the
+  bars are transparent and contrast enforcement is off. JS owns only the bar
+  glyph style. Note that `react-native-edge-to-edge@1.8` exports a
+  `<SystemBars>` component but **no** `enableEdgeToEdge()` — older versions
+  had one, and calling it would be a silent no-op.
+- Fonts: Onest carries no Telugu or Devanagari glyphs, so those languages set
+  the whole line in Noto rather than mixing metrics. React Native cannot take
+  a CSS font stack, so `useLang()` picks the family per language.
+
+## 9. Proving parity
 
 The token layer is checked against the rendered board, not against prose.
 Reference PNGs of both system boards, at 2x, live in `design/renders/step1/`
@@ -357,7 +393,7 @@ disagree. **The frames win**; the designer's values are flagged in
 | Fill gauge, Low | not stated | 1 of 5 segments | **1** |
 | Fill gauge, amber | `#8A5200` (text) | `#B26A00` (icon) | **icon tone** |
 
-## 9. Regenerating
+## 10. Regenerating
 
 The exports are multi-megabyte single-file bundles with base64-inlined assets;
 `.gitattributes` marks them `-diff`. To re-extract: render each file in headless

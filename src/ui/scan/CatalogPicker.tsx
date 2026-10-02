@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {FlatList, Image, Platform, View} from 'react-native';
+import {FlatList, Image, View} from 'react-native';
 
 import type {Sku} from '../../store/types';
 import {useTheme} from '../../theme';
@@ -16,6 +16,7 @@ import {
 import {SkuPhoto} from '../SkuPhoto';
 import {T} from '../T';
 import {hit} from '../../utils/search';
+import {scrollDefaults} from '../../platform/scroll';
 
 /**
  * Square item thumb. Kept for the picker surfaces (rebuilt in
@@ -97,7 +98,7 @@ export const CatalogPicker: React.FC<{
       keyExtractor={s => s.id}
       initialNumToRender={12}
       windowSize={7}
-      removeClippedSubviews={Platform.OS === 'android'}
+      {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={contentContainerStyle}
       ListHeaderComponent={

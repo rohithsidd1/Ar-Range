@@ -47,6 +47,16 @@ export const iconNames = [
   'sun',
   'globe',
   'info',
+  // Added in Step 2 after checking the rendered frames. `arrow-left`,
+  // `chevron-down`, `check-circle` and `tag` were proposed at the same time
+  // and deliberately NOT added: the headers use a chevron, no frame shows a
+  // dropdown or a circled check or a tag glyph.
+  'home',
+  'more-horizontal',
+  'wifi-off',
+  'shopping-cart',
+  'flag',
+  'rotate-ccw',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
@@ -96,6 +106,13 @@ const map: Record<IconName, React.ComponentType<any>> = {
   sun: resolve('Sun'),
   globe: resolve('Globe'),
   info: resolve('Info'),
+  // Tab bar: the design draws a house for Home and three dots for More.
+  home: resolve('House', 'Home'),
+  'more-horizontal': resolve('Ellipsis', 'MoreHorizontal'),
+  'wifi-off': resolve('WifiOff'),
+  'shopping-cart': resolve('ShoppingCart'),
+  'flag': resolve('Flag'),
+  'rotate-ccw': resolve('RotateCcw'),
 };
 
 /**

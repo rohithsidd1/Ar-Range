@@ -4,10 +4,19 @@
     <style name="AppTheme" parent="Theme.AppCompat.DayNight.NoActionBar">
         <!-- Customize your theme here. -->
         <item name="android:editTextBackground">@drawable/rn_edit_text_material</item>
-        <item name="android:statusBarColor">#f3f2f2</item>
+
+        <!-- Edge to edge (design/pages, "no elevation, borders do the work").
+             The system bars must be transparent so the app's own white
+             surface runs to the edge; the glyph style is set from JS by
+             src/platform/edges.ts. Contrast enforcement would paint a scrim
+             over our content, so it is disabled. -->
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:enforceStatusBarContrast">false</item>
+        <item name="android:enforceNavigationBarContrast">false</item>
         <item name="android:windowLightStatusBar">true</item>
-        <item name="android:navigationBarColor">#f3f2f2</item>
-        <item name="android:windowBackground">#f3f2f2</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:windowBackground">#FFFFFF</item>
     </style>
 
 </resources>

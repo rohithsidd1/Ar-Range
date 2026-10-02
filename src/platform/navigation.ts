@@ -1,0 +1,69 @@
+import {Platform} from 'react-native';
+import type {BottomTabNavigationOptions} from '@react-navigation/bottom-tabs';
+import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
+
+import type {Colors} from '../theme';
+
+/**
+ * NAVIGATION — screen options for both platforms, in one place.
+ *
+ * The design draws its own headers, so every screen is headerless. The only
+ * per-OS differences are the transition and the gesture, because those are
+ * platform conventions the design does not override.
+ */
+
+/** Perceived lightness, used only to pick the status-bar glyph colour. */
+const isLight = (hex: string): boolean => {
+  const n = parseInt(hex.slice(1), 16);
+  const r = (n >> 16) & 255;
+  const g = (n >> 8) & 255;
+  const b = n & 255;
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 140;
+};
+
+const base = (c: Colors, statusBarHidden: boolean): NativeStackNavigationOptions => ({
+  // We draw the header; the navigator must not.
+  headerShown: false,
+  // iOS keeps the interactive back swipe, including the full-screen variant
+  // used on the root screen. Android has no equivalent gesture.
+  gestureEnabled: Platform.OS === 'ios',
+  fullScreenGestureEnabled: Platform.OS === 'ios',
+  animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right',
+  animationDuration: Platform.OS === 'ios' ? 320 : 260,
+  statusBarHidden,
+  // Light ink means dark glyphs on the bar, and vice versa.
+  statusBarStyle: isLight(c.ink) ? 'light' : 'dark',
+  // No `statusBarBackgroundColor`: Android draws edge to edge now, so the
+  // system bar is transparent and a background colour would be wrong.
+  contentStyle: {backgroundColor: c.ground},
+});
+
+/** Default options for a normal screen. */
+export const stackScreenOptions = (c: Colors): NativeStackNavigationOptions =>
+  base(c, false);
+
+/** For screens that own the full window — the picker line flow. */
+export const fullBleedScreenOptions = (c: Colors): NativeStackNavigationOptions =>
+  base(c, true);
+
+/**
+ * Flow screens: a single primary CTA, so the tab bar is hidden. List screens
+ * keep it.
+ *
+ * Note the split: the stack options live here, but hiding the bar is a
+ * *tab navigator* concern, so it is `hideTabBar`, applied on the Tab.Screen.
+ * A native stack screen has no `tabBarStyle` prop to set.
+ */
+export const flowScreenOptions = (c: Colors): NativeStackNavigationOptions =>
+  base(c, false);
+
+/** Pass as `options` on a `Tab.Screen` to hide the bar for a flow. */
+export const hideTabBar = {tabBarStyle: {display: 'none'}} as const;
+
+/** Tab navigator options. The bar itself is rendered by `platform/tabbar`. */
+export const tabScreenOptions = (_c: Colors): BottomTabNavigationOptions => ({
+  headerShown: false,
+  // Bottom tabs v6 has no `sceneStyle`; the scene background is set by the
+  // navigator's own `sceneContainerStyle` in App instead.
+  lazy: false,
+});

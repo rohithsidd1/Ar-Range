@@ -1,5 +1,5 @@
 import React, {useEffect} from 'react';
-import {Platform, Pressable, StatusBar, Text, View} from 'react-native';
+import {StatusBar, View} from 'react-native';
 import {NavigationContainer, useNavigation} from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -23,8 +23,10 @@ import {
   useThemedStyles,
   type Colors,
 } from './src/theme';
+import {applyEdgeToEdge, SystemBars} from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
+import {UpdateRequired, UpdateRequiredBar} from './src/ui/UpdateRequired';
 import {LoginScreen} from './src/screens/LoginScreen';
 import {HomeScreen} from './src/screens/HomeScreen';
 import {StockInScreen} from './src/screens/stock/StockInScreen';
@@ -124,7 +126,9 @@ function RootNavigator() {
       <Stack.Screen name="StockOut" component={StockOutB} />
       <Stack.Screen name="Sheets" component={SheetsB} />
       <Stack.Screen name="SheetDetail" component={SheetDetailB} />
-      <Stack.Screen name="PickerHome" component={PickerHomeB} />
+      {/* PickerHome is intentionally absent: a staff user never enters the
+          picker shell. It is reachable only in the picker-only stack above,
+          and via a picker's own device. */}
       <Stack.Screen name="Inbox" component={InboxB} />
       <Stack.Screen name="Notifications" component={NotificationsB} />
       <Stack.Screen name="RackQr" component={RackQrB} />
@@ -204,21 +208,22 @@ function AppContent() {
   const blocked = isBelowMinVersion(appVersion(), minVersion);
 
   if (ready && blocked) {
+    const reload = () => void refreshCloud();
     return (
-      <View style={styles.updateRoot}>
-        <Text style={styles.updateTitle}>Update required</Text>
-        {configNotice ? (
-          <Text style={styles.updateNotice}>{configNotice}</Text>
-        ) : null}
-        <Pressable onPress={() => void refreshCloud()} style={styles.updateBtn}>
-          <Text style={styles.updateBtnTxt}>RELOAD</Text>
-        </Pressable>
+      <View style={styles.root}>
+        <UpdateRequired
+          from={appVersion()}
+          to={minVersion}
+          onReload={reload}
+          configNotice={configNotice}
+        />
+        <UpdateRequiredBar onReload={reload} />
       </View>
     );
   }
 
   return (
-    <SplashGate ready={ready}>
+    <SplashGate ready={ready} version={appVersion()}>
       <ErrorBoundary screen="app">
         <View
           style={styles.root}
@@ -238,14 +243,15 @@ function AppContent() {
 function ThemedShell() {
   const {color, scheme} = useTheme();
   const dark = scheme === 'dark';
+  // Android draws edge to edge, so the bar background must stay transparent
+  // and only the glyph style is set. Driven by the platform layer.
   useEffect(() => {
-    if (Platform.OS !== 'android') return;
-    StatusBar.setBarStyle(dark ? 'light-content' : 'dark-content', false);
-    StatusBar.setBackgroundColor(color.ground, false);
-    StatusBar.setTranslucent(false);
-  }, [color.ground, dark]);
+    applyEdgeToEdge(dark);
+  }, [dark]);
   return (
-    <NavigationContainer
+    <>
+      <SystemBars scheme={scheme} />
+      <NavigationContainer
       theme={{
         dark,
         colors: {
@@ -257,16 +263,17 @@ function ThemedShell() {
           notification: color.accent,
         },
       }}>
-      {Platform.OS === 'android' ? (
+        {/* The bar glyph style is owned by the platform layer; this only
+            controls the in-app status bar's own background. */}
         <StatusBar
           barStyle={dark ? 'light-content' : 'dark-content'}
           backgroundColor={color.ground}
           animated={false}
           translucent={false}
         />
-      ) : null}
-      <AppContent />
-    </NavigationContainer>
+        <AppContent />
+      </NavigationContainer>
+    </>
   );
 }
 
@@ -288,25 +295,6 @@ export const App = () => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  updateRoot: {
-    flex: 1,
-    backgroundColor: color.ground,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    padding: 24,
-    gap: 12,
-  },
-  updateTitle: {fontSize: 20, fontWeight: '700' as const, color: color.ink},
-  updateNotice: {fontSize: 14, color: color.n700, textAlign: 'center' as const},
-  updateBtn: {
-    marginTop: 8,
-    minHeight: 56,
-    paddingHorizontal: 28,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    backgroundColor: color.accent,
-  },
-  updateBtnTxt: {fontSize: 15, fontWeight: '700' as const, color: color.white},
 });
 
 export default App;

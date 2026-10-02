@@ -1,10 +1,9 @@
 import React, {useMemo} from 'react';
-import {Platform, Text, type TextProps, type TextStyle} from 'react-native';
+import {Text, type TextProps, type TextStyle} from 'react-native';
 
 import {font, semantic, useColors} from '../theme';
 import {
   maxFontScale,
-  status,
   typeForScale,
   type Scale,
   type TextTone,
@@ -12,6 +11,9 @@ import {
   type TypeSpec,
   type TypeWeight,
 } from '../theme/tokens';
+import {androidTextMetrics} from '../platform/scroll';
+import {useLang} from './useLang';
+import type {Lang} from '../store/persist';
 
 export type TVariant = TypeRole;
 export type TColor = TextTone;
@@ -34,8 +36,30 @@ export interface TProps extends Omit<TextProps, 'style'> {
   children: React.ReactNode;
 }
 
-const weightToFamily = (w: TypeWeight) =>
-  w === 'semibold' ? font.semibold : w === 'medium' ? font.medium : font.regular;
+/**
+ * Resolve a weight to a family for the active language.
+ *
+ * English uses Onest. Telugu and Hindi use Noto, which only ships 400 and
+ * 500, so `semibold` deliberately resolves to Medium rather than pretending
+ * to be heavier.
+ */
+const weightToFamily = (w: TypeWeight, fallback: Lang) => {
+  if (fallback === 'te') {
+    return w === 'regular'
+      ? font.notoTeluguRegular
+      : font.notoTeluguMedium;
+  }
+  if (fallback === 'hi') {
+    return w === 'regular'
+      ? font.notoDevanagariRegular
+      : font.notoDevanagariMedium;
+  }
+  return w === 'semibold'
+    ? font.semibold
+    : w === 'medium'
+      ? font.medium
+      : font.regular;
+};
 
 /**
  * The ONLY way to render text in `src/screens` and `src/ui`.
@@ -56,10 +80,11 @@ export const T: React.FC<TProps> = ({
 }) => {
   const c = useColors();
   const s = semantic(c);
+  const {lang} = useLang();
   const spec: TypeSpec = typeForScale(scale, v);
   const resolved: TextStyle = useMemo(
     () => ({
-      fontFamily: weightToFamily(spec.weight),
+      fontFamily: weightToFamily(spec.weight, lang),
       fontSize: spec.size,
       lineHeight: spec.lineHeight,
       letterSpacing: spec.letterSpacing,
@@ -78,20 +103,20 @@ export const T: React.FC<TProps> = ({
               : color === 'accent'
                 ? s.status.out
                 : color === 'ok'
-                  ? status.green.text
+                  ? s.status.ok
                   : color === 'warn'
-                    ? status.amber.text
+                    ? s.status.warn
                     : color === 'bad'
-                      ? status.red.text
+                      ? s.status.bad
                       : color === 'info'
-                        ? status.blue.text
+                        ? c.statusText.blue
                         : color === 'neutral'
-                          ? status.grey.text
+                          ? c.statusText.grey
                           : s.text.primary,
       textAlign: align,
-      ...(Platform.OS === 'android' ? {includeFontPadding: false} : null),
+      ...androidTextMetrics(),
     }),
-    [spec, numeric, color, align, s],
+    [spec, numeric, color, align, s, lang, c.statusText],
   );
   return (
     <Text

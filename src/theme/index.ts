@@ -14,6 +14,11 @@ import {
 } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+// Imported from the leaf module, not the `../platform` barrel: the barrel
+// re-exports `sheet.tsx`, which imports `ui/T`, which imports this file.
+// A barrel import here would be a cycle.
+import {androidTextMetrics} from '../platform/scroll';
+
 export * from './tokens';
 
 import {
@@ -264,7 +269,7 @@ export const inputTextStyle = (c: Colors): TextStyle => {
     letterSpacing: spec.letterSpacing,
     fontVariant: ['tabular-nums'],
     color: c.ink,
-    ...(Platform.OS === 'android' ? {includeFontPadding: false} : null),
+    ...androidTextMetrics(),
   };
 };
 
@@ -337,6 +342,17 @@ export const font = {
     android: 'Onest-SemiBold',
     default: 'System',
   }) as string,
+  /**
+   * Fallback families for Telugu and Hindi. Onest has no Telugu or
+   * Devanagari glyphs, so a line in those scripts is set entirely in Noto
+   * rather than mixed — see `src/ui/useLang.ts`. 600 is not cut for Noto:
+   * the scripts only ship 400 and 500, so a "semibold" request falls back to
+   * Medium.
+   */
+  notoTeluguRegular: 'NotoSansTelugu-Regular',
+  notoTeluguMedium: 'NotoSansTelugu-Medium',
+  notoDevanagariRegular: 'NotoSansDevanagari-Regular',
+  notoDevanagariMedium: 'NotoSansDevanagari-Medium',
   /**
    * @deprecated Onest ships no 800. Resolves to the heaviest weight that does
    * exist (SemiBold, 600), which is what the design uses for `pcode`/`pcount`.
