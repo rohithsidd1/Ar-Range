@@ -1,0 +1,128 @@
+{
+ "step": 4,
+ "source": "design/pages/02-system.html \u2014 Components and states board",
+ "note": "Step 1 renders reused pixel-for-pixel: the board did not change, the code did. Each file below is the frame Step 4's primitives were measured against; the parity table in the commit report maps component \u2192 property \u2192 design value \u2192 code value.",
+ "groups": [
+  {
+   "file": "components--00-full.png",
+   "title": "(whole board)",
+   "box": {
+    "x": 48,
+    "y": 78.1875,
+    "w": 2300,
+    "h": 3422
+   },
+   "text": ""
+  },
+  {
+   "file": "components--01-buttons.png",
+   "title": "Buttons",
+   "box": {
+    "x": 80,
+    "y": 214,
+    "w": 2140,
+    "h": 174
+   },
+   "text": "Buttons\nprimary\nAssign picker\nprimary, 2 lines\nDone\n3 lines, 170 units\nsecondary\nTake back\ntertiary\nReport a problem\ndestructive\nCancel sheet\ndisabled\nConfirm count\nbusy\nSaving\ntwo-up\nTake back\nAssign picker\npicker 60\nGo to B\u201114"
+  },
+  {
+   "file": "components--02-round-buttons.png",
+   "title": "Round buttons",
+   "box": {
+    "x": 80,
+    "y": 428,
+    "w": 2140,
+    "h": 170
+   },
+   "text": "Round buttons\nround primary\nround secondary\nwith badge\n4\ngrey (sheet close)\non ink"
+  },
+  {
+   "file": "components--03-inputs.png",
+   "title": "Inputs",
+   "box": {
+    "x": 80,
+    "y": 638,
+    "w": 2140,
+    "h": 206
+   },
+   "text": "Inputs\nsearch\nName or barcode\nsearch, value\nBasmati\nfield\nRack code\ne.g. B\u201112\nfocus\nName\nJaggery cubes 1 kg\nerror\nRack code\nB\u201112\nB\u201112 exists\ndisabled\nEmail\npriya@kompally.in"
+  },
+  {
+   "file": "components--04-selection.png",
+   "title": "Selection",
+   "box": {
+    "x": 80,
+    "y": 884,
+    "w": 2140,
+    "h": 162
+   },
+   "text": "Selection\nchips\nAll\nIn\nOut\nMine\nchips, counts\nProblems\n2\nRequests\n1\nDesk\n1\ntoggle\nstepper\n18\nunits"
+  },
+  {
+   "file": "components--05-headers.png",
+   "title": "Headers",
+   "box": {
+    "x": 80,
+    "y": 1086,
+    "w": 2140,
+    "h": 304
+   },
+   "text": "Headers\nroot\nSheets\nLive\nchild\nSTOCK IN\ninverted\nIN\u20110042\nIN\nIN PROGRESS\nLakshmi, since 10:24\n358 units"
+  },
+  {
+   "file": "components--06-cards-and-rows.png",
+   "title": "Cards and rows",
+   "box": {
+    "x": 80,
+    "y": 1430,
+    "w": 2140,
+    "h": 434
+   },
+   "text": "Cards and rows\nlist card, sheet\nIN\u20110042\nLakshmi, 6 lines\nIN\nIN PROGRESS\n358\nunits\nlist card, item with frame\nDetergent powder 500 g\n8901234500048\nC\u201103\nLow\n96\nunits\nstat cards (Home only)\nRacks\n148\nracks\nOn hand\n1,24,500\nunits\nMoved\n2,310\nunits\nsummary card (detail screens)\nItems\n5\nitems\nReserved\n48\nunits\nIncoming\n240\nunits\nsetting rows\nScan with\nAuto\nGun capture\nattention rows\nProblems\nOldest 11:42\n2\nNeed picker\n3"
+  },
+  {
+   "file": "components--07-tags.png",
+   "title": "Tags (uppercase, single words)",
+   "box": {
+    "x": 80,
+    "y": 1904,
+    "w": 2140,
+    "h": 112
+   },
+   "text": "Tags (uppercase, single words)\nIN\nOUT\nDRAFT\nNEEDS PICKER\nASSIGNED\nIN PROGRESS\nAT DESK\nDONE\nCANCELLED\nPROBLEM\nSTALE\nFREE\nBUSY\nINCOMING\nRESERVED\nLOW\nHALF\nFULL\nIN\u20110042\nZONE C"
+  },
+  {
+   "file": "components--08-racks-and-fill.png",
+   "title": "Racks and fill",
+   "box": {
+    "x": 80,
+    "y": 2056,
+    "w": 2140,
+    "h": 166
+   },
+   "text": "Racks and fill\nrack, staff\nB\u201112\nrack, picker\nB\u201114\nwrong rack (you scanned)\nC\u201104\ngauges\nEmpty\nLow\nHalf\nHigh\nFull\npicker gauge\nLow"
+  },
+  {
+   "file": "components--09-feedback.png",
+   "title": "Feedback",
+   "box": {
+    "x": 80,
+    "y": 2262,
+    "w": 2140,
+    "h": 476
+   },
+   "text": "Feedback\nbanners\nGoes to Priya\nOffline\nSynced 10:52\nRetry\nWrong item\nToor dal 1 kg\nSheet ready\n3 lines, 170 units\ntoast\nAlready recorded\nbottom sheet\nCancel IN\u20110043\nKeep\nCancel sheet\nempty\nNo racks yet\nCreate rack\nskeleton\nlive\nLive\nSynced 11:04\nOffline"
+  },
+  {
+   "file": "components--10-media-scanning-navigation.png",
+   "title": "Media, scanning, navigation",
+   "box": {
+    "x": 80,
+    "y": 2778,
+    "w": 2140,
+    "h": 564
+   },
+   "text": "Media, scanning, navigation\nphoto frames, 48 staff and 64 picker\nfinder, live\nPoint at a barcode\nfinder, paused\nPaused\nfinder, read\ngun\nGun\nLIVE\nPress the trigger\ngun, off\nGun\nOFF\nPair in Bluetooth\nvoice, recording\n0:07\nvoice, player\n0:12\nprogress\nlabel (PDF)\nB\u201112\nZone B\nKompally\ntab bar\nHome\nSheets\n3\nInbox\nStock\nMore"
+  }
+ ]
+}

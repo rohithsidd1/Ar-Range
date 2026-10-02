@@ -122,8 +122,12 @@ const map: Record<IconName, React.ComponentType<any>> = {
  *
  * Measured on the Components and states board: every glyph is 20 x 20 with a
  * **1.75** stroke. The default is therefore 20, not 24.
+ *
+ * Step 4 adds the three small sizes the board actually draws: 28 for the
+ * empty-state disc glyph, 16 for the field error glyph, 14 for live/sync
+ * glyphs and the photo frame's camera badge.
  */
-export type IconSize = 20 | 22 | 24 | 32;
+export type IconSize = 14 | 16 | 20 | 22 | 24 | 28 | 32;
 
 /** Stroke weight the design draws every glyph at. */
 export const ICON_STROKE = 1.75;

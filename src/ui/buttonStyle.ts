@@ -1,7 +1,7 @@
 import type {ViewStyle} from 'react-native';
 
 import type {Colors} from '../theme';
-import {buttonMetrics, radius, space} from '../theme/tokens';
+import {buttonMetrics, mono, radius, slots, space} from '../theme/tokens';
 
 /**
  * BUTTON GEOMETRY — the one place a button's height is decided.
@@ -30,50 +30,62 @@ import {buttonMetrics, radius, space} from '../theme/tokens';
 
 /** Variant flags a `PrimaryButton` can be rendered with. */
 export interface PrimaryFlags {
-  /** The deprecated accent variant: white pill, hairline ink border. */
+  /** White pill, hairline border — the board's outline and destructive pills. */
   outline?: boolean;
   /** White pill with a red label — the pill itself stays white. */
   destructive?: boolean;
   /** The 88-high Home quick-action tile. */
   tall?: boolean;
+  /** The 60-high picker pill (16/20 label). */
+  picker?: boolean;
   /** @deprecated size is fixed; kept so old callers still compile. */
   md?: boolean;
   disabled?: boolean;
   busy?: boolean;
 }
 
+/** The pill height a set of flags resolves to. */
+export const primaryHeightFor = (flags: PrimaryFlags = {}): number =>
+  flags.tall
+    ? buttonMetrics.tileHeight
+    : flags.picker
+      ? buttonMetrics.pickerHeight
+      : buttonMetrics.primaryHeight;
+
 export const buttonStyles = (color: Colors) => ({
-  /** Primary — solid ink pill, white label, 56 high. */
+  /** Primary — solid ink pill, white label, 56 high, 1 px ink ring. */
   primary: {
     height: buttonMetrics.primaryHeight,
     borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: color.ink,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: space.x2,
+    gap: slots.buttonGap,
     paddingHorizontal: space.x5,
     backgroundColor: color.ink,
   },
-  /** The deprecated accent variant: white pill, hairline ink border. */
+  /** Outline and destructive: white pill, hairline divider border. */
   primaryOutline: {
     backgroundColor: color.paper,
     borderWidth: 1,
-    borderColor: color.ink,
+    borderColor: color.divider,
   },
   primaryMd: {height: buttonMetrics.primaryHeight},
   tile: {height: buttonMetrics.tileHeight, borderRadius: radius.card},
 
-  /** Secondary — white pill, hairline ink border, 48 high. */
+  /** Secondary — white pill, hairline divider border, 48 high. */
   secondary: {
     height: buttonMetrics.secondaryHeight,
     borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: color.divider,
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: space.x2,
+    gap: slots.buttonGap,
     paddingHorizontal: space.x5,
-    borderWidth: 1,
-    borderColor: color.ink,
     backgroundColor: color.paper,
   },
   /** Tertiary — no pill, no border, icon + label. */
@@ -91,11 +103,12 @@ export const buttonStyles = (color: Colors) => ({
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  /** Disabled: sunken surface, hairline border, secondary label. */
+  /** Disabled: filled disabled-grey pill with a matching ring, ink label.
+   *  Measured on the board — a disabled-grey fill, not the sunken surface. */
   btnDisabled: {
-    backgroundColor: color.sunken,
+    backgroundColor: mono.disabled,
     borderWidth: 1,
-    borderColor: color.divider,
+    borderColor: mono.disabled,
   },
   btnBusy: {opacity: 0.9},
   textBtnDisabled: {backgroundColor: color.sunken},
@@ -116,7 +129,7 @@ export const primaryButtonStyle = (
 ): ViewStyle[] => {
   const s = buttonStyles(color);
   return [
-    s.primary,
+    {...s.primary, height: primaryHeightFor(flags)},
     (flags.outline || flags.destructive) && s.primaryOutline,
     flags.tall && s.tile,
     flags.md && s.primaryMd,

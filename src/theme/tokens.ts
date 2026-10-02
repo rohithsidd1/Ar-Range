@@ -443,6 +443,80 @@ export const pillCentring = {
 } as const;
 
 /* ------------------------------------------------------------------ */
+/* Fixed slot heights — the frame's anatomy, not just its colours      */
+/* ------------------------------------------------------------------ */
+
+/**
+ * SLOT HEIGHTS, measured off the Components board in
+ * `design/pages/02-system.html` — every specimen's inline style, not the
+ * designer's token board (which disagrees in the places noted).
+ *
+ * A "slot" is a row whose height is fixed so that sibling columns share the
+ * same rows: the stat card's label/value/unit rows, the summary card's two
+ * rows, the tag row above a list card's tags. Primitives read these instead
+ * of inventing padding, and `anatomy.test.ts` asserts each one against the
+ * frame value recorded here.
+ *
+ * There is no `slots` block in `design/tokens/ar-range-tokens.json` — the
+ * extraction only carries `size` — so this object is the executable form of
+ * the board's slot geometry. Where a `buttonMetrics` value already names the
+ * height, the slot references it rather than repeating the number.
+ */
+export const slots = {
+  /** Stat card rows: label 18, value 26 (22/26 type), unit 18. */
+  statLabel: 18,
+  statValue: 26,
+  statUnit: 18,
+  /** Summary card rows (detail screens): label 18, value 22. */
+  summaryLabel: 18,
+  summaryValue: 22,
+  /** Tag row inside list cards: 24 high, 8 above the tags. */
+  tagRow: 24,
+  tagGapAbove: 8,
+  /** List row: 60 min staff, 72 picker. */
+  rowMin: 60,
+  rowMinPicker: 72,
+  /** Icon-to-label gap inside pills (buttons, sheet actions): 10, off-grid
+   *  and measured twice. `space` has no 10, so it lives here. */
+  buttonGap: 10,
+  /** Search field: icon inset 14 from each end (left via padding, right via
+   *  the 48 scan button sitting flush). */
+  searchPadLeft: 13,
+  /** Stepper value cell: 80 min wide; keys sit 8 apart. */
+  stepperValueMin: 80,
+  stepperGap: 8,
+  /** Photo frames: 48 and 64 are on the board; 96 is the label-preview size
+   *  the brief names. The board shows no 96 radius, so it shares 12. */
+  photoLarge: 96,
+  /** Finder plate: 200 high; reticle 200 x 80, 24 corners; hint pill 32. */
+  finderPlate: 200,
+  reticleW: 200,
+  reticleH: 80,
+  reticleCorner: 24,
+  hintPill: 32,
+  /** Toast pill: 56 min high, 16 radius (not the full pill radius). */
+  toastMin: 56,
+  toastRadius: 16,
+  /** Banner icon disc, empty-state disc and glyph. */
+  bannerIcon: 36,
+  emptyDisc: 64,
+  emptyIcon: 28,
+  /** Headers: 20 side padding, 12 below, 40 rows, 92 child side slots. */
+  headerPadH: 20,
+  headerPadB: 12,
+  headerRowH: 40,
+  childSide: 92,
+  /** Inverted header block: 20 padding, 12 gaps, 28 unit pill. */
+  invertedPad: 20,
+  invertedGap: 12,
+  invertedUnitPill: 28,
+  /** Skeleton blocks: sunken fill, 8 radius. */
+  skeletonRadius: 8,
+  /** Chip label-to-count gap. */
+  chipGap: 6,
+} as const;
+
+/* ------------------------------------------------------------------ */
 /* Motion and haptics                                                   */
 /* ------------------------------------------------------------------ */
 

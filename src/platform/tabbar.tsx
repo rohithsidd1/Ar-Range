@@ -1,5 +1,6 @@
 import React from 'react';
-import {Pressable, View} from 'react-native';
+import {Pressable, StyleSheet, View, type ViewStyle} from 'react-native';
+import type {BottomTabNavigationOptions} from '@react-navigation/bottom-tabs';
 
 import {useTheme} from '../theme';
 import {badge as badgeTokens, mono, status as statusTokens} from '../theme/tokens';
@@ -17,6 +18,11 @@ import {pressedStyle, rippleFor} from './press';
  * has a per-item active treatment (green icon, green label, 4 px dot) that
  * the navigator's option API cannot express. The geometry is in
  * `tabMetrics.ts`, measured off the design's Home phone frame.
+ *
+ * Hiding is honoured here too: `BottomTabView` does not apply `tabBarStyle`
+ * to a custom `tabBar`, so a `display: 'none'` from `hiddenFor` would change
+ * nothing on its own. The renderer reads the focused tab's own style and
+ * returns null, which is what takes the bar off a flow screen.
  */
 
 /**
@@ -35,6 +41,8 @@ export type TabBarProps = {
         tabBarLabel?: unknown;
         tabBarBadge?: string | number;
         title?: string;
+        /** Set by `hiddenFor` on the focused tab; `display: 'none'` hides us. */
+        tabBarStyle?: BottomTabNavigationOptions['tabBarStyle'];
       };
     }
   >;
@@ -77,6 +85,21 @@ export const TabBar: React.FC<TabBarProps> = ({
 }) => {
   const {color} = useTheme();
   const edges = useEdges();
+
+  // The flow-screen half of `hiddenFor`: a custom `tabBar` is rendered
+  // directly by `BottomTabView` with no style applied, so the renderer hides
+  // itself when the focused tab's own options say so.
+  const focused = state.routes[state.index];
+  // The style we set is always a plain object, but the option type admits
+  // animated values, so the read goes through a cast.
+  const focusedStyle = focused
+    ? (StyleSheet.flatten(
+        descriptors[focused.key]?.options.tabBarStyle,
+      ) as ViewStyle | undefined)
+    : undefined;
+  if (focusedStyle?.display === 'none') {
+    return null;
+  }
 
   return (
     <View

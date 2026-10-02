@@ -45,6 +45,21 @@ describe('PrimaryButton', () => {
     expect(flat(primaryButtonStyle(light)).height).toBe(56);
   });
 
+  it('resolves the picker pill to 60, with no flex either', () => {
+    expect(buttonMetrics.pickerHeight).toBe(60);
+    const resolved = flat(primaryButtonStyle(light, {picker: true}));
+    expect(resolved.height).toBe(60);
+    for (const key of GROWTH_KEYS) {
+      expect([key, resolved[key]]).toEqual([key, undefined]);
+    }
+  });
+
+  it('rings the primary 1 px ink with a 10 content gap', () => {
+    const resolved = flat(primaryButtonStyle(light));
+    expect(resolved.borderWidth).toBe(1);
+    expect(resolved.gap).toBe(10);
+  });
+
   it('carries no flex, in any of its forms', () => {
     // The defect. `flex: 1` in a growing column is the whole 250 px story.
     const resolved = flat(primaryButtonStyle(light));

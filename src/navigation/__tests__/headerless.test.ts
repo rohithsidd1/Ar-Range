@@ -121,12 +121,17 @@ describe('every navigator is headerless', () => {
     expect(tab!.open).not.toContain('tabBarStyle');
   });
 
-  it('still hides the bar on the flow screens', () => {
-    // headerShown: false must not have cost us the flow-screen bar hiding.
-    expect(src).toContain('flowOptions');
-    expect(ALL.filter(n => n.name === 'Tab')[0].body).not.toContain(
-      'tabBarStyle: {display',
-    );
+  it('hides the bar from the Tab.Screen, never from a stack screen', () => {
+    // The Step 3 caveat: `tabBarStyle` casts on native-stack screens never
+    // reach the tab navigator, so the hiding lives in each tab's options
+    // function (`hiddenFor`, tested in tabHide.test.ts) and the renderer
+    // returns null for it (tested in tabBarMetrics.test.ts).
+    expect(src).not.toContain('flowOptions');
+    const stackScreens = src.match(/<[A-Za-z]+Stack\.Screen\b[\s\S]*?\/>/g) ?? [];
+    expect(stackScreens.length).toBeGreaterThan(0);
+    expect(stackScreens.filter(el => el.includes('tabBarStyle'))).toEqual([]);
+    const tab = ALL.filter(n => n.name === 'Tab')[0];
+    expect(tab.body).toMatch(/hiddenFor\(route\)/);
   });
 });
 

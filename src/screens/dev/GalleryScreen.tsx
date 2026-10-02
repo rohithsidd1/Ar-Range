@@ -37,25 +37,35 @@ import {
   Card,
   ChildHeader,
   ChipRow,
+  CountBox,
+  CounterKeys,
   Field,
+  FinderPlate,
   FillBar,
+  GunPlate,
   InvertedHeader,
   Numeral,
+  OfflineState,
   OutlinedTag,
+  PhotoFrame,
   Pill,
   PrimaryButton,
   Progress,
   RackPill,
+  RackTag,
   RoundButton,
+  Row,
   SearchField,
   SecondaryButton,
   Skeleton,
   Stack,
   Stat,
+  StatRow,
   Stepper,
-  SuccessPlate,
   TabBar,
   TertiaryButton,
+  Tile,
+  Toast,
   Toggle,
   Toolbar,
   toneForTag,
@@ -337,9 +347,36 @@ export const GalleryScreen = ({navigation}: Props) => {
           <Spec caption="primary">
             <PrimaryButton label="Assign picker" onPress={() => {}} />
           </Spec>
-          <Spec caption={`primary, ${buttonMetrics.primaryHeight}, and the ${buttonMetrics.tileHeight} tile`}>
+          <Spec caption={`primary, ${buttonMetrics.primaryHeight}, and the two-line pill`}>
             <PrimaryButton label="Done" onPress={() => {}} />
-            <PrimaryButton label="3 lines, 170 units" onPress={() => {}} tall />
+            <PrimaryButton
+              label="3 lines"
+              secondLine="170 units"
+              onPress={() => {}}
+            />
+          </Spec>
+          <Spec caption={`picker ${buttonMetrics.pickerHeight}`}>
+            <PrimaryButton label="Go to B‑14" picker onPress={() => {}} />
+          </Spec>
+          <Spec caption={`tile ${buttonMetrics.tileHeight} (Home quick action)`}>
+            <Stack direction="row" gap="x3">
+              <View style={insetStyles.cell}>
+                <Tile
+                  icon="arrow-down-to-line"
+                  title="Stock in"
+                  meta="2 sheets"
+                  onPress={() => {}}
+                />
+              </View>
+              <View style={insetStyles.cell}>
+                <Tile
+                  icon="arrow-up-from-line"
+                  title="Stock out"
+                  meta="1 sheet"
+                  onPress={() => {}}
+                />
+              </View>
+            </Stack>
           </Spec>
           <Spec caption="secondary">
             <SecondaryButton label="Take back" onPress={() => {}} />
@@ -495,33 +532,55 @@ export const GalleryScreen = ({navigation}: Props) => {
           <Spec caption="stepper">
             <Stepper value={step} onChange={setStep} min={0} max={99} />
           </Spec>
+          <Spec caption="stepper, with unit">
+            <Stepper
+              value={step}
+              onChange={setStep}
+              min={0}
+              max={99}
+              unit="units"
+            />
+          </Spec>
+          <Spec caption="counter keys, picker">
+            <CounterKeys
+              keys={['1', '2', '3', '4']}
+              onKey={() => {}}
+            />
+          </Spec>
+          <Spec caption="count box, picker">
+            <CountBox value="18" unit="units" />
+          </Spec>
         </Group>
 
         {/* ---- 5 Headers ---- */}
         <Group title="Headers">
           <Spec caption="root">
-            <Card gapless>
-              <View style={headerStyles.row}>
-                <View style={{flex: 1}}>
-                  <T v="h1">Sheets</T>
-                  <Stack direction="row" gap="x2">
-                    <View style={headerStyles.dot} />
-                    <T v="caption" color="secondary">
-                      Live
-                    </T>
-                  </Stack>
-                </View>
-                <RoundButton
-                  icon="plus"
-                  label="Add"
-                  filled
-                  onPress={() => {}}
-                />
-              </View>
-            </Card>
+            <AppHeader
+              title="Sheets"
+              sub="Priya, Admin"
+              syncState={{kind: 'live', clock: '10:52'}}
+              actions={[{icon: 'plus', label: 'Add', onPress: () => {}}]}
+            />
+          </Spec>
+          <Spec caption="root, with back and bell">
+            <AppHeader
+              title="Godown"
+              sub="Priya, Admin"
+              onBack={() => {}}
+              bell={{count: 4, onPress: () => {}}}
+            />
           </Spec>
           <Spec caption="child">
             <ChildHeader label="STOCK IN" onClose={() => {}} onMore={() => {}} />
+          </Spec>
+          <Spec caption="child, through AppHeader">
+            <AppHeader
+              variant="child"
+              title="STOCK IN"
+              metaLeft="IN‑0042"
+              metaRight="3 lines"
+              onBack={() => {}}
+            />
           </Spec>
           <Spec caption="inverted">
             <InvertedHeader
@@ -583,9 +642,7 @@ export const GalleryScreen = ({navigation}: Props) => {
           <Spec caption="list card, item with frame">
             <Card onPress={() => {}}>
               <View style={cardsStyles.row}>
-                <View style={cardsStyles.frame}>
-                  <Icon name="package" size={20} color={mono.ink} />
-                </View>
+                <PhotoFrame size={48} />
                 <View style={{flex: 1}}>
                   <T v="h3">Detergent powder 500 g</T>
                   <T v="mono" color="secondary">
@@ -601,11 +658,40 @@ export const GalleryScreen = ({navigation}: Props) => {
             </Card>
           </Spec>
           <Spec caption="stat cards (Home only)">
-            <Stack direction="row" gap="x2">
+            <StatRow>
               <Stat label="Racks" value="148" unit="racks" />
-              <Stat label="On hand" value="1,24,500" unit="units" />
+              <Stat label="On hand" value="1,24,500" unit="units" tone="ok" />
               <Stat label="Moved" value="2,310" unit="units" />
-            </Stack>
+            </StatRow>
+          </Spec>
+          <Spec caption="row, single line">
+            <Card gapless>
+              <Row
+                title="Detergent powder 500 g"
+                trailing={<Numeral value={96} unit="units" />}
+                onPress={() => {}}
+              />
+            </Card>
+          </Spec>
+          <Spec caption="row, with sub and tags">
+            <Card gapless>
+              <Row
+                title="Detergent powder 500 g"
+                sub="8901234500048"
+                trailing={<Numeral value={96} unit="units" />}
+                onPress={() => {}}
+              />
+            </Card>
+          </Spec>
+          <Spec caption="row, picker scale">
+            <Card gapless>
+              <Row
+                title="Detergent powder 500 g"
+                sub="Rack B‑14"
+                scale="picker"
+                onPress={() => {}}
+              />
+            </Card>
           </Spec>
           <Spec caption="summary card (detail screens)">
             <Card>
@@ -674,6 +760,12 @@ export const GalleryScreen = ({navigation}: Props) => {
           <Spec caption="rack, picker">
             <RackPill code="B‑14" picker />
           </Spec>
+          <Spec caption="rack with gauge and word">
+            <Stack gap="x2">
+              <RackTag code="B‑12" level={1} word="Low" />
+              <RackTag code="B‑14" picker level={3} word="Half" />
+            </Stack>
+          </Spec>
           <Spec caption="wrong rack (you scanned)">
             <View
               style={[
@@ -720,12 +812,10 @@ export const GalleryScreen = ({navigation}: Props) => {
             </Stack>
           </Spec>
           <Spec caption="toast">
-            <View style={feedbackStyles.toast}>
-              <Icon name="check" size={20} color={onInk.text} />
-              <T v="btn" color="inverse">
-                Already recorded
-              </T>
-            </View>
+            <Toast text="Already recorded" overlay={false} />
+          </Spec>
+          <Spec caption="offline">
+            <OfflineState synced="Synced 10:52" onRetry={() => {}} />
           </Spec>
           <Spec caption="bottom sheet">
             <SecondaryButton
@@ -769,30 +859,30 @@ export const GalleryScreen = ({navigation}: Props) => {
         <Group title="Media, scanning, navigation">
           <Spec caption="photo frames, 48 staff and 64 picker">
             <Stack direction="row" gap="x2">
-              <View style={mediaStyles.photoStaff}>
-                <Icon name="package" size={20} color={mono.ink} />
-              </View>
-              <View style={mediaStyles.photoPicker}>
-                <Icon name="package" size={20} color={mono.ink} />
-              </View>
+              <PhotoFrame size={48} />
+              <PhotoFrame size={64} />
+            </Stack>
+          </Spec>
+          <Spec caption="photo frame, 96 and editable">
+            <Stack direction="row" gap="x2">
+              <PhotoFrame size={96} />
+              <PhotoFrame size={64} editable onPress={() => {}} />
             </Stack>
           </Spec>
           <Spec caption="finder, live">
-            <FinderPlate label="Point at a barcode" />
+            <FinderPlate hint="Point at a barcode" state="live" />
           </Spec>
           <Spec caption="finder, paused">
-            <FinderPlate label="Paused" />
+            <FinderPlate hint="Paused" state="paused" />
           </Spec>
           <Spec caption="finder, read">
-            <View style={mediaStyles.finder}>
-              <SuccessPlate />
-            </View>
+            <FinderPlate hint="B‑14" state="read" />
           </Spec>
-          <Spec caption="gun">
-            <GunPlate live />
+          <Spec caption="gun, listening">
+            <GunPlate title="Gun" listening hint="Press the trigger" />
           </Spec>
           <Spec caption="gun, off">
-            <GunPlate />
+            <GunPlate title="Gun" listening={false} hint="Pair in Bluetooth" />
           </Spec>
           <Spec caption="voice, recording">
             <VoiceRow recording />
@@ -1243,33 +1333,6 @@ const LiveRow: React.FC<{
   );
 };
 
-const FinderPlate: React.FC<{label: string}> = ({label}) => (
-  <View style={mediaStyles.finder}>
-    <View style={supportStyles.finderBrackets} />
-    <View style={supportStyles.finderPill}>
-      <Icon name="info" size={20} color={onInk.text} />
-      <T v="btn2" color="inverse">
-        {label}
-      </T>
-    </View>
-  </View>
-);
-
-const GunPlate: React.FC<{live?: boolean}> = ({live}) => (
-  <Card>
-    <View style={feedbackStyles.gun}>
-      <RoundButton icon="info" label="Gun" filled onPress={() => {}} />
-      <Stack direction="row" gap="x2">
-        <T v="h3">Gun</T>
-        <Pill text={live ? 'LIVE' : 'OFF'} tone={live ? 'ok' : 'neutral'} />
-      </Stack>
-      <T v="caption" color="secondary">
-        {live ? 'Press the trigger' : 'Pair in Bluetooth'}
-      </T>
-    </View>
-  </Card>
-);
-
 const VoiceRow: React.FC<{recording?: boolean}> = ({recording}) => (
   <View style={supportStyles.voice}>
     <RoundButton
@@ -1313,20 +1376,6 @@ const typeStyles = {
   },
 } as const;
 
-const headerStyles = {
-  row: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x3,
-  },
-  dot: {
-    width: 6,
-    height: 6,
-    borderRadius: 3,
-    backgroundColor: statusTokens.green.text,
-  },
-} as const;
-
 const cardsStyles = {
   row: {
     flexDirection: 'row' as const,
@@ -1335,15 +1384,6 @@ const cardsStyles = {
   },
   tags: {flexDirection: 'row' as const, gap: space.x2},
   tagWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
-  frame: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: mono.border,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
   iconWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
   icon: {width: 76, alignItems: 'center' as const, paddingVertical: space.x2, gap: 2},
 } as const;
@@ -1363,51 +1403,15 @@ const racksStyles = {
 } as const;
 
 const feedbackStyles = {
-  toast: {
-    alignSelf: 'flex-start' as const,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x2,
-    backgroundColor: mono.ink,
-    borderRadius: radius.pill,
-    paddingHorizontal: space.x4,
-    paddingVertical: space.x4,
-  },
   empty: {alignItems: 'center' as const, gap: space.x4, paddingVertical: space.x6},
   skeleton: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: space.x3,
   },
-  gun: {alignItems: 'center' as const, gap: space.x2, paddingVertical: space.x4},
 } as const;
 
 const mediaStyles = {
-  photoStaff: {
-    width: 48,
-    height: 48,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: mono.border,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  photoPicker: {
-    width: 64,
-    height: 64,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: mono.border,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  finder: {
-    height: 200,
-    borderRadius: radius.card,
-    backgroundColor: mono.cameraPlate,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
   qr: {
     width: 96,
     height: 96,

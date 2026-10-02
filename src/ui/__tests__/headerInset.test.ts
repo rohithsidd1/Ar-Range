@@ -83,7 +83,7 @@ describe('the top inset — applied once, in AppHeader', () => {
       /ChildHeader[\s\S]*?style=\{\[styles\.header, \{paddingTop: topInset\}/,
     );
     expect(primitives).toMatch(
-      /style=\{\[styles\.inverted, \{paddingTop: space\.x4 \+ topInset\}\]\}/,
+      /style=\{\[styles\.inverted, \{paddingTop: slots\.invertedPad \+ topInset\}\]\}/,
     );
     expect(primitives).toMatch(/<View style=\{\[styles\.header, \{paddingTop: topInset\}\]\}>/);
   });

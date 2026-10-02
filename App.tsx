@@ -8,7 +8,6 @@ import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
 import {
-  FLOW_ROUTES,
   type AuthStackParamList,
   type HomeStackParamList,
   type InboxStackParamList,
@@ -37,7 +36,7 @@ import {
   type Colors,
 } from './src/theme';
 import {
-  hideTabBar,
+  hiddenFor,
   stackScreenOptions,
   SystemBars,
   TabBar,
@@ -174,22 +173,12 @@ function RootNavigator() {
 
 /**
  * Flow screens hide the tab bar: a flow has one primary CTA, so the bar is
- * only noise (design: "flowScreenOptions variant that hides the tab bar").
- *
- * `tabBarStyle` is not in `NativeStackNavigationOptions`' type, but
- * bottom-tabs reads it from the focused route's options at runtime, so the
- * cast is load-bearing rather than a way to dodge the compiler. Type it once
- * here so the 11 call sites stay clean.
+ * only noise. Hiding is decided per tab from the *focused nested route*
+ * (`hiddenFor`), because a `tabBarStyle` cast on a native-stack screen never
+ * reaches the tab navigator — that was the Step 3 caveat, and the 11 casts
+ * are gone. The custom renderer returns null for `display: 'none'`, which is
+ * the half `BottomTabView` does not do for a custom `tabBar` on its own.
  */
-type FlowOptions = ReturnType<typeof stackScreenOptions> & {
-  tabBarStyle?: {display: 'none'};
-};
-
-const flowOptions = (name: string): FlowOptions | undefined =>
-  (FLOW_ROUTES as readonly string[]).includes(name)
-    ? (hideTabBar as FlowOptions)
-    : undefined;
-
 function StaffTabs() {
   const app = useAppData();
   const {color} = useTheme();
@@ -210,27 +199,31 @@ function StaffTabs() {
       <Tab.Screen
         name="Home"
         component={HomeStackNav}
-        options={{title: 'Home'}}
+        options={({route}) => ({title: 'Home', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
         name="Sheets"
         component={SheetsStackNav}
-        options={{title: 'Sheets'}}
+        options={({route}) => ({title: 'Sheets', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
         name="Inbox"
         component={InboxStackNav}
-        options={{title: 'Inbox', tabBarBadge: badge || undefined}}
+        options={({route}) => ({
+          title: 'Inbox',
+          tabBarBadge: badge || undefined,
+          tabBarStyle: hiddenFor(route),
+        })}
       />
       <Tab.Screen
         name="Stock"
         component={StockStackNav}
-        options={{title: 'Stock'}}
+        options={({route}) => ({title: 'Stock', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
         name="More"
         component={MoreStackNav}
-        options={{title: 'More'}}
+        options={({route}) => ({title: 'More', tabBarStyle: hiddenFor(route)})}
       />
     </Tab.Navigator>
   );
@@ -246,12 +239,10 @@ const HomeStackNav = () => {
       <HomeStack.Screen
         name="StockIn"
         component={StockInB}
-        options={flowOptions('StockIn')}
       />
       <HomeStack.Screen
         name="StockOut"
         component={StockOutB}
-        options={flowOptions('StockOut')}
       />
       <HomeStack.Screen name="Sku" component={SkuB} />
       <HomeStack.Screen name="RackDetail" component={RackDetailB} />
@@ -269,12 +260,10 @@ const SheetsStackNav = () => {
       <SheetsStack.Screen
         name="StockIn"
         component={StockInB}
-        options={flowOptions('StockIn')}
       />
       <SheetsStack.Screen
         name="StockOut"
         component={StockOutB}
-        options={flowOptions('StockOut')}
       />
       <SheetsStack.Screen name="Notifications" component={NotificationsB} />
       </SheetsStack.Navigator>
@@ -304,34 +293,28 @@ const StockStackNav = () => {
       <StockStack.Screen
         name="CreateRack"
         component={CreateRackB}
-        options={flowOptions('CreateRack')}
       />
       <StockStack.Screen
         name="EditRack"
         component={EditRackB}
-        options={flowOptions('EditRack')}
       />
       <StockStack.Screen
         name="CreateSku"
         component={CreateSkuB}
-        options={flowOptions('CreateSku')}
       />
       <StockStack.Screen
         name="RackQr"
         component={RackQrB}
-        options={flowOptions('RackQr')}
       />
       <StockStack.Screen
         name="RackLabels"
         component={RackLabelsB}
-        options={flowOptions('RackLabels')}
       />
       <StockStack.Screen
         name="FindScan"
         component={FindScanB}
         // The scan plate is dark, so the status-bar glyphs invert.
         options={{
-          ...flowOptions('FindScan'),
           contentStyle: {backgroundColor: '#161616'},
           statusBarStyle: 'light',
         }}
@@ -339,12 +322,10 @@ const StockStackNav = () => {
       <StockStack.Screen
         name="StockIn"
         component={StockInB}
-        options={flowOptions('StockIn')}
       />
       <StockStack.Screen
         name="StockOut"
         component={StockOutB}
-        options={flowOptions('StockOut')}
       />
       </StockStack.Navigator>
   );
@@ -360,13 +341,11 @@ const MoreStackNav = () => {
       <MoreStack.Screen
         name="CreateUser"
         component={CreateUserB}
-        options={flowOptions('CreateUser')}
       />
       <MoreStack.Screen name="Settings" component={SettingsB} />
       <MoreStack.Screen
         name="RackLabels"
         component={RackLabelsB}
-        options={flowOptions('RackLabels')}
       />
       <MoreStack.Screen name="Gallery" component={GalleryB} />
       </MoreStack.Navigator>
