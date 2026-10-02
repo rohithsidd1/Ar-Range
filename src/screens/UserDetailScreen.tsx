@@ -1,7 +1,5 @@
 import React, {useState} from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   Switch,
   View,
@@ -32,6 +30,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
@@ -168,13 +167,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
         sub={`${ROLE_LABEL[u.template]} · ${u.email}`}
         onBack={() => navigation.goBack()}
       />
-      <KeyboardAvoidingView
-        style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardShell style={styles.body}>
         <ScrollView
-          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          {...scrollDefaults}
           contentContainerStyle={{paddingBottom: space.x6}}>
           <View style={{paddingHorizontal: gutter}}>
             <SectionHeader title="Template" />
@@ -272,7 +268,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             </Card>
           </View>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardShell>
       {sheetOpen ? (
         <BottomSheet title="Reset password" onClose={() => setSheetOpen(false)}>
           <Stack gap="x4">

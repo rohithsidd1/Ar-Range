@@ -2,6 +2,7 @@ import React from 'react';
 import {
   KeyboardAvoidingView,
   Platform,
+  type StyleProp,
   type ViewStyle,
 } from 'react-native';
 
@@ -16,7 +17,8 @@ import {
 
 export interface KeyboardShellProps {
   children: React.ReactNode;
-  style?: ViewStyle;
+  /** Accepts an array, like every other `style` prop in the app. */
+  style?: StyleProp<ViewStyle>;
   /** Extra bottom offset, usually the bottom bar height. */
   bottomOffset?: number;
   /** iOS only. Lets a scroll view keep its content clear of the keyboard. */

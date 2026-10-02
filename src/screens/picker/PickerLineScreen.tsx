@@ -1,11 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  Text,
-  View,
-} from 'react-native';
+import {Pressable, Text, View} from 'react-native';
 import {useCameraPermission} from 'react-native-vision-camera';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -16,10 +10,11 @@ import {useCloudRefresh} from '../../store/useCloudRefresh';
 import type {SheetLine} from '../../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {makePickerType} from '../../ui/picker/type';
-import {vibrateLight} from '../../utils/haptics';
+import {tapLight} from '../../platform';
 import {PickerBody} from './PickerBody';
 import {makeScanHandlers} from './ScanHandlers';
 import {makeDoConfirm} from './ConfirmHandler';
+import {KeyboardShell} from '../../platform';
 import type {
   PickerLineProps,
   ProblemState,
@@ -223,13 +218,12 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const sub = dark ? 'rgba(255,255,255,0.65)' : color.n700;
 
   return (
-    <KeyboardAvoidingView
+    <KeyboardShell
       style={[
         styles.root,
         dark ? styles.dark : styles.light,
         {paddingTop: insets.top},
-      ]}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      ]}>
       <Pressable onPress={back} style={styles.back}>
         <Text style={[t.label, {color: ink}]}>{tr('back')}</Text>
       </Pressable>
@@ -270,11 +264,11 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         onCount={setCountClamped}
         onSameAsSheet={() => {
           setCountClamped(line.qtyUnits);
-          vibrateLight();
+          tapLight();
         }}
         onToggleChecking={() => {
           setCheckingItem(v => !v);
-          vibrateLight();
+          tapLight();
         }}
         onCloseChecking={() => setCheckingItem(false)}
         onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
@@ -287,7 +281,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
           navigation.goBack();
         }}
       />
-    </KeyboardAvoidingView>
+    </KeyboardShell>
   );
 };
 

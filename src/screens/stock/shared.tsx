@@ -2,7 +2,7 @@ import {useEffect, useRef} from 'react';
 import {Alert} from 'react-native';
 import {clockLabel} from '../../store/AppStore';
 import type {Sheet} from '../../store/types';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 
 export type PendingFirst = {
   beforeIds: string[];
@@ -275,7 +275,7 @@ export const finishInLine = async (appRef: React.MutableRefObject<AppApi>, setEd
   setEditorBusy(false);
   if (err) { flashBanner('Not added', err); return; }
   a.setLastUsedRack(p.rackCode);
-  vibrateSuccess();
+  hapticSuccess();
   if (p.beforeQty > 0) { a.say(`Added ${p.qtyUnits} × ${p.skuName} to ${p.rackCode} · ${targetNumber} · now ${p.beforeQty + p.qtyUnits} on this line`); }
   else { a.say(`Added ${p.qtyUnits} × ${p.skuName} to ${p.rackCode} · ${targetNumber}`); }
   closeEditor();

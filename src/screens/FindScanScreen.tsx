@@ -17,7 +17,7 @@ import {useColors} from '../theme';
 import {space} from '../theme/tokens';
 import {T} from '../ui/T';
 import {CameraOff} from '../ui/scan/ScanChrome';
-import {vibrateLight} from '../utils/haptics';
+import {tapLight} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
 
@@ -41,7 +41,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   const accept = (value: string) => {
     if (!value || locked.current) return;
     locked.current = true;
-    vibrateLight();
+    tapLight();
     if (fillSku) {
       navigation.navigate({
         name: 'CreateSku',

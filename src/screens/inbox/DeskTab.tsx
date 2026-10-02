@@ -1,5 +1,5 @@
 import React from 'react';
-import {FlatList, Platform, RefreshControl, View} from 'react-native';
+import {FlatList, RefreshControl, View} from 'react-native';
 
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
@@ -17,6 +17,7 @@ import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {RecentSection} from './RecentSection';
 import {atTime} from './shared';
+import {scrollDefaults} from '../../platform';
 
 /**
  * Trolleys at the desk. RECEIVED is the row's own inline action — allowed,
@@ -70,7 +71,7 @@ export const DeskTab: React.FC<{
       keyExtractor={(_, index) => `desk-${index}`}
       initialNumToRender={12}
       windowSize={7}
-      removeClippedSubviews={Platform.OS === 'android'}
+      {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
       ListEmptyComponent={

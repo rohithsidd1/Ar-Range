@@ -1,7 +1,5 @@
 import React, {useRef, useState} from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
 } from 'react-native';
@@ -35,6 +33,7 @@ import {
 import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
 
@@ -168,13 +167,10 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             : undefined
         }
       />
-      <KeyboardAvoidingView
-        style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardShell style={styles.body}>
         <ScrollView
-          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          {...scrollDefaults}
           contentContainerStyle={{
             paddingHorizontal: gutter,
             paddingBottom: space.x6,
@@ -313,7 +309,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             </Card>
           )}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardShell>
 
       {/* 6 — BottomBar launches the flows */}
       {canSheets ? (

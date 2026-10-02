@@ -1,6 +1,5 @@
 import React, {useState} from 'react';
 import {
-  Platform,
   RefreshControl,
   SectionList,
   View,
@@ -27,6 +26,7 @@ import {
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
 import {hit} from '../utils/search';
+import {scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
 
@@ -130,7 +130,7 @@ export const HistoryScreen = ({navigation}: Props) => {
         keyExtractor={m => String(m.id)}
         initialNumToRender={8}
         windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
         contentContainerStyle={[

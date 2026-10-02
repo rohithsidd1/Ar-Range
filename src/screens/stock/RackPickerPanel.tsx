@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform, Pressable, ScrollView, View} from 'react-native';
+import {Pressable, ScrollView, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../../store/AppStore';
@@ -160,11 +160,11 @@ const RackSquare = ({
       accessibilityLabel={`Rack ${code}, ${avail} available`}
       accessibilityState={{disabled: dead, selected}}
       android_ripple={{color: color.divider}}
-      style={({pressed}) => [
+      style={[
         styles.square,
         selected && styles.squareSel,
         dead && styles.squareDead,
-        Platform.OS === 'ios' && pressed && {opacity: 0.72},
+        
       ]}>
       <View style={styles.squareInner}>
         <T v="h2" numberOfLines={1}>

@@ -22,7 +22,7 @@ import {
 import {supabase} from '../lib/supabase';
 import {clearToken, initPush} from '../push/push';
 import type {PushData} from '../push/routing';
-import {vibrateLight} from '../utils/haptics';
+import {tapLight} from '../platform';
 import {
   clearLegacyInventory,
   loadPrefs,
@@ -235,7 +235,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       const firstSync = !hasSyncedOnce.current;
       hasSyncedOnce.current = true;
       if (firstSync || fresh.length === 0) return;
-      vibrateLight();
+      tapLight();
       if (fresh.length === 1) {
         sayToast(
           fresh[0].body

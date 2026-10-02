@@ -1,6 +1,6 @@
 import {isAlreadyDone} from '../../lib/idempotent';
 import type {SheetLine} from '../../store/types';
-import {vibrateError, vibrateSuccess} from '../../utils/haptics';
+import {error as hapticError, success as hapticSuccess} from '../../platform';
 
 export type ConfirmDeps = {
   busy: boolean;
@@ -43,21 +43,21 @@ export const makeDoConfirm = (d: ConfirmDeps) => async () => {
   });
   d.setBusy(false);
   if (!err) {
-    vibrateSuccess();
+    hapticSuccess();
     d.say(`${d.count} on ${d.line.rackCode} ✓`);
     d.markDone();
     d.goBack();
     return;
   }
   if (isAlreadyDone(err)) {
-    vibrateSuccess();
+    hapticSuccess();
     void d.refreshSheets();
     d.say(d.tr('alreadyRecorded'));
     d.markDone();
     d.goBack();
     return;
   }
-  vibrateError();
+  hapticError();
   if (/wrong rack/i.test(err)) {
     d.setConfirmError(err);
     d.setVerified(false);

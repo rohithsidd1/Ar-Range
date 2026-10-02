@@ -3,7 +3,7 @@ import {Pressable, Text, View} from 'react-native';
 import {makePickerType} from '../../ui/picker/type';
 import {useStrings} from '../../i18n/useStrings';
 import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
-import {vibrateLight} from '../../utils/haptics';
+import {tapLight} from '../../platform';
 import type {SheetLine} from '../../store/types';
 import {ErrorBanner, FILL_LABELS, FILL_PCT} from './shared';
 
@@ -47,7 +47,7 @@ export const FillStep = ({
               key={label}
               onPress={() => {
                 setFill(level);
-                vibrateLight();
+                tapLight();
               }}
               style={[styles.fillBlock, on && styles.fillOn]}>
               <View

@@ -1,7 +1,5 @@
 import React, {useState} from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
 } from 'react-native';
@@ -21,6 +19,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 /**
  * Staff shell — Login (DESIGN SYSTEM v2, Prompt 17).
@@ -51,13 +50,10 @@ export const LoginScreen = () => {
     (accountDisabled ? 'This account is disabled. Ask admin.' : null);
 
   return (
-    <KeyboardAvoidingView
-      style={styles.root}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardShell style={styles.root}>
       <ScrollView
         keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+        {...scrollDefaults}
         contentContainerStyle={[
           styles.scroll,
           {paddingTop: insets.top, paddingBottom: insets.bottom + space.x4},
@@ -119,7 +115,7 @@ export const LoginScreen = () => {
           </T>
         </View>
       </ScrollView>
-    </KeyboardAvoidingView>
+    </KeyboardShell>
   );
 };
 

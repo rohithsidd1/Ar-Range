@@ -1,5 +1,5 @@
 import React from 'react';
-import {FlatList, Platform, RefreshControl} from 'react-native';
+import {FlatList, RefreshControl} from 'react-native';
 
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
@@ -17,6 +17,7 @@ import {useLayout} from '../../ui/responsive';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
 import {RecentSection} from './RecentSection';
 import {atTime, KIND_LABEL} from './shared';
+import {scrollDefaults} from '../../platform';
 
 export const ProblemsTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
@@ -63,7 +64,7 @@ export const ProblemsTab: React.FC<{
       keyExtractor={(_, index) => `problems-${index}`}
       initialNumToRender={12}
       windowSize={7}
-      removeClippedSubviews={Platform.OS === 'android'}
+      {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
       ListEmptyComponent={

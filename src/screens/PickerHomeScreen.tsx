@@ -13,7 +13,7 @@ import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {ProblemPanel} from '../ui/picker/ProblemPanel';
 import {makePickerType} from '../ui/picker/type';
-import {vibrateLight, vibrateSuccess} from '../utils/haptics';
+import {success as hapticSuccess, tapLight} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PickerHome'>;
 
@@ -79,7 +79,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         .filter(l => l.status !== 'cancelled')
         .reduce((n, l) => n + l.qtyUnits, 0);
       setFinished({id: s.id, number: s.number, type: s.type, units});
-      vibrateSuccess();
+      hapticSuccess();
       if (finishTimer.current) {
         clearTimeout(finishTimer.current);
       }
@@ -176,7 +176,7 @@ export const PickerHomeScreen = ({navigation}: Props) => {
         onPress={() => {
           const next = dark ? 'light' : 'dark';
           toggleTheme();
-          vibrateLight();
+          tapLight();
           app.say(next === 'dark' ? tr('darkOn') : tr('lightOn'));
         }}
         style={t.outlineBtn}>

@@ -20,8 +20,9 @@ import {
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 import {atTime} from './shared';
+import {pressedStyle} from '../../platform';
 
 /** Approve or reject a catalog request — BottomSheet. */
 export const ReviewPanel = ({
@@ -60,7 +61,7 @@ export const ReviewPanel = ({
       setBusy(false);
       if (res.error) {
         if (isAlreadyDone(res.error)) {
-          vibrateSuccess();
+          hapticSuccess();
           app.say('Already recorded');
           onClose();
           return;
@@ -97,7 +98,7 @@ export const ReviewPanel = ({
       setBusy(false);
       if (err) {
         if (isAlreadyDone(err)) {
-          vibrateSuccess();
+          hapticSuccess();
           app.say('Already recorded');
           onClose();
           return;
@@ -160,7 +161,7 @@ export const ReviewPanel = ({
               android_ripple={{color: color.divider}}
               style={({pressed}) => [
                 styles.photoBox,
-                pressed && {opacity: 0.72},
+                pressedStyle('icon')({pressed}),
               ]}>
               {photoUri ? (
                 <Image source={{uri: photoUri}} style={styles.photoImg} />

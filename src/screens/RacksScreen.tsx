@@ -1,5 +1,5 @@
 import React, {useMemo, useState} from 'react';
-import {Platform, RefreshControl, SectionList, View} from 'react-native';
+import {RefreshControl, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -24,6 +24,7 @@ import {
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
 import {hit} from '../utils/search';
+import {scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Racks'>;
 
@@ -245,7 +246,7 @@ export const RacksScreen = ({navigation}: Props) => {
             : String(item.id)
         }
         initialNumToRender={10}
-        removeClippedSubviews={Platform.OS === 'android'}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
         contentContainerStyle={[

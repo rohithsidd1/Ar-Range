@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {KeyboardAvoidingView, Platform, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 import type {RootStackParamList} from '../../navigation/types';
@@ -19,9 +19,10 @@ import {useLayout} from '../../ui/responsive';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {vibrateError, vibrateLight} from '../../utils/haptics';
+import {error as hapticError, tapLight} from '../../platform';
 import {OutLineEditor, addOutLine, finishOutLine} from './OutLineEditor';
 import {RackPickerPanel} from './RackPickerPanel';
+import {KeyboardShell} from '../../platform';
 import {
   closeOutDraft,
   confirmRemoveLine,
@@ -85,7 +86,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   const openPicker = (sku: Sku) => {
     setEditor(null);
     setPickerSku(sku);
-    vibrateLight();
+    tapLight();
   };
 
   const openEditor = (sku: Sku, rackCode: string) => {
@@ -94,7 +95,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     setPack(sku.pack >= 1 ? sku.pack : 1);
     setEditorBusy(false);
     setEditor({sku, rackCode});
-    vibrateLight();
+    tapLight();
   };
 
   const accept = (code: string) => {
@@ -102,10 +103,10 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     if (editorRef.current || ui.actionSheet) {
       return;
     }
-    vibrateLight();
+    tapLight();
     const sku = a.skuByBar(code);
     if (!sku) {
-      vibrateError();
+      hapticError();
       flashBanner(
         'Refused · unknown code',
         `${code} was never received. Items are not created on the way out.`,
@@ -172,9 +173,8 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, {paddingTop: insets.top}]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardShell
+      style={[styles.root, {paddingTop: insets.top}]}>
       <ScanChrome
         title={`OUT · ${sheet ? sheet.number : 'new'}`}
         sub={`${liveLines.length} lines · ${lineUnits} units`}
@@ -260,7 +260,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
           </BottomBar>
         </>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardShell>
   );
 };
 

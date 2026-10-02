@@ -21,7 +21,7 @@ import {
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 import {atTime, FILL_LABELS, KIND_LABEL, RES_LABEL} from './shared';
 
 type Pending = {
@@ -108,7 +108,7 @@ export const ResolvePanel = ({
     setBusy(false);
     if (err) {
       if (isAlreadyDone(err)) {
-        vibrateSuccess();
+        hapticSuccess();
         app.say('Already recorded');
         onClose();
         return;

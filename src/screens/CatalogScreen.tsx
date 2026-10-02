@@ -1,7 +1,6 @@
 import React, {useState} from 'react';
 import {
   FlatList,
-  Platform,
   RefreshControl,
   View,
 } from 'react-native';
@@ -25,6 +24,7 @@ import {
 import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {hit} from '../utils/search';
+import {scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
 
@@ -98,7 +98,7 @@ export const CatalogScreen = ({navigation}: Props) => {
         keyExtractor={s => s.id}
         initialNumToRender={12}
         windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.listContent,

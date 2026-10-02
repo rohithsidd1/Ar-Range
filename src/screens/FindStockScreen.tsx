@@ -1,7 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {
   FlatList,
-  Platform,
   RefreshControl,
   View,
 } from 'react-native';
@@ -35,6 +34,7 @@ import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
 import {hit} from '../utils/search';
+import {scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Find'>;
 
@@ -355,7 +355,7 @@ export const FindStockScreen = ({navigation, route}: Props) => {
         keyExtractor={m => String(m.id)}
         initialNumToRender={12}
         windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listContent}
         ListHeaderComponent={listHeader}

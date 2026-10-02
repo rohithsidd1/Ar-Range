@@ -1,7 +1,5 @@
 import React, {useState} from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
 } from 'react-native';
@@ -26,6 +24,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditRack'>;
 
@@ -82,13 +81,10 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   return (
     <View style={styles.root}>
       <AppHeader title="Edit rack" sub={rack.code} onBack={() => navigation.goBack()} />
-      <KeyboardAvoidingView
-        style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardShell style={styles.body}>
         <ScrollView
-          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          {...scrollDefaults}
           contentContainerStyle={{
             paddingHorizontal: gutter,
             paddingBottom: space.x6,
@@ -131,7 +127,7 @@ export const EditRackScreen = ({navigation, route}: Props) => {
             </Card>
           ) : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardShell>
       <BottomBar>
         <PrimaryButton label="SAVE RACK" onPress={save} busy={busy} />
       </BottomBar>

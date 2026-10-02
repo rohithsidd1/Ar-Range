@@ -1,5 +1,5 @@
 import React from 'react';
-import {FlatList, Platform, RefreshControl, View} from 'react-native';
+import {FlatList, RefreshControl, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -21,6 +21,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
+import {scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
@@ -131,7 +132,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
         keyExtractor={n => String(n.id)}
         initialNumToRender={12}
         windowSize={7}
-        removeClippedSubviews={Platform.OS === 'android'}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
           styles.listContent,

@@ -1,8 +1,6 @@
 import React, {useEffect, useState} from 'react';
 import {
   Image,
-  KeyboardAvoidingView,
-  Platform,
   Pressable,
   ScrollView,
   View,
@@ -29,7 +27,8 @@ import {
 import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
-import {vibrateLight} from '../utils/haptics';
+import {tapLight} from '../platform';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
 
@@ -160,13 +159,10 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   return (
     <View style={styles.root}>
       {header}
-      <KeyboardAvoidingView
-        style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardShell style={styles.body}>
         <ScrollView
-          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          {...scrollDefaults}
           contentContainerStyle={{
             paddingHorizontal: gutter,
             paddingBottom: space.x6,
@@ -187,10 +183,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                     accessibilityRole="button"
                     accessibilityLabel="Add item photo"
                     android_ripple={{color: color.divider}}
-                    style={state => [
-                      styles.photoBox,
-                      Platform.OS === 'ios' && state.pressed && {opacity: 0.72},
-                    ]}>
+                    style={styles.photoBox}>
                     {photoUri ? (
                       <Image source={{uri: photoUri}} style={styles.photoImg} />
                     ) : (
@@ -226,7 +219,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                         <TextButton
                           label="SCAN"
                           onPress={() => {
-                            vibrateLight();
+                            tapLight();
                             navigation.navigate('FindScan', {fill: 'CreateSku'});
                           }}
                         />
@@ -274,7 +267,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           </T>
           {error ? <Banner tone="bad" text={error} /> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardShell>
       <BottomBar>
         <PrimaryButton
           label={isRequest ? 'SEND REQUEST' : 'SAVE ITEM'}

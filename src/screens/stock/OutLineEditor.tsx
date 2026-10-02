@@ -16,7 +16,7 @@ import {
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {QtyEditor} from '../../ui/scan/QtyEditor';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 import {findFreshDraft, type PendingFirst} from './shared';
 
 type App = ReturnType<typeof useAppData>;
@@ -60,7 +60,7 @@ export const finishOutLine = async (
     return;
   }
   a.setLastUsedRack(p.rackCode);
-  vibrateSuccess();
+  hapticSuccess();
   if (p.beforeQty > 0) {
     a.say(
       `Reserved ${p.qtyUnits} × ${p.skuName} on ${p.rackCode} · ${targetNumber} · now ${p.beforeQty + p.qtyUnits} on this line`,

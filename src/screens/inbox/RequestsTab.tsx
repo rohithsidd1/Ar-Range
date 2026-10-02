@@ -1,5 +1,5 @@
 import React from 'react';
-import {FlatList, Platform, RefreshControl} from 'react-native';
+import {FlatList, RefreshControl} from 'react-native';
 
 import {useLiveReload} from '../../store/useCloudRefresh';
 import type {CatalogRequest} from '../../store/types';
@@ -10,6 +10,7 @@ import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {RecentSection} from './RecentSection';
 import {atTime} from './shared';
+import {scrollDefaults} from '../../platform';
 
 export const RequestsTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
@@ -40,7 +41,7 @@ export const RequestsTab: React.FC<{
       keyExtractor={(_, index) => `requests-${index}`}
       initialNumToRender={12}
       windowSize={7}
-      removeClippedSubviews={Platform.OS === 'android'}
+      {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
       ListEmptyComponent={

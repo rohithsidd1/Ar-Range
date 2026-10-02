@@ -1,6 +1,6 @@
 import {stripToken} from './shared';
 import type {SheetLine} from '../../store/types';
-import {vibrateError, vibrateSuccess} from '../../utils/haptics';
+import {error as hapticError, success as hapticSuccess} from '../../platform';
 
 export type ScanHandlerDeps = {
   checkingItem: boolean;
@@ -32,7 +32,7 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
       return;
     }
     if (token === d.expectedToken && d.expectedToken) {
-      vibrateSuccess();
+      hapticSuccess();
       d.setRackBanner(null);
       d.setConfirmError(null);
       d.setVerified(true);
@@ -44,7 +44,7 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
       d.setStep(2);
       return;
     }
-    vibrateError();
+    hapticError();
     const other = d.racks.find(r => r.qrToken === token);
     if (other) {
       d.setRackBanner({
@@ -61,11 +61,11 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
   const handleCode = (code: string) => {
     if (d.checkingItem) {
       if (code === d.line.barcode) {
-        vibrateSuccess();
+        hapticSuccess();
         d.setItemOk(true);
         d.setItemBarcode(code);
       } else {
-        vibrateError();
+        hapticError();
         d.setItemOk(false);
       }
       d.setCheckingItem(false);

@@ -1,7 +1,5 @@
 import React, {useState} from 'react';
 import {
-  KeyboardAvoidingView,
-  Platform,
   ScrollView,
   View,
 } from 'react-native';
@@ -20,6 +18,7 @@ import {
   Stack,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
+import {KeyboardShell, scrollDefaults} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
 
@@ -49,13 +48,10 @@ export const CreateRackScreen = ({navigation}: Props) => {
   return (
     <View style={styles.root}>
       <AppHeader title="New rack" sub="Code is unique" onBack={() => navigation.goBack()} />
-      <KeyboardAvoidingView
-        style={styles.body}
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <KeyboardShell style={styles.body}>
         <ScrollView
-          showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          automaticallyAdjustKeyboardInsets={Platform.OS === 'ios'}
+          {...scrollDefaults}
           contentContainerStyle={{
             paddingHorizontal: gutter,
             paddingBottom: space.x6,
@@ -89,7 +85,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
           </Stack>
           {error ? <Banner tone="bad" text={error} /> : null}
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardShell>
       <BottomBar>
         <PrimaryButton label="SAVE RACK" onPress={save} busy={busy} />
       </BottomBar>

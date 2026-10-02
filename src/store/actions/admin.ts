@@ -7,7 +7,7 @@ import {
   toDbTemplate,
 } from '../../lib/cloud';
 import type {Permission, RoleTemplate} from '../types';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 import {refreshPeople, type ActionCtx} from './ctx';
 
 export const makeAdminActions = (ctx: ActionCtx) => {
@@ -48,7 +48,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       const rack = mapRack(data);
       setters.setRacks(prev => [...prev, rack]);
       snap.current = {...snap.current, racks: [...snap.current.racks, rack]};
-      vibrateSuccess();
+      hapticSuccess();
       say(`Rack ${c} created.`);
       return null;
     },
@@ -72,7 +72,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       );
       snap.current = {...snap.current, racks: next};
       setters.setRacks(next);
-      vibrateSuccess();
+      hapticSuccess();
       say(`Rack ${code} saved.`);
       return null;
     },
@@ -92,7 +92,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       const next = snap.current.racks.filter(r => r.id !== rack.id);
       snap.current = {...snap.current, racks: next};
       setters.setRacks(next);
-      vibrateSuccess();
+      hapticSuccess();
       say(`Rack ${code} archived.`);
       return null;
     },
@@ -190,7 +190,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       const next = [...s.skus, sku];
       snap.current.skus = next;
       setters.setSkus(next);
-      vibrateSuccess();
+      hapticSuccess();
       say(`${n} saved to catalog.`);
       return null;
     },
@@ -213,7 +213,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       );
       snap.current.skus = next;
       setters.setSkus(next);
-      vibrateSuccess();
+      hapticSuccess();
       say(`${n} saved.`);
       return null;
     },

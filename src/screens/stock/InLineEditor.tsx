@@ -1,5 +1,5 @@
 import React from 'react';
-import {Platform, Pressable, ScrollView, View} from 'react-native';
+import {Pressable, ScrollView, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../../store/AppStore';
@@ -18,7 +18,7 @@ import {
 import {useLayout} from '../../ui/responsive';
 import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {hit} from '../../utils/search';
-import {vibrateLight} from '../../utils/haptics';
+import {tapLight} from '../../platform';
 
 type App = ReturnType<typeof useAppData>;
 
@@ -37,7 +37,7 @@ export const acceptInCode = (d: InAcceptDeps, code: string) => {
   if (d.editorRef.current || d.actionSheet) {
     return;
   }
-  vibrateLight();
+  tapLight();
   const sku = a.skuByBar(code);
   if (sku) {
     d.openEditor(sku);
@@ -110,13 +110,13 @@ const RackChip = ({
       accessibilityLabel={`Rack ${code}`}
       accessibilityState={{selected}}
       android_ripple={{color: color.divider}}
-      style={({pressed}) => [
+      style={[
         styles.chip,
         {
           borderColor: selected ? color.ink : color.divider,
           backgroundColor: selected ? color.ink : 'transparent',
         },
-        Platform.OS === 'ios' && pressed && {opacity: 0.72},
+        
       ]}>
       <Stack gap="x2">
         <Stack gap="x2" direction="row" style={styles.chipInner}>
@@ -251,7 +251,7 @@ export const InLineEditor = ({
                   fillColor={color.fill[app.rackFillColor(r.fillLevel)]}
                   onPress={() => {
                     onRackCode(r.code);
-                    vibrateLight();
+                    tapLight();
                   }}
                 />
               ))}

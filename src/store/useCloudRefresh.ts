@@ -3,7 +3,7 @@ import {AppState} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {clockLabel, useAppData} from './AppStore';
-import {vibrateError, vibrateLight, vibrateSuccess} from '../utils/haptics';
+import {error as hapticError, success as hapticSuccess, tapLight} from '../platform';
 
 export type RefreshMode = 'full' | 'sheets';
 
@@ -76,15 +76,15 @@ export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
   useCloudRefresh(enabled, mode);
   const onReload = useCallback(async () => {
     if (!enabled) return;
-    vibrateLight();
+    tapLight();
     const err =
       mode === 'full' ? await refreshCloud() : await refreshSheets();
     if (err) {
-      vibrateError();
+      hapticError();
       say(err);
       return;
     }
-    vibrateSuccess();
+    hapticSuccess();
     say(liveSummary());
   }, [enabled, mode, refreshCloud, refreshSheets, say, liveSummary]);
   const syncBit = !enabled

@@ -23,7 +23,7 @@ import {
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
-import {vibrateSuccess} from '../../utils/haptics';
+import {success as hapticSuccess} from '../../platform';
 import {SheetActions} from './SheetActions';
 import {SheetHeader} from './SheetHeader';
 import {SheetIssues} from './SheetIssues';
@@ -115,7 +115,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     const name = a.users.find(u => u.id === pickerId)?.name || 'picker';
     if (err) {
       if (isAlreadyDone(err, name)) {
-        vibrateSuccess();
+        hapticSuccess();
         a.say('Already recorded');
         await afterAction();
         return;
@@ -135,7 +135,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     setBusy(false);
     if (err) {
       if (isAlreadyDone(err)) {
-        vibrateSuccess();
+        hapticSuccess();
         setCancelOpen(false);
         a.say('Already recorded');
         await afterAction();
@@ -207,7 +207,7 @@ export const SheetDetailScreen = ({navigation, route}: Props) => {
     setBusy(false);
     if (err) {
       if (isAlreadyDone(err)) {
-        vibrateSuccess();
+        hapticSuccess();
         a.say('Already recorded');
         await afterAction();
         return;

@@ -1,5 +1,5 @@
 import React, {useCallback, useRef, useState} from 'react';
-import {KeyboardAvoidingView, Platform, View} from 'react-native';
+import {View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
@@ -20,8 +20,9 @@ import {useLayout} from '../../ui/responsive';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {vibrateLight} from '../../utils/haptics';
+import {tapLight} from '../../platform';
 import {InLineEditor, acceptInCode} from './InLineEditor';
+import {KeyboardShell} from '../../platform';
 import {
   closeInDraft,
   confirmRemoveLine,
@@ -90,7 +91,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
     setRackQuery('');
     setEditorBusy(false);
     setEditorSku(sku);
-    vibrateLight();
+    tapLight();
   };
 
   const closeEditor = () => {
@@ -229,9 +230,8 @@ export const StockInScreen = ({navigation, route}: Props) => {
   }
 
   return (
-    <KeyboardAvoidingView
-      style={[styles.root, {paddingTop: insets.top}]}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardShell
+      style={[styles.root, {paddingTop: insets.top}]}>
       <ScanChrome
         title={`IN · ${sheet ? sheet.number : 'new'}`}
         sub={`${liveLines.length} lines · ${lineUnits} units`}
@@ -299,7 +299,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
           </BottomBar>
         </>
       )}
-    </KeyboardAvoidingView>
+    </KeyboardShell>
   );
 };
 
