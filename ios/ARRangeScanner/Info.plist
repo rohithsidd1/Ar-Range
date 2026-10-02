@@ -61,8 +61,12 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
+<!-- NO: the status-bar appearance is driven from JS, not from a view
+     controller. React Native's RCTStatusBarManager asserts when JS calls
+     StatusBar.setBarStyle while this is YES, which is exactly what
+     src/platform/edges.ts does on every theme change. DESIGN.md section 8. -->
 <key>UIViewControllerBasedStatusBarAppearance</key>
- 	<true/>
+ 	<false/>
  	<key>UIApplicationSceneManifest</key>
  	<dict>
  		<key>UIApplicationSupportsMultipleScenes</key>
