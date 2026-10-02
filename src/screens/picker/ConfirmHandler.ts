@@ -1,6 +1,7 @@
 import {isAlreadyDone} from '../../lib/idempotent';
 import type {SheetLine} from '../../store/types';
-import {error as hapticError, success as hapticSuccess} from '../../platform';
+import {error as hapticError, success as hapticSuccess} from '../../platform/haptics';
+import {confirm} from '../../platform/confirm';
 
 export type ConfirmDeps = {
   busy: boolean;
@@ -8,6 +9,7 @@ export type ConfirmDeps = {
   line: SheetLine;
   expectedToken: string;
   fill: number;
+  isOut: boolean;
   itemBarcode: string | null;
   confirmLine: (a: {
     line: string;
@@ -27,9 +29,20 @@ export type ConfirmDeps = {
   goBack: () => void;
 };
 
-// Pure move of the confirm callback from PickerLineScreen.
+const fillTemplate = (tpl: string, vars: Record<string, string>) =>
+  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tpl);
+
+// CONFIRM states the effect first (native dialog), then saves. Success is
+// haptics.success + toast; "Line already done" becomes "Already recorded".
 export const makeDoConfirm = (d: ConfirmDeps) => async () => {
   if (d.busy || d.count == null) {
+    return;
+  }
+  const effect = d.isOut
+    ? fillTemplate(d.tr('confirmTake'), {count: String(d.count), rack: d.line.rackCode})
+    : fillTemplate(d.tr('confirmShelve'), {count: String(d.count), rack: d.line.rackCode});
+  const ok = await confirm({title: effect, ok: d.tr('confirm')});
+  if (!ok) {
     return;
   }
   d.setBusy(true);

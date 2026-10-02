@@ -1,6 +1,6 @@
 import {stripToken} from './shared';
 import type {SheetLine} from '../../store/types';
-import {error as hapticError, success as hapticSuccess} from '../../platform';
+import {error as hapticError, success as hapticSuccess} from '../../platform/haptics';
 
 export type ScanHandlerDeps = {
   checkingItem: boolean;
@@ -20,7 +20,12 @@ export type ScanHandlerDeps = {
   flashTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 };
 
-// Pure move of the two scan callbacks from PickerLineScreen.
+const fillTemplate = (tpl: string, vars: Record<string, string>) =>
+  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tpl);
+
+// The two scan callbacks for PickerLineScreen. Rack unlock requires a scan
+// whose payload is `ARR-RACK:<token>` matching the line's rack; anything
+// else raises the full-width red banner naming both racks.
 export const makeScanHandlers = (d: ScanHandlerDeps) => {
   const handleRackToken = (payload: string) => {
     const token = stripToken(payload);
@@ -49,12 +54,15 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
     if (other) {
       d.setRackBanner({
         title: d.tr('wrongRack'),
-        body: `This is ${other.code}. Go to ${d.line.rackCode}.`,
+        body: fillTemplate(d.tr('wrongRackDetail'), {
+          scanned: other.code,
+          needed: d.line.rackCode,
+        }),
       });
     } else {
       d.setRackBanner({
         title: d.tr('wrongRack'),
-        body: 'That label is not from this godown.',
+        body: d.tr('rackNotHere'),
       });
     }
   };

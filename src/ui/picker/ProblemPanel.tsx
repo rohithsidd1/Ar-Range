@@ -1,22 +1,24 @@
 import React, {useState} from 'react';
-import {Pressable, StyleSheet, Text, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 
 import {formatVoiceSeconds, useVoiceNote} from '../../media/useVoiceNote';
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useStrings} from '../../i18n/useStrings';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import type {IssueKind, SheetLine} from '../../store/types';
-import {font, useThemedStyles, type Colors} from '../../theme';
-import {Field} from '../primitives';
-import {success as hapticSuccess, tapLight} from '../../platform';
-import {makePickerType} from './type';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {BottomSheet, Field, PrimaryButton} from '../primitives';
+import {pressFeedback} from '../../platform/press';
+import {success as hapticSuccess, tapLight} from '../../platform/haptics';
+import {T} from '../T';
 
-const KIND_KEYS: Array<{kind: IssueKind; glyph: string; key: string}> = [
-  {kind: 'rack_full', glyph: '▣', key: 'rackFull'},
-  {kind: 'short_stock', glyph: '↓', key: 'lessStock'},
-  {kind: 'wrong_item', glyph: '✕', key: 'wrongItem'},
-  {kind: 'damaged', glyph: '⚠', key: 'damaged'},
-  {kind: 'other', glyph: '…', key: 'other'},
+const KIND_KEYS: Array<{kind: IssueKind; key: string}> = [
+  {kind: 'rack_full', key: 'rackFull'},
+  {kind: 'short_stock', key: 'lessStock'},
+  {kind: 'wrong_item', key: 'wrongItem'},
+  {kind: 'damaged', key: 'damaged'},
+  {kind: 'other', key: 'other'},
 ];
 
 const NEEDS_COUNT: IssueKind[] = ['short_stock', 'wrong_item'];
@@ -41,8 +43,9 @@ export const ProblemPanel: React.FC<{
   const app = useAppData();
   const ui = useAppUi();
   const tr = useStrings();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
+  const press = pressFeedback('pill', color.divider);
   const voice = useVoiceNote();
   const [lineId, setLineId] = useState<string | null>(
     initialLineId || (lines.length === 1 ? lines[0].id : null),
@@ -51,6 +54,7 @@ export const ProblemPanel: React.FC<{
   const [counted, setCounted] = useState(initialCounted ?? 0);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
+  const [sent, setSent] = useState(false);
 
   const line = lines.find(l => l.id === lineId) || null;
   const showCount = kind != null && NEEDS_COUNT.includes(kind);
@@ -73,6 +77,7 @@ export const ProblemPanel: React.FC<{
     if (!err) {
       hapticSuccess();
       app.say(tr('sentNext'));
+      setSent(true);
       onSent();
       return;
     }
@@ -136,256 +141,246 @@ export const ProblemPanel: React.FC<{
   };
 
   return (
-    <View style={styles.root}>
-      <Pressable style={styles.dim} onPress={onClose} />
-      <View style={styles.card}>
-        <Text style={t.label}>{tr('whatWrong')} · {sheetNumber}</Text>
-        {line == null ? (
-          <>
-            <Text style={t.big}>{tr('whichOne')}</Text>
-            {lines.map(l => (
-              <Pressable
-                key={l.id}
-                onPress={() => {
-                  setLineId(l.id);
-                  tapLight();
-                }}
-                style={styles.pickRow}>
-                <Text style={t.big} numberOfLines={1}>
-                  {l.skuName}
-                </Text>
-                <Text style={t.label}>
-                  {l.qtyUnits} {tr('units')} → {l.rackCode}
-                </Text>
-              </Pressable>
-            ))}
-            <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={t.outlineTxt}>{tr('cancel')}</Text>
+    <BottomSheet title={`${tr('whatWrong')} · ${sheetNumber}`} onClose={onClose}>
+      {sent ? (
+        <T v="h2" scale="picker" align="center" numberOfLines={3}>
+          {tr('sentNext')}
+        </T>
+      ) : line == null ? (
+        <View style={styles.stack}>
+          <T v="h2" scale="picker" numberOfLines={2}>
+            {tr('whichOne')}
+          </T>
+          {lines.map(l => (
+            <Pressable
+              key={l.id}
+              onPress={() => {
+                setLineId(l.id);
+                tapLight();
+              }}
+              accessibilityRole="button"
+              accessibilityLabel={l.skuName}
+              android_ripple={press.android_ripple}
+              style={s => [styles.pickRow, press.style(s)]}>
+              <T v="h3" scale="picker" numberOfLines={1}>
+                {l.skuName}
+              </T>
+              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                {`${l.qtyUnits} ${tr('units')} → ${l.rackCode}`}
+              </T>
             </Pressable>
-          </>
-        ) : (
-          <>
-            <Text style={t.big} numberOfLines={1}>
-              {line.skuName} → {line.rackCode}
-            </Text>
-            <View style={styles.kinds}>
-              {KIND_KEYS.map(k => {
-                const on = kind === k.kind;
-                return (
-                  <Pressable
-                    key={k.kind}
-                    onPress={() => {
-                      setKind(k.kind);
-                      tapLight();
-                    }}
-                    style={[styles.kindBtn, on && styles.kindOn]}>
-                    <Text style={[styles.glyph, on && styles.kindOnTxt]}>
-                      {k.glyph}
-                    </Text>
-                    <Text style={[styles.word, on && styles.kindOnTxt]}>
-                      {tr(k.key)}
-                    </Text>
-                  </Pressable>
-                );
-              })}
-            </View>
-            {showCount ? (
-              <>
-                <Text style={t.label}>{tr('howMany')}</Text>
-                <View style={styles.counter}>
-                  <Pressable
-                    onPress={() => bump(-1)}
-                    style={styles.stepBtn}>
-                    <Text style={styles.stepTxt}>−</Text>
-                  </Pressable>
-                  <Text style={t.huge}>{counted}</Text>
-                  <Pressable
-                    onPress={() => bump(1)}
-                    style={styles.stepBtn}>
-                    <Text style={styles.stepTxt}>+</Text>
-                  </Pressable>
-                </View>
-              </>
-            ) : null}
-            {voice.state === 'recording' ? (
-              <Pressable
-                onPressOut={() => void voice.stop()}
-                style={[styles.voiceBtn, styles.voiceLive]}>
-                <Text style={[styles.voiceTxt, styles.voiceLiveTxt]}>
-                  {tr('recording')} · {formatVoiceSeconds(voice.seconds)}
-                </Text>
-              </Pressable>
-            ) : voice.localUri ? (
-              <View style={styles.previewRow}>
+          ))}
+          <PrimaryButton label={tr('cancel')} onPress={onClose} variant="outline" picker />
+        </View>
+      ) : (
+        <View style={styles.stack}>
+          <T v="h3" scale="picker" numberOfLines={1}>
+            {`${line.skuName} → ${line.rackCode}`}
+          </T>
+          <View style={styles.kinds}>
+            {KIND_KEYS.map(k => {
+              const on = kind === k.kind;
+              return (
                 <Pressable
+                  key={k.kind}
                   onPress={() => {
-                    if (voice.playing) {
-                      void voice.stopPlay();
-                    } else if (voice.localUri) {
-                      void voice.play(voice.localUri);
-                    }
+                    setKind(k.kind);
+                    tapLight();
                   }}
-                  style={styles.playBtn}>
-                  <Text style={styles.voiceTxt}>
-                    {voice.playing
-                      ? `■ ${tr('stopBtn')}`
-                      : `▶ ${tr('playBtn')} ${formatVoiceSeconds(voice.seconds)}`}
-                  </Text>
+                  accessibilityRole="button"
+                  accessibilityLabel={tr(k.key)}
+                  accessibilityState={{selected: on}}
+                  android_ripple={press.android_ripple}
+                  style={s => [styles.kindBtn, on && styles.kindOn, press.style(s)]}>
+                  <T
+                    v="h3"
+                    scale="picker"
+                    color={on ? 'inverse' : 'primary'}
+                    align="center"
+                    numberOfLines={2}>
+                    {tr(k.key)}
+                  </T>
                 </Pressable>
+              );
+            })}
+          </View>
+          {showCount ? (
+            <View style={styles.stack}>
+              <T v="label" scale="picker" color="secondary" numberOfLines={1}>
+                {tr('howMany')}
+              </T>
+              <View style={styles.counter}>
                 <Pressable
-                  onPress={() => voice.discard()}
-                  accessibilityLabel="Discard recording"
-                  style={styles.discardBtn}>
-                  <Text style={styles.voiceTxt}>✕</Text>
+                  onPress={() => bump(-1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="-1"
+                  android_ripple={press.android_ripple}
+                  style={s => [styles.stepBtn, press.style(s)]}>
+                  <T v="h2" scale="picker" align="center" numberOfLines={1}>
+                    −1
+                  </T>
+                </Pressable>
+                <T v="hero" scale="picker" numeric align="center" numberOfLines={1}>
+                  {String(counted)}
+                </T>
+                <Pressable
+                  onPress={() => bump(1)}
+                  accessibilityRole="button"
+                  accessibilityLabel="+1"
+                  android_ripple={press.android_ripple}
+                  style={s => [styles.stepBtn, press.style(s)]}>
+                  <T v="h2" scale="picker" align="center" numberOfLines={1}>
+                    +1
+                  </T>
                 </Pressable>
               </View>
-            ) : (
-              <Pressable
-                onPressIn={() => void voice.start()}
-                onPressOut={() => void voice.stop()}
-                style={styles.voiceBtn}>
-                <Text style={styles.voiceTxt}>{tr('holdRecord')}</Text>
-              </Pressable>
-            )}
-            <Field
-              label={tr('noteOptional')}
-              value={note}
-              onChangeText={setNote}
-              placeholder={tr('noteHint')}
-            />
+            </View>
+          ) : null}
+          {voice.state === 'recording' ? (
             <Pressable
-              onPress={send}
-              disabled={!ready}
-              style={[
-                t.primaryBtn,
-                styles.send,
-                !ready && styles.sendOff,
-              ]}>
-              <Text style={t.primaryTxt}>
-                {busy ? tr('sending') : tr('sendManager')}
-              </Text>
+              onPressOut={() => void voice.stop()}
+              accessibilityRole="button"
+              accessibilityLabel={tr('recording')}
+              android_ripple={press.android_ripple}
+              style={s => [styles.voiceBtn, styles.voiceLive, press.style(s)]}>
+              <T v="btn" scale="picker" color="inverse" align="center" numberOfLines={1}>
+                {`${tr('recording')} · ${formatVoiceSeconds(voice.seconds)}`}
+              </T>
             </Pressable>
-            <Pressable onPress={onClose} style={styles.cancelBtn}>
-              <Text style={t.outlineTxt}>{tr('cancel')}</Text>
+          ) : voice.localUri ? (
+            <View style={styles.previewRow}>
+              <Pressable
+                onPress={() => {
+                  if (voice.playing) {
+                    void voice.stopPlay();
+                  } else if (voice.localUri) {
+                    void voice.play(voice.localUri);
+                  }
+                }}
+                accessibilityRole="button"
+                accessibilityLabel={voice.playing ? tr('stopBtn') : tr('playBtn')}
+                android_ripple={press.android_ripple}
+                style={s => [styles.playBtn, press.style(s)]}>
+                <T v="btn" scale="picker" align="center" numberOfLines={1}>
+                  {voice.playing
+                    ? `■ ${tr('stopBtn')}`
+                    : `▶ ${tr('playBtn')} ${formatVoiceSeconds(voice.seconds)}`}
+                </T>
+              </Pressable>
+              <Pressable
+                onPress={() => voice.discard()}
+                accessibilityRole="button"
+                accessibilityLabel="Discard recording"
+                android_ripple={press.android_ripple}
+                style={s => [styles.discardBtn, press.style(s)]}>
+                <T v="btn" scale="picker" align="center" numberOfLines={1}>
+                  ✕
+                </T>
+              </Pressable>
+            </View>
+          ) : (
+            <Pressable
+              onPressIn={() => void voice.start()}
+              onPressOut={() => void voice.stop()}
+              accessibilityRole="button"
+              accessibilityLabel={tr('holdRecord')}
+              android_ripple={press.android_ripple}
+              style={s => [styles.voiceBtn, press.style(s)]}>
+              <T v="btn" scale="picker" align="center" numberOfLines={2}>
+                {tr('holdRecord')}
+              </T>
             </Pressable>
-          </>
-        )}
-      </View>
-    </View>
+          )}
+          <Field
+            label={tr('noteOptional')}
+            value={note}
+            onChangeText={setNote}
+            placeholder={tr('noteHint')}
+          />
+          <PrimaryButton
+            label={busy ? tr('sending') : tr('sendManager')}
+            onPress={send}
+            disabled={!ready}
+            busy={busy}
+            picker
+          />
+          <PrimaryButton label={tr('cancel')} onPress={onClose} variant="outline" picker />
+          {counted === 0 && showCount ? (
+            <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
+              {tr('nothingPicked')}
+            </T>
+          ) : null}
+        </View>
+      )}
+    </BottomSheet>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  root: {
-    ...StyleSheet.absoluteFillObject,
-    zIndex: 20,
-    justifyContent: 'flex-end' as const,
-  },
-  dim: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(20,18,18,0.5)',
-  },
-  card: {
-    backgroundColor: color.ground,
-    borderTopWidth: 2,
-    borderTopColor: color.accent,
-    paddingHorizontal: 18,
-    paddingTop: 16,
-    paddingBottom: 32,
-    gap: 12,
-  },
+  stack: {gap: space.x3},
   pickRow: {
-    minHeight: 64,
+    minHeight: 72,
     borderWidth: 1,
     borderColor: color.divider,
     justifyContent: 'center' as const,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
+    paddingHorizontal: space.x4,
+    paddingVertical: space.x2,
   },
   kinds: {
     flexDirection: 'row' as const,
     flexWrap: 'wrap' as const,
-    gap: 8,
+    gap: space.x2,
   },
   kindBtn: {
-    minHeight: 64,
+    minHeight: 60,
     minWidth: '48%' as const,
     flexGrow: 1,
     borderWidth: 2,
     borderColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    paddingVertical: 8,
-    flexDirection: 'row' as const,
-    gap: 10,
+    paddingVertical: space.x2,
+    paddingHorizontal: space.x2,
   },
   kindOn: {backgroundColor: color.ink},
-  kindOnTxt: {color: color.onInk},
-  glyph: {
-    fontFamily: font.extraBold,
-    fontSize: 24,
-    color: color.ink,
-  },
-  word: {
-    fontFamily: font.semibold,
-    fontSize: 18,
-    color: color.ink,
-  },
   counter: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
     borderWidth: 1,
     borderColor: color.divider,
-    minHeight: 64,
-    paddingHorizontal: 8,
+    minHeight: 72,
+    paddingHorizontal: space.x2,
   },
   stepBtn: {
     width: 72,
-    minHeight: 64,
+    minHeight: 60,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
-  stepTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 32,
-    color: color.ink,
-  },
   voiceBtn: {
-    minHeight: 64,
+    minHeight: 60,
     borderWidth: 2,
     borderColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    paddingHorizontal: space.x4,
   },
-  voiceLive: {backgroundColor: color.accent, borderColor: color.accent},
-  voiceLiveTxt: {color: color.white},
-  previewRow: {flexDirection: 'row' as const, gap: 8},
+  voiceLive: {backgroundColor: color.statusText.red, borderColor: color.statusText.red},
+  previewRow: {flexDirection: 'row' as const, gap: space.x2},
   playBtn: {
     flex: 1,
-    minHeight: 64,
+    minHeight: 60,
     borderWidth: 2,
     borderColor: color.ink,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },
   discardBtn: {
-    width: 64,
-    minHeight: 64,
+    width: 60,
+    minHeight: 60,
     borderWidth: 2,
     borderColor: color.ink,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  voiceTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    color: color.ink,
-  },
-  send: {backgroundColor: color.accent, marginTop: 4},
-  sendOff: {backgroundColor: color.n400},
-  cancelBtn: {
-    minHeight: 64,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
   },

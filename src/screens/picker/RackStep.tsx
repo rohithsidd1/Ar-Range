@@ -1,10 +1,13 @@
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
-import {Field} from '../../ui/primitives';
+import {Pressable, View} from 'react-native';
+import {Field, PrimaryButton, RackTag, SuccessPlate} from '../../ui/primitives';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {makePickerType} from '../../ui/picker/type';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {pressFeedback} from '../../platform/press';
+import {tapLight} from '../../platform/haptics';
+import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
 import type {RackBannerState} from './shared';
 
@@ -16,8 +19,7 @@ export type RackStepProps = {
   devCode: string;
   setDevCode: (s: string) => void;
   paused: boolean;
-  accent: string;
-  ink: string;
+  isOut: boolean;
   onRackToken: (payload: string) => void;
   onCode: (code: string) => void;
   onCloseScan: () => void;
@@ -33,8 +35,7 @@ export const RackStep = ({
   devCode,
   setDevCode,
   paused,
-  accent,
-  ink,
+  isOut,
   onRackToken,
   onCode,
   onCloseScan,
@@ -44,43 +45,44 @@ export const RackStep = ({
   const {color} = useTheme();
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
+  const press = pressFeedback('pill', color.divider);
   if (verified) {
     return (
-      <>
-        <View style={styles.verified}>
-          <View
-            style={[
-              styles.verifiedStrip,
-              {backgroundColor: color.fill.green},
-            ]}
-          />
-          <Text style={t.big}>{tr('rackOk')}</Text>
-          <Text style={t.huge}>{line.rackCode}</Text>
-          <Pressable
-            onPress={onGotoCount}
-            style={[t.primaryBtn, {backgroundColor: accent}]}>
-            <Text style={t.primaryTxt}>{tr('enterCount')}</Text>
-          </Pressable>
-        </View>
-      </>
+      <View style={styles.verified}>
+        <SuccessPlate />
+        <T v="h2" scale="picker" align="center" numberOfLines={1}>
+          {tr('rackOk')}
+        </T>
+        <RackTag code={line.rackCode} picker />
+        <PrimaryButton
+          label={tr('enterCount')}
+          onPress={() => {
+            tapLight();
+            onGotoCount();
+          }}
+          picker
+        />
+      </View>
     );
   }
   return (
-    <>
+    <View style={styles.stepBody}>
       <ScanChrome
         bare
         title=""
         sub=""
         paused={paused}
-        hint={tr('scanRack')}
+        hint={isOut ? tr('scanRackHint') : tr('scanRack')}
         onClose={onCloseScan}
         onCode={onCode}
         onRackLabel={onRackToken}
       />
-      <Text style={[t.huge, {color: ink}, styles.bigRack]}>
-        {line.rackCode}
-      </Text>
+      <View style={styles.rackWrap}>
+        <RackTag code={line.rackCode} picker />
+      </View>
+      <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
+        {tr('scanRackHint')}
+      </T>
       {rackFlash ? <View style={styles.flash} /> : null}
       {__DEV__ ? (
         <View style={styles.devRow}>
@@ -93,56 +95,69 @@ export const RackStep = ({
               placeholder="B-12"
             />
           </View>
-          <Pressable onPress={onDevGo} style={styles.devGo}>
-            <Text style={t.label}>{tr('go')}</Text>
+          <Pressable
+            onPress={onDevGo}
+            accessibilityRole="button"
+            accessibilityLabel={tr('go')}
+            android_ripple={press.android_ripple}
+            style={s => [styles.devGo, press.style(s)]}>
+            <T v="btn" scale="picker" align="center" numberOfLines={1}>
+              {tr('go')}
+            </T>
           </Pressable>
         </View>
       ) : null}
       {rackBanner && !verified ? (
-        <View style={styles.errorBanner}>
-          <Text style={t.huge}>{rackBanner.title}</Text>
-          <Text style={[t.big, styles.errBody]}>{rackBanner.body}</Text>
+        <View style={[styles.errorWrap, {backgroundColor: color.statusText.red}]}>
+          <T v="h3" scale="picker" color="inverse" numberOfLines={2}>
+            {rackBanner.title}
+          </T>
+          <T v="body" scale="picker" color="inverse" numberOfLines={3}>
+            {rackBanner.body}
+          </T>
         </View>
       ) : null}
-    </>
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  bigRack: {textAlign: 'center' as const, paddingVertical: 12},
+  stepBody: {flex: 1, paddingHorizontal: space.x5, paddingTop: space.x2, gap: space.x3},
+  rackWrap: {alignItems: 'center' as const, paddingVertical: space.x3},
   flash: {
     position: 'absolute' as const,
     left: 0,
     right: 0,
     top: 0,
     bottom: 0,
-    backgroundColor: `${color.fill.green}40`,
+    backgroundColor: `${color.statusText.green}40`,
   },
-  verified: {paddingHorizontal: 18, paddingVertical: 12, gap: 12},
-  verifiedStrip: {height: 8},
+  verified: {
+    paddingHorizontal: space.x5,
+    paddingVertical: space.x4,
+    gap: space.x3,
+    alignItems: 'center' as const,
+  },
   devRow: {
     flexDirection: 'row' as const,
-    gap: 8,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    gap: space.x2,
+    paddingVertical: space.x2,
     alignItems: 'flex-end' as const,
   },
-  devInput: {flex: 1},
+  devInput: {flex: 1, minWidth: 0},
   devGo: {
-    minHeight: 64,
-    minWidth: 64,
+    minHeight: 60,
+    minWidth: 60,
     borderWidth: 1,
-    borderColor: color.white,
+    borderColor: color.divider,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    paddingHorizontal: 12,
+    paddingHorizontal: space.x3,
   },
-  errorBanner: {
-    backgroundColor: color.accent,
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    marginTop: 8,
-    gap: 6,
+  errorWrap: {
+    marginHorizontal: -space.x5,
+    paddingHorizontal: space.x5,
+    paddingVertical: space.x4,
+    gap: space.x2,
   },
-  errBody: {color: color.white},
 });

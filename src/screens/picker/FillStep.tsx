@@ -1,11 +1,14 @@
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
-import {makePickerType} from '../../ui/picker/type';
+import {Pressable, View} from 'react-native';
+import {PrimaryButton} from '../../ui/primitives';
 import {useStrings} from '../../i18n/useStrings';
-import {font, useTheme, useThemedStyles, type Colors} from '../../theme';
-import {tapLight} from '../../platform';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {pressFeedback} from '../../platform/press';
+import {tapLight} from '../../platform/haptics';
+import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
-import {ErrorBanner, FILL_LABELS, FILL_PCT} from './shared';
+import {ErrorBanner, FILL_PCT} from './shared';
 
 export type FillStepProps = {
   line: SheetLine;
@@ -14,7 +17,6 @@ export type FillStepProps = {
   confirmError: string | null;
   busy: boolean;
   isOut: boolean;
-  accent: string;
   count: number | null;
   onConfirm: () => void;
 };
@@ -25,31 +27,42 @@ export const FillStep = ({
   setFill,
   confirmError,
   busy,
-  isOut: _isOut,
-  accent,
+  isOut,
   count,
   onConfirm,
 }: FillStepProps) => {
   const {color} = useTheme();
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
+  const press = pressFeedback('card', color.divider);
   const fillWords = [tr('fillEmpty'), tr('fillLow'), tr('fillHalf'), tr('fillHigh'), tr('fillFull')];
+  const effect =
+    count == null
+      ? ''
+      : isOut
+        ? tr('confirmTake').replace('{count}', String(count)).replace('{rack}', line.rackCode)
+        : tr('confirmShelve').replace('{count}', String(count)).replace('{rack}', line.rackCode);
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <Text style={t.label}>{tr('howFull')}</Text>
+      <T v="label" scale="picker" color="secondary" numberOfLines={2}>
+        {tr('howFull')}
+      </T>
       <View style={styles.fills}>
-        {FILL_LABELS.map((label, level) => {
+        {fillWords.map((word, level) => {
           const on = fill === level;
           return (
             <Pressable
-              key={label}
+              key={word}
               onPress={() => {
                 setFill(level);
                 tapLight();
               }}
-              style={[styles.fillBlock, on && styles.fillOn]}>
+              accessibilityRole="button"
+              accessibilityLabel={word}
+              accessibilityState={{selected: on}}
+              android_ripple={press.android_ripple}
+              style={s => [styles.fillBlock, on && styles.fillOn, press.style(s)]}>
               <View
                 style={[
                   styles.fillRect,
@@ -59,35 +72,38 @@ export const FillStep = ({
                   },
                 ]}
               />
-              <Text style={styles.fillLabel}>{fillWords[level]}</Text>
+              <T v="caption" scale="picker" align="center" numberOfLines={2}>
+                {word}
+              </T>
             </Pressable>
           );
         })}
       </View>
+      {effect ? (
+        <T v="body" scale="picker" align="center" numberOfLines={2}>
+          {effect}
+        </T>
+      ) : null}
       <View style={styles.primaryWrap}>
-        <Pressable
+        <PrimaryButton
+          label={busy ? tr('sending') : `${tr('confirm')} · ${effect}`}
           onPress={onConfirm}
           disabled={busy}
-          style={[
-            t.primaryBtn,
-            styles.confirmBtn,
-            {backgroundColor: busy ? color.n400 : accent},
-          ]}>
-          <Text style={t.primaryTxt} numberOfLines={1}>
-            {busy ? tr('sending') : `${tr('confirm')} ${count} → ${line.rackCode}`}
-          </Text>
-        </Pressable>
+          busy={busy}
+          picker
+        />
       </View>
     </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  stepBody: {flex: 1, paddingHorizontal: 18, paddingTop: 8, gap: 10},
-  primaryWrap: {marginTop: 'auto' as const, paddingBottom: 18},
-  fills: {flexDirection: 'row' as const, gap: 8, marginTop: 12},
+  stepBody: {flex: 1, paddingHorizontal: space.x5, paddingTop: space.x2, gap: space.x3},
+  primaryWrap: {marginTop: 'auto' as const, paddingBottom: space.x5},
+  fills: {flexDirection: 'row' as const, gap: space.x2, marginTop: space.x3},
   fillBlock: {
     flex: 1,
+    minWidth: 0,
     height: 88,
     borderWidth: 1,
     borderColor: color.divider,
@@ -96,12 +112,4 @@ const makeStyles = (color: Colors) => ({
   },
   fillOn: {borderWidth: 2, borderColor: color.ink},
   fillRect: {width: '100%' as const},
-  fillLabel: {
-    fontFamily: font.regular,
-    fontSize: 14,
-    color: color.ink,
-    textAlign: 'center' as const,
-    paddingVertical: 4,
-  },
-  confirmBtn: {minHeight: 72},
 });

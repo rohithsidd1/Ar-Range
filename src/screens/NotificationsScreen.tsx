@@ -52,11 +52,16 @@ const stampOf = (iso: string): string => {
 /**
  * Staff shell — Notifications. A list screen: no BottomBar; the one
  * action (MARK ALL READ) sits in the Toolbar.
+ *
+ * Picker variant: `<NotificationsScreen picker />` (or the thin
+ * `PickerMessagesScreen` wrapper) applies the picker type scale and larger
+ * rows for the 34 — Messages frame.
  */
-export const NotificationsScreen = ({navigation}: Props) => {
+export const NotificationsScreen = ({navigation, picker = false}: Props & {picker?: boolean}) => {
   const app = useAppData();
   const tr = useStrings();
-  const picker = app.isPickerOnly();
+  const scale = picker ? 'picker' : 'staff';
+  const isPicker = picker || app.isPickerOnly();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -85,7 +90,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
       <Toolbar>
         <TextButton
           label={
-            picker
+            isPicker
               ? tr('markAllRead')
               : `MARK ALL READ · ${app.unreadCount}`
           }
@@ -101,12 +106,14 @@ export const NotificationsScreen = ({navigation}: Props) => {
   return (
     <View style={styles.root}>
       <AppHeader
-        title={picker ? tr('notifications') : 'Notifications'}
+        title={isPicker ? tr('notifTitle') : 'Notifications'}
         sub={
           app.unreadCount > 0
             ? `${app.unreadCount} unread`
             : rows.length > 0
-              ? 'All read'
+              ? isPicker
+                ? tr('allReadLabel')
+                : 'All read'
               : undefined
         }
         onBack={() => navigation.goBack()}
@@ -126,22 +133,22 @@ export const NotificationsScreen = ({navigation}: Props) => {
         renderItem={({item}) => {
           const unread = !item.readAt;
           return (
-            <Card
+            <Card scale={scale}
               emphasis={unread ? 'in' : 'none'}
               onPress={() => open(item)}>
               <View style={styles.rowInner}>
                 {unread ? <View style={styles.dot} /> : null}
                 <Icon name={ICON[item.kind] ?? 'info'} size={24} color={color.ink} />
                 <View style={styles.rowText}>
-                  <T v={unread ? 'h3' : 'bodyStrong'} numberOfLines={2}>
+                  <T v={unread ? 'h3' : 'bodyStrong'} scale={scale} numberOfLines={2}>
                     {item.title}
                   </T>
                   {item.body ? (
-                    <T v="caption" color="secondary" numberOfLines={3}>
+                    <T v="caption" scale={scale} color="secondary" numberOfLines={3}>
                       {item.body}
                     </T>
                   ) : null}
-                  <T v="caption" color="secondary">
+                  <T v="caption" scale={scale} color="secondary">
                     {stampOf(item.createdAt) || clockLabel()}
                   </T>
                 </View>
@@ -152,7 +159,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
         ListEmptyComponent={
           <EmptyState
             icon="bell"
-            title={picker ? tr('nothingYet') : 'Nothing yet'}
+            title={isPicker ? tr('nothingYet') : 'Nothing yet'}
             body="Sheet and catalog events land here."
           />
         }

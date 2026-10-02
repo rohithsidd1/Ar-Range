@@ -1,9 +1,13 @@
 import React from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
+import {PrimaryButton} from '../../ui/primitives';
 import {useStrings} from '../../i18n/useStrings';
-import {makePickerType} from '../../ui/picker/type';
-import {font, useThemedStyles, type Colors} from '../../theme';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
+import {pressFeedback} from '../../platform/press';
+import {tapLight} from '../../platform/haptics';
+import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
 import {ErrorBanner} from './shared';
 
@@ -15,7 +19,6 @@ export type CountStepProps = {
   checkingItem: boolean;
   itemOk: boolean | null;
   pausedForProblem: boolean;
-  accent: string;
   onCount: (n: number) => void;
   onSameAsSheet: () => void;
   onToggleChecking: () => void;
@@ -26,6 +29,35 @@ export type CountStepProps = {
   onProblem: () => void;
 };
 
+const StepKey: React.FC<{label: string; wide?: boolean; onPress: () => void}> = ({
+  label,
+  wide,
+  onPress,
+}) => {
+  const {color} = useTheme();
+  const press = pressFeedback('pill', color.divider);
+  return (
+    <Pressable
+      onPress={() => {
+        tapLight();
+        onPress();
+      }}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={4}
+      android_ripple={press.android_ripple}
+      style={s => [
+        wide ? {minWidth: 72} : {minWidth: 56},
+        {minHeight: 60, justifyContent: 'center' as const},
+        press.style(s),
+      ]}>
+      <T v="h2" scale="picker" align="center" numberOfLines={1}>
+        {label}
+      </T>
+    </Pressable>
+  );
+};
+
 export const CountStep = ({
   line,
   count,
@@ -34,7 +66,6 @@ export const CountStep = ({
   checkingItem,
   itemOk,
   pausedForProblem,
-  accent,
   onCount,
   onSameAsSheet,
   onToggleChecking,
@@ -45,44 +76,50 @@ export const CountStep = ({
   onProblem,
 }: CountStepProps) => {
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
   const tr = useStrings();
+  const matches = count != null && count === line.qtyUnits;
+  const differs = count != null && count !== line.qtyUnits;
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <Text style={t.label}>{tr('sheetSays')}</Text>
-      <Text style={t.huge}>{line.qtyUnits}</Text>
-      <Text style={t.label}>{packLine || tr('units')}</Text>
-      <Text style={[t.label, styles.mt]}>{tr('youCounted')}</Text>
+      <T v="label" scale="picker" color="secondary" numberOfLines={1}>
+        {tr('sheetSays')}
+      </T>
+      <T v="hero" scale="picker" numeric numberOfLines={1}>
+        {String(line.qtyUnits)}
+      </T>
+      <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+        {packLine || tr('units')}
+      </T>
+      <T v="label" scale="picker" color="secondary" numberOfLines={1}>
+        {tr('youCounted')}
+      </T>
       <View style={styles.counter}>
-        <Pressable
-          onPress={() => onCount((count ?? 0) - 10)}
-          style={styles.stepBtnWide}>
-          <Text style={styles.stepTxt}>−10</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onCount((count ?? 0) - 1)}
-          style={styles.stepBtn}>
-          <Text style={styles.stepTxt}>−1</Text>
-        </Pressable>
-        <Text style={t.huge}>{count == null ? '—' : count}</Text>
-        <Pressable
-          onPress={() => onCount((count ?? 0) + 1)}
-          style={styles.stepBtn}>
-          <Text style={styles.stepTxt}>+1</Text>
-        </Pressable>
-        <Pressable
-          onPress={() => onCount((count ?? 0) + 10)}
-          style={styles.stepBtnWide}>
-          <Text style={styles.stepTxt}>+10</Text>
-        </Pressable>
+        <StepKey label="−10" wide onPress={() => onCount((count ?? 0) - 10)} />
+        <StepKey label="−1" onPress={() => onCount((count ?? 0) - 1)} />
+        <T v="hero" scale="picker" numeric align="center" numberOfLines={1}>
+          {count == null ? '—' : String(count)}
+        </T>
+        <StepKey label="+1" onPress={() => onCount((count ?? 0) + 1)} />
+        <StepKey label="+10" wide onPress={() => onCount((count ?? 0) + 10)} />
       </View>
-      <Pressable onPress={onSameAsSheet} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{tr('sameAsSheet')} · {line.qtyUnits}</Text>
-      </Pressable>
-      <Pressable onPress={onToggleChecking} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{tr('checkItem')}</Text>
-      </Pressable>
+      <PrimaryButton
+        label={`${tr('sameAsSheet')} · ${line.qtyUnits}`}
+        onPress={() => {
+          onSameAsSheet();
+        }}
+        variant="outline"
+        picker
+      />
+      <PrimaryButton
+        label={tr('checkItem')}
+        onPress={() => {
+          tapLight();
+          onToggleChecking();
+        }}
+        variant="outline"
+        picker
+      />
       {checkingItem ? (
         <ScanChrome
           bare
@@ -95,38 +132,46 @@ export const CountStep = ({
           onRackLabel={onRackLabelDuringCheck}
         />
       ) : null}
-      {itemOk === true ? <Text style={styles.okTxt}>{tr('rightItem')}</Text> : null}
+      {itemOk === true ? (
+        <T v="h3" scale="picker" color="ok" numberOfLines={2}>
+          {tr('rightItem')}
+        </T>
+      ) : null}
       {itemOk === false ? (
-        <Text style={styles.wrongTxt}>
-          {tr('wrongItemNamed')} {line.skuName}
-        </Text>
+        <T v="h3" scale="picker" color="bad" numberOfLines={2}>
+          {`${tr('wrongItemNamed')} ${line.skuName}`}
+        </T>
       ) : null}
       <View style={styles.primaryWrap}>
         {count == null ? (
-          <View style={[t.primaryBtn, styles.primaryOff]}>
-            <Text style={t.primaryTxt}>{tr('enterCount')}</Text>
-          </View>
-        ) : count === line.qtyUnits ? (
-          <Pressable
-            onPress={onNext}
-            style={[t.primaryBtn, {backgroundColor: accent}]}>
-            <Text style={t.primaryTxt}>{tr('next')}</Text>
-          </Pressable>
-        ) : (
-          <Pressable onPress={onProblem} style={styles.reportBtn}>
-            <Text style={styles.reportTxt}>
-              {tr('reportProblem')} · {count}
-            </Text>
-          </Pressable>
-        )}
+          <PrimaryButton label={tr('enterCount')} onPress={() => {}} disabled picker />
+        ) : matches ? (
+          <PrimaryButton
+            label={tr('next')}
+            onPress={() => {
+              tapLight();
+              onNext();
+            }}
+            picker
+          />
+        ) : differs ? (
+          <PrimaryButton
+            label={`${tr('reportProblem')} · ${count}`}
+            onPress={() => {
+              tapLight();
+              onProblem();
+            }}
+            variant="destructive"
+            picker
+          />
+        ) : null}
       </View>
     </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  stepBody: {flex: 1, paddingHorizontal: 18, paddingTop: 8, gap: 10},
-  mt: {marginTop: 12},
+  stepBody: {flex: 1, paddingHorizontal: space.x5, paddingTop: space.x2, gap: space.x3},
   counter: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
@@ -134,53 +179,7 @@ const makeStyles = (color: Colors) => ({
     borderWidth: 1,
     borderColor: color.divider,
     minHeight: 88,
-    paddingHorizontal: 4,
+    paddingHorizontal: space.x1,
   },
-  stepBtn: {
-    minHeight: 80,
-    minWidth: 56,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingHorizontal: 6,
-  },
-  stepBtnWide: {
-    minHeight: 80,
-    minWidth: 72,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingHorizontal: 6,
-  },
-  stepTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 28,
-    color: color.ink,
-  },
-  okTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    color: color.fill.green,
-  },
-  wrongTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    color: color.accent,
-  },
-  primaryWrap: {marginTop: 'auto' as const, paddingBottom: 18},
-  primaryOff: {backgroundColor: color.n400},
-  reportBtn: {
-    minHeight: 64,
-    borderWidth: 2,
-    borderColor: color.accent,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-  },
-  reportTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 22,
-    lineHeight: 26,
-    color: color.accent,
-    textAlign: 'center' as const,
-  },
+  primaryWrap: {marginTop: 'auto' as const, paddingBottom: space.x5},
 });

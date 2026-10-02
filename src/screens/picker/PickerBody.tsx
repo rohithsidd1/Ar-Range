@@ -1,11 +1,13 @@
 import React from 'react';
-import {Text, View} from 'react-native';
+import {View} from 'react-native';
 import type {SheetLine} from '../../store/types';
-import {useThemedStyles} from '../../theme';
+import {useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
 import {useStrings} from '../../i18n/useStrings';
-import {makePickerType} from '../../ui/picker/type';
+import {RackTag} from '../../ui/primitives';
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../../ui/SkuPhoto';
+import {T} from '../../ui/T';
 import {ProblemPanel} from '../../ui/picker/ProblemPanel';
 import type {ProblemState, RackBannerState} from './shared';
 import {RackStep} from './RackStep';
@@ -27,9 +29,6 @@ export type PickerBodyProps = {
   devCode: string;
   setDevCode: (s: string) => void;
   paused: boolean;
-  accent: string;
-  ink: string;
-  sub: string;
   count: number | null;
   packLine: string | null;
   confirmError: string | null;
@@ -60,10 +59,9 @@ export type PickerBodyProps = {
 
 export const PickerBody: React.FC<PickerBodyProps> = p => {
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
   const tr = useStrings();
   return (
-    <>
+    <View style={styles.root}>
       <View style={styles.itemHead}>
         {p.skuPhotoSku ? (
           <SkuPhoto sku={p.skuPhotoSku as never} size={64} />
@@ -71,16 +69,22 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
           <SkuThumb uri={null} name={p.skuName} size={64} />
         )}
         <View style={styles.itemMid}>
-          <Text style={[t.big, {color: p.ink}]} numberOfLines={2}>
+          <T v="h3" scale="picker" numberOfLines={2}>
             {p.skuName}
-          </Text>
-          <Text style={t.barcode}>{p.barcode}</Text>
+          </T>
+          <T v="mono" scale="picker" color="secondary" numeric numberOfLines={1}>
+            {p.barcode}
+          </T>
         </View>
+        <RackTag code={p.rackCode} picker />
       </View>
       <View style={styles.qtyHead}>
-        <Text style={[t.huge, {color: p.ink}]}>{p.qtyUnits}</Text>
-        <Text style={[t.label, {color: p.sub}]}>{tr('units')}</Text>
-        <Text style={[t.huge, {color: p.ink}]}>→ {p.rackCode}</Text>
+        <T v="hero" scale="picker" numeric numberOfLines={1}>
+          {String(p.qtyUnits)}
+        </T>
+        <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+          {tr('units')}
+        </T>
       </View>
       {p.step === 1 ? (
         <RackStep
@@ -91,8 +95,7 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
           devCode={p.devCode}
           setDevCode={p.setDevCode}
           paused={p.paused}
-          accent={p.accent}
-          ink={p.ink}
+          isOut={p.isOut}
           onRackToken={p.onRackToken}
           onCode={p.onCode}
           onCloseScan={p.onCloseScan}
@@ -109,7 +112,6 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
           checkingItem={p.checkingItem}
           itemOk={p.itemOk}
           pausedForProblem={p.problem != null}
-          accent={p.accent}
           onCount={p.onCount}
           onSameAsSheet={p.onSameAsSheet}
           onToggleChecking={p.onToggleChecking}
@@ -128,7 +130,6 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
           confirmError={p.confirmError}
           busy={p.busy}
           isOut={p.isOut}
-          accent={p.accent}
           count={p.count}
           onConfirm={p.onConfirm}
         />
@@ -144,25 +145,26 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
           onSent={p.onSentProblem}
         />
       ) : null}
-    </>
+    </View>
   );
 };
 
-const makeStyles = () => ({
+const makeStyles = (_color: Colors) => ({
+  root: {flex: 1},
   itemHead: {
     flexDirection: 'row' as const,
-    gap: 12,
-    paddingHorizontal: 18,
-    paddingVertical: 8,
+    gap: space.x3,
+    paddingHorizontal: space.x5,
+    paddingVertical: space.x2,
     alignItems: 'center' as const,
   },
   itemMid: {flex: 1, minWidth: 0},
   qtyHead: {
     flexDirection: 'row' as const,
-    alignItems: 'baseline' as const,
+    alignItems: 'center' as const,
     flexWrap: 'wrap' as const,
-    gap: 10,
-    paddingHorizontal: 18,
-    paddingBottom: 8,
+    gap: space.x2,
+    paddingHorizontal: space.x5,
+    paddingBottom: space.x2,
   },
 });

@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, Text, View} from 'react-native';
+import {Pressable, ScrollView, View} from 'react-native';
 import {useCameraPermission} from 'react-native-vision-camera';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
@@ -9,12 +9,14 @@ import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useCloudRefresh} from '../../store/useCloudRefresh';
 import type {SheetLine} from '../../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
-import {makePickerType} from '../../ui/picker/type';
-import {tapLight} from '../../platform';
+import {space} from '../../theme/tokens';
+import {tapLight} from '../../platform/haptics';
+import {pressFeedback} from '../../platform/press';
+import {T} from '../../ui/T';
 import {PickerBody} from './PickerBody';
 import {makeScanHandlers} from './ScanHandlers';
 import {makeDoConfirm} from './ConfirmHandler';
-import {KeyboardShell} from '../../platform';
+import {KeyboardShell, scrollDefaults} from '../../platform';
 import type {
   PickerLineProps,
   ProblemState,
@@ -26,16 +28,8 @@ type Props = PickerLineProps;
 export const PickerLineScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const tr = useStrings();
-  const renderCount = useRef(0);
-  useEffect(() => {
-    if (__DEV__) {
-      renderCount.current += 1;
-      console.log(`[PickerLineScreen] render #${renderCount.current}`);
-    }
-  });
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
   const insets = useSafeAreaInsets();
   useCloudRefresh(true, 'sheets');
 
@@ -70,6 +64,24 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const [problem, setProblem] = useState<ProblemState>(null);
   const [devCode, setDevCode] = useState('');
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const stepRef = useRef(step);
+  stepRef.current = step;
+
+  // iOS swipe-back and Android back go back a step before leaving the screen.
+  useEffect(
+    () =>
+      navigation.addListener('beforeRemove', e => {
+        const s = stepRef.current;
+        if (s === 1 || doneRef.current) {
+          return;
+        }
+        e.preventDefault();
+        tapLight();
+        setStep(s === 3 ? 2 : 1);
+      }),
+    [navigation],
+  );
 
   const found = (() => {
     const a = appRef.current;
@@ -112,20 +124,32 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     };
   }, []);
 
+  const backPress = pressFeedback('pill', color.divider);
+
   if (!found) {
     return (
       <View style={[styles.root, styles.light, {paddingTop: insets.top}]}>
-        <Pressable onPress={() => navigation.goBack()} style={styles.back}>
-          <Text style={t.label}>{tr('back')}</Text>
+        <Pressable
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel={tr('back')}
+          android_ripple={backPress.android_ripple}
+          style={s => [styles.back, backPress.style(s)]}>
+          <T v="btn" scale="picker" numberOfLines={1}>
+            {tr('back')}
+          </T>
         </Pressable>
-        <Text style={[t.big, styles.pad]}>{tr('lineNotFound')}</Text>
+        <View style={styles.pad}>
+          <T v="h2" scale="picker" numberOfLines={2}>
+            {tr('lineNotFound')}
+          </T>
+        </View>
       </View>
     );
   }
 
   const line: SheetLine = found.line;
   const isOut = found.type === 'out';
-  const accent = isOut ? color.ink : color.accent;
   const rack = app.racks.find(r => r.id === line.rackId);
   const expectedToken = rack?.qrToken ?? '';
   const packLine =
@@ -178,6 +202,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     line,
     expectedToken,
     fill,
+    isOut,
     itemBarcode,
     confirmLine: a => appRef.current.confirmLine(a),
     refreshSheets: () => void appRef.current.refreshSheets(),
@@ -197,6 +222,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     if (step === 1) {
       navigation.goBack();
     } else {
+      tapLight();
       setStep(step === 3 ? 2 : 1);
     }
   };
@@ -214,8 +240,6 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const scanning = (step === 1 && !verified) || checkingItem;
   const paused = !scanning || problem != null;
   const dark = step === 1;
-  const ink = dark ? color.white : color.ink;
-  const sub = dark ? 'rgba(255,255,255,0.65)' : color.n700;
 
   return (
     <KeyboardShell
@@ -224,63 +248,69 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         dark ? styles.dark : styles.light,
         {paddingTop: insets.top},
       ]}>
-      <Pressable onPress={back} style={styles.back}>
-        <Text style={[t.label, {color: ink}]}>{tr('back')}</Text>
+      <Pressable
+        onPress={back}
+        accessibilityRole="button"
+        accessibilityLabel={tr('back')}
+        android_ripple={backPress.android_ripple}
+        style={s => [styles.back, backPress.style(s)]}>
+        <T v="btn" scale="picker" color={dark ? 'inverse' : 'primary'} numberOfLines={1}>
+          {tr('back')}
+        </T>
       </Pressable>
-      <PickerBody
-        line={line}
-        sheetNumber={found.sheetNumber}
-        skuCode={line.skuCode}
-        skuName={line.skuName}
-        barcode={line.barcode}
-        qtyUnits={line.qtyUnits}
-        rackCode={line.rackCode}
-        step={step}
-        verified={verified}
-        rackFlash={rackFlash}
-        rackBanner={rackBanner}
-        devCode={devCode}
-        setDevCode={setDevCode}
-        paused={paused}
-        accent={accent}
-        ink={ink}
-        sub={sub}
-        count={count}
-        packLine={packLine}
-        confirmError={confirmError}
-        checkingItem={checkingItem}
-        itemOk={itemOk}
-        problem={problem}
-        fill={fill}
-        setFill={setFill}
-        busy={busy}
-        isOut={isOut}
-        skuPhotoSku={app.skuByCode(line.skuCode)}
-        onRackToken={handleRackToken}
-        onCode={handleCode}
-        onCloseScan={() => navigation.goBack()}
-        onDevGo={handleDevGo}
-        onGotoCount={() => setStep(2)}
-        onCount={setCountClamped}
-        onSameAsSheet={() => {
-          setCountClamped(line.qtyUnits);
-          tapLight();
-        }}
-        onToggleChecking={() => {
-          setCheckingItem(v => !v);
-          tapLight();
-        }}
-        onCloseChecking={() => setCheckingItem(false)}
-        onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
-        onNext={goNext}
-        onProblem={openProblem}
-        onConfirm={doConfirm}
-        onCloseProblem={() => setProblem(null)}
-        onSentProblem={() => {
-          setProblem(null);
-          navigation.goBack();
-        }}
-      />
+      <ScrollView style={styles.body} {...scrollDefaults} keyboardShouldPersistTaps="handled">
+        <PickerBody
+          line={line}
+          sheetNumber={found.sheetNumber}
+          skuCode={line.skuCode}
+          skuName={line.skuName}
+          barcode={line.barcode}
+          qtyUnits={line.qtyUnits}
+          rackCode={line.rackCode}
+          step={step}
+          verified={verified}
+          rackFlash={rackFlash}
+          rackBanner={rackBanner}
+          devCode={devCode}
+          setDevCode={setDevCode}
+          paused={paused}
+          count={count}
+          packLine={packLine}
+          confirmError={confirmError}
+          checkingItem={checkingItem}
+          itemOk={itemOk}
+          problem={problem}
+          fill={fill}
+          setFill={setFill}
+          busy={busy}
+          isOut={isOut}
+          skuPhotoSku={app.skuByCode(line.skuCode)}
+          onRackToken={handleRackToken}
+          onCode={handleCode}
+          onCloseScan={() => navigation.goBack()}
+          onDevGo={handleDevGo}
+          onGotoCount={() => setStep(2)}
+          onCount={setCountClamped}
+          onSameAsSheet={() => {
+            setCountClamped(line.qtyUnits);
+            tapLight();
+          }}
+          onToggleChecking={() => {
+            setCheckingItem(v => !v);
+            tapLight();
+          }}
+          onCloseChecking={() => setCheckingItem(false)}
+          onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
+          onNext={goNext}
+          onProblem={openProblem}
+          onConfirm={doConfirm}
+          onCloseProblem={() => setProblem(null)}
+          onSentProblem={() => {
+            setProblem(null);
+            navigation.goBack();
+          }}
+        />
+      </ScrollView>
     </KeyboardShell>
   );
 };
@@ -289,10 +319,11 @@ const makeStyles = (color: Colors) => ({
   root: {flex: 1},
   dark: {backgroundColor: color.scanBg},
   light: {backgroundColor: color.ground},
+  body: {flex: 1},
   back: {
-    minHeight: 64,
+    minHeight: 60,
     justifyContent: 'center' as const,
-    paddingHorizontal: 18,
+    paddingHorizontal: space.x5,
   },
-  pad: {paddingHorizontal: 18},
+  pad: {paddingHorizontal: space.x5},
 });

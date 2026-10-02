@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
-import React, {useCallback, useEffect, useRef, useState} from 'react';
-import {Pressable, SectionList, Text, View} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {Pressable, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -8,13 +8,26 @@ import {clockLabel, useAppData} from '../store/AppStore';
 import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {SheetLine} from '../store/types';
-import {font, useTheme, useThemedStyles, type Colors} from '../theme';
-import {Screen} from '../ui/primitives';
+import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
+import {
+  BottomBar,
+  Card,
+  EmptyState,
+  OfflineState,
+  PrimaryButton,
+  RackTag,
+  Screen,
+  Skeleton,
+} from '../ui/primitives';
+import {useLayout} from '../ui/responsive';
+import {T} from '../ui/T';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {ProblemPanel} from '../ui/picker/ProblemPanel';
-import {makePickerType} from '../ui/picker/type';
-import {success as hapticSuccess, tapLight} from '../platform';
+import {pressFeedback} from '../platform/press';
+import {success as hapticSuccess, tapLight} from '../platform/haptics';
+import {scrollDefaults} from '../platform/scroll';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PickerHome'>;
 
@@ -29,26 +42,28 @@ const LinePhoto = ({line}: {line: SheetLine}) => {
   const app = useAppData();
   const sku = app.skuByCode(line.skuCode);
   if (!sku) {
-    return <SkuThumb uri={null} name={line.skuName} size={96} />;
+    return <SkuThumb uri={null} name={line.skuName} size={64} />;
   }
-  return <SkuPhoto sku={sku} size={96} />;
+  return <SkuPhoto sku={sku} size={64} />;
+};
+
+const chunkPairs = <T,>(rows: T[]): T[][] => {
+  const out: T[][] = [];
+  for (let i = 0; i < rows.length; i += 2) {
+    out.push(rows.slice(i, i + 2));
+  }
+  return out;
 };
 
 export const PickerHomeScreen = ({}: Props) => {
   const go = useGo();
   const app = useAppData();
   const tr = useStrings();
-  const renderCount = useRef(0);
-  useEffect(() => {
-    if (__DEV__) {
-      renderCount.current += 1;
-      console.log(`[PickerHomeScreen] render #${renderCount.current}`);
-    }
-  });
   const say = app.say;
-  const {color, scheme, toggleTheme} = useTheme();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const t = useThemedStyles(makePickerType);
+  const {isTablet} = useLayout();
+  const press = pressFeedback('card', color.divider);
 
   const appRef = useRef(app);
   appRef.current = app;
@@ -57,9 +72,9 @@ export const PickerHomeScreen = ({}: Props) => {
   const prevId = useRef<string | null>(null);
   const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
+  const [takenBack, setTakenBack] = useState(false);
   const [problemOpen, setProblemOpen] = useState(false);
   const [showDone, setShowDone] = useState(false);
-  const dark = scheme === 'dark';
 
   useEffect(() => {
     if (activeId) {
@@ -81,11 +96,15 @@ export const PickerHomeScreen = ({}: Props) => {
         .filter(l => l.status !== 'cancelled')
         .reduce((n, l) => n + l.qtyUnits, 0);
       setFinished({id: s.id, number: s.number, type: s.type, units});
+      setTakenBack(false);
       hapticSuccess();
       if (finishTimer.current) {
         clearTimeout(finishTimer.current);
       }
       finishTimer.current = setTimeout(() => setFinished(null), 10000);
+    } else {
+      setTakenBack(true);
+      setFinished(null);
     }
   }, [activeId]);
 
@@ -104,91 +123,10 @@ export const PickerHomeScreen = ({}: Props) => {
 
   const live = useLiveReload(true, 'sheets');
 
-  const renderCard = useCallback(
-    ({item: l}: {item: SheetLine}) => {
-      const tappable = l.status === 'pending';
-      const done = l.status === 'done';
-      const waiting = l.status === 'escalated';
-      const dead = l.status === 'cancelled';
-      const stripColor = done
-        ? color.fill.green
-        : waiting
-          ? color.accent
-          : dead
-            ? color.n400
-            : 'transparent';
-      return (
-        <Pressable
-          onPress={
-            tappable
-              ? () => go('PickerLine', {lineId: l.id})
-              : done || waiting
-                ? () => say(tr('managerLooking'))
-                : undefined
-          }
-          disabled={dead}
-          style={[styles.card, dead && styles.cardDead]}>
-          <View style={[styles.edge, {backgroundColor: stripColor}]} />
-          <LinePhoto line={l} />
-          <View style={styles.cardMid}>
-            <Text style={t.big} numberOfLines={2}>
-              {l.skuName}
-            </Text>
-            <Text style={t.barcode}>{l.barcode}</Text>
-            <Text style={t.huge}>{l.qtyUnits}</Text>
-            <Text style={t.label}>{tr('units')}</Text>
-            {l.packMode && l.boxCount ? (
-              <Text style={t.label}>
-                {l.boxCount} {tr('boxesWord')} × {l.packQty}
-              </Text>
-            ) : null}
-            {done ? (
-              <Text style={styles.doneQty}>✓ {l.pickedQty ?? l.qtyUnits}</Text>
-            ) : null}
-            {waiting ? (
-              <Text style={t.label}>{tr('waitingManager')}</Text>
-            ) : null}
-          </View>
-          <View style={styles.rackBox}>
-            <Text style={t.huge} numberOfLines={1}>
-              {l.rackCode}
-            </Text>
-          </View>
-        </Pressable>
-      );
-    },
-    [tr, say, color, go, styles, t],
-  );
-
   const me = app.me;
   if (!me) {
     return null;
   }
-
-  const themeRow = (
-    <View style={styles.bottom}>
-      <Pressable
-        onPress={() => go('Settings')}
-        style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{tr('settingsBtn')}</Text>
-        <Text style={t.label}>{tr('rolePicker')}</Text>
-      </Pressable>
-      <View style={{height: 12}} />
-      <Pressable
-        onPress={() => {
-          const next = dark ? 'light' : 'dark';
-          toggleTheme();
-          tapLight();
-          app.say(next === 'dark' ? tr('darkOn') : tr('lightOn'));
-        }}
-        style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{dark ? tr('light') : tr('dark')}</Text>
-        <Text style={t.label}>
-          {dark ? tr('themeDarkNow') : tr('themeLightNow')}
-        </Text>
-      </Pressable>
-    </View>
-  );
 
   if (finished && !active) {
     const done = finished.type === 'in';
@@ -203,33 +141,72 @@ export const PickerHomeScreen = ({}: Props) => {
         }}>
         <Pressable
           onPress={() => {
+            tapLight();
             if (finishTimer.current) {
               clearTimeout(finishTimer.current);
             }
             setFinished(null);
           }}
-          style={[
-            styles.finished,
-            {borderLeftColor: done ? color.fill.green : color.ink},
-          ]}>
-          <View
-            style={[
-              styles.strip,
-              {backgroundColor: done ? color.fill.green : color.ink},
-            ]}
-          />
-          <Text style={t.huge}>
+          accessibilityRole="button"
+          accessibilityLabel={done ? tr('allShelved') : tr('takeTrolley')}
+          android_ripple={press.android_ripple}
+          style={s => [styles.finished, press.style(s)]}>
+          <T v="h1" scale="picker" align="center" numberOfLines={3}>
             {done ? tr('allShelved') : tr('takeTrolley')}
-          </Text>
-          <Text style={[t.big, styles.finishedSub]}>
-            {finished.number} · {finished.units} units
-          </Text>
+          </T>
+          <T v="body" scale="picker" align="center" numberOfLines={2}>
+            {`${finished.number} · ${finished.units} ${tr('units')}`}
+          </T>
         </Pressable>
       </Screen>
     );
   }
 
   if (!active) {
+    if (live.failed) {
+      return (
+        <Screen
+          title={tr('myWork')}
+          compact={false}
+          live
+          list
+          liveState={live}
+          bell={{
+            count: app.unreadCount,
+            onPress: () => go('Notifications'),
+          }}>
+          <OfflineState
+            synced={
+              app.cloudSyncedAt
+                ? `${tr('lastSyncAt')} ${clockLabel(app.cloudSyncedAt)}`
+                : tr('checkingEvery')
+            }
+            onRetry={live.onReload}
+          />
+        </Screen>
+      );
+    }
+    if (live.busy) {
+      return (
+        <Screen
+          title={tr('myWork')}
+          compact={false}
+          live
+          bell={{
+            count: app.unreadCount,
+            onPress: () => go('Notifications'),
+          }}>
+          <View style={styles.loading}>
+            <T v="body" scale="picker" color="secondary" numberOfLines={1}>
+              {tr('loadingWork')}
+            </T>
+            <Skeleton h={120} />
+            <Skeleton h={120} />
+            <Skeleton h={120} />
+          </View>
+        </Screen>
+      );
+    }
     return (
       <Screen
         title={tr('myWork')}
@@ -239,23 +216,48 @@ export const PickerHomeScreen = ({}: Props) => {
           count: app.unreadCount,
           onPress: () => go('Notifications'),
         }}>
-        <View style={styles.empty}>
-          <Text style={t.huge}>{tr('nothingAssigned')}</Text>
-          <Text style={[t.big, styles.emptyReg]}>{tr('waitForSheet')}</Text>
-          <Text style={t.label}>
-            {tr('checkingEvery')}
-            {app.cloudSyncedAt
-              ? ` · ${tr('lastSyncAt')} ${clockLabel(app.cloudSyncedAt)}`
-              : ''}
-          </Text>
-        </View>
-        {themeRow}
+        {takenBack ? (
+          <View style={styles.takenBack}>
+            <T v="h2" scale="picker" align="center" numberOfLines={2}>
+              {tr('takenBack')}
+            </T>
+            <PrimaryButton
+              label={tr('retryBtn')}
+              onPress={() => {
+                tapLight();
+                setTakenBack(false);
+                void app.refreshSheets();
+              }}
+              variant="outline"
+              picker
+            />
+          </View>
+        ) : (
+          <EmptyState
+            icon="clipboard-list"
+            title={tr('nothingAssigned')}
+            body={tr('waitForSheet')}
+          />
+        )}
+        <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
+          {app.cloudSyncedAt
+            ? `${tr('checkingEvery')} · ${tr('lastSyncAt')} ${clockLabel(app.cloudSyncedAt)}`
+            : tr('checkingEvery')}
+        </T>
+        <BottomBar>
+          <PrimaryButton
+            label={tr('settingsBtn')}
+            secondLine={tr('rolePicker')}
+            onPress={() => go('Settings')}
+            variant="outline"
+            picker
+          />
+        </BottomBar>
       </Screen>
     );
   }
 
   const d = app.derived(active);
-  const accent = active.type === 'in' ? color.accent : color.ink;
   const progress =
     d.totalLines > 0 ? Math.min(1, d.doneLines / d.totalLines) : 0;
   const ordered = [...active.lines].sort((a, b) => a.position - b.position);
@@ -273,55 +275,137 @@ export const PickerHomeScreen = ({}: Props) => {
     }
   });
 
-  const cardSections: Array<{title: string; data: SheetLine[]}> = [];
-  groups.forEach(g => cardSections.push({title: g.rack, data: g.lines}));
+  // Tablet: 2 cards per row — pair the lines inside each rack group.
+  type Cell = {kind: 'pair'; pair: SheetLine[]} | {kind: 'single'; line: SheetLine};
+  const cardSections: Array<{title: string; data: Cell[]}> = [];
+  groups.forEach(g =>
+    cardSections.push({
+      title: g.rack,
+      data: isTablet
+        ? chunkPairs(g.lines).map(pair => ({kind: 'pair' as const, pair}))
+        : g.lines.map(line => ({kind: 'single' as const, line})),
+    }),
+  );
   if (escalated.length > 0) {
-    cardSections.push({title: tr('waitingSection'), data: escalated});
+    cardSections.push({
+      title: tr('waitingSection'),
+      data: isTablet
+        ? chunkPairs(escalated).map(pair => ({kind: 'pair' as const, pair}))
+        : escalated.map(line => ({kind: 'single' as const, line})),
+    });
   }
   if (showDone) {
-    cardSections.push({title: tr('doneSection'), data: [...doneLines, ...cancelled]});
+    const both = [...doneLines, ...cancelled];
+    cardSections.push({
+      title: tr('doneSection'),
+      data: isTablet
+        ? chunkPairs(both).map(pair => ({kind: 'pair' as const, pair}))
+        : both.map(line => ({kind: 'single' as const, line})),
+    });
   }
 
-
-  const plate = (
-    <View style={styles.plate}>
-      <Text style={t.huge} numberOfLines={1}>
-        {active.number}
-      </Text>
-      <Text style={t.big}>
-        {d.totalLines} {tr('linesWord')} · {d.totalUnits} {tr('units')}
-      </Text>
-      <View style={styles.track}>
-        <View
-          style={[styles.bar, {backgroundColor: accent, width: `${progress * 100}%`}]}
-        />
-      </View>
-    </View>
-  );
+  const renderCard = (l: SheetLine) => {
+    const tappable = l.status === 'pending';
+    const done = l.status === 'done';
+    const waiting = l.status === 'escalated';
+    return (
+      <Card
+        scale="picker"
+        gapless={isTablet}
+        onPress={
+          tappable
+            ? () => go('PickerLine', {lineId: l.id})
+            : done || waiting
+              ? () => say(tr('managerLooking'))
+              : undefined
+        }>
+        <View style={styles.cardInner}>
+          <LinePhoto line={l} />
+          <View style={styles.cardMid}>
+            <T v="h3" scale="picker" numberOfLines={2}>
+              {l.skuName}
+            </T>
+            <T v="mono" scale="picker" color="secondary" numeric numberOfLines={1}>
+              {l.barcode}
+            </T>
+            <T v="hero" scale="picker" numeric numberOfLines={1}>
+              {String(l.qtyUnits)}
+            </T>
+            <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+              {tr('units')}
+            </T>
+            {l.packMode && l.boxCount ? (
+              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                {`${l.boxCount} ${tr('boxesWord')} × ${l.packQty}`}
+              </T>
+            ) : null}
+            {done ? (
+              <T v="h3" scale="picker" color="ok" numberOfLines={1}>
+                {`✓ ${l.pickedQty ?? l.qtyUnits}`}
+              </T>
+            ) : null}
+            {waiting ? (
+              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                {tr('waitingManager')}
+              </T>
+            ) : null}
+          </View>
+          <RackTag code={l.rackCode} picker />
+        </View>
+      </Card>
+    );
+  };
 
   const header = (
-    <>
-      {plate}
+    <View style={styles.plate}>
+      <T v="h1" scale="picker" numberOfLines={1}>
+        {active.number}
+      </T>
+      <T v="body" scale="picker" color="secondary" numberOfLines={2}>
+        {`${d.totalLines} ${tr('linesWord')} · ${d.totalUnits} ${tr('units')}`}
+      </T>
+      <View style={styles.track}>
+        <View
+          style={[
+            styles.bar,
+            {
+              backgroundColor:
+                active.type === 'in' ? color.statusText.green : color.ink,
+              width: `${progress * 100}%`,
+            },
+          ]}
+        />
+      </View>
       {pending.length === 0 && escalated.length === 0 ? (
-        <Text style={styles.nothingPending}>{tr('nothingPending')}</Text>
+        <T v="body" scale="picker" color="secondary" numberOfLines={2}>
+          {tr('nothingPending')}
+        </T>
       ) : null}
       {!showDone ? (
-        <Pressable onPress={() => setShowDone(true)} style={styles.showDone}>
-          <Text style={styles.showDoneTxt}>
-            {tr('showDoneBtn')} ({doneLines.length + cancelled.length})
-          </Text>
-        </Pressable>
+        <PrimaryButton
+          label={`${tr('showDoneBtn')} (${doneLines.length + cancelled.length})`}
+          onPress={() => {
+            tapLight();
+            setShowDone(true);
+          }}
+          variant="outline"
+          picker
+        />
       ) : null}
-    </>
+    </View>
   );
 
   const footer = (
     <View style={styles.bottom}>
-      <Pressable onPress={() => setProblemOpen(true)} style={t.outlineBtn}>
-        <Text style={t.outlineTxt}>{tr('problemWithSheet')}</Text>
-      </Pressable>
-      <View style={{height: 12}} />
-      {themeRow}
+      <PrimaryButton
+        label={tr('problemWithSheet')}
+        onPress={() => {
+          tapLight();
+          setProblemOpen(true);
+        }}
+        variant="outline"
+        picker
+      />
     </View>
   );
 
@@ -338,18 +422,42 @@ export const PickerHomeScreen = ({}: Props) => {
       }}>
       <SectionList
         sections={cardSections}
-        renderItem={renderCard}
-        keyExtractor={l => l.id}
+        renderItem={({item}) =>
+          item.kind === 'pair' ? (
+            <View style={styles.pairRow}>
+              <View style={styles.pairCell}>{renderCard(item.pair[0])}</View>
+              <View style={styles.pairCell}>
+                {item.pair[1] ? renderCard(item.pair[1]) : null}
+              </View>
+            </View>
+          ) : (
+            renderCard(item.line)
+          )
+        }
+        keyExtractor={cell =>
+          cell.kind === 'pair'
+            ? cell.pair.map(l => l.id).join('+')
+            : cell.line.id
+        }
         renderSectionHeader={({section}) => (
-          <Text style={[t.label, styles.groupHead]}>{section.title}</Text>
+          <View style={styles.groupHead}>
+            <T v="label" scale="picker" color="secondary" numberOfLines={1}>
+              {section.title}
+            </T>
+          </View>
         )}
         initialNumToRender={12}
         windowSize={7}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         ListHeaderComponent={header}
         ListFooterComponent={footer}
         ListEmptyComponent={
-          <Text style={styles.nothingPending}>{tr('nothingPending')}</Text>
+          <View style={styles.groupHead}>
+            <T v="body" scale="picker" color="secondary" numberOfLines={2}>
+              {tr('nothingPending')}
+            </T>
+          </View>
         }
       />
       {problemOpen ? (
@@ -365,90 +473,43 @@ export const PickerHomeScreen = ({}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  empty: {
-    paddingHorizontal: 18,
-    paddingVertical: 48,
+  loading: {paddingHorizontal: space.x5, paddingVertical: space.x6, gap: space.x3},
+  takenBack: {
+    paddingHorizontal: space.x5,
+    paddingVertical: space.x6,
     alignItems: 'center' as const,
-    gap: 12,
-  },
-  emptyReg: {fontFamily: font.regular},
-  bottom: {
-    paddingHorizontal: 18,
-    paddingTop: 12,
-    paddingBottom: 8,
+    gap: space.x3,
   },
   finished: {
-    margin: 18,
-    padding: 24,
+    margin: space.x5,
+    padding: space.x6,
     backgroundColor: color.paper,
-    borderLeftWidth: 8,
-    gap: 12,
+    borderWidth: 1,
+    borderColor: color.divider,
+    gap: space.x3,
+    alignItems: 'center' as const,
   },
-  strip: {height: 8},
-  finishedSub: {marginTop: 4},
   plate: {
-    paddingHorizontal: 18,
-    paddingVertical: 16,
-    borderBottomWidth: 2,
+    paddingHorizontal: space.x5,
+    paddingVertical: space.x4,
+    borderBottomWidth: 1,
     borderBottomColor: color.divider,
-    gap: 6,
+    gap: space.x2,
   },
   track: {
     height: 8,
     backgroundColor: color.n200,
-    marginTop: 8,
+    marginTop: space.x2,
   },
   bar: {height: 8},
-  groupHead: {paddingHorizontal: 18, paddingTop: 14, paddingBottom: 6},
-  card: {
-    minHeight: 120,
-    marginHorizontal: 18,
-    marginBottom: 12,
-    backgroundColor: color.paper,
-    borderWidth: 1,
-    borderColor: color.divider,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    padding: 12,
-    gap: 12,
-  },
-  cardDead: {opacity: 0.55},
-  edge: {width: 6, alignSelf: 'stretch' as const},
-  cardMid: {flex: 1, minWidth: 0, gap: 2},
-  rackBox: {
-    borderWidth: 2,
-    borderColor: color.ink,
-    paddingHorizontal: 10,
-    paddingVertical: 8,
-    maxWidth: 150,
-  },
-  doneQty: {
-    fontFamily: font.extraBold,
-    fontSize: 20,
-    color: color.fill.green,
-    fontVariant: ['tabular-nums' as const],
-  },
-  nothingPending: {
-    paddingHorizontal: 18,
-    paddingVertical: 12,
-    fontFamily: font.regular,
-    fontSize: 14,
-    color: color.n700,
-  },
-  showDone: {
-    marginHorizontal: 18,
-    marginTop: 4,
-    marginBottom: 12,
-    borderWidth: 1,
-    borderColor: color.divider,
-    minHeight: 64,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  showDoneTxt: {
-    fontFamily: font.extraBold,
-    fontSize: 16,
-    letterSpacing: 0.8,
-    color: color.ink,
+  groupHead: {paddingHorizontal: space.x5, paddingTop: space.x4, paddingBottom: space.x2},
+  pairRow: {flexDirection: 'row' as const, gap: space.x3, paddingHorizontal: space.x5},
+  pairCell: {flex: 1, minWidth: 0},
+  cardInner: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  cardMid: {flex: 1, minWidth: 0},
+  bottom: {
+    paddingHorizontal: space.x5,
+    paddingTop: space.x3,
+    paddingBottom: space.x2,
   },
 });

@@ -22,6 +22,11 @@ module.exports = {
         'src/screens/CreateUserScreen.tsx',
         'src/screens/NotificationsScreen.tsx',
         'src/screens/dev/GalleryScreen.tsx',
+        'src/screens/PickerHomeScreen.tsx',
+        'src/screens/picker/**/*.tsx',
+        'src/screens/picker/**/*.ts',
+        'src/ui/picker/**/*.tsx',
+        'src/ui/picker/**/*.ts',
         // Prompt 18 — inventory screens.
         'src/screens/RacksScreen.tsx',
         'src/screens/RackDetailScreen.tsx',
@@ -63,7 +68,7 @@ module.exports = {
         'src/screens/inbox/ReviewPanel.tsx',
         'src/screens/inbox/shared.tsx',
       ],
-      excludedFiles: ['src/ui/T.tsx', 'src/ui/picker/**'],
+      excludedFiles: ['src/ui/T.tsx'],
       rules: {
         'no-restricted-imports': [
           'error',
@@ -96,6 +101,11 @@ module.exports = {
         'src/screens/CreateUserScreen.tsx',
         'src/screens/NotificationsScreen.tsx',
         'src/screens/dev/GalleryScreen.tsx',
+        'src/screens/PickerHomeScreen.tsx',
+        'src/screens/picker/**/*.tsx',
+        'src/screens/picker/**/*.ts',
+        'src/ui/picker/**/*.tsx',
+        'src/ui/picker/**/*.ts',
         // Prompt 18 — inventory screens.
         'src/screens/RacksScreen.tsx',
         'src/screens/RackDetailScreen.tsx',
@@ -137,7 +147,7 @@ module.exports = {
         'src/screens/inbox/ReviewPanel.tsx',
         'src/screens/inbox/shared.tsx',
       ],
-      excludedFiles: ['src/ui/T.tsx', 'src/ui/picker/**'],
+      excludedFiles: ['src/ui/T.tsx'],
       rules: {
         'no-restricted-syntax': [
           'error',
