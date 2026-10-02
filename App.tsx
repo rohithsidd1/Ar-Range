@@ -1,5 +1,5 @@
 import React, {useEffect} from 'react';
-import {StatusBar, View} from 'react-native';
+import {View} from 'react-native';
 import {NavigationContainer, useNavigation} from '@react-navigation/native';
 import {
   createNativeStackNavigator,
@@ -23,7 +23,7 @@ import {
   useThemedStyles,
   type Colors,
 } from './src/theme';
-import {applyEdgeToEdge, SystemBars} from './src/platform';
+import {statusBarStyleFor, SystemBars} from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
 import {UpdateRequired, UpdateRequiredBar} from './src/ui/UpdateRequired';
@@ -92,13 +92,15 @@ const GalleryB = withBoundary(GalleryScreen, 'Gallery');
 
 function RootNavigator() {
   const {me} = useAppData();
-  const {color, scheme} = useTheme();
+  // `color` is enough: the status-bar glyph style is derived from the ink, so
+  // it follows the theme without reading `scheme` separately.
+  const {color} = useTheme();
   const baseOptions = {
     headerShown: false,
     contentStyle: {backgroundColor: color.ground},
     animation: 'none',
     navigationBarColor: color.ground,
-    statusBarStyle: scheme === 'dark' ? 'light' : 'dark',
+    statusBarStyle: statusBarStyleFor(color),
     statusBarColor: color.ground,
     statusBarAnimation: 'none',
   } as const;
@@ -243,11 +245,11 @@ function AppContent() {
 function ThemedShell() {
   const {color, scheme} = useTheme();
   const dark = scheme === 'dark';
-  // Android draws edge to edge, so the bar background must stay transparent
-  // and only the glyph style is set. Driven by the platform layer.
-  useEffect(() => {
-    applyEdgeToEdge(dark);
-  }, [dark]);
+  // No <StatusBar barStyle> here on purpose. RN core's StatusBar and
+  // react-native-screens demand opposite values of
+  // UIViewControllerBasedStatusBarAppearance, so exactly one may drive the
+  // status bar. Screens own it via `statusBarStyle` in RootNavigator's
+  // baseOptions; SystemBars covers Android's edge-to-edge background.
   return (
     <>
       <SystemBars scheme={scheme} />
@@ -263,14 +265,6 @@ function ThemedShell() {
           notification: color.accent,
         },
       }}>
-        {/* The bar glyph style is owned by the platform layer; this only
-            controls the in-app status bar's own background. */}
-        <StatusBar
-          barStyle={dark ? 'light-content' : 'dark-content'}
-          backgroundColor={color.ground}
-          animated={false}
-          translucent={false}
-        />
         <AppContent />
       </NavigationContainer>
     </>

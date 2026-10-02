@@ -61,12 +61,18 @@
 	<array>
 		<string>UIInterfaceOrientationPortrait</string>
 	</array>
-<!-- NO: the status-bar appearance is driven from JS, not from a view
-     controller. React Native's RCTStatusBarManager asserts when JS calls
-     StatusBar.setBarStyle while this is YES, which is exactly what
-     src/platform/edges.ts does on every theme change. DESIGN.md section 8. -->
+<!-- YES: react-native-screens owns the status-bar appearance. The
+     native stack pushes each screen's `statusBarStyle` down through the
+     view controller, which is the only path that gives a per-screen
+     override (FindScanScreen runs on the dark camera plate).
+
+     This is the opposite of what RN core's RCTStatusBarManager wants:
+     it asserts if JS calls StatusBar.setBarStyle while this is YES. So
+     the two are mutually exclusive and the app must not use both.
+     Only ONE owner: screen options. No <StatusBar barStyle> in JS.
+     See DESIGN.md section 8. -->
 <key>UIViewControllerBasedStatusBarAppearance</key>
- 	<false/>
+ 	<true/>
  	<key>UIApplicationSceneManifest</key>
  	<dict>
  		<key>UIApplicationSupportsMultipleScenes</key>

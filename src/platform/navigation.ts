@@ -12,6 +12,19 @@ import type {Colors} from '../theme';
  * platform conventions the design does not override.
  */
 
+/**
+ * The status-bar glyph style for a palette: dark glyphs on a light surface,
+ * light glyphs on a dark one.
+ *
+ * This is the ONLY place the status-bar appearance is decided. It reaches the
+ * OS through react-native-screens, which requires
+ * `UIViewControllerBasedStatusBarAppearance = YES` in Info.plist. RN core's
+ * `StatusBar` component would require NO and is therefore not used — see
+ * `edges.ts`.
+ */
+export const statusBarStyleFor = (c: Colors): 'light' | 'dark' =>
+  isLight(c.ink) ? 'light' : 'dark';
+
 /** Perceived lightness, used only to pick the status-bar glyph colour. */
 const isLight = (hex: string): boolean => {
   const n = parseInt(hex.slice(1), 16);
@@ -31,8 +44,7 @@ const base = (c: Colors, statusBarHidden: boolean): NativeStackNavigationOptions
   animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right',
   animationDuration: Platform.OS === 'ios' ? 320 : 260,
   statusBarHidden,
-  // Light ink means dark glyphs on the bar, and vice versa.
-  statusBarStyle: isLight(c.ink) ? 'light' : 'dark',
+  statusBarStyle: statusBarStyleFor(c),
   // No `statusBarBackgroundColor`: Android draws edge to edge now, so the
   // system bar is transparent and a background colour would be wrong.
   contentStyle: {backgroundColor: c.ground},

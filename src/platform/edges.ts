@@ -1,5 +1,5 @@
-import React, {useEffect} from 'react';
-import {Platform, StatusBar} from 'react-native';
+import React from 'react';
+import {Platform} from 'react-native';
 import {
   useSafeAreaInsets,
   type EdgeInsets,
@@ -22,21 +22,24 @@ import {
  * Drawing *behind* the system bars is a theme decision, not a JS one: the
  * Android theme in `android/app/src/main/res/values/styles.xml` sets the bars
  * transparent and disables contrast enforcement. On Android 15+ it is the
- * platform default. There is nothing for JS to opt into, and older versions of
- * `react-native-edge-to-edge` shipped an `enableEdgeToEdge()` for this — it
- * does not exist in 1.8.x, so calling it would be a silent no-op.
+ * platform default. Older `react-native-edge-to-edge` versions shipped an
+ * `enableEdgeToEdge()` for this; 1.8.x does not, so calling it would be a
+ * silent no-op. `SystemBars` below is what the library actually provides.
  *
- * What JS *does* own is the bar glyph style, which flips with the theme.
- * That is `setBarStyle`, and `SystemBars` drives it reactively.
+ * THE STATUS BAR HAS EXACTLY ONE OWNER, and it is not this module.
+ *
+ * RN core's `StatusBar.setBarStyle` asserts unless
+ * `UIViewControllerBasedStatusBarAppearance` is NO. react-native-screens'
+ * `RNSScreenWindowTraits` asserts unless it is YES. They are mutually
+ * exclusive, so using both guarantees one of the two crashes.
+ *
+ * We go with YES, because the native stack gives per-screen control
+ * (`statusBarStyle` on a Stack.Screen), which the FindScan screen needs over
+ * its dark camera plate. So: status-bar appearance is set only by screen
+ * options — see `navigation.ts`. Do not add `StatusBar.setBarStyle`, and do
+ * not render a `<StatusBar barStyle>` component, anywhere in this app.
  */
-const applied = new Set<string>();
-
-export const applyEdgeToEdge = (darkInk: boolean): void => {
-  const key = darkInk ? 'dark' : 'light';
-  if (applied.has(key)) return;
-  applied.add(key);
-  StatusBar.setBarStyle(darkInk ? 'dark-content' : 'light-content', true);
-};
+export const STATUS_BAR_OWNER = 'react-native-screens';
 
 /**
  * Thin wrapper over `react-native-edge-to-edge`'s `SystemBars`, mapped from
@@ -44,9 +47,6 @@ export const applyEdgeToEdge = (darkInk: boolean): void => {
  * needs the glyph style kept in step with the theme; iOS ignores it.
  */
 export const SystemBars: React.FC<{scheme: 'light' | 'dark'}> = ({scheme}) => {
-  useEffect(() => {
-    applyEdgeToEdge(scheme === 'dark');
-  }, [scheme]);
   if (Platform.OS !== 'android') return null;
   return React.createElement(
     // Required lazily: the native module is absent in tests and on iOS.

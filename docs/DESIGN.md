@@ -366,11 +366,22 @@ Rules that follow from it:
   `haptic` — `[80]` for success, `[40,60,40,60,40]` for error, and a 10 ms tick
   for tap and select, which is as close as a motor gets to a click.
 - `confirm` never rejects. A dismissed dialog is `false`.
+- **The status bar has exactly one owner: react-native-screens.** Two modules
+  demand opposite values of `UIViewControllerBasedStatusBarAppearance` —
+  RN core's `StatusBar.setBarStyle` asserts unless it is `NO`;
+  `RNSScreenWindowTraits` asserts unless it is `YES`. Using both guarantees one
+  of the two red screens. We use **`YES`**, because the native stack gives
+  per-screen control and `FindScanScreen` needs light glyphs over its dark
+  camera plate. So: no `StatusBar.setBarStyle`, no `<StatusBar barStyle>`, and
+  no `StatusBar` import from `react-native` anywhere in `src` or `App.tsx`.
+  The appearance is set only by `statusBarStyle` on a `Stack.Screen`, resolved
+  from the palette by `statusBarStyleFor`. Enforced by
+  `src/platform/__tests__/statusBarOwnership.test.ts`.
 - Android draws edge to edge via the theme (`styles.xml`), not from JS: the
-  bars are transparent and contrast enforcement is off. JS owns only the bar
-  glyph style. Note that `react-native-edge-to-edge@1.8` exports a
-  `<SystemBars>` component but **no** `enableEdgeToEdge()` — older versions
-  had one, and calling it would be a silent no-op.
+  bars are transparent and contrast enforcement is off. Note that
+  `react-native-edge-to-edge@1.8` exports a `<SystemBars>` component but
+  **no** `enableEdgeToEdge()` — older versions had one, and calling it would
+  be a silent no-op. `<SystemBars>` is Android-only here.
 - Fonts: Onest carries no Telugu or Devanagari glyphs, so those languages set
   the whole line in Noto rather than mixing metrics. React Native cannot take
   a CSS font stack, so `useLang()` picks the family per language.
