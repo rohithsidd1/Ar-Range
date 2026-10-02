@@ -97,15 +97,24 @@ export const SplashGate = ({ready, children, version}: Props) => {
                 <T v="h2">AR Range</T>
               </View>
             </Animated.View>
-            {/* Two-segment track: the first fills as the app boots. */}
+            {/* Boot track. The fill grows via `scaleX`, NOT `width`: the
+                native driver only accepts `transform` and `opacity`, and
+                animating `width` throws "Style property 'width' is not
+                supported by native animated module" at mount. Scaling from
+                the left edge keeps the growth on the UI thread. */}
             <View style={[styles.track, {backgroundColor: color.n200}]}>
               <Animated.View
                 style={[
                   styles.trackFill,
-                  {backgroundColor: mono.ink, width: progress.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: ['0%', '100%'],
-                  })},
+                  {
+                    backgroundColor: mono.ink,
+                    transform: [
+                      {scaleX: progress.interpolate({
+                        inputRange: [0, 1],
+                        outputRange: [0, 1],
+                      })},
+                    ],
+                  },
                 ]}
               />
             </View>
@@ -138,6 +147,12 @@ const styles = StyleSheet.create({
     marginTop: space.x5,
     overflow: 'hidden',
   },
-  trackFill: {height: 4, borderRadius: 2},
+  /** Full-width, scaled down from the left so the growth reads as a fill. */
+  trackFill: {
+    width: '100%',
+    height: 4,
+    borderRadius: 2,
+    transformOrigin: 'left center',
+  },
   version: {position: 'absolute', bottom: space.x6},
 });
