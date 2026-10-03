@@ -63,6 +63,7 @@ import type {
   StockMap,
   User,
 } from './types';
+import {setCurrentLang} from '../i18n/langStore';
 import type {CountMode, Lang} from './persist';
 import {makeAdminActions} from './actions/admin';
 import {makeCatalogActions} from './actions/catalog';
@@ -439,6 +440,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       setLastUsedRack(prefs.lastUsedRack);
       setCountMode(prefs.countMode);
       setLang(prefs.lang);
+      // Keeps the pre-store screens (Sign in, Update needed, Something broke)
+      // in step with a language change made from inside the app.
+      setCurrentLang(prefs.lang);
       const {data} = await supabase.auth.getSession();
       if (data.session) {
         const loaded = await loadGodown();

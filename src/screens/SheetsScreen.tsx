@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
 import React, {useCallback, useEffect, useState} from 'react';
-import {RefreshControl, ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -9,36 +9,24 @@ import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
-import {
-  AppHeader,
-  BottomSheet,
-  BottomSheetAction,
-  ChipRow,
-  EmptyState,
-  OfflineState,
-  SearchField,
-  SectionHeader,
-  Skeleton,
-  Stack,
-} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {refreshControlProps} from '../platform';
+import {AppHeader, ChipRow, SearchField} from '../ui/primitives';
+import {RailShell, RailSplit, useRailNav} from '../ui/rail';
+import {contentColumnStyle, useLayout} from '../ui/responsive';
 import {hit} from '../utils/search';
-import {FreePickersCard, SheetListCard} from './sheets/SheetCard';
+import {SheetListCard} from './sheets/SheetCard';
+import {
+  chipForParam,
+  NewSheetSheet,
+  SheetsListBody,
+  type BoardChip,
+  type SheetsBodyState,
+} from './sheets/SheetsListBody';
+import {SheetDetailPane} from './sheet/SheetDetailScreen';
 import {sheetsStrings as s} from './sheets/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sheets'>;
-
-type BoardChip = 'all' | 'in' | 'out' | 'mine' | 'needs' | 'desk';
-
-const chipForParam = (
-  filter: 'in' | 'out' | 'mine' | undefined,
-): BoardChip => {
-  if (filter === 'in' || filter === 'out' || filter === 'mine') return filter;
-  return 'all';
-};
 
 /**
  * Staff shell — Sheets board. Matched to the `22 — *` frames in
@@ -49,16 +37,35 @@ const chipForParam = (
  *
  * The `filter` route param still selects the opening chip, so the Home rows
  * keep working.
+ *
+ * Step 10 adds the two wide arrangements, both of which the export draws and
+ * both of which change only where the same cards sit:
+ *
+ * `22 — Sheets two-pane` (1280 × 800) — nav rail, a 420-wide list pane with
+ *   its own header, search and chips, then Sheet detail filling the rest. The
+ *   detail pane is the same `SheetDetailScreen` body, given a sheet instead of
+ *   a route; a row tap selects it rather than pushing, so no route changes and
+ *   nothing is popped off the phone's stack.
+ * `22 — Sheets, landscape` (800 × 360) — nav rail, then the cards two-up.
+ *
+ * Neither is mounted below `isTwoPane` / `isWideLandscape`, so the phone
+ * arrangement is the same code it always was.
  */
 export const SheetsScreen = ({route}: Props) => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
+  const {gutter, contentMax, isTwoPane, showRail} = useLayout();
+  const rail = useRailNav('sheets');
   const [chip, setChip] = useState<BoardChip>(chipForParam(route.params?.filter));
   const [q, setQ] = useState('');
   const [newOpen, setNewOpen] = useState(false);
+  /**
+   * The sheet the two-pane detail column shows. `null` means "whatever the
+   * board would have open": the first in-progress sheet, else the first card
+   * the filters leave — which is the sheet `22 — Sheets two-pane` draws there.
+   */
+  const [picked, setPicked] = useState<string | null>(null);
 
   useEffect(() => {
     setChip(chipForParam(route.params?.filter));
@@ -136,7 +143,17 @@ export const SheetsScreen = ({route}: Props) => {
     sheet: p.activeSheetNumber || '',
   }));
 
-  const card = (sh: Sheet) => (
+  const openSheet = (sh: Sheet) => () => {
+    // Two panes: the right column is already on screen, so a tap selects.
+    // One pane: the row pushes the detail route, exactly as before.
+    if (isTwoPane) {
+      setPicked(sh.id);
+      return;
+    }
+    go('SheetDetail', {id: sh.id});
+  };
+
+  const renderCard = (sh: Sheet) => (
     <SheetListCard
       sheet={sh.type}
       status={sh.status}
@@ -145,7 +162,7 @@ export const SheetsScreen = ({route}: Props) => {
       units={derived(sh).totalUnits}
       problem={app.issues.some(i => i.sheetId === sh.id && i.status === 'open')}
       stale={isStaleDraft(sh)}
-      go={() => go('SheetDetail', {id: sh.id})}
+      go={openSheet(sh)}
     />
   );
 
@@ -155,105 +172,123 @@ export const SheetsScreen = ({route}: Props) => {
       ? {kind: 'offline' as const, onRetry: live.onReload, label: s.offline}
       : {kind: 'live' as const, clock: live.clock, label: s.live};
 
+  const filtered = !!q.trim() || chip !== 'all';
+  const state: SheetsBodyState =
+    live.failed && visible.length === 0
+      ? 'offline'
+      : visible.length === 0
+        ? 'empty'
+        : live.busy
+          ? 'busy'
+          : 'ready';
+
+  const header = (
+    <AppHeader
+      title={s.title}
+      actions={
+        app.can('create_sheet')
+          ? [{icon: 'plus', label: s.newSheet, onPress: () => setNewOpen(true), filled: true}]
+          : undefined
+      }
+      syncState={syncState}
+    />
+  );
+
+  const filters = (
+    <View
+      style={[styles.filters, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
+      <SearchField value={q} onChange={setQ} placeholder={s.search} />
+      <ChipRow
+        items={[
+          {label: s.all, value: 'all'},
+          {label: s.in, value: 'in'},
+          {label: s.out, value: 'out'},
+          {label: s.mine, value: 'mine'},
+          {label: `${s.needPicker} ${needsPicker.length}`, value: 'needs'},
+          {label: `${s.atDesk} ${atDesk.length}`, value: 'desk'},
+        ]}
+        selected={chip}
+        onSelect={v => setChip(v as BoardChip)}
+      />
+    </View>
+  );
+
+  const list = (
+    <SheetsListBody
+      state={state}
+      sections={sections}
+      pickerNames={pickerNames}
+      empty={
+        filtered
+          ? {title: s.noMatchTitle, body: s.noMatchBody}
+          : {title: s.emptyTitle, body: s.emptyBody}
+      }
+      offlineSynced={live.syncedAt ? `${s.synced} ${live.clock}` : s.notSynced}
+      busy={live.busy}
+      onRetry={live.onReload}
+      onRefresh={live.onReload}
+      renderCard={renderCard}
+    />
+  );
+
+  const newSheetSheet = (
+    <NewSheetSheet
+      visible={newOpen}
+      title={s.newSheet}
+      stockIn={s.stockIn}
+      stockOut={s.stockOut}
+      onClose={() => setNewOpen(false)}
+      onStockIn={() => {
+        setNewOpen(false);
+        go('StockIn', {});
+      }}
+      onStockOut={() => {
+        setNewOpen(false);
+        go('StockOut', {});
+      }}
+    />
+  );
+
+  const board = (
+    <View style={styles.paneRoot}>
+      {header}
+      {filters}
+      {list}
+    </View>
+  );
+
+  const selected = app.sheetById(picked ?? (inProgress[0] ?? visible[0])?.id ?? '');
+
+  if (isTwoPane) {
+    return (
+      <View style={styles.root}>
+        <RailSplit
+          {...rail}
+          list={board}
+          // The chevron on the detail header returns to the board root, which
+          // is the one thing in the arrangement that is still a route.
+          children={
+            selected ? (
+              <SheetDetailPane sheet={selected} onBack={() => go('Sheets')} />
+            ) : null
+          }
+        />
+        {newSheetSheet}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.root}>
-      <AppHeader
-        title={s.title}
-        actions={
-          app.can('create_sheet')
-            ? [{icon: 'plus', label: s.newSheet, onPress: () => setNewOpen(true), filled: true}]
-            : undefined
-        }
-        syncState={syncState}
-      />
-      <View style={[styles.filters, {paddingHorizontal: gutter}]}>
-        <SearchField value={q} onChange={setQ} placeholder={s.search} />
-        <ChipRow
-          items={[
-            {label: s.all, value: 'all'},
-            {label: s.in, value: 'in'},
-            {label: s.out, value: 'out'},
-            {label: s.mine, value: 'mine'},
-            {label: `${s.needPicker} ${needsPicker.length}`, value: 'needs'},
-            {label: `${s.atDesk} ${atDesk.length}`, value: 'desk'},
-          ]}
-          selected={chip}
-          onSelect={v => setChip(v as BoardChip)}
-        />
-      </View>
-
-      {live.failed && visible.length === 0 ? (
-        <OfflineState
-          synced={live.syncedAt ? `${s.synced} ${live.clock}` : s.notSynced}
-          onRetry={live.onReload}
-        />
-      ) : visible.length === 0 ? (
-        <EmptyState
-          icon="clipboard-list"
-          title={q || chip !== 'all' ? s.noMatchTitle : s.emptyTitle}
-          body={q || chip !== 'all' ? s.noMatchBody : s.emptyBody}
-        />
-      ) : live.busy ? (
-        <View style={[styles.skeleton, {paddingHorizontal: gutter}]}>
-          {[0, 1, 2].map(i => (
-            <Skeleton key={i} h={106} />
-          ))}
-        </View>
-      ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          refreshControl={
-            <RefreshControl
-              {...refreshControlProps(color)}
-              refreshing={live.busy}
-              onRefresh={live.onReload}
-            />
-          }
-          contentContainerStyle={styles.body}>
-          {pickerNames.length > 0 ? (
-            <View style={{paddingHorizontal: gutter}}>
-              <FreePickersCard names={pickerNames} tone="ok" />
-            </View>
-          ) : null}
-          {sections.map(sec => (
-            <View key={sec.title} style={{paddingHorizontal: gutter}}>
-              <SectionHeader title={sec.title} meta={`${sec.rows.length}`} />
-              <Stack gap="x3">
-                {sec.rows.map(row => (
-                  <View key={row.id}>{card(row)}</View>
-                ))}
-              </Stack>
-            </View>
-          ))}
-        </ScrollView>
-      )}
-
-      <BottomSheet
-        visible={newOpen}
-        onClose={() => setNewOpen(false)}
-        title={s.newSheet}>
-        <BottomSheetAction
-          label={s.stockIn}
-          onPress={() => {
-            setNewOpen(false);
-            go('StockIn', {});
-          }}
-        />
-        <BottomSheetAction
-          label={s.stockOut}
-          onPress={() => {
-            setNewOpen(false);
-            go('StockOut', {});
-          }}
-        />
-      </BottomSheet>
+      {showRail ? <RailShell {...rail}>{board}</RailShell> : board}
+      {newSheetSheet}
     </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /** The wide arrangements put the list in a pane of its own. */
+  paneRoot: {flex: 1, minWidth: 0},
   filters: {gap: space.x3, paddingBottom: space.x3},
-  body: {paddingBottom: space.x6},
-  skeleton: {gap: space.x3, paddingTop: space.x2},
 });

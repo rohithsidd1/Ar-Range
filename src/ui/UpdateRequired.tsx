@@ -2,16 +2,28 @@ import React from 'react';
 import {View} from 'react-native';
 
 import {space} from '../theme/tokens';
+import {sharedTr} from '../i18n/langStore';
 import {BottomBar, Card, EmptyState, PrimaryButton} from './primitives';
 import {T} from './T';
 
 /**
- * Copy for this screen, in one map — Step 10 translates from here.
+ * Copy for this screen, in the active language.
+ *
+ * `3 — Update needed` is the one screen a picker cannot argue with: App blocks
+ * on the minimum version before it mounts a navigator, so there is no store and
+ * nothing to read a language out of. A Telugu picker whose phone is too old is
+ * told why in Telugu, through the module cache `loadPrefs` fills — see
+ * `src/i18n/langStore.ts`.
  */
-export const updateStrings = {
-  title: 'Update needed',
-  reload: 'Reload',
-};
+const KEYS = {
+  title: 'updateNeededTitle',
+  reload: 'reloadWord',
+} as const;
+
+export const updateStrings = () => ({
+  title: sharedTr(KEYS.title),
+  reload: sharedTr(KEYS.reload),
+});
 
 /**
  * UPDATE REQUIRED — the blocking "you are too old" screen.
@@ -44,7 +56,7 @@ export const UpdateRequired: React.FC<{
   <View style={styles.root}>
     <EmptyState
       icon="rotate-ccw"
-      title={updateStrings.title}
+      title={updateStrings().title}
       body={`${from} → ${to}`}
     />
 
@@ -69,7 +81,7 @@ export const UpdateRequiredBar: React.FC<{onReload: () => void}> = ({
 }) => (
   <BottomBar>
     <PrimaryButton
-      label={updateStrings.reload}
+      label={updateStrings().reload}
       icon="rotate-ccw"
       onPress={onReload}
     />

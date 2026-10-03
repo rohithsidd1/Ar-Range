@@ -8,6 +8,7 @@ import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
 import {pressedStyle, rippleFor} from '../../platform';
+import {useLayout} from '../../ui/responsive';
 import {homeStrings as s} from './strings';
 
 /**
@@ -27,7 +28,16 @@ export type Attention = {
   go: () => void;
 };
 
-/** The quick actions: 88 px cards, In blue / Out red, as drawn. */
+/**
+ * The quick actions: 88 px cards, In blue / Out red, as drawn.
+ *
+ * Two-up from 360 up — `7 — Manager` gives each tile an equal share of the
+ * 320-wide body. At 320 there is no frame to copy, so the budget rule applies:
+ * two tiles would leave 47 px for a 16 pt label between the 36 px disc and the
+ * card's own padding, which is where `7, Home, 130 %` shows the label
+ * truncating to `Stock…`. So at 320 they stack, one per row, and the label is
+ * never shortened to fit.
+ */
 export const HomeTiles = ({
   onStockIn,
   onStockOut,
@@ -36,8 +46,9 @@ export const HomeTiles = ({
   onStockOut: () => void;
 }) => {
   const styles = useThemedStyles(makeStyles);
+  const {isTiny} = useLayout();
   return (
-    <View style={styles.tileRow}>
+    <View style={[styles.tileRow, isTiny && styles.tileStacked]}>
       <View style={styles.tileCell}>
         <Tile
           icon="arrow-down-to-line"
@@ -171,6 +182,8 @@ export const RecentSheetCard = ({
 
 const makeStyles = (color: Colors) => ({
   tileRow: {flexDirection: 'row' as const, gap: 10},
+  /** 320: one tile per row, so the label keeps its full width. */
+  tileStacked: {flexDirection: 'column' as const},
   tileCell: {flex: 1, minWidth: 0},
   hairline: {height: 1, backgroundColor: color.divider},
   /** Row: 12 vertical inside the card, 12 icon-to-text, as the frames draw. */

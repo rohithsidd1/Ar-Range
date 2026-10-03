@@ -11,6 +11,7 @@ import {space} from '../../theme/tokens';
 import {tapLight} from '../../platform/haptics';
 import {KeyboardShell, scrollDefaults} from '../../platform';
 import {RoundButton} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {PickerBody} from './PickerBody';
 import {makeScanHandlers} from './ScanHandlers';
@@ -24,6 +25,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
+  const {isWideLandscape} = useLayout();
   useCloudRefresh(true, 'sheets');
 
   const appRef = useRef(app);
@@ -241,7 +243,12 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
       ) : null}
       <ScrollView
         style={styles.body}
-        contentContainerStyle={styles.bodyGrow}
+        contentContainerStyle={[
+          styles.bodyGrow,
+          // `30 — Scan rack, landscape` closes its body 16 under the plate; the
+          // phone frames close it 20.
+          isWideLandscape ? styles.bodyWide : null,
+        ]}
         {...scrollDefaults}
         keyboardShouldPersistTaps="handled">
         <PickerBody
@@ -308,5 +315,6 @@ const makeStyles = (color: Colors) => ({
   },
   body: {flex: 1},
   bodyGrow: {paddingHorizontal: space.x5, paddingBottom: space.x5, gap: space.x3},
+  bodyWide: {paddingBottom: space.x4},
   pad: {paddingHorizontal: space.x5},
 });

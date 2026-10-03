@@ -13,13 +13,10 @@ import {space} from '../theme/tokens';
 import {
   BottomBar,
   Card,
-  EmptyState,
-  OfflineState,
   Pill,
   PrimaryButton,
   RackTag,
   Screen,
-  Skeleton,
   TertiaryButton,
   TextButton,
   toneForTag,
@@ -32,15 +29,10 @@ import {SkuPhoto} from '../ui/SkuPhoto';
 import {tapLight, success as hapticSuccess} from '../platform/haptics';
 import {scrollDefaults} from '../platform/scroll';
 import {fillTemplate} from './picker/shared';
+import {WideCta, WideLineRow, WideSheetCard, type WideRow} from './picker/PickerHomeWide';
+import {FinishedCard, NoSheetBody, type Finished} from './picker/PickerHomeEmpty';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'PickerHome'>;
-
-type Finished = {
-  number: string;
-  type: 'in' | 'out';
-  lines: number;
-  units: number;
-};
 
 const LinePhoto = ({line}: {line: SheetLine}) => {
   const app = useAppData();
@@ -61,7 +53,7 @@ export const PickerHomeScreen = ({}: Props) => {
   const say = app.say;
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {isLandscape} = useLayout();
+  const {isWideLandscape} = useLayout();
 
   const appRef = useRef(app);
   appRef.current = app;
@@ -130,45 +122,17 @@ export const PickerHomeScreen = ({}: Props) => {
   };
 
   if (finished && !active) {
-    const done = finished.type === 'in';
     return (
-      <ScrollView
-        style={styles.finishedRoot}
-        contentContainerStyle={styles.finishedBody}
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled">
-        <View style={[styles.finishedDisc, {backgroundColor: done ? color.tint.green : color.tint.red}]}>
-          <Icon
-            name={done ? 'check' : 'shopping-cart'}
-            size={32}
-            color={done ? color.statusText.green : color.statusText.red}
-          />
-        </View>
-        <T v="h1" scale="picker" align="center" numberOfLines={3}>
-          {done ? tr('allShelved') : tr('takeTrolley')}
-        </T>
-        <Pill text={finished.type === 'in' ? 'IN' : 'OUT'} tone={finished.type === 'in' ? 'in' : 'out'} />
-        <T v="h2" scale="picker" align="center" numberOfLines={1}>
-          {finished.number}
-        </T>
-        <T v="body" scale="picker" color="secondary" align="center" numberOfLines={1}>
-          {`${finished.lines} ${tr('linesWord')}, ${finished.units} ${tr('units')}`}
-        </T>
-        <View style={styles.finishedBtn}>
-          <PrimaryButton
-            label={tr('backToMyWork')}
-            onPress={() => {
-              tapLight();
-              if (finishTimer.current) {
-                clearTimeout(finishTimer.current);
-              }
-              setFinished(null);
-            }}
-            variant="outline"
-            picker
-          />
-        </View>
-      </ScrollView>
+      <FinishedCard
+        finished={finished}
+        tr={tr}
+        onBack={() => {
+          if (finishTimer.current) {
+            clearTimeout(finishTimer.current);
+          }
+          setFinished(null);
+        }}
+      />
     );
   }
 
@@ -183,68 +147,15 @@ export const PickerHomeScreen = ({}: Props) => {
           count: app.unreadCount,
           onPress: () => go('Notifications'),
         }}>
-        {live.failed ? (
-          <OfflineState
-            title={tr('offlineTitle')}
-            synced={
-              app.cloudSyncedAt
-                ? fillTemplate(tr('syncedAtFmt'), {time: clockLabel(app.cloudSyncedAt)})
-                : tr('checkingEvery')
-            }
-            onRetry={live.onReload}
-          />
-        ) : live.busy ? (
-          <View style={styles.loading}>
-            <Card scale="picker" gapless>
-              <View style={styles.skelCol}>
-                <Skeleton h={24} w="40%" />
-                <Skeleton h={20} w="70%" />
-                <Skeleton h={20} w="55%" />
-                <Skeleton h={4} w="100%" />
-              </View>
-            </Card>
-            <T v="label" scale="picker" color="secondary" numberOfLines={1}>
-              {tr('upNext')}
-            </T>
-            <Card scale="picker" gapless>
-              <View style={styles.skelRow}>
-                <Skeleton h={64} w={64} />
-                <View style={styles.skelColFlex}>
-                  <Skeleton h={20} w="60%" />
-                  <Skeleton h={16} w="40%" />
-                  <Skeleton h={16} w={64} />
-                </View>
-              </View>
-            </Card>
-          </View>
-        ) : (
-          <View style={styles.emptyWrap}>
-            {takenBack !== null ? (
-              <Card scale="picker" gapless>
-                <View style={styles.noticeRow}>
-                  <View style={[styles.noticeDisc, {backgroundColor: color.tint.amber}]}>
-                    <Icon name="rotate-ccw" size={20} color={color.statusText.amber} />
-                  </View>
-                  <View style={styles.noticeMid}>
-                    <T v="h3" scale="picker" numberOfLines={2}>
-                      {tr('takenBack')}
-                    </T>
-                    {takenBack ? (
-                      <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
-                        {takenBack}
-                      </T>
-                    ) : null}
-                  </View>
-                </View>
-              </Card>
-            ) : null}
-            <EmptyState
-              icon="clipboard-list"
-              title={tr('nothingYet')}
-              body={tr('waitForSheet')}
-            />
-          </View>
-        )}
+        <NoSheetBody
+          offline={live.failed}
+          busy={live.busy}
+          takenBack={takenBack}
+          syncedAt={app.cloudSyncedAt ? String(app.cloudSyncedAt) : null}
+          clockLabel={iso => clockLabel(Number(iso))}
+          onRetry={live.onReload}
+          tr={tr}
+        />
       </Screen>
     );
   }
@@ -452,14 +363,95 @@ export const PickerHomeScreen = ({}: Props) => {
     </>
   );
 
+  /**
+   * `29 — My work, landscape` — two columns, 16 apart, 20 of padding and 16
+   * under. The left column is the sheet card and the rack it wants next; the
+   * right is everything later and the call to action, because a 60-high
+   * bottom bar would take a sixth of a 360-high screen.
+   */
+  const wideRows: WideRow[] = rest.map(l => ({
+    line: l,
+    level: rackFill(l),
+    word: fillWords[rackFill(l)],
+    unitsWord: tr('units'),
+    units: l.qtyUnits,
+    waiting: l.status === 'escalated',
+    onPress:
+      l.status === 'escalated'
+        ? () => say(tr('managerLooking'))
+        : () => go('PickerLine', {lineId: l.id}),
+  }));
+
   const landscape = (
     <View style={styles.twoPane}>
       <View style={styles.pane}>
         {offlineCard}
-        {sheetCard}
-        {upNext}
+        <WideSheetCard
+          sheet={active}
+          number={active.number}
+          done={fillTemplate(tr('shortDoneFmt'), {
+            done: String(d.doneLines),
+            total: String(d.totalLines),
+          })}
+          progress={progress}
+        />
+        {first ? (
+          <Card scale="picker" gapless onPress={() => go('PickerLine', {lineId: first.id})}>
+            <View style={styles.rackRow}>
+              <RackTag
+                code={first.rackCode}
+                picker
+                level={rackFill(first)}
+                word={fillWords[rackFill(first)]}
+              />
+            </View>
+            <View style={styles.divider} />
+            <View style={styles.lineRow}>
+              <LinePhoto line={first} />
+              <View style={styles.lineMid}>
+                <T v="h3" scale="picker" numberOfLines={2}>
+                  {first.skuName}
+                </T>
+                {packLineFor(first, tr) ? (
+                  <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                    {packLineFor(first, tr)}
+                  </T>
+                ) : null}
+                <View style={styles.verbRow}>
+                  <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                    {firstVerb}
+                  </T>
+                  <T v="h2" scale="picker" numeric numberOfLines={1}>
+                    {String(first.qtyUnits)}
+                  </T>
+                  <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                    {tr('units')}
+                  </T>
+                </View>
+              </View>
+            </View>
+          </Card>
+        ) : null}
       </View>
-      <View style={styles.pane}>{later}</View>
+      <View style={styles.pane}>
+        <View style={styles.laterHead}>
+          <T v="label" scale="picker" color="primary" numberOfLines={1}>
+            {tr('later')}
+          </T>
+        </View>
+        {wideRows.map(row => (
+          <WideLineRow key={row.line.id} row={row} />
+        ))}
+        {first ? (
+          <WideCta
+            label={goLabel}
+            onPress={() => {
+              tapLight();
+              go('PickerLine', {lineId: first.id});
+            }}
+          />
+        ) : null}
+      </View>
     </View>
   );
 
@@ -476,7 +468,7 @@ export const PickerHomeScreen = ({}: Props) => {
         onPress: () => go('Notifications'),
       }}
       footer={
-        first ? (
+        first && !isWideLandscape ? (
           <BottomBar>
             <PrimaryButton
               label={goLabel}
@@ -493,7 +485,7 @@ export const PickerHomeScreen = ({}: Props) => {
         {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={styles.listBody}>
-        {isLandscape ? landscape : portrait}
+        {isWideLandscape ? landscape : portrait}
       </ScrollView>
     </Screen>
   );

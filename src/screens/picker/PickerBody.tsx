@@ -50,7 +50,7 @@ export type PickerBodyProps = {
 export const PickerBody: React.FC<PickerBodyProps> = p => {
   const styles = useThemedStyles(makeStyles);
   const tr = useStrings();
-  const {isLandscape} = useLayout();
+  const {isWideLandscape, paneGap} = useLayout();
 
   const itemCard = (
     <LineItemCard
@@ -86,10 +86,16 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
     );
     // Portrait stacks the item card above the rack step; landscape splits
     // the step (finder) from the context column.
-    if (isLandscape) {
+    if (isWideLandscape) {
       return (
-        <View style={styles.twoPane}>
-          <View style={styles.pane}>{step}</View>
+        <View style={[styles.twoPane, {gap: paneGap}]}>
+          {/*
+            `30 — Scan rack, landscape` measures the finder column at 390 and the
+            context column at 354 of the 744 left after the gutter and the gap
+            — a 1.1 : 1 split. The step column holds a 272-tall plate and the
+            context column three short cards, so it gets the smaller share.
+          */}
+          <View style={styles.paneStep}>{step}</View>
           <View style={styles.pane}>
             {rackBlock}
             {itemCard}
@@ -147,9 +153,9 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
       />
     );
 
-  if (isLandscape) {
+  if (isWideLandscape) {
     return (
-      <View style={styles.twoPane}>
+      <View style={[styles.twoPane, {gap: paneGap}]}>
         <View style={styles.pane}>{contextCards}</View>
         <View style={styles.pane}>{stepContent}</View>
       </View>
@@ -167,6 +173,8 @@ const makeStyles = (_color: Colors) => ({
   col: {gap: space.x3},
   twoPane: {flexDirection: 'row' as const, gap: space.x4, alignItems: 'flex-start' as const},
   pane: {flex: 1, minWidth: 0, gap: space.x3},
+  /** The finder column: 1.1 shares, so 390 of the 744 the frame leaves. */
+  paneStep: {flex: 1.1, minWidth: 0, gap: space.x3},
   rackCol: {gap: space.x1},
   rackCenter: {alignItems: 'center' as const},
 });

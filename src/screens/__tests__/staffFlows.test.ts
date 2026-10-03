@@ -19,6 +19,8 @@ const homeData = read('home/data.ts');
 const homeStrings = read('home/strings.ts');
 const sheets = read('SheetsScreen.tsx');
 const sheetsCard = read('sheets/SheetCard.tsx');
+// Step 10 split the list half of the board into its own file.
+const sheetsList = read('sheets/SheetsListBody.tsx');
 const detail = read('sheet/SheetDetailScreen.tsx');
 const actions = read('sheet/SheetActions.tsx');
 const selectors = fs.readFileSync(
@@ -49,7 +51,9 @@ describe('Home — the frames, in frame order', () => {
   it('hides needs-attention when every count is zero', () => {
     // The card itself renders null with no rows, and the whole zone is
     // gated on the same list — two guards, because one is easy to forget.
-    expect(code(home)).toMatch(/\{attention\.length > 0 \? \(/);
+    // Step 10 moved the zone into a named block so the two-column
+    // arrangement can place it; the guard is the same condition.
+    expect(code(home)).toMatch(/const attentionBlock = attention\.length > 0 \? \(/);
     expect(read('home/parts.tsx')).toMatch(
       /if \(rows\.length === 0\) \{\s*return null;/,
     );
@@ -93,7 +97,7 @@ describe('Sheets board — grouped by status', () => {
   });
 
   it('carries a count beside every group title', () => {
-    expect(sheets).toMatch(/<SectionHeader title=\{sec\.title\} meta=\{`\$\{sec\.rows\.length\}`\}/);
+    expect(sheetsList).toMatch(/<SectionHeader title=\{sec\.title\} meta=\{`\$\{sec\.rows\.length\}`\}/);
   });
 
   it('still honours the filter route param from Home', () => {

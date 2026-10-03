@@ -93,7 +93,24 @@ when the screens arrive.
 
 4 dp grid. `gutter` is a **flat 20** at every breakpoint (verified at 360, 412,
 800 portrait and 800×360 landscape); only the 1280-wide two-pane frames drop the
-outer padding.
+outer padding, because the panes supply their own — 24 on `7 — Home, tablet`,
+20 on the `22 — Sheets two-pane` list pane, 16 on the Sheets detail pane.
+
+**Tablet portrait caps the column at 640.** All five 800 × 1280 frames — `7 —
+Home`, `22 — Sheets`, `8 — Racks`, `29 — My work`, `31 — Count` — inset the
+screen by 80 a side and keep the 20 gutter inside, and their headers inset by
+100. So `useLayout().contentMax` is 640 and the column is centred; nothing else
+about those frames changes.
+
+**The two wide arrangements.** At 1280 × 800 and at 800 × 360 the frames draw a
+nav rail down the left — 97 wide with a brand disc and an active dot, or 81 with
+neither — and lay the body out in two columns, 24 apart at 1280 and 16 in
+landscape. In landscape the root header collapses to one 64-high row with the
+caption beside the title. `22 — Sheets two-pane` splits into the 420-wide list
+and Sheet detail; `7 — Home, tablet` and `7 — Home, landscape` put the quick
+actions and Needs attention left, the stat row and Recent sheets right; the
+picker draws its finder plate left and its context right. The rail navigates
+through the same `useGo` the tab bar uses.
 
 | Token | Value |
 |---|---|
@@ -214,7 +231,14 @@ Two live `<T>` role names carry the v2 API so that no screen had to change:
 - Max 4 distinct sizes per screen. Exceptions: tag 12, badge 12, tab label 11.
 - Minimum 13 (staff). Picker never below 15 outside tag/tab/Count label.
 - OS font scaling caps at **1.3×**. `08-responsive.html` has a board of 130 %
-  frames proving that is the ceiling before rows wrap.
+  frames proving that is the ceiling before rows wrap. The reflows that board
+  shows are built: the Home tile label truncates with a tail ellipsis, the three
+  stat cards become content-width and wrap (`7, Home, 130 %`), a rack code
+  shrinks to 80 % before it would truncate, and a pair of tags stacks rather
+  than clip — a tag's words are its meaning. `useLayout().isLargeText` switches
+  the arrangement at **1.2**, not 1.3, because the first tile label already
+  truncates there and a user at 1.2 must not see a clipped word. The Gallery's
+  `130 %` board renders the ten most sensitive components at the ceiling.
 - Numerals are tabular everywhere.
 - Stat values: 22/26; if all three do not fit, **all three** drop to 20/24.
   Never abbreviated — `1,24,500`, not `1.2L`.

@@ -42,9 +42,16 @@ describe('Login — every frame has a state', () => {
   });
 
   it('keeps its copy in the strings map', () => {
-    expect(login).toMatch(/export const loginStrings = \{/);
+    // Step 10: the frame's English words stay in `en` beside the screen, and
+    // each field now resolves through the shared strings map so a Telugu or
+    // Hindi picker reads its own sign-in screen.
+    expect(login).toMatch(/const en = \{/);
     expect(login).toMatch(/wrongPassword: 'Wrong password'/);
     expect(login).toMatch(/footer: 'No account\? Ask your manager\.'/);
+    expect(login).toMatch(/export const loginStrings = \(\) => \(\{/);
+    expect(login).toMatch(/sharedTr\(key\)/);
+    // The product's own name is never translated.
+    expect(login).toMatch(/brand: en\.brand/);
   });
 });
 

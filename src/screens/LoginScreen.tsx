@@ -10,12 +10,23 @@ import {Banner, Field, PrimaryButton, Stack} from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
 import {KeyboardShell, pressedStyle, rippleFor, scrollDefaults} from '../platform';
+import {sharedTr} from '../i18n/langStore';
 
 /**
- * Copy for this screen, in one map. Staff screens stay English until
- * Step 10; nothing outside this map may carry screen copy.
+ * Copy for this screen. The word `AR Range` and the brand glyph are the
+ * product's name and stay as they are in every language; everything a picker
+ * can read comes from the shared strings map, in Telugu and Hindi as well as
+ * English.
+ *
+ * `Sign in` is one of the three screens that render BEFORE the store exists —
+ * there is no session, so there is nothing to read a language out of — so it
+ * goes through `sharedTr`, which reads the resolved language from the module
+ * cache `loadPrefs` fills. See `src/i18n/langStore.ts`.
+ *
+ * The English map is kept beside the screen so the frame's own words stay
+ * readable next to the keys that now carry them.
  */
-export const loginStrings = {
+const en = {
   title: 'Sign in',
   brand: 'AR Range',
   email: 'Email',
@@ -32,7 +43,35 @@ export const loginStrings = {
   accountManager: 'Ask your manager',
   noInternet: 'No internet',
   tryAgain: 'Try again',
-};
+} as const;
+
+const KEYS = {
+  title: 'loginTitle',
+  email: 'loginEmail',
+  password: 'loginPassword',
+  showPassword: 'loginShowPassword',
+  hidePassword: 'loginHidePassword',
+  signIn: 'loginTitle',
+  signingIn: 'loginSigningIn',
+  footer: 'loginFooter',
+  wrongPassword: 'loginWrongPassword',
+  sessionEnded: 'loginSessionEnded',
+  sessionAgain: 'loginSessionAgain',
+  accountOff: 'loginAccountOff',
+  accountManager: 'loginAccountManager',
+  noInternet: 'loginNoInternet',
+  tryAgain: 'loginTryAgain',
+} as const;
+
+/** The screen's copy in the active language. */
+export const loginStrings = () => ({
+  ...en,
+  ...Object.fromEntries(
+    Object.entries(KEYS).map(([field, key]) => [field, sharedTr(key)]),
+  ),
+  title: sharedTr(KEYS.title),
+  brand: en.brand,
+});
 
 /**
  * Staff shell — Login.
@@ -50,7 +89,7 @@ export const loginStrings = {
  * the login error; `Signing in` is the busy pill.
  */
 export const LoginScreen = () => {
-  const s = loginStrings;
+  const s = loginStrings();
   const {login, sessionExpired, accountDisabled} = useAppData();
   const {color} = useTheme();
   const insets = useSafeAreaInsets();

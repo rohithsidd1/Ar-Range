@@ -11,21 +11,38 @@ import {useAppData} from '../store/AppStore';
 import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {BottomBar, EmptyState, PrimaryButton, RoundButton} from './primitives';
+import {sharedTr} from '../i18n/langStore';
 import {T} from './T';
 
 /**
- * Copy for this screen, in one map — Step 10 translates from here.
+ * Copy for this screen, in the active language.
+ *
+ * `4 — Something broke` wraps the whole app, the store's provider included, so
+ * it cannot use `useStrings` either. It reads the same module cache the other
+ * two pre-store screens do — see `src/i18n/langStore.ts` — and falls back to
+ * English on a cold start, which is the right answer for a crash screen: the
+ * message that matters is the stack trace underneath, which is never
+ * translated.
  */
-export const crashStrings = {
-  title: 'Something broke',
+const KEYS = {
+  title: 'crashTitle',
+  body: 'crashBody',
+  copy: 'crashCopy',
+  copied: 'crashCopied',
+  home: 'homeWord',
+  reload: 'reloadWord',
+} as const;
+
+export const crashStrings = () => ({
+  title: sharedTr(KEYS.title),
   // The design's promise, verbatim: work is saved before the screen failed,
   // so the copy reassures first and never asks the user to do anything risky.
-  body: 'Your work is saved',
-  copy: 'Copy details',
-  copied: 'Copied',
-  home: 'Home',
-  reload: 'Reload',
-};
+  body: sharedTr(KEYS.body),
+  copy: sharedTr(KEYS.copy),
+  copied: sharedTr(KEYS.copied),
+  home: sharedTr(KEYS.home),
+  reload: sharedTr(KEYS.reload),
+});
 
 type BoundaryProps = {
   screen: string;
@@ -113,6 +130,8 @@ const BoundaryFallback: React.FC<{
     void app.refreshCloud();
   };
 
+  const s = crashStrings();
+
   // Matched to `4 — Something broke` in `design/pages/04-shared.html`
   // (render: `design/renders/step6/04-something-broke.png`): the 64 disc,
   // 16/22 title, 13/18 sub, then the bordered card with the error code and
@@ -121,8 +140,8 @@ const BoundaryFallback: React.FC<{
     <View style={styles.root}>
       <EmptyState
         icon="alert-triangle"
-        title={crashStrings.title}
-        body={crashStrings.body}
+        title={s.title}
+        body={s.body}
       />
 
       <View style={styles.card}>
@@ -134,7 +153,7 @@ const BoundaryFallback: React.FC<{
         </View>
         <RoundButton
           icon="copy"
-          label={copied ? crashStrings.copied : crashStrings.copy}
+          label={copied ? s.copied : s.copy}
           muted
           onPress={copy}
         />
@@ -145,13 +164,13 @@ const BoundaryFallback: React.FC<{
           <View style={styles.action}>
             <PrimaryButton
               variant="outline"
-              label={crashStrings.home}
+              label={s.home}
               onPress={goHome}
             />
           </View>
           <View style={styles.action}>
             <PrimaryButton
-              label={crashStrings.reload}
+              label={s.reload}
               onPress={reloadData}
             />
           </View>

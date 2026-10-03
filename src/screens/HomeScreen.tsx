@@ -17,7 +17,9 @@ import {
   Skeleton,
   Stack,
   Stat,
+  StatRow,
 } from '../ui/primitives';
+import {PaneRow, RailShell, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
 import {refreshControlProps} from '../platform';
 import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
@@ -45,7 +47,8 @@ export const HomeScreen = ({}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
+  const {gutter, isTwoPane, showRail} = useLayout();
+  const rail = useRailNav('home');
   const live = useLiveReload(true, 'full');
   const me = app.me;
   const refreshTodayCount = app.refreshTodayCount;
@@ -92,139 +95,191 @@ export const HomeScreen = ({}: Props) => {
     );
   }
 
-  return (
-    <View style={styles.root}>
-      <AppHeader
-        title={s.title}
-        sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
-        actions={[
-          {icon: 'search', label: 'Search', onPress: () => go('Find', {})},
-        ]}
-        bell={
-          app.unreadCount > 0
-            ? {count: app.unreadCount, onPress: () => go('Notifications')}
+  const offline = live.failed ? (
+    <View style={styles.offline}>
+      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+    </View>
+  ) : null;
+
+  const quickActions = app.can('create_sheet') ? (
+    <HomeTiles
+      onStockIn={() => go('StockIn', {})}
+      onStockOut={() => go('StockOut', {})}
+    />
+  ) : null;
+
+  const attentionBlock = attention.length > 0 ? (
+    <>
+      <SectionHeader title={s.needsAttention} meta={String(attentionTotal)} />
+      <AttentionCard rows={attention} go={row => row.go()} />
+    </>
+  ) : null;
+
+  const statsBlock = (
+    <>
+      <SectionHeader title={s.today} />
+      <StatRow>
+        <Stat
+          label={s.racks}
+          value={app.racks.length.toLocaleString('en-IN')}
+          unit={s.racksUnit}
+        />
+        <Stat
+          label={s.onHand}
+          value={unitsOnHand.toLocaleString('en-IN')}
+          unit={s.units}
+          tone="ok"
+        />
+        <Stat
+          label={s.moved}
+          value={app.todayCount.toLocaleString('en-IN')}
+          unit={s.units}
+        />
+      </StatRow>
+    </>
+  );
+
+  const flowBlock =
+    app.incomingUnits > 0 || app.reservedUnits > 0 ? (
+      <View style={styles.flowRow}>
+        {app.incomingUnits > 0 ? (
+          <Banner
+            tone="in"
+            icon="arrow-down-to-line"
+            text={s.incoming}
+            sub={`${app.incomingUnits.toLocaleString('en-IN')} ${s.units}`}
+            action={{label: 'Open', onPress: () => go('Sheets', {filter: 'in'})}}
+          />
+        ) : null}
+        {app.reservedUnits > 0 ? (
+          <Banner
+            tone="out"
+            icon="arrow-up-from-line"
+            text={s.reserved}
+            sub={`${app.reservedUnits.toLocaleString('en-IN')} ${s.units}`}
+            action={{label: 'Open', onPress: () => go('Sheets', {filter: 'out'})}}
+          />
+        ) : null}
+      </View>
+    ) : null;
+
+  const recentBlock = noRacks ? (
+    <View style={styles.emptyWrap}>
+      <EmptyState
+        icon="warehouse"
+        title={s.noRacksYet}
+        action={
+          app.can('create_rack')
+            ? {label: s.createRack, onPress: () => go('CreateRack')}
             : undefined
         }
-        syncState={syncState}
       />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            {...refreshControlProps(color)}
-            refreshing={live.busy}
-            onRefresh={live.onReload}
+    </View>
+  ) : recent.length > 0 ? (
+    <>
+      <SectionHeader title={s.recentSheets} />
+      <Stack gap="x3">
+        {recent.map(r => (
+          <RecentSheetCard
+            key={r.id}
+            number={r.number}
+            caption={`${r.who}, ${r.count} ${s.lines(r.count)}`}
+            units={r.units.toLocaleString('en-IN')}
+            tags={sheetTags(r)}
+            go={() => go('SheetDetail', {id: r.id})}
           />
-        }
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
-        {live.failed ? (
-          <View style={styles.offline}>
-            <OfflineState
-              synced={`${s.synced} ${live.clock}`}
-              onRetry={live.onReload}
-            />
-          </View>
-        ) : null}
+        ))}
+      </Stack>
+    </>
+  ) : null;
 
-        {app.can('create_sheet') ? (
-          <HomeTiles
-            onStockIn={() => go('StockIn', {})}
-            onStockOut={() => go('StockOut', {})}
-          />
-        ) : null}
+  /**
+   * The two wide arrangements, and they are the same arrangement:
+   * `7 — Home, tablet` (1280) and `7 — Home, landscape` (800 × 360) both put
+   * the quick actions and Needs attention in the LEFT column and the stat row
+   * and Recent sheets in the RIGHT one, 24 apart at 1280 and 16 apart in
+   * landscape, behind the nav rail. Only the pane padding differs — 24 on the
+   * two-pane frame, 20 in landscape — and each pane owns it, so the outer
+   * gutter is 0 wherever the rail is drawn.
+   */
+  const body = showRail ? (
+    <PaneRow>
+      <View style={styles.pane}>
+        {offline}
+        {quickActions}
+        {attentionBlock}
+      </View>
+      <View style={styles.pane}>
+        {statsBlock}
+        {flowBlock}
+        {recentBlock}
+      </View>
+    </PaneRow>
+  ) : (
+    <>
+      {offline}
+      {quickActions}
+      {attentionBlock}
+      {statsBlock}
+      {flowBlock}
+      {recentBlock}
+    </>
+  );
 
-        {attention.length > 0 ? (
-          <>
-            <SectionHeader
-              title={s.needsAttention}
-              meta={String(attentionTotal)}
-            />
-            <AttentionCard rows={attention} go={row => row.go()} />
-          </>
-        ) : null}
+  const panePadding = showRail ? (isTwoPane ? 24 : gutter) : gutter;
+  // `7 — Home, tablet` closes its body 24 under the last card; the 800 × 360
+  // frame closes it 16.
+  const paneBottom = isTwoPane ? space.x6 : showRail ? space.x4 : space.x6;
 
-        <SectionHeader title={s.today} />
-        <View style={styles.statRow}>
-          <View style={styles.statCell}>
-            <Stat
-              label={s.racks}
-              value={app.racks.length.toLocaleString('en-IN')}
-              unit={s.racksUnit}
-            />
-          </View>
-          <View style={styles.statCell}>
-            <Stat
-              label={s.onHand}
-              value={unitsOnHand.toLocaleString('en-IN')}
-              unit={s.units}
-              tone="ok"
-            />
-          </View>
-          <View style={styles.statCell}>
-            <Stat
-              label={s.moved}
-              value={app.todayCount.toLocaleString('en-IN')}
-              unit={s.units}
-            />
-          </View>
-        </View>
+  const header = (
+    <AppHeader
+      title={s.title}
+      sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
+      actions={[
+        {icon: 'search', label: 'Search', onPress: () => go('Find', {})},
+      ]}
+      bell={
+        app.unreadCount > 0
+          ? {count: app.unreadCount, onPress: () => go('Notifications')}
+          : undefined
+      }
+      syncState={syncState}
+    />
+  );
 
-        {app.incomingUnits > 0 || app.reservedUnits > 0 ? (
-          <View style={styles.flowRow}>
-            {app.incomingUnits > 0 ? (
-              <Banner
-                tone="in"
-                icon="arrow-down-to-line"
-                text={s.incoming}
-                sub={`${app.incomingUnits.toLocaleString('en-IN')} ${s.units}`}
-                action={{label: 'Open', onPress: () => go('Sheets', {filter: 'in'})}}
-              />
-            ) : null}
-            {app.reservedUnits > 0 ? (
-              <Banner
-                tone="out"
-                icon="arrow-up-from-line"
-                text={s.reserved}
-                sub={`${app.reservedUnits.toLocaleString('en-IN')} ${s.units}`}
-                action={{label: 'Open', onPress: () => go('Sheets', {filter: 'out'})}}
-              />
-            ) : null}
-          </View>
-        ) : null}
+  const scroll = (
+    <ScrollView
+      keyboardShouldPersistTaps="handled"
+      refreshControl={
+        <RefreshControl
+          {...refreshControlProps(color)}
+          refreshing={live.busy}
+          onRefresh={live.onReload}
+        />
+      }
+      contentContainerStyle={[
+        styles.body,
+        {paddingHorizontal: panePadding, paddingBottom: paneBottom},
+      ]}>
+      {body}
+    </ScrollView>
+  );
 
-        {noRacks ? (
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="warehouse"
-              title={s.noRacksYet}
-              action={
-                app.can('create_rack')
-                  ? {label: s.createRack, onPress: () => go('CreateRack')}
-                  : undefined
-              }
-            />
+  return (
+    <View style={styles.root}>
+      {showRail ? (
+        <RailShell {...rail}>
+          <View style={styles.paneRoot}>
+            {header}
+            {scroll}
           </View>
-        ) : recent.length > 0 ? (
-          <>
-            <SectionHeader title={s.recentSheets} />
-            <Stack gap="x3">
-              {recent.map(r => (
-                <RecentSheetCard
-                  key={r.id}
-                  number={r.number}
-                  caption={`${r.who}, ${r.count} ${s.lines(r.count)}`}
-                  units={r.units.toLocaleString('en-IN')}
-                  tags={sheetTags(r)}
-                  go={() => go('SheetDetail', {id: r.id})}
-                />
-              ))}
-            </Stack>
-          </>
-        ) : null}
-      </ScrollView>
+        </RailShell>
+      ) : (
+        <>
+          {header}
+          {scroll}
+        </>
+      )}
     </View>
   );
 };
@@ -234,8 +289,9 @@ const makeStyles = (color: Colors) => ({
   body: {gap: space.x2},
   loading: {flex: 1, gap: space.x3, padding: space.x4},
   offline: {paddingBottom: space.x2},
-  statRow: {flexDirection: 'row' as const, gap: space.x3},
-  statCell: {flex: 1, minWidth: 0},
+  /** The wide arrangements put each column in a pane; the panes own padding. */
+  paneRoot: {flex: 1, minWidth: 0},
+  pane: {gap: space.x2},
   flowRow: {gap: space.x3, paddingTop: space.x2},
   emptyWrap: {flex: 1},
 });

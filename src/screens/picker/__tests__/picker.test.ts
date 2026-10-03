@@ -17,6 +17,9 @@ const read = (f: string): string =>
   fs.readFileSync(path.join(dir, f), 'utf8');
 
 const home = fs.readFileSync(path.join(dir, '..', 'PickerHomeScreen.tsx'), 'utf8');
+// Step 10 split the no-sheet states and the landscape arrangement out of the
+// screen; the finished and empty copy now lives beside them.
+const homeEmpty = read('PickerHomeEmpty.tsx');
 
 const everyT = (src: string): string[] => src.match(/<T [^>]*>/g) ?? [];
 
@@ -33,13 +36,13 @@ describe('PickerHome: Up next + Later grouped by rack', () => {
   });
 
   it('finishes full-screen with Back to My work', () => {
-    expect(home).toMatch(/tr\('backToMyWork'\)/);
+    expect(homeEmpty).toMatch(/tr\('backToMyWork'\)/);
     expect(home).toMatch(/setTimeout\(\(\) => setFinished\(null\), 10000\)/);
   });
 
   it('names a taken-back sheet in a card, then shows the empty state', () => {
-    expect(home).toMatch(/tr\('takenBack'\)/);
-    expect(home).toMatch(/tr\('nothingYet'\)/);
+    expect(homeEmpty).toMatch(/tr\('takenBack'\)/);
+    expect(homeEmpty).toMatch(/tr\('nothingYet'\)/);
   });
 
   it('types every line on the picker scale', () => {

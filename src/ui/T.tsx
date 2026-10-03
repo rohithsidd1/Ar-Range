@@ -15,6 +15,7 @@ import {
 } from '../theme/tokens';
 import {androidTextMetrics} from '../platform/scroll';
 import {useLang} from './useLang';
+import {useTextScale} from './textScale';
 import type {Lang} from '../store/persist';
 
 /**
@@ -49,6 +50,16 @@ export interface TProps extends Omit<TextProps, 'style'> {
   align?: 'left' | 'center' | 'right';
   /** Adds tabular-nums (for numerals/codes rendered as T). */
   numeric?: boolean;
+  /**
+   * Force the text scale, overriding the OS setting.
+   *
+   * `maxFontScale` is 1.3 and the design proves that is the ceiling, but a
+   * device can be anywhere below it — so the only honest way to review the
+   * worst case is to render it. The Gallery's `130 %` section passes 1.3 and
+   * the rest of the app never does: no screen may set it, so a real user can
+   * never get a scale the design has not been reviewed at.
+   */
+  fontScale?: number;
   style?: TextStyle | TextStyle[];
   children: React.ReactNode;
 }
@@ -91,6 +102,7 @@ export const T: React.FC<TProps> = ({
   color = 'primary',
   align,
   numeric,
+  fontScale,
   style,
   children,
   ...rest
@@ -98,6 +110,9 @@ export const T: React.FC<TProps> = ({
   const c = useColors();
   const s = semantic(c);
   const {lang} = useLang();
+  // A subtree may force the scale (the Gallery's 130 % board); an explicit prop
+  // beats the subtree, and otherwise the OS setting capped at `maxFontScale`.
+  const subtreeScale = useTextScale();
   const spec: TypeSpec = LABEL_ROLES.has(v)
     ? labelRole(v as LabelRole)
     : typeForScale(scale, v as TypeRole);
@@ -139,7 +154,7 @@ export const T: React.FC<TProps> = ({
   );
   return (
     <Text
-      maxFontSizeMultiplier={maxFontScale}
+      maxFontSizeMultiplier={fontScale ?? subtreeScale ?? maxFontScale}
       allowFontScaling
       style={[resolved, style]}
       {...rest}>

@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
+import {setCurrentLang} from '../i18n/langStore';
+
 export const LEGACY_STORAGE_KEY = '@arrange/local/v1';
 const PREFS_KEY = '@arrange/prefs';
 
@@ -28,6 +30,9 @@ export async function loadPrefs(): Promise<Prefs> {
     const parsed = JSON.parse(raw) as Partial<Prefs>;
     const lang: Lang =
       parsed.lang === 'te' || parsed.lang === 'hi' ? parsed.lang : 'en';
+    // The screens that render before the store exists read the language from
+    // here; see src/i18n/langStore.ts.
+    setCurrentLang(lang);
     return {
       lastUsedRack:
         typeof parsed.lastUsedRack === 'string' ? parsed.lastUsedRack : '',

@@ -47,7 +47,7 @@ export const SheetDetailScreen = (props: Props) => {
   const app = useAppData();
   const sheet = app.sheetById(props.route.params.id);
   if (!sheet) return <SheetNotFound onBack={props.navigation.goBack} />;
-  return <SheetDetailBody {...props} sheet={sheet} />;
+  return <SheetDetailPane sheet={sheet} onBack={props.navigation.goBack} />;
 };
 
 const SheetNotFound = ({onBack}: {onBack: () => void}) => {
@@ -64,18 +64,28 @@ const SheetNotFound = ({onBack}: {onBack: () => void}) => {
   );
 };
 
-const SheetDetailBody = ({
-  navigation,
-  route,
+/**
+ * The whole detail screen as one component, so `22 — Sheets two-pane` can put
+ * it in the right column beside the list. The back target is a prop rather than
+ * `navigation.goBack` because in the two-pane arrangement there is nothing to
+ * pop: the chevron clears the selection and the list comes back. Nothing else
+ * about the screen differs between the two hosts — same header, same body,
+ * same actions, same sheets.
+ */
+export const SheetDetailPane = ({
   sheet,
-}: Props & {sheet: Sheet}) => {
+  onBack,
+}: {
+  sheet: Sheet;
+  onBack: () => void;
+}) => {
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
   const [events, setEvents] = useState<SheetEvent[] | null>(null);
-  const sheetId = route.params.id;
+  const sheetId = sheet.id;
   const live = useLiveReload(true, 'sheets');
 
   const loadEvents = useCallback(async () => {
@@ -115,7 +125,7 @@ const SheetDetailBody = ({
     doAssign,
     doCancel,
     runAction,
-  } = useSheetActions(sheet, sheet.number, navigation, afterAction);
+  } = useSheetActions(sheet, sheet.number, go, afterAction);
 
   const holder = sheet.assignedToName ?? sheet.createdByName;
   const meta = sheet.pickedAt
@@ -135,7 +145,7 @@ const SheetDetailBody = ({
         tagTones={[sheet.type === 'out' ? 'out' : 'in', statusTone(sheet.status)]}
         meta={meta}
         trailing={`${d.totalUnits.toLocaleString('en-IN')} ${s.units}`}
-        onBack={() => navigation.goBack()}
+        onBack={onBack}
         onMore={() => go('SheetDetail', {id: sheet.id})}
       />
       <ScrollView
@@ -203,7 +213,7 @@ const SheetDetailBody = ({
         ) : null}
 
         <SectionHeader title={s.timeline} />
-        <SheetTimeline events={events} users={app.users} skus={app.skus} />
+          <SheetTimeline events={events} users={app.users} skus={app.skus} />
       </ScrollView>
 
       <SheetActions

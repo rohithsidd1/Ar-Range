@@ -8,8 +8,10 @@ import {
   Switch,
   TextInput,
   View,
+  type NativeSyntheticEvent,
   type StyleProp,
   type TextInputProps,
+  type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
 import {useGo} from '../navigation/go';
@@ -61,7 +63,7 @@ import {
   tabBarHeight,
   tabStyles as tabBarStyles,
 } from '../platform/tabMetrics';
-import {useLayout} from './responsive';
+import {contentColumnStyle, statsWrap, useLayout} from './responsive';
 import {T} from './T';
 
 /* ------------------------------------------------------------------ */
@@ -286,13 +288,44 @@ const RootHeader: React.FC<{
   topInset: number;
   titleRef?: React.Ref<View>;
 }> = ({title, sub, onBack, action, bell, syncState, actions, topInset, titleRef}) => {
-  const {gutter} = useLayout();
+  const {gutter, contentMax, isWideLandscape, isTiny, width} = useLayout();
   const {color} = useTheme();
   const s = semantic(color);
   const styles = useThemedStyles(makeStyles);
+  /**
+   * The 800 × 360 frames collapse the root header to ONE row: title, then the
+   * caption, then the live word, then the buttons — 8 px of padding above and
+   * below, 64 tall in total, no second line. `7 — Home, landscape` and
+   * `8 — Racks, landscape` both measure it that way, and at 360 of height a
+   * second line would cost a third of the screen.
+   */
+  const oneRow = isWideLandscape;
+  /**
+   * 320 has no frame, so this is the standing budget rule: a 24 pt title plus
+   * two 48 px hits need 288 of the 280 the row has, so the title would wrap.
+   * The rail and the bell survive; the secondary action goes.
+   */
+  const shown = isTiny && actions && actions.length > 1 ? actions.slice(-1) : actions;
+  /**
+   * The header's own outer inset is the tablet column's centring margin: 80 at
+   * 800, which with the row's 20 gutter puts the title at 100 — exactly the
+   * `padding: 20px 100px 12px` every 800 × 1280 frame declares.
+   */
+  const inset = contentMax ? Math.max(0, (width - contentMax) / 2) : 0;
   return (
-    <View style={[styles.header, {paddingTop: topInset}]}>
-      <View style={[styles.headerRow, {paddingHorizontal: gutter}]}>
+    <View
+      style={[
+        styles.header,
+        oneRow ? styles.headerOneRow : {paddingTop: topInset},
+        {paddingHorizontal: inset},
+      ]}>
+      <View
+        style={[
+          styles.headerRow,
+          oneRow && styles.headerRowOneRow,
+          contentColumnStyle(contentMax),
+          oneRow ? null : {paddingHorizontal: gutter},
+        ]}>
         {onBack ? (
           <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
         ) : null}
@@ -303,6 +336,38 @@ const RootHeader: React.FC<{
             {title}
           </T>
         </View>
+        {/*
+          In the one-row arrangement the caption and the live word sit beside
+          the title instead of under it, in that order and 12 apart.
+        */}
+        {oneRow && sub ? (
+          <T v="caption" color="secondary" numberOfLines={1} style={styles.headerInline}>
+            {sub}
+          </T>
+        ) : null}
+        {oneRow && syncState ? (
+          <Pressable
+            onPress={syncState.kind === 'offline' ? syncState.onRetry : undefined}
+            disabled={syncState.kind !== 'offline'}
+            accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
+            accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
+            style={styles.syncHit}>
+            {syncState.kind === 'live' ? (
+              <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
+            ) : null}
+            <T
+              v="caption"
+              color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
+              numberOfLines={1}>
+              {syncState.label ??
+                (syncState.kind === 'live'
+                  ? `Live · ${syncState.clock}`
+                  : syncState.kind === 'syncing'
+                    ? 'Syncing…'
+                    : 'Offline · tap to retry')}
+            </T>
+          </Pressable>
+        ) : null}
         {action ? (
           <Pressable
             onPress={action.onPress}
@@ -324,7 +389,7 @@ const RootHeader: React.FC<{
             </T>
           </Pressable>
         ) : null}
-        {actions?.map(a => (
+        {shown?.map(a => (
           <RoundButton
             key={a.label}
             icon={a.icon}
@@ -364,8 +429,8 @@ const RootHeader: React.FC<{
         state they share the row, 12 apart — `7 — Manager` reads
         `Good morning, Priya` then the green `Live` dot.
       */}
-      {sub || syncState ? (
-        <View style={[styles.syncRow, {paddingHorizontal: gutter}]}>
+      {!oneRow && (sub || syncState) ? (
+        <View style={[styles.syncRow, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
           {sub ? (
             <T v="caption" color="secondary" numberOfLines={1}>
               {sub}
@@ -452,7 +517,7 @@ export const Screen: React.FC<{
   toolbar2,
 }) => {
   const edges = useEdges();
-  const {gutter} = useLayout();
+  const {gutter, contentMax} = useLayout();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const liveOn = !!live;
@@ -508,7 +573,11 @@ export const Screen: React.FC<{
       {scroll && !list ? (
         <ScrollView
           style={styles.body}
-          contentContainerStyle={[styles.bodyGrow, {paddingHorizontal: gutter}]}
+          contentContainerStyle={[
+            styles.bodyGrow,
+            contentColumnStyle(contentMax),
+            {paddingHorizontal: gutter},
+          ]}
           {...scrollDefaults}
           refreshControl={
             liveOn ? (
@@ -522,7 +591,14 @@ export const Screen: React.FC<{
           {children}
         </ScrollView>
       ) : (
-        <View style={[styles.body, {paddingHorizontal: gutter}]}>{children}</View>
+        <View
+          style={[
+            styles.body,
+            contentColumnStyle(contentMax),
+            {paddingHorizontal: gutter},
+          ]}>
+          {children}
+        </View>
       )}
       {footer}
       <View style={{height: Math.max(edges.bottomInset, space.x2)}} />
@@ -538,10 +614,18 @@ export const Toolbar: React.FC<{children: React.ReactNode; sticky?: boolean}> = 
   children,
   sticky,
 }) => {
-  const {gutter} = useLayout();
+  const {gutter, contentMax} = useLayout();
   const styles = useThemedStyles(makeStyles);
   return (
-    <View style={[styles.toolbar, {paddingHorizontal: gutter}, sticky && styles.toolbarSticky]}>{children}</View>
+    <View
+      style={[
+        styles.toolbar,
+        contentColumnStyle(contentMax),
+        {paddingHorizontal: gutter},
+        sticky && styles.toolbarSticky,
+      ]}>
+      {children}
+    </View>
   );
 };
 
@@ -881,6 +965,8 @@ export const Stat: React.FC<{
 }> = ({label, value, unit, tone, onPress}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const wrap = statsWrap(useLayout());
+  const card = [styles.stat, wrap && styles.statCardWrap];
   const inner = (
     <>
       <View style={styles.statLabel}>
@@ -911,14 +997,14 @@ export const Stat: React.FC<{
     </>
   );
   if (!onPress) {
-    return <View style={styles.stat}>{inner}</View>;
+    return <View style={card}>{inner}</View>;
   }
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
       android_ripple={cardRipple(color)}
-      style={state => [styles.stat, pressedStyle('card')(state)]}>
+      style={state => [card, pressedStyle('card')(state)]}>
       {inner}
     </Pressable>
   );
@@ -927,9 +1013,18 @@ export const Stat: React.FC<{
 /**
  * Stat row — equal stat cards in a row, 10 apart. Each child takes an equal
  * share, so the shared 18/26/18 slot rows line up across columns.
+ *
+ * At the 130 % text scale the equal share stops working: `7, Home, 130 %`
+ * draws the three cards at their own content widths (117 / 193) with the third
+ * wrapping onto a row of its own at the full 320. So above
+ * `LARGE_TEXT_SCALE` the row becomes a wrapping row of content-width cards,
+ * which is also what stops a value being abbreviated to make it fit.
  */
 export const StatRow: React.FC<{children: React.ReactNode}> = ({children}) => {
   const styles = useThemedStyles(makeStyles);
+  if (statsWrap(useLayout())) {
+    return <View style={[styles.statRow, styles.statRowWrap]}>{children}</View>;
+  }
   return <View style={styles.statRow}>{children}</View>;
 };
 
@@ -959,7 +1054,9 @@ export const Pill: React.FC<{
   onPress?: () => void;
   /** Accessibility name for the tag when it is a control. */
   a11yLabel?: string;
-}> = ({text, tone = 'neutral', outline, onInk, onPress, a11yLabel}) => {
+  /** Label measurement — `PillRow` uses it to decide row against column. */
+  onTextLayout?: (e: NativeSyntheticEvent<TextLayoutEventData>) => void;
+}> = ({text, tone = 'neutral', outline, onInk, onPress, a11yLabel, onTextLayout}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Design status tag: 24 high, 12 pt caps on 0.6 tracking, tint fill with
@@ -982,6 +1079,7 @@ export const Pill: React.FC<{
         v="tag"
         color={onInk ? 'inverse' : 'primary'}
         numberOfLines={1}
+        onTextLayout={onTextLayout}
         style={[labelSmStyle(fg), {marginTop: pillCentring.offset(slots.tagRow, 12)}]}>
         {text}
       </T>
@@ -998,6 +1096,66 @@ export const Pill: React.FC<{
       style={state => [pressedStyle('pill')(state)]}>
       {box}
     </Pressable>
+  );
+};
+
+/* ------------------------------------------------------------------ */
+/* PillRow — a row of tags that must all stay legible                  */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The status tags of a list card in a row, 8 apart — the shape every card uses
+ * for its direction tag plus its state tag (`IN` + `DRAFT`, `OUT` + `STALE`,
+ * `IN` + `IN PROGRESS`).
+ *
+ * At the 130 % ceiling a 12 pt caps tag is 16 px and `IN PROGRESS` alone is
+ * 114 px of it, so on a 320 screen two of them no longer fit beside anything
+ * else. The rule is that a tag is never truncated — the words carry the
+ * status, so a clipped tag is a colour with no meaning. So the row measures
+ * its own labels (`onTextLayout` gives the natural width of each line, since a
+ * tag is `alignSelf: flex-start` and is never width-constrained) against the
+ * width it was given (`onLayout`), and drops to one tag per row when they
+ * would clip.
+ */
+export const PillRow: React.FC<{
+  items: Array<{text: string; tone?: PillTone}>;
+  /** Gap between the tags, and between them once stacked. */
+  gap?: number;
+}> = ({items, gap = space.x2}) => {
+  const styles = useThemedStyles(makeStyles);
+  const [box, setBox] = useState(0);
+  const [widths, setWidths] = useState<number[]>([]);
+  const measure = (i: number) => (e: {nativeEvent: {lines: Array<{width: number}>}}) => {
+    const w = e.nativeEvent.lines[0]?.width ?? 0;
+    setWidths(prev => {
+      if (prev[i] === w) {
+        return prev;
+      }
+      const next = [...prev];
+      next[i] = w;
+      return next;
+    });
+  };
+  const total =
+    widths.reduce((n, w) => n + w, 0) +
+    items.length * buttonMetrics.tagPadding * 2 +
+    gap * Math.max(0, items.length - 1);
+  // Only once both the box and the labels have reported: before that a zero
+  // width would read as "fits" and the row would stay a row it cannot keep.
+  const stacked = box > 0 && widths.length === items.length && total > box;
+  return (
+    <View
+      onLayout={e => setBox(e.nativeEvent.layout.width)}
+      style={[styles.tagRow, {gap}, stacked && styles.tagRowStacked]}>
+      {items.map((it, i) => (
+        <Pill
+          key={it.text}
+          text={it.text}
+          tone={it.tone}
+          onTextLayout={measure(i)}
+        />
+      ))}
+    </View>
   );
 };
 
@@ -1708,7 +1866,15 @@ export const Tile: React.FC<{
         <Icon name={icon} size={20} color={glyph} />
       </View>
       <View style={styles.tileText}>
-        <T v="h3" numberOfLines={1}>
+        {/*
+          One line, always, with a tail ellipsis. `7, Home, 130 %` draws
+          `Stock…` in both tiles: at 130 % the 16 pt label is 21/29 and the
+          tile has 75 px for it, so the label truncates rather than wrapping
+          out of an 88-high tile. (At 360 wide on the phone frame the same slot
+          fits `Stock Out`, which the export already flags as a truncation
+          defect — see design/INVENTORY.md note 5.)
+        */}
+        <T v="h3" numberOfLines={1} ellipsizeMode="tail">
           {title}
         </T>
         {meta ? (
@@ -1829,6 +1995,16 @@ export const RackTag: React.FC<{
         scale={picker ? 'picker' : 'staff'}
         align="center"
         numberOfLines={1}
+        /**
+         * A rack code is never abbreviated and never wrapped — it is the one
+         * string a picker reads off a label. So it shrinks to 80 % before it
+         * would ever truncate: `29 — My work, 130 %` draws `B-14` at 42/47
+         * (32 × 1.3) inside a pill that grew with it, and a longer code on a
+         * narrower row falls back to the smaller size rather than to an
+         * ellipsis.
+         */
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
         style={
           picker
             ? rackCodeStyle(h)
@@ -2880,6 +3056,14 @@ const makeStyles = (color: Colors) => {
       gap: space.x3,
       paddingBottom: slots.headerPadB,
     },
+    /**
+     * The 800 × 360 root header: one 64-tall row, 8 above and below, with the
+     * caption and the live word beside the title. Measured on
+     * `7 — Home, landscape` and `8 — Racks, landscape`.
+     */
+    headerOneRow: {paddingTop: 0, paddingBottom: 0, gap: space.x3},
+    headerRowOneRow: {minHeight: 48, paddingBottom: 0},
+    headerInline: {flexShrink: 1},
     /** The title sits on its own 40-high row, centred. */
     headerText: {
       flex: 1,
@@ -3189,9 +3373,15 @@ const makeStyles = (color: Colors) => {
     statUnit: {height: slots.statUnit, justifyContent: 'center' as const},
     /** Equal stat cards, 10 apart — the Home "Today" row. */
     statRow: {flexDirection: 'row' as const, gap: layout.cardGap},
+    /**
+     * The 130 % / 320 arrangement: a wrapping row whose cards take their own
+     * content width, so a long value is never abbreviated to make room and a
+     * card that will not fit drops to the next line instead of clipping.
+     */
+    statRowWrap: {flexWrap: 'wrap' as const, alignItems: 'flex-start' as const},
+    statCardWrap: {flex: 0, flexGrow: 0, alignSelf: 'flex-start' as const},
 
-    /* Tag — 24 high, fully rounded, tint fill, 10 px sides (measured). */
-    pill: {
+    /* Tag — 24 high, fully rounded, tint fill, 10 px sides (measured). */    pill: {
       height: buttonMetrics.tag,
       paddingHorizontal: buttonMetrics.tagPadding,
       borderRadius: radius.pill,
@@ -3199,6 +3389,9 @@ const makeStyles = (color: Colors) => {
       alignItems: 'center' as const,
       alignSelf: 'flex-start' as const,
     },
+    /** Tags side by side, and the one-per-row fallback at 130 % / 320. */
+    tagRow: {flexDirection: 'row' as const, alignItems: 'center' as const},
+    tagRowStacked: {flexDirection: 'column' as const, alignItems: 'flex-start' as const},
 
     /* Rack code — outlined pill. Sides: 10 staff, 16 picker. */
     rackPill: {

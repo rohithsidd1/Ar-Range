@@ -10,7 +10,8 @@ import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import type {IconName} from '../ui/Icon';
 import {AppHeader, ChipRow} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
+import {RailShell, useRailNav} from '../ui/rail';
+import {contentColumnStyle, useLayout} from '../ui/responsive';
 import {CatalogScreen} from './CatalogScreen';
 import {FindStockScreen} from './FindStockScreen';
 import {HistoryScreen} from './HistoryScreen';
@@ -49,7 +50,8 @@ export const StockScreen = ({navigation}: Props) => {
   const app = useAppData();
   useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
+  const {gutter, contentMax, showRail} = useLayout();
+  const rail = useRailNav('stock');
   const live = useLiveReload(true, 'sheets');
   // Held for the life of the app, not pushed to a param: the sub-tab should
   // survive a tab switch but reset on a cold start.
@@ -113,7 +115,7 @@ export const StockScreen = ({navigation}: Props) => {
     // `18 — List` also draws an empty group: History has no header action.
   }
 
-  return (
+  const shell = (
     <View style={styles.root}>
       <AppHeader title={title} syncState={syncState} actions={actions} />
       {/*
@@ -123,7 +125,8 @@ export const StockScreen = ({navigation}: Props) => {
         48-high hit box overhung by 4; that overhang is hit area, so
         `chipGroup` carries no vertical padding and the pills ARE the row.
       */}
-      <View style={[styles.subTabs, {paddingHorizontal: gutter}]}>
+      <View
+        style={[styles.subTabs, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
         <ChipRow
           equal
           items={SUB_TABS.map(t => ({label: t.label, value: t.key}))}
@@ -157,6 +160,13 @@ export const StockScreen = ({navigation}: Props) => {
       </View>
     </View>
   );
+
+  /**
+   * The 800 × 360 frame (`8 — Racks, landscape`) puts the nav rail down the
+   * left of the whole Stock tab — header, sub-tabs and the active sub-screen
+   * together — so the rail wraps the shell rather than any one sub-screen.
+   */
+  return showRail ? <RailShell {...rail}>{shell}</RailShell> : shell;
 };
 
 const makeStyles = (color: Colors) => ({

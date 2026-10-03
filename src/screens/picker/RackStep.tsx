@@ -16,6 +16,7 @@ import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {tapLight} from '../../platform/haptics';
 import {BottomBar, Field, Pill, PrimaryButton, RoundButton} from '../../ui/primitives';
+import {useLayout} from '../../ui/responsive';
 import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
@@ -46,6 +47,11 @@ export const PickerFinder: React.FC<{
 }> = ({hint, paused, pausedLabel, onRackToken, onCode}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const {finder} = useLayout();
+  // The reticle is measured, not derived: 216 x 132 with 24 px arms on the
+  // phone frames, 200 x 80 with 26 px arms in `30 — Scan rack, landscape`,
+  // where a 272-tall plate is mostly empty and the marks sit in a letterbox.
+  const arm = {width: finder.corner, height: finder.corner};
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
@@ -95,7 +101,14 @@ export const PickerFinder: React.FC<{
   const showCamera = ingress.useCamera && device && hasPermission;
 
   return (
-    <View style={[styles.finder, {backgroundColor: color.scanBg}]}>
+    <View
+      style={[
+        styles.finder,
+        {
+          height: finder.height,
+          backgroundColor: color.scanBg,
+        },
+      ]}>
       {showCamera ? (
         <Camera
           style={StyleSheet.absoluteFill}
@@ -106,11 +119,15 @@ export const PickerFinder: React.FC<{
         />
       ) : null}
       <View style={styles.vignette} />
-      <View style={styles.reticle}>
-        <View style={[styles.corner, styles.cornerTL]} />
-        <View style={[styles.corner, styles.cornerTR]} />
-        <View style={[styles.corner, styles.cornerBL]} />
-        <View style={[styles.corner, styles.cornerBR]} />
+      <View
+        style={[
+          styles.reticle,
+          {width: finder.reticleWidth, height: finder.reticleHeight},
+        ]}>
+        <View style={[styles.corner, styles.cornerTL, arm]} />
+        <View style={[styles.corner, styles.cornerTR, arm]} />
+        <View style={[styles.corner, styles.cornerBL, arm]} />
+        <View style={[styles.corner, styles.cornerBR, arm]} />
         {!paused ? <View style={styles.scanLine} /> : null}
       </View>
       <View style={styles.torchWrap}>
@@ -350,7 +367,6 @@ export const RackStep = ({
 const makeStyles = (color: Colors) => ({
   stepBody: {gap: space.x3, paddingBottom: space.x2},
   finder: {
-    height: 200,
     borderRadius: 20,
     overflow: 'hidden' as const,
     alignItems: 'center' as const,
@@ -360,11 +376,9 @@ const makeStyles = (color: Colors) => ({
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.28)',
   },
-  reticle: {width: 216, height: 132, justifyContent: 'center' as const},
+  reticle: {justifyContent: 'center' as const},
   corner: {
     position: 'absolute' as const,
-    width: 24,
-    height: 24,
     borderColor: color.onInk,
   },
   cornerTL: {top: 0, left: 0, borderTopWidth: 2, borderLeftWidth: 2},

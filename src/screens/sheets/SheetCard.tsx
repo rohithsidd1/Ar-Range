@@ -2,7 +2,7 @@ import React from 'react';
 import {View} from 'react-native';
 
 import {Icon} from '../../ui/Icon';
-import {Card, Pill, Stack} from '../../ui/primitives';
+import {Card, Pill, PillRow, Stack} from '../../ui/primitives';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
@@ -47,12 +47,14 @@ export const SheetListCard = ({
           <T v="caption" color="secondary" numberOfLines={1}>
             {caption}
           </T>
-          <Stack gap="x2" direction="row" style={styles.tags}>
-            <Pill text={sheet === 'out' ? 'OUT' : 'IN'} tone={sheet === 'out' ? 'out' : 'in'} />
-            <Pill text={statusWord(status)} tone={statusTone(status)} />
-            {problem ? <Pill text={s.problemTag} tone="bad" /> : null}
-            {stale ? <Pill text={s.staleTag} tone="warn" /> : null}
-          </Stack>
+          <PillRow
+            items={[
+              {text: sheet === 'out' ? 'OUT' : 'IN', tone: sheet === 'out' ? 'out' : 'in'},
+              {text: statusWord(status), tone: statusTone(status)},
+              ...(problem ? [{text: s.problemTag, tone: 'bad' as const}] : []),
+              ...(stale ? [{text: s.staleTag, tone: 'warn' as const}] : []),
+            ]}
+          />
         </View>
         <View style={styles.side}>
           <View style={styles.units}>

@@ -14,7 +14,8 @@ import {
   SectionHeader,
   Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
+import {CardFlow} from '../ui/rail';
+import {contentColumnStyle, useLayout} from '../ui/responsive';
 import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {RackListCard, RackSkeletonCard} from './racks/RackCards';
@@ -32,13 +33,20 @@ const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
  *
  * The root header and the sub-tab row belong to `StockScreen` — the frame
  * draws them above this list — so this screen contributes the list only.
+ *
+ * Step 10: in the 800 × 360 landscape arrangement (`8 — Racks, landscape`)
+ * the export flows the cards two-up beside the nav rail. `SectionList` cannot
+ * wrap a section's rows into columns, so that one arrangement renders the
+ * same cards through a scrolling column with `CardFlow` instead of the virtualised
+ * list. Every other width — phone, 412, the tablet column and the 1280
+ * two-pane — keeps the `SectionList` and its windowing.
  */
 export const RacksScreen = () => {
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
+  const {gutter, contentMax, isWideLandscape} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
 
@@ -72,6 +80,22 @@ export const RacksScreen = () => {
     />
   );
 
+  /** One rack card. Shared by the list and the landscape column. */
+  const card = (item: Rack) => {
+    const cells = Object.values(app.stock[item.code] || {});
+    return (
+      <RackListCard
+        code={item.code}
+        items={cells.filter(c => (c?.onHand || 0) > 0).length}
+        units={app.rackUnits(item.code)}
+        level={item.fillLevel}
+        reserved={cells.reduce((n, c) => n + (c?.reserved || 0), 0)}
+        incoming={cells.reduce((n, c) => n + (c?.incoming || 0), 0)}
+        onPress={() => go('RackDetail', {code: item.code})}
+      />
+    );
+  };
+
   // `8 — Empty` draws no search field: with nothing to filter, the field is
   // not worth a row. `8 — Loading` and `8 — No internet` both keep it.
   const noRows = rows.length === 0;
@@ -96,6 +120,7 @@ export const RacksScreen = () => {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={[
             styles.list,
+            contentColumnStyle(contentMax),
             {paddingHorizontal: gutter, paddingBottom: space.x6},
           ]}>
           <View style={styles.search}>{search}</View>
@@ -126,6 +151,38 @@ export const RacksScreen = () => {
     );
   }
 
+  if (isWideLandscape) {
+    return (
+      <ScrollView
+        style={styles.root}
+        {...scrollDefaults}
+        keyboardShouldPersistTaps="handled"
+        refreshControl={
+          <RefreshControl
+            {...refreshControlProps(color)}
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+          />
+        }
+        contentContainerStyle={[
+          styles.list,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}>
+        <View style={styles.search}>{search}</View>
+        {sections.map(sec => (
+          <View key={sec.title} style={styles.zone}>
+            <SectionHeader title={sec.title} meta={s.zoneCount(sec.data.length)} />
+            <CardFlow>
+              {sec.data.map(item => (
+                <View key={item.id}>{card(item)}</View>
+              ))}
+            </CardFlow>
+          </View>
+        ))}
+      </ScrollView>
+    );
+  }
+
   return (
     <SectionList<Rack>
       style={styles.root}
@@ -137,6 +194,7 @@ export const RacksScreen = () => {
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[
         styles.list,
+        contentColumnStyle(contentMax),
         {paddingHorizontal: gutter, paddingBottom: space.x6},
       ]}
       ListHeaderComponent={<View style={styles.search}>{search}</View>}
@@ -147,20 +205,7 @@ export const RacksScreen = () => {
           meta={s.zoneCount(section.data.length)}
         />
       )}
-      renderItem={({item}) => {
-        const cells = Object.values(app.stock[item.code] || {});
-        return (
-          <RackListCard
-            code={item.code}
-            items={cells.filter(c => (c?.onHand || 0) > 0).length}
-            units={app.rackUnits(item.code)}
-            level={item.fillLevel}
-            reserved={cells.reduce((n, c) => n + (c?.reserved || 0), 0)}
-            incoming={cells.reduce((n, c) => n + (c?.incoming || 0), 0)}
-            onPress={() => go('RackDetail', {code: item.code})}
-          />
-        );
-      }}
+      renderItem={({item}) => card(item)}
       refreshControl={
         <RefreshControl
           {...refreshControlProps(color)}
@@ -177,4 +222,6 @@ const makeStyles = (color: Colors) => ({
   list: {paddingTop: 0},
   /** The search field sits on the body column's own 10 gap. */
   search: {marginBottom: layout.cardGap},
+  /** One zone group in the landscape column. */
+  zone: {marginBottom: space.x3},
 });

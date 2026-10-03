@@ -1,12 +1,11 @@
 import {useCallback, useRef, useState} from 'react';
-import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+import type {Go} from '../../navigation/go';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import {success as hapticSuccess} from '../../platform';
 import {useAppData} from '../../store/AppStore';
 import type {SheetActionDef} from '../../store/selectors';
 import type {Sheet} from '../../store/types';
-import type {RootStackParamList} from '../../navigation/types';
 import {detailStrings as s} from './strings';
 
 /**
@@ -20,7 +19,7 @@ import {detailStrings as s} from './strings';
 export const useSheetActions = (
   sheet: Sheet,
   number: string,
-  navigation: NativeStackNavigationProp<RootStackParamList>,
+  go: Go,
   onDone: () => Promise<void>,
 ) => {
   const app = useAppData();
@@ -126,7 +125,7 @@ export const useSheetActions = (
     (key: SheetActionDef['key']) => {
       setNotice(null);
       if (key === 'continue' || key === 'addLines') {
-        navigation.navigate(sheet.type === 'in' ? 'StockIn' : 'StockOut', {
+        go(sheet.type === 'in' ? 'StockIn' : 'StockOut', {
           sheetId: sheet.id,
         });
         return;
@@ -147,7 +146,7 @@ export const useSheetActions = (
         void doReceive();
       }
     },
-    [doReceive, doTakeBack, navigation, sheet.id, sheet.type],
+    [doReceive, doTakeBack, go, sheet.id, sheet.type],
   );
 
   return {

@@ -90,7 +90,16 @@ describe('the top inset — applied once, in AppHeader', () => {
     expect(primitives).toMatch(
       /style=\{\[styles\.inverted, \{paddingTop: slots\.invertedPad \+ topInset\}\]\}/,
     );
-    expect(primitives).toMatch(/<View style=\{\[styles\.header, \{paddingTop: topInset\}\]\}>/);
+    // Step 10: the root header pads by the inset on every arrangement except
+    // the 800 x 360 one-row header, which is 8 px top and bottom by
+    // measurement and takes no notch inset at all — `7 — Home, landscape`
+    // measures `padding: 8px 20px` on a 64-high header.
+    expect(primitives).toMatch(
+      /styles\.header,\s*oneRow \? styles\.headerOneRow : \{paddingTop: topInset\}/,
+    );
+    expect(primitives).toMatch(
+      /headerOneRow: \{paddingTop: 0, paddingBottom: 0, gap: space\.x3\}/,
+    );
   });
 
   it('never lets a screen apply the top inset when it draws an AppHeader', () => {
