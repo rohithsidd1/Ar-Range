@@ -390,7 +390,11 @@ confirmed before that screen is built.
 | `racks/AdjustPanel.tsx` | `28 — Adjust stock` | 06-staff-inventory |
 | `CatalogScreen.tsx` | `13 — List`, `Empty, FM`, `No match`, `Loading`, `No internet` | 06-staff-inventory |
 | `SkuDetailScreen.tsx` | `14 — Item detail` | 06-staff-inventory |
-| `CreateSkuScreen.tsx` | `15 — New item`, `15 — Request item` | 06-staff-inventory |
+| `inventory/ItemCards.tsx` | the cards `13 — List`, `14 — Item detail`, `16 — Found`, `16 — Arriving` and `18 — List` all draw | 06-staff-inventory |
+| `inventory/UserCards.tsx` | the rows `25 — Users` and the permission cards `26 — User detail` draw | 06-staff-inventory |
+| `inventory/SkuPhotoBlock.tsx` | the photo block of `15 — New item` | 06-staff-inventory |
+| `inventory/strings.ts` | the copy of every screen above | 06-staff-inventory |
+| `CreateSkuScreen.tsx` | `15 — New item`, `15 — Request item` (edit mode has no frame; same form) | 06-staff-inventory |
 | `FindStockScreen.tsx` | `16 — Start`, `Found`, `Not in catalog`, `On no rack`, `Arriving` | 06-staff-inventory |
 | `FindScanScreen.tsx` | `17 — Camera`, `17 — Gun`, `17 — Camera off` | 06-staff-inventory |
 | `HistoryScreen.tsx` | `18 — List`, `Empty`, `Loading`, `No internet` | 06-staff-inventory |
@@ -445,3 +449,17 @@ tokens:
 5. **Home tile truncation.** `Stock Out` renders as `Stock O…` in the 360-wide
    frame — the label does not fit the tile. Flagged to the designer; not a
    token change.
+6. **The empty-state disc is 64 + a 1 px ring.** Every empty frame measures
+   the disc at 66 × 66, because the export's CSS sets a 64 px CONTENT box and
+   draws the border outside it. `slots.emptyDisc` is 66 so React Native's
+   border-box width renders what the frame shows; 64 is the content size, not
+   the size on screen.
+7. **`Field`'s label-to-box gap is 4.** `2 — Sign in`, `15 — New item` and
+   `27 — New user` all draw the box 4 under its 13/18 label — the design's own
+   `labelToValue` token. A larger gap reads as a different form.
+8. **The chip group's vertical padding is hit area, not spacing.** The board
+   draws each pill in a 48-high box overhung by 4 (`margin: -4px 0`). The
+   pills themselves are a flush 40-high row: `12 — All labels` puts them at
+   72 under its 72-high child header and `13 — List` at 200, ten under a
+   search field ending at 190. `chipGroup` therefore carries no vertical
+   padding.

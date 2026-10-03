@@ -1,44 +1,49 @@
 import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
-import {
-  RefreshControl,
-  SectionList,
-  View,
-} from 'react-native';
+import {RefreshControl, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
+import {moveQtyLabel, moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Movement} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
-  Card,
   ChipRow,
   EmptyState,
-  Pill,
-  Row,
+  OfflineState,
   SearchField,
-  Skeleton,
-  Toolbar,
+  SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
+import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
-import {scrollDefaults} from '../platform';
+import {MoveRowCard} from './inventory/ItemCards';
+import {invStrings as s} from './inventory/strings';
+import {RackSkeletonCard} from './racks/RackCards';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
 
 type Filter = 'all' | 'in' | 'out' | 'adjust';
 
-type DayGroup = {title: string; data: Movement[]};
+type DayGroup = {day: string; data: Movement[]};
 
-const pillTone = (type: Movement['type']) =>
-  type === 'out' ? ('out' as const) : type === 'adjust' ? ('neutral' as const) : ('in' as const);
-
-/** Inventory — History. List screen: filters in Toolbars, no BottomBar. */
+/**
+ * HISTORY — the Stock tab's fourth sub-tab: every movement, newest first.
+ *
+ * Matched to `18 — List` and its three states in
+ * `design/pages/06-staff-inventory.html` (renders:
+ * `design/renders/step9/18-*.png`): the search field with NO scan glyph, the
+ * All / In / Out / Adjust filter, then the movements grouped by day under a
+ * title that reads `Today` or `Yesterday` with the date on the right.
+ *
+ * `18 — List` puts the filter chips in the list body, not in a toolbar: the
+ * field is flush under the sub-tab row and the filter 10 below it, both on
+ * the same 20-gutter column as the cards.
+ */
 export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
@@ -48,165 +53,230 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
-  const [mine, setMine] = useState(false);
-  const filtering = q.trim() !== '' || filter !== 'all' || mine;
-
-  if (!app.can('view_history')) {
-    return (
-      <View style={styles.root}>
-        {embedded ? null : (
-          <AppHeader title="History" onBack={() => navigation.goBack()} />
-        )}
-        <EmptyState
-          icon="alert-triangle"
-          title="Not allowed"
-          body="You do not have view_history."
-        />
-      </View>
-    );
-  }
+  const filtering = q.trim() !== '' || filter !== 'all';
 
   const rows = app.movements.filter(m => {
     if (filter !== 'all' && m.type !== filter) return false;
-    if (mine && m.actor !== app.me?.name) return false;
     return hit(q, m.name, m.barcode, m.rack, m.actor, m.day, m.time);
   });
 
   const sections: DayGroup[] = rows.reduce((acc: DayGroup[], m) => {
     const last = acc[acc.length - 1];
-    if (last && last.title === m.day) last.data.push(m);
-    else acc.push({title: m.day, data: [m]});
+    if (last && last.day === m.day) last.data.push(m);
+    else acc.push({day: m.day, data: [m]});
     return acc;
   }, []);
 
-  const today = todayLabel();
-  const todayIn = rows.filter(m => m.day === today && m.type === 'in').length;
-  const todayOut = rows.filter(m => m.day === today && m.type === 'out').length;
+  const header = embedded ? null : (
+    <AppHeader
+      title={s.historyTitle}
+      onBack={() => navigation.goBack()}
+      syncState={
+        live.busy
+          ? {kind: 'syncing'}
+          : live.failed
+            ? {kind: 'offline', onRetry: live.onReload}
+            : {kind: 'live', clock: live.clock}
+      }
+    />
+  );
 
-  return (
-    <View style={styles.root}>
-      {embedded ? null : (
-        <AppHeader
-          title="History"
-          sub={`Today ${todayIn} in · ${todayOut} out`}
-          onBack={() => navigation.goBack()}
-          syncState={
-            live.busy
-              ? {kind: 'syncing'}
-              : live.failed
-                ? {kind: 'offline', onRetry: live.onReload}
-                : {kind: 'live', clock: live.clock}
+  const search = (
+    <SearchField
+      value={q}
+      onChange={setQ}
+      placeholder={s.historySearch}
+    />
+  );
+
+  const chips = (
+    <ChipRow
+      equal
+      items={[
+        {label: s.filterAll, value: 'all'},
+        {label: s.filterIn, value: 'in'},
+        {label: s.filterOut, value: 'out'},
+        {label: s.filterAdjust, value: 'adjust'},
+      ]}
+      selected={filter}
+      onSelect={v => setFilter(v as Filter)}
+    />
+  );
+
+  if (!app.can('view_history')) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <EmptyState
+          icon="alert-triangle"
+          title={s.notAllowedTitle}
+          body={s.notAllowedBody}
+        />
+      </View>
+    );
+  }
+
+  // `18 — No internet` keeps the field and the filter, then the offline card.
+  if (rows.length === 0 && live.failed) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+          {search}
+          {chips}
+        </View>
+        <OfflineState
+          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          onRetry={live.onReload}
+          title={s.offlineTitle}
+        />
+      </View>
+    );
+  }
+
+  if (rows.length === 0 && live.busy) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <SectionList
+          sections={[{day: '', data: []}]}
+          keyExtractor={() => 'loading'}
+          {...scrollDefaults}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={[
+            styles.list,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}
+          ListHeaderComponent={
+            <View style={[styles.head, styles.listHead]}>
+              {search}
+              {chips}
+            </View>
+          }
+          renderItem={() => <RackSkeletonCard />}
+          refreshControl={
+            <RefreshControl
+              {...refreshControlProps(color)}
+              refreshing={live.busy}
+              onRefresh={live.onReload}
+            />
           }
         />
-      )}
-      <Toolbar>
-        <View style={styles.toolbarCol}>
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder="Search name, barcode, rack or person"
-          />
-          <ChipRow
-            items={[
-              {label: 'All', value: 'all'},
-              {label: 'In', value: 'in'},
-              {label: 'Out', value: 'out'},
-              {label: 'Adjust', value: 'adjust'},
-              ...(mine ? [{label: 'Mine', value: 'mine'}] : []),
-            ]}
-            selected={mine ? 'mine' : filter}
-            onSelect={v => {
-              if (v === 'mine') {
-                setMine(m => !m);
-                return;
-              }
-              setFilter(v as Filter);
-            }}
-          />
+      </View>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+          {search}
+          {chips}
         </View>
-      </Toolbar>
-      {app.loadingMore ? (
-        <View style={styles.loading}>
-          <Skeleton h={24} />
-          <Skeleton h={24} />
+        <EmptyState
+          icon="history"
+          title={filtering ? s.noMatchTitle : s.noMovesTitle}
+        />
+      </View>
+    );
+  }
+
+  return (
+    <SectionList<Movement>
+      style={styles.root}
+      sections={sections}
+      keyExtractor={m => String(m.id)}
+      initialNumToRender={8}
+      windowSize={7}
+      {...scrollDefaults}
+      keyboardShouldPersistTaps="handled"
+      stickySectionHeadersEnabled={false}
+      contentContainerStyle={[
+        styles.list,
+        {paddingHorizontal: gutter, paddingBottom: space.x6},
+      ]}
+      onEndReached={() => {
+        if (app.hasMoreHistory && !app.loadingMore) {
+          void app.loadMoreMovements().then(err => {
+            if (err) app.say(err);
+          });
+        }
+      }}
+      onEndReachedThreshold={0.4}
+      ListHeaderComponent={
+        <View style={[styles.head, styles.listHead]}>
+          {search}
+          {chips}
+          {/*
+            The frame's `18 — List` says nothing about a partial search, but the
+            store only ever holds the loaded page: when the user is filtering,
+            the caption is what tells them the list is not the whole history.
+          */}
+          {filtering ? (
+            <T v="caption" color="secondary">
+              {s.searchingLoaded}
+            </T>
+          ) : null}
         </View>
-      ) : null}
-      <SectionList<Movement>
-        sections={sections}
-        keyExtractor={m => String(m.id)}
-        initialNumToRender={8}
-        windowSize={7}
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={[
-          styles.listContent,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}
-        onEndReached={() => {
-          if (app.hasMoreHistory && !app.loadingMore) {
-            void app.loadMoreMovements().then(err => {
-              if (err) app.say(err);
-            });
-          }
-        }}
-        onEndReachedThreshold={0.4}
-        ListHeaderComponent={
-          filtering ? (
-            <T v="caption" color="secondary">
-              Searching loaded rows only · scroll for more
-            </T>
-          ) : null
-        }
-        ListFooterComponent={
-          app.loadingMore ? (
-            <T v="caption" color="secondary">
-              Loading more…
-            </T>
-          ) : null
-        }
-        ListEmptyComponent={
-          <EmptyState
-            icon="history"
-            title="No movements match"
-            body="Try another filter, or clear the search."
-          />
-        }
-        renderSectionHeader={({section}) => (
-          <T v="label" color="secondary" style={styles.sectionLabel}>
-            {section.title}
+      }
+      ListFooterComponent={
+        app.loadingMore ? (
+          <T v="caption" color="secondary" style={styles.footer}>
+            {s.loadingMore}
           </T>
-        )}
-        renderItem={({item: m}) => (
-          <Card
-            gapless
-            onPress={() => go('MoveDetail', {id: m.id})}>
-            <Row
-              leading={<Pill text={moveTypeLabel(m.type)} tone={pillTone(m.type)} />}
-              title={`${m.before} → ${m.after} · ${m.name}`}
-              sub={`${m.rack} · ${m.actor} · ${m.time}`}
-            />
-          </Card>
-        )}
-        refreshControl={
-          <RefreshControl
-            refreshing={live.busy}
-            onRefresh={live.onReload}
-            tintColor={color.accent}
-            colors={[color.accent]}
-            progressBackgroundColor={color.ground}
-          />
-        }
-      />
-    </View>
+        ) : null
+      }
+      renderSectionHeader={({section}) => (
+        <SectionHeader row title={dayTitle(section.day)} meta={section.day} />
+      )}
+      renderItem={({item: m}) => (
+        <MoveRowCard
+          title={`${moveQtyLabel(m)} ${m.name}`}
+          caption={s.actorTime(m.actor, m.time)}
+          direction={moveTypeLabel(m.type)}
+          tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
+          rack={m.rack}
+          onPress={() => go('MoveDetail', {id: m.id})}
+        />
+      )}
+      refreshControl={
+        <RefreshControl
+          {...refreshControlProps(color)}
+          refreshing={live.busy}
+          onRefresh={live.onReload}
+        />
+      }
+    />
   );
 };
 
+/**
+ * `18 — List` titles a group `Today` or `Yesterday` and puts the DATE on the
+ * right of the same row, so the reader never has to work it out from the day
+ * stamp alone. Anything older keeps its own stamp as the title.
+ */
+const dayTitle = (day: string) => {
+  const today = todayLabel();
+  if (day === today) return s.today;
+  const y = new Date();
+  y.setDate(y.getDate() - 1);
+  return day === stampOf(y) ? s.yesterday : day;
+};
+
+const stampOf = (d: Date) =>
+  `${d.getDate()} ${
+    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
+      d.getMonth()
+    ]
+  }`;
+
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  toolbarCol: {flex: 1, minWidth: 0, gap: space.x2},
-  loading: {paddingHorizontal: 16, paddingTop: 8, gap: 8},
-  listContent: {paddingTop: space.x2},
-  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
-  group: {gap: space.x3},
+  list: {paddingTop: 0},
+  /** The field and the filter are one 10-gapped column, flush under the row. */
+  head: {gap: layout.cardGap},
+  /** As a list header it also carries the 10 that separates it from the rows. */
+  listHead: {paddingBottom: layout.cardGap},
+  footer: {paddingTop: space.x3},
 });

@@ -143,6 +143,7 @@ so 2 px ships. See `borders.rackCodePill` in the token JSON.)
 | chip | 40, 12 px sides (48 hit) |
 | round icon button | 40 disc, 20 icon, 48 hit overhanging by 4 |
 | status tag | 24, 10 px sides |
+| empty-state disc | 66 (the export's 64 is the content box; RN is border-box) |
 | rack code | 28 staff / 52 picker, 2 px ring |
 | search + input | 48, 14 px glyph inset |
 | list icon | 20 glyph in a 36 circle |
@@ -288,6 +289,16 @@ Props and behaviour are unchanged from v2. Only the look changed.
 | `Toast` | ink **pill** |
 | `BottomSheet` | 28 top radius, scrim `rgba(17,17,17,.40)`, the only shadow |
 | `Skeleton` | `#EEEEEE` |
+
+`Field`'s label-to-box gap is `labelToValue` (4), not 8 — measured on every
+frame with a labelled field.
+
+Three more, added in Step 9b off the `06-staff-inventory` frames: `Pill`
+takes an optional `onPress` + `a11yLabel` so a status tag can be a control
+(`26 — User detail` puts the account switch on its header tag); `EmptyState`
+takes an `iconTone` (the two failure states draw a red glyph) and an
+`outline` action (`13 — No match` outlines its pill where `13 — Empty, FM`
+fills it).
 
 Added to close gaps found against the board: `Toggle` (52 × 32, green/grey),
 `SuccessPlate` (72 green disc on a successful read), `OutlinedTag`,

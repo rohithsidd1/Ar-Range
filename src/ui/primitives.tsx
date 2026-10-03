@@ -296,50 +296,12 @@ const RootHeader: React.FC<{
         {onBack ? (
           <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
         ) : null}
-        <View style={styles.headerText}>
-          {/* `collapsable={false}` keeps the wrapper measurable, which is what
-              the Gallery's inset probe reads; it lays out identically. */}
-          <View ref={titleRef} collapsable={false}>
-            <T v="h1" numberOfLines={1}>
-              {title}
-            </T>
-          </View>
-          {sub ? (
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {sub}
-            </T>
-          ) : null}
-          {syncState ? (
-            <Pressable
-              onPress={
-                syncState.kind === 'offline' ? syncState.onRetry : undefined
-              }
-              disabled={syncState.kind !== 'offline'}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
-              accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
-              accessibilityLabel={
-                syncState.kind === 'offline' ? 'Retry sync' : undefined
-              }
-              style={styles.syncRow}>
-              {/* The green dot is the live word's other half: `8 — List` and
-                  `22 — All` both draw `Live` with an 8 px green disc 6 to its
-                  left, and the disc is what says "this is current". */}
-              {syncState.kind === 'live' ? (
-                <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
-              ) : null}
-              <T
-                v="caption"
-                color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
-                numberOfLines={1}>
-                {syncState.label ??
-                  (syncState.kind === 'live'
-                    ? `Live · ${syncState.clock}`
-                    : syncState.kind === 'syncing'
-                      ? 'Syncing…'
-                      : 'Offline · tap to retry')}
-              </T>
-            </Pressable>
-          ) : null}
+        {/* `collapsable={false}` keeps the wrapper measurable, which is what
+            the Gallery's inset probe reads; it lays out identically. */}
+        <View ref={titleRef} collapsable={false} style={styles.headerText}>
+          <T v="h1" numberOfLines={1}>
+            {title}
+          </T>
         </View>
         {action ? (
           <Pressable
@@ -388,6 +350,56 @@ const RootHeader: React.FC<{
           </View>
         ) : null}
       </View>
+      {/*
+        The live caption is its OWN 18-high row under the title row, not a
+        second line inside it: `8 — List` and every `13`/`16`/`18` frame put
+        the green dot and the word 40 px below the title's row, and the round
+        buttons align with the title, not with the pair.
+      */}
+      {/*
+        The caption row is its OWN 18-high row under the title row, not a
+        second line inside it: `7 — Manager` and `8 — List` both put the word
+        40 px below the title's row, and the round buttons align with the
+        title alone. When the screen carries both a caption and the live
+        state they share the row, 12 apart — `7 — Manager` reads
+        `Good morning, Priya` then the green `Live` dot.
+      */}
+      {sub || syncState ? (
+        <View style={[styles.syncRow, {paddingHorizontal: gutter}]}>
+          {sub ? (
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {sub}
+            </T>
+          ) : null}
+          {syncState ? (
+            <Pressable
+              onPress={syncState.kind === 'offline' ? syncState.onRetry : undefined}
+              disabled={syncState.kind !== 'offline'}
+              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
+              accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
+              accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
+              style={styles.syncHit}>
+              {/* The green dot is the live word's other half: `8 — List` and
+                  `22 — All` both draw `Live` with an 8 px green disc 6 to its
+                  left, and the disc is what says "this is current". */}
+              {syncState.kind === 'live' ? (
+                <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
+              ) : null}
+              <T
+                v="caption"
+                color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
+                numberOfLines={1}>
+                {syncState.label ??
+                  (syncState.kind === 'live'
+                    ? `Live · ${syncState.clock}`
+                    : syncState.kind === 'syncing'
+                      ? 'Syncing…'
+                      : 'Offline · tap to retry')}
+              </T>
+            </Pressable>
+          ) : null}
+        </View>
+      ) : null}
     </View>
   );
 };
@@ -939,7 +951,15 @@ export const Pill: React.FC<{
    * direction tag in `23 — In progress`, drawn on the inverted header.
    */
   onInk?: boolean;
-}> = ({text, tone = 'neutral', outline, onInk}) => {
+  /**
+   * Make the tag a control. `26 — User detail` draws the account state as the
+   * `On` tag on its inverted header and the switch has to live somewhere, so
+   * the tag itself carries the tap and the switch role.
+   */
+  onPress?: () => void;
+  /** Accessibility name for the tag when it is a control. */
+  a11yLabel?: string;
+}> = ({text, tone = 'neutral', outline, onInk, onPress, a11yLabel}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Design status tag: 24 high, 12 pt caps on 0.6 tracking, tint fill with
@@ -948,7 +968,7 @@ export const Pill: React.FC<{
   // `-1.08px`, which is the same pixel.
   const name = pillStatus(tone);
   const fg = onInk ? color.onInk : outline ? color.ink : color.statusText[name];
-  return (
+  const box = (
     <View
       style={[
         styles.pill,
@@ -966,6 +986,18 @@ export const Pill: React.FC<{
         {text}
       </T>
     </View>
+  );
+  if (!onPress) return box;
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={8}
+      accessibilityRole="switch"
+      accessibilityLabel={a11yLabel ?? text}
+      android_ripple={ripple(color)}
+      style={state => [pressedStyle('pill')(state)]}>
+      {box}
+    </Pressable>
   );
 };
 
@@ -1124,16 +1156,28 @@ export const EmptyState: React.FC<{
   icon: IconName;
   title: string;
   body?: string;
-  action?: {label: string; onPress: () => void};
-}> = ({icon, title, body, action}) => {
+  action?: {label: string; onPress: () => void; outline?: boolean};
+  /**
+   * Glyph tone. Every empty frame draws the 28 px glyph in ink except the two
+   * failure states — `13 — No internet` and `16 — Not in catalog` draw theirs
+   * red, because the word under them is a failure.
+   */
+  iconTone?: 'bad';
+  /** Icon in the action pill, as `13 — Empty, FM`'s Request item carries. */
+  actionIcon?: IconName;
+}> = ({icon, title, body, action, iconTone, actionIcon}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  // The board's empty card: 64 bordered disc, 28 glyph, 16/22 title, the
-  // action pill full-width under it.
+  // The board's empty card: 66 bordered disc (64 plus its 1 px ring), 28
+  // glyph, 16/22 title, the action pill 8 below it and 20 in from the gutter.
   return (
     <View style={styles.empty}>
       <View style={styles.emptyDisc}>
-        <Icon name={icon} size={slots.emptyIcon} color={color.ink} />
+        <Icon
+          name={icon}
+          size={slots.emptyIcon}
+          color={iconTone === 'bad' ? color.statusText.red : color.ink}
+        />
       </View>
       <T v="h3" align="center">
         {title}
@@ -1145,7 +1189,12 @@ export const EmptyState: React.FC<{
       ) : null}
       {action ? (
         <View style={styles.emptyAction}>
-          <PrimaryButton label={action.label} onPress={action.onPress} />
+          <PrimaryButton
+            label={action.label}
+            onPress={action.onPress}
+            icon={actionIcon}
+            variant={action.outline ? 'outline' : undefined}
+          />
         </View>
       ) : null}
     </View>
@@ -1167,7 +1216,7 @@ export const OfflineState: React.FC<{synced: string; onRetry: () => void; title?
   return (
     <View style={styles.empty}>
       <View style={styles.emptyDisc}>
-        <Icon name="wifi-off" size={slots.emptyIcon} color={color.ink} />
+        <Icon name="wifi-off" size={slots.emptyIcon} color={color.statusText.red} />
       </View>
       <T v="h3" align="center">
         {title}
@@ -1176,7 +1225,7 @@ export const OfflineState: React.FC<{synced: string; onRetry: () => void; title?
         {synced}
       </T>
       <View style={styles.emptyAction}>
-        <PrimaryButton label="Tap to retry" onPress={onRetry} />
+        <PrimaryButton label="Tap to retry" onPress={onRetry} icon="refresh-cw" />
       </View>
     </View>
   );
@@ -2831,9 +2880,21 @@ const makeStyles = (color: Colors) => {
       gap: space.x3,
       paddingBottom: slots.headerPadB,
     },
-    headerText: {flex: 1, minWidth: 0, justifyContent: 'center' as const},
-    /** The live caption: an 18-high row, dot then word, 6 apart. */
+    /** The title sits on its own 40-high row, centred. */
+    headerText: {
+      flex: 1,
+      minWidth: 0,
+      minHeight: slots.headerRowH,
+      justifyContent: 'center' as const,
+    },
+    /** The caption rows under the title: 18 high, dot then word, 6 apart. */
     syncRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x3,
+    },
+    /** The tappable live/offline line inside that row. */
+    syncHit: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: slots.liveDotGap,
@@ -3037,11 +3098,17 @@ const makeStyles = (color: Colors) => {
 
     /* Chips — 40 high pills, label and count 6 apart, 48 tap target. */
     chipRow: {gap: space.x2, paddingVertical: space.x2},
-    /** The frame's chip group: equal shares, no scrolling. */
+    /**
+     * The frame's chip group: equal shares, no scrolling, NO vertical padding.
+     * The board draws the pills as a 40-high row inside a 48-high hit box
+     * overhung by 4 (`margin: -4px 0`) — the overhang is hit area, not
+     * spacing, so the group is exactly the pills. `12 — All labels` puts them
+     * flush at 72 under its 72-high child header, and `13 — List` puts them
+     * 200, ten under a search field ending at 190.
+     */
     chipGroup: {
       flexDirection: 'row' as const,
       gap: space.x2,
-      paddingVertical: space.x2,
     },
     chipPillEqual: {flex: 1, minWidth: 0},
     chipPill: {
@@ -3274,13 +3341,16 @@ const makeStyles = (color: Colors) => {
       paddingTop: slots.sectionRowTop,
     },
 
-    /* Empty — 64 disc, 16/22 title, full-width action. */
+    /* Empty — 66 disc (64 + its 1 px ring), 16/22 title, 20-sided block with
+       the action pill 8 under the caption. Measured on every empty frame:
+       `8 — Empty`, `13 — No match`, `16 — Start`, `18 — Empty`, `25 — Empty`. */
     empty: {
       flex: 1,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
       gap: space.x3,
-      padding: space.x8,
+      paddingVertical: space.x8,
+      paddingHorizontal: space.x5,
     },
     emptyDisc: {
       width: slots.emptyDisc,
@@ -3292,7 +3362,7 @@ const makeStyles = (color: Colors) => {
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
     },
-    emptyAction: {alignSelf: 'stretch' as const},
+    emptyAction: {alignSelf: 'stretch' as const, marginTop: space.x2},
 
     /**
      * Every button's geometry lives in `ui/buttonStyle`, where a test can
@@ -3314,7 +3384,10 @@ const makeStyles = (color: Colors) => {
     },
 
     /* Field — 48 high, 16 radius. */
-    fieldGap: {marginTop: space.x2},
+    /** `labelToValue`: 4 between a field's 13/18 label and its 48 box. Measured
+   *  on `2 — Sign in`, `15 — New item` and `27 — New user` — every frame with
+   *  a labelled field puts the box 4 under the label. */
+    fieldGap: {marginTop: space.x1},
     fieldRow: {
       flexDirection: 'row' as const,
       alignItems: 'stretch' as const,

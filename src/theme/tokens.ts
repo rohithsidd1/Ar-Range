@@ -559,7 +559,17 @@ export const slots = {
   toastRadius: 16,
   /** Banner icon disc, empty-state disc and glyph. */
   bannerIcon: 36,
-  emptyDisc: 64,
+  /**
+   * Empty-state disc, 66 across.
+   *
+   * Every empty frame in every board — `8 — Empty`, `13 — No match`,
+   * `16 — Start`, `16 — Not in catalog`, `18 — Empty`, `24 — Problems, empty`,
+   * `25 — Empty` — measures the disc at 66 x 66 with a 1 px ring. The export's
+   * CSS sets 64 and adds the border OUTSIDE that box (content-box), so 64 is
+   * the content size and 66 is what a reader sees. React Native measures
+   * border-box, so the width has to carry the ring: 64 would render 64.
+   */
+  emptyDisc: 66,
   emptyIcon: 28,
   /** Headers: 20 side padding, 12 below, 40 rows, 92 child side slots. */
   headerPadH: 20,

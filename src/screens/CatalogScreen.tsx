@@ -1,35 +1,45 @@
 import {useGo} from '../navigation/go';
-import React, {useState} from 'react';
-import {
-  FlatList,
-  RefreshControl,
-  View,
-} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {FlatList, RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
-  Card,
+  ChipRow,
   EmptyState,
-  Numeral,
-  Pill,
-  Row,
+  OfflineState,
   SearchField,
-  Toolbar,
+  Stack,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
+import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
-import {scrollDefaults} from '../platform';
+import {SkuListCard, SkuSkeletonCard} from './inventory/ItemCards';
+import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
 
-/** Inventory — Catalog. List screen: CTA in the header, search in the Toolbar. */
+type Filter = 'all' | 'incoming' | 'none';
+
+/**
+ * CATALOG — the Stock tab's second sub-tab.
+ *
+ * Matched to `13 — List` and its four states in
+ * `design/pages/06-staff-inventory.html` (renders:
+ * `design/renders/step9/13-*.png`): the search field with its scan glyph,
+ * the All / Incoming / None filter, then one card per item. `13 — Empty, FM`
+ * and `13 — No match` drop the filter, because with nothing to filter the row
+ * has nothing to say.
+ *
+ * The root header and the sub-tab row belong to `StockScreen`, so the header
+ * is only drawn when this screen is pushed on its own.
+ */
 export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
@@ -38,32 +48,49 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
+  const [filter, setFilter] = useState<Filter>('all');
 
   const canCreate = app.can('create_sku');
   const canRequest = app.can('request_catalog');
-  const rows = app.skus.filter(s => hit(q, s.name, s.barcode, s.code));
 
-  // When embedded in StockScreen the root header and the sub-tab row come
-  // from the parent, so this screen contributes its list only.
+  const incomingOf = (code: string) =>
+    app.racks.reduce((n, r) => n + (app.stock[r.code]?.[code]?.incoming || 0), 0);
+
+  const rows = useMemo(() => {
+    const hitRows = app.skus.filter(sk => hit(q, sk.name, sk.barcode, sk.code));
+    if (filter === 'all') return hitRows;
+    const withIncoming = hitRows.filter(sk => incomingOf(sk.code) > 0);
+    return filter === 'incoming' ? withIncoming : hitRows.filter(sk => incomingOf(sk.code) === 0);
+    // `incomingOf` closes over the store maps, which are stable per load.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [app.skus, app.racks, app.stock, q, filter]);
+
+  const search = (
+    <SearchField
+      value={q}
+      onChange={setQ}
+      placeholder={s.catalogSearch}
+      onScan={() => go('FindScan', {})}
+    />
+  );
+
+  const filters = (
+    <ChipRow
+      equal
+      items={[
+        {label: s.filterAll, value: 'all'},
+        {label: s.filterIncoming, value: 'incoming'},
+        {label: s.filterNone, value: 'none'},
+      ]}
+      selected={filter}
+      onSelect={v => setFilter(v as Filter)}
+    />
+  );
+
   const header = embedded ? null : (
     <AppHeader
-      title="Catalog"
-      sub={`${app.skus.length.toLocaleString('en-IN')} items`}
+      title={s.catalog}
       onBack={() => navigation.goBack()}
-      action={
-        canCreate
-          ? {
-              label: 'Item',
-              icon: 'plus',
-              onPress: () => go('CreateSku', {}),
-            }
-          : canRequest
-            ? {
-                label: 'Request',
-                onPress: () => go('CreateSku', {mode: 'request'}),
-              }
-            : undefined
-      }
       syncState={
         live.busy
           ? {kind: 'syncing'}
@@ -74,14 +101,73 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
     />
   );
 
+  const request = canRequest
+    ? {label: s.requestItem, onPress: () => go('CreateSku', {mode: 'request'})}
+    : undefined;
+
   if (!canCreate && !canRequest) {
     return (
       <View style={styles.root}>
         {header}
         <EmptyState
           icon="alert-triangle"
-          title="No catalog access"
-          body="You do not have catalog permissions."
+          title={s.notAllowedTitle}
+          body={s.notAllowedBody}
+        />
+      </View>
+    );
+  }
+
+  // `13 — No internet` keeps the search field and drops the filter row, the
+  // way the loading frame does.
+  if (rows.length === 0 && live.failed) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+        <OfflineState
+          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          onRetry={live.onReload}
+          title={s.offlineTitle}
+        />
+      </View>
+    );
+  }
+
+  if (rows.length === 0 && live.busy) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <ScrollView
+          {...scrollDefaults}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.body,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}>
+          <View style={styles.head}>{search}</View>
+          <Stack gap="x3">
+            {[0, 1, 2].map(i => (
+              <SkuSkeletonCard key={i} />
+            ))}
+          </Stack>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  const requestOutline = {label: s.requestItem, onPress: () => go('CreateSku', {mode: 'request'}), outline: true};
+
+  if (rows.length === 0) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+        <EmptyState
+          icon={q ? 'search' : 'package'}
+          title={q ? s.noMatchTitle : s.catalogEmptyTitle}
+          body={q ? q : undefined}
+          action={request ? (q ? requestOutline : request) : undefined}
         />
       </View>
     );
@@ -90,71 +176,38 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   return (
     <View style={styles.root}>
       {header}
-      <Toolbar>
-        <SearchField
-          value={q}
-          onChange={setQ}
-          placeholder="Search name, barcode or SKU"
-        />
-      </Toolbar>
       <FlatList
         data={rows}
-        keyExtractor={s => s.id}
+        keyExtractor={sk => sk.id}
         initialNumToRender={12}
         windowSize={7}
         {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[
-          styles.listContent,
+          styles.body,
           {paddingHorizontal: gutter, paddingBottom: space.x6},
         ]}
-        renderItem={({item}) => {
-          const total = app.totalOf(item.code);
-          const incoming = app.racks.reduce(
-            (n, r) => n + (app.stock[r.code]?.[item.code]?.incoming || 0),
-            0,
-          );
-          return (
-            <Card
-              gapless
-              onPress={() => go('Sku', {code: item.code})}>
-              <Row
-                leading={<SkuPhoto sku={item} size={44} />}
-                title={item.name}
-                sub={`${item.barcode} · pack ${item.pack.toLocaleString('en-IN')}`}
-                trailing={
-                  <View style={styles.trailing}>
-                    <Numeral value={total} unit="units" />
-                    {incoming > 0 ? (
-                      <Pill
-                        text={`+${incoming.toLocaleString('en-IN')} incoming`}
-                        tone="in"
-                      />
-                    ) : null}
-                  </View>
-                }
-              />
-            </Card>
-          );
-        }}
-        ListEmptyComponent={
-          <EmptyState
-            icon="boxes"
-            title={q ? 'No items match' : 'Catalog is empty'}
-            body={
-              q
-                ? 'Try another name, barcode or SKU.'
-                : 'Create on first inward scan, or add an item here.'
-            }
-          />
+        ListHeaderComponent={
+          <View style={styles.head}>
+            {search}
+            {filters}
+          </View>
         }
+        renderItem={({item}) => (
+          <SkuListCard
+            name={item.name}
+            barcode={item.barcode}
+            onHand={app.totalOf(item.code)}
+            incoming={incomingOf(item.code)}
+            leading={<SkuPhoto sku={item} size={48} />}
+            onPress={() => go('Sku', {code: item.code})}
+          />
+        )}
         refreshControl={
           <RefreshControl
+            {...refreshControlProps(color)}
             refreshing={live.busy}
             onRefresh={live.onReload}
-            tintColor={color.accent}
-            colors={[color.accent]}
-            progressBackgroundColor={color.ground}
           />
         }
       />
@@ -164,6 +217,11 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  listContent: {paddingTop: space.x2},
-  trailing: {alignItems: 'flex-end' as const, gap: space.x1},
+  body: {paddingTop: 0},
+  /**
+   * The search field and the filter row are one 10-gapped column: the frame
+   * puts the field flush under the sub-tab row with the filter 10 under it
+   * and the first card 10 under that.
+   */
+  head: {gap: layout.cardGap, paddingBottom: layout.cardGap},
 });

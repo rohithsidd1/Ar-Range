@@ -102,7 +102,10 @@ describe('slots — the frame values, in one place', () => {
 
   it('fixes the banner disc, empty disc and glyph', () => {
     expect(slots.bannerIcon).toBe(36);
-    expect(slots.emptyDisc).toBe(64);
+    // 66 across, not 64: the export draws a 64 CONTENT box with a 1 px ring
+    // outside it, so the frame measures 66 and React Native's border-box
+    // width has to carry the ring. See `slots.emptyDisc`.
+    expect(slots.emptyDisc).toBe(66);
     expect(slots.emptyIcon).toBe(28);
   });
 

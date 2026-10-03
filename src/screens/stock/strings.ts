@@ -132,5 +132,7 @@ export const stockShellStrings = {
   newRack: 'New rack',
   newItem: 'New item',
   requestItem: 'Request item',
-  scan: 'Scan',
+  /** `16 — Start` gives Find the scan glyph in the SEARCH FIELD, not a header
+   *  disc: the header on every `16` frame carries no round button at all. */
+  scanBox: 'Scan box',
 } as const;

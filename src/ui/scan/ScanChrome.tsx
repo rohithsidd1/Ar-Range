@@ -14,8 +14,16 @@ import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useAppData} from '../../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {layout, space, slots} from '../../theme/tokens';
+import {Icon} from '../Icon';
 import {T} from '../T';
-import {FinderPlate, SearchField, Segmented} from '../primitives';
+import {
+  Card,
+  FinderPlate,
+  PrimaryButton,
+  SearchField,
+  SecondaryButton,
+  Segmented,
+} from '../primitives';
 import {pressedStyle, rippleFor, tapLight} from '../../platform';
 import {ScanTorchButton} from './ScanTorchButton';
 
@@ -211,6 +219,52 @@ export const CameraOff: React.FC = () => {
   );
 };
 
+/**
+ * The camera-off CARD — `17 — Camera off` in
+ * `design/pages/06-staff-inventory.html` (render:
+ * `design/renders/step9/17-camera-off.png`).
+ *
+ * `CameraOff` above is the overlay the stock flows draw ON the dark plate; the
+ * Find scanner replaces the plate entirely when the permission is refused, so
+ * it draws the same explanation on white: the 66 disc with a crossed camera,
+ * the title, the caption, then `Open settings` and `Use gun` as two 56 pills.
+ */
+type CameraOffCardProps = {
+  title: string;
+  body: string;
+  useGunLabel: string;
+  onUseGun: () => void;
+};
+
+export const CameraOffCard: React.FC<CameraOffCardProps> = ({
+  title,
+  body,
+  useGunLabel,
+  onUseGun,
+}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <Card gapless>
+      <View style={styles.offCard}>
+        <View style={styles.offDisc}>
+          <Icon name="camera-off" size={slots.emptyIcon} color={color.ink} />
+        </View>
+        <T v="h3" align="center">
+          {title}
+        </T>
+        <T v="caption" color="secondary" align="center">
+          {body}
+        </T>
+        <View style={styles.offActions}>
+          <PrimaryButton label="Open settings" onPress={() => Linking.openSettings()} />
+          <SecondaryButton label={useGunLabel} icon="bluetooth" onPress={onUseGun} />
+        </View>
+      </View>
+    </Card>
+  );
+};
+
 const makeStyles = (color: Colors) => ({
   root: {gap: layout.scanRowGap},
   /** The plate box: inset by the 20 gutter, 20 radius, clipped. */
@@ -230,4 +284,17 @@ const makeStyles = (color: Colors) => ({
     paddingHorizontal: space.x4,
     justifyContent: 'center' as const,
   },
+  /** `17 — Camera off`: the card's own 8/12 padded column. */
+  offCard: {paddingVertical: space.x2, gap: space.x3, alignItems: 'center' as const},
+  offDisc: {
+    width: slots.emptyDisc,
+    height: slots.emptyDisc,
+    borderRadius: slots.emptyDisc / 2,
+    borderWidth: 1,
+    borderColor: color.divider,
+    backgroundColor: color.paper,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
+  offActions: {alignSelf: 'stretch' as const, gap: space.x2},
 });

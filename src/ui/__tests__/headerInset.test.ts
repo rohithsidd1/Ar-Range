@@ -119,12 +119,19 @@ describe('the top inset — applied once, in AppHeader', () => {
     // their "Not allowed" state and were one edit away from a double inset.
     // Step 5b adds the picker problem, settings and messages screens: same
     // back-row header block, same rule.
+    //
+    // Step 9b removes `FindScanScreen` from this list. It used to build its
+    // own dark header over the camera; `17 — Camera` in
+    // `design/pages/06-staff-inventory.html` is a WHITE screen with the
+    // child header — caps `SCAN`, a close disc — over an inset finder plate,
+    // which is exactly the chrome `Step 8` gave Stock In and Stock Out. The
+    // screen now draws an `AppHeader`, so it takes the inset from there like
+    // every other screen.
     const owners = walk(ROOT)
       .filter(f => /paddingTop:\s*insets\.top/.test(fs.readFileSync(f, 'utf8')))
       .map(f => path.relative(ROOT, f))
       .sort();
     expect(owners).toEqual([
-      'screens/FindScanScreen.tsx',
       'screens/LoginScreen.tsx',
       'screens/picker/PickerLineScreen.tsx',
       'screens/picker/PickerMessagesScreen.tsx',

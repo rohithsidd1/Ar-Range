@@ -7,6 +7,7 @@ import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {space} from '../theme/tokens';
 import type {IconName} from '../ui/Icon';
 import {AppHeader, ChipRow} from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
@@ -85,6 +86,15 @@ export const StockScreen = ({navigation}: Props) => {
       });
     }
   } else if (tab === 'catalog') {
+    /*
+      Find gets NO header disc at all: every `16 — *` frame draws an empty
+      0-wide button group beside the title. The scan affordance is the glyph
+      inside the search field and the `Scan box` pill in `16 — Start`.
+    */
+    // `13 — List` gives create_sku a FILLED plus disc; `13 — Empty, FM` gives
+    // a request-only user an unfilled tag disc. Two different permissions, two
+    // different affordances — the earlier code branched on `create_sku` twice,
+    // so a request-only floor manager never saw the request action at all.
     if (app.can('create_sku')) {
       actions.push({
         icon: 'plus',
@@ -92,25 +102,27 @@ export const StockScreen = ({navigation}: Props) => {
         onPress: () => go('CreateSku', {}),
         filled: true,
       });
-    } else if (app.can('create_sku')) {
+    } else if (app.can('request_catalog')) {
       actions.push({
-        icon: 'plus',
+        icon: 'tag',
         label: s.requestItem,
-        onPress: () =>
-          go('CreateSku', {mode: 'request'}),
+        onPress: () => go('CreateSku', {mode: 'request'}),
       });
     }
-  } else if (tab === 'find') {
-    actions.push({
-      icon: 'scan-line',
-      label: s.scan,
-      onPress: () => go('FindScan', {}),
-    });
+  } else if (tab === 'history') {
+    // `18 — List` also draws an empty group: History has no header action.
   }
 
   return (
     <View style={styles.root}>
       <AppHeader title={title} syncState={syncState} actions={actions} />
+      {/*
+        The sub-tab row: a 40-high pill row flush under the header with 12
+        below it, so the first body element starts at 142 — which is exactly
+        where `13 — List` puts its search field. The frame draws each pill in a
+        48-high hit box overhung by 4; that overhang is hit area, so
+        `chipGroup` carries no vertical padding and the pills ARE the row.
+      */}
       <View style={[styles.subTabs, {paddingHorizontal: gutter}]}>
         <ChipRow
           equal
@@ -149,8 +161,13 @@ export const StockScreen = ({navigation}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  /** The sub-tab row sits on white, directly under the header. */
-  subTabs: {backgroundColor: color.paper},
+  /**
+   * The sub-tab row sits on white, flush under the header, with 12 below it.
+   * The pills are 40 high and carry no vertical padding of their own, so the
+   * first body element of every sub-screen starts 142 down — which is exactly
+   * where `13 — List`, `16 — Start` and `18 — List` put their search fields.
+   */
+  subTabs: {backgroundColor: color.paper, paddingBottom: space.x3},
   body: {flex: 1},
 });
 

@@ -1,65 +1,65 @@
 import {useGo} from '../navigation/go';
 import React, {useMemo, useState} from 'react';
-import {
-  RefreshControl,
-  SectionList,
-  View,
-} from 'react-native';
+import {RefreshControl, SectionList, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {ROLE_LABEL, type RoleTemplate, type User} from '../store/types';
+import {ROLE_LABEL, type User} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
-  Card,
   ChipRow,
   EmptyState,
-  Row,
+  OfflineState,
   SearchField,
-  Stack,
-  Toolbar,
+  SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
+import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
-import {scrollDefaults} from '../platform';
+import {RackSkeletonCard} from './racks/RackCards';
+import {UserRowCard, userBusy} from './inventory/UserCards';
+import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Users'>;
 
-const ROLE_ORDER: RoleTemplate[] = [
-  'Admin',
-  'Manager',
-  'FloorManager',
-  'Picker',
-  'Custom',
-];
+type Section = {title: string; meta: string; data: User[]};
 
-const initialsOf = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(p => p[0]?.toUpperCase() ?? '')
-    .join('') || '?';
-
-const Avatar = ({name}: {name: string}) => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.avatar}>
-      <T v="bodyStrong" color="inverse">
-        {initialsOf(name)}
-      </T>
-    </View>
-  );
-};
+type Group = 'all' | 'pickers' | 'floor' | 'managers';
 
 /**
- * Staff shell — Users. AppHeader action = the single primary CTA
- * (list screen), Toolbar = search + role filter.
+ * The role groups of `25 — Users`, in the frame's order. The section titles
+ * are the plural chip labels, which is why the store's `FloorManager` reads
+ * `Floor` here — the chip and the group are the same three buckets.
+ */
+const GROUPS: Array<{key: Group; label: string}> = [
+  {key: 'all', label: s.filterAll},
+  {key: 'pickers', label: s.rolePickers},
+  {key: 'floor', label: s.roleFloor},
+  {key: 'managers', label: s.roleManagers},
+];
+
+const inGroup = (u: User, g: Group) =>
+  g === 'all' ||
+  (g === 'pickers' && u.template === 'Picker') ||
+  (g === 'floor' && (u.template === 'FloorManager' || u.template === 'Floor')) ||
+  (g === 'managers' && (u.template === 'Manager' || u.template === 'Admin'));
+
+/**
+ * USERS — who works this godown, grouped by role.
+ *
+ * Matched to `25 — Users` and its three states in
+ * `design/pages/06-staff-inventory.html` (renders:
+ * `design/renders/step9/25-*.png`): the child header `USERS` with a back
+ * chevron and the filled user-plus disc, the search field, the four role
+ * chips, then the people under a role title carrying that role's count.
+ *
+ * Each row's caption is the sheet a busy picker is working (`IN-0042`) and its
+ * tag is Busy / Free / Off. A disabled account's whole row drops to 0.6 —
+ * the design says so in prose and the frame draws it dimmed.
  */
 export const UsersScreen = ({navigation}: Props) => {
   const go = useGo();
@@ -69,67 +69,55 @@ export const UsersScreen = ({navigation}: Props) => {
   const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
-  const [roleFilter, setRoleFilter] = useState<'all' | RoleTemplate>('all');
+  const [group, setGroup] = useState<Group>('all');
   const allowed = app.can('manage_users');
 
-  const allRows = useMemo(
+  const rows = useMemo(
     () =>
-      app.users.filter(u =>
-        hit(
-          q,
-          u.name,
-          u.email,
-          u.template,
-          ROLE_LABEL[u.template],
-          u.active ? 'active' : 'disabled',
-        ),
+      app.users.filter(
+        u => hit(q, u.name, u.email, u.template, ROLE_LABEL[u.template]),
       ),
     [app.users, q],
   );
 
-  const filtered = useMemo(
-    () =>
-      roleFilter === 'all'
-        ? allRows
-        : allRows.filter(u => u.template === roleFilter),
-    [allRows, roleFilter],
-  );
-
-  const sections = useMemo(
-    () => {
-      const grouped = new Map<RoleTemplate, User[]>();
-      filtered.forEach(u => {
-        const list = grouped.get(u.template) ?? [];
-        list.push(u);
-        grouped.set(u.template, list);
-      });
-      return [...grouped.entries()]
-        .sort((a, b) => ROLE_ORDER.indexOf(a[0]) - ROLE_ORDER.indexOf(b[0]))
-        .map(([template, users]) => ({
-          title: ROLE_LABEL[template],
-          data: users,
-        }));
-    },
-    [filtered],
-  );
-
-  const busySheet = (id: string) =>
+  /** The sheet a picker is working, if any — `25 — Users` shows it IN-0042. */
+  const sheetOf = (id: string) =>
     app.pickers.find(p => p.userId === id)?.activeSheetNumber ?? null;
+
+  const sections = useMemo<Section[]>(
+    () =>
+      GROUPS.filter(g => g.key !== 'all').flatMap(g => {
+        const data = rows.filter(u => inGroup(u, g.key));
+        if (data.length === 0) return [];
+        return [{title: g.label, meta: String(data.length), data}];
+      }),
+    [rows],
+  );
 
   const header = (
     <AppHeader
-      title="Users"
-      sub={allowed ? `${app.users.length.toLocaleString('en-IN')} people` : undefined}
+      variant="child"
+      title={s.users}
       onBack={() => navigation.goBack()}
-      action={
+      closeIcon="chevron-left"
+      actions={
         allowed
-          ? {
-              label: 'User',
-              icon: 'plus',
-              onPress: () => go('CreateUser'),
-            }
+          ? [{icon: 'user-plus', label: s.addUser, onPress: () => go('CreateUser'), filled: true}]
           : undefined
       }
+    />
+  );
+
+  const search = (
+    <SearchField value={q} onChange={setQ} placeholder={s.usersSearch} />
+  );
+
+  const chips = (
+    <ChipRow
+      equal
+      items={GROUPS.map(g => ({label: g.label, value: g.key}))}
+      selected={group}
+      onSelect={v => setGroup(v as Group)}
     />
   );
 
@@ -139,115 +127,133 @@ export const UsersScreen = ({navigation}: Props) => {
         {header}
         <EmptyState
           icon="alert-triangle"
-          title="Not allowed"
-          body="You do not have manage_users."
+          title={s.notAllowedTitle}
+          body={s.notAllowedBody}
+        />
+      </View>
+    );
+  }
+
+  if (rows.length === 0 && live.failed) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+          {search}
+          {chips}
+        </View>
+        <OfflineState
+          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          onRetry={live.onReload}
+          title={s.offlineTitle}
+        />
+      </View>
+    );
+  }
+
+  if (rows.length === 0 && live.busy) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <SectionList
+          sections={[{title: '', meta: '', data: []}]}
+          keyExtractor={() => 'loading'}
+          {...scrollDefaults}
+          stickySectionHeadersEnabled={false}
+          contentContainerStyle={[
+            styles.list,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}
+          ListHeaderComponent={
+            <View style={[styles.head, styles.listHead]}>
+              {search}
+              {chips}
+            </View>
+          }
+          renderItem={() => <RackSkeletonCard />}
+          refreshControl={
+            <RefreshControl
+              {...refreshControlProps(color)}
+              refreshing={live.busy}
+              onRefresh={live.onReload}
+            />
+          }
+        />
+      </View>
+    );
+  }
+
+  if (rows.length === 0) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+          {search}
+          {chips}
+        </View>
+        {/* `25 — Empty` is `Only you so far`, so its pill is `Add user`. */}
+        <EmptyState
+          icon="user-x"
+          title={q ? s.noMatchTitle : s.usersEmptyTitle}
+          action={{label: s.addUser, onPress: () => go('CreateUser')}}
         />
       </View>
     );
   }
 
   return (
-    <View style={styles.root}>
-      {header}
-      <Toolbar>
-        <Stack gap="x2" style={styles.toolbarInner}>
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder="Search name, email or role"
-          />
-          <ChipRow
-            items={[
-              {label: 'All', value: 'all', count: app.users.length},
-              ...ROLE_ORDER.map(t => ({
-                label: ROLE_LABEL[t],
-                value: t as string,
-                count: app.users.filter(u => u.template === t).length,
-              })),
-            ]}
-            selected={roleFilter}
-            onSelect={v => setRoleFilter(v as 'all' | RoleTemplate)}
-          />
-        </Stack>
-      </Toolbar>
-      <SectionList
-        sections={sections}
-        keyExtractor={u => u.id}
-        initialNumToRender={12}
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={[
-          styles.listContent,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}
-        renderSectionHeader={({section}) => (
-          <T v="label" color="secondary" style={styles.sectionLabel}>
-            {`${section.title} · ${section.data.length}`}
-          </T>
-        )}
-        renderItem={({item}) => {
-          const sheet = busySheet(item.id);
-          return (
-            <View style={item.active ? undefined : styles.disabledUser}>
-              <Card
-                gapless
-                onPress={() => go('UserDetail', {id: item.id})}>
-                <Row
-                  leading={<Avatar name={item.name} />}
-                  title={item.name}
-                  sub={[
-                    ROLE_LABEL[item.template],
-                    item.active ? 'Active' : 'Disabled',
-                    sheet ? `on ${sheet}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                />
-              </Card>
-            </View>
-          );
-        }}
-        ListEmptyComponent={
-          <View style={styles.emptyWrap}>
-            <EmptyState
-              icon="users"
-              title={q ? 'No people match' : 'No users yet'}
-              body={
-                q
-                  ? 'Try another name, email or role.'
-                  : 'Add the people who work this godown.'
-              }
+    <SectionList<User>
+      style={styles.root}
+      sections={sections}
+      keyExtractor={u => u.id}
+      initialNumToRender={12}
+      {...scrollDefaults}
+      keyboardShouldPersistTaps="handled"
+      stickySectionHeadersEnabled={false}
+      contentContainerStyle={[
+        styles.list,
+        {paddingHorizontal: gutter, paddingBottom: space.x6},
+      ]}
+      ListHeaderComponent={
+        <View style={[styles.head, styles.listHead]}>
+          {search}
+          {chips}
+        </View>
+      }
+      renderSectionHeader={({section}) => (
+        <SectionHeader row title={section.title} meta={section.meta} />
+      )}
+      renderItem={({item}) => {
+        const sheet = sheetOf(item.id);
+        return (
+          <View style={item.active ? undefined : styles.dimmed}>
+            <UserRowCard
+              name={item.name}
+              caption={sheet ?? ROLE_LABEL[item.template]}
+              tag={userBusy(sheet, item.active)}
+              onPress={() => go('UserDetail', {id: item.id})}
             />
           </View>
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={live.busy}
-            onRefresh={live.onReload}
-            tintColor={color.accent}
-            colors={[color.accent]}
-            progressBackgroundColor={color.ground}
-          />
-        }
-      />
-    </View>
+        );
+      }}
+      refreshControl={
+        <RefreshControl
+          {...refreshControlProps(color)}
+          refreshing={live.busy}
+          onRefresh={live.onReload}
+        />
+      }
+    />
   );
 };
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  toolbarInner: {flex: 1, minWidth: 0},
-  listContent: {paddingTop: space.x2},
-  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
-  avatar: {
-    width: 40,
-    height: 40,
-    borderRadius: 999,
-    backgroundColor: color.ink,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
-  disabledUser: {opacity: 0.6},
-  emptyWrap: {paddingTop: space.x6},
+  list: {paddingTop: 0},
+  /** The field and the chips are one 10-gapped column under the header. */
+  head: {gap: layout.cardGap},
+  /** As a list header it also carries the 10 that separates it from the rows. */
+  listHead: {paddingBottom: layout.cardGap},
+  /** A disabled account reads at 60 %, as `25 — Users` draws it. */
+  dimmed: {opacity: 0.6},
 });

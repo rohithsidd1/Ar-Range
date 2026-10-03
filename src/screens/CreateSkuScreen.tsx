@@ -1,11 +1,6 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useState} from 'react';
-import {
-  Image,
-  Pressable,
-  ScrollView,
-  View,
-} from 'react-native';
+import {Pressable, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
@@ -22,20 +17,33 @@ import {
   EmptyState,
   Field,
   PrimaryButton,
-  Stack,
-  TextButton,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
-import {tapLight} from '../platform';
-import {KeyboardShell, scrollDefaults} from '../platform';
+import {KeyboardShell, pressedStyle, scrollDefaults, tapLight} from '../platform';
+import {SkuPhotoBlock} from './inventory/SkuPhotoBlock';
+import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
 
 /**
- * Inventory — CreateSku, all three modes (create / edit / request).
- * Flow screen: the single CTA lives in the BottomBar.
+ * CREATE / EDIT / REQUEST ITEM — one screen in three modes.
+ *
+ * Matched to `15 — New item` and `15 — Request item` in
+ * `design/pages/06-staff-inventory.html` (renders:
+ * `design/renders/step9/15-*.png`):
+ *
+ *   create   `15 — New item`      child header, the four fields, the photo
+ *                                  pick, `Create item`
+ *   edit     (no frame; the same form with the barcode locked and the
+ *            existing photo in place) `Save item`
+ *   request  `15 — Request item`  child header, a `Goes to <manager>` banner
+ *                                  INSTEAD of the photo, `Send request`
+ *
+ * The fields are not in a card: the frame draws each label over its own 48
+ * box on the body column, 16 apart. The barcode box carries the scan glyph
+ * inside it, flush right, on its own 48 square — the same affordance the
+ * search field uses.
  */
 export const CreateSkuScreen = ({navigation, route}: Props) => {
   const go = useGo();
@@ -55,7 +63,8 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const [busy, setBusy] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
   const photo = useSkuPhoto();
-  const showPhotoPick = !isRequest && !existing;
+  const isEdit = !!existing;
+  const showPhoto = !isRequest && !isEdit;
 
   useEffect(() => {
     if (existing || !passedBarcode) return;
@@ -63,48 +72,36 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
     setError('');
   }, [existing, passedBarcode]);
 
-  const title = isRequest ? 'Request item' : existing ? 'Edit item' : 'New item';
-  const sub = isRequest ? 'Sent to your manager' : 'Catalog';
+  const title = isRequest
+    ? s.requestItemTitle
+    : isEdit
+      ? s.editItemTitle
+      : s.createItemTitle;
 
   const header = (
-    <AppHeader title={title} sub={sub} onBack={() => navigation.goBack()} />
+    <AppHeader
+      variant="child"
+      title={title}
+      onBack={() => navigation.goBack()}
+      closeIcon="x"
+    />
+  );
+
+  const deny = (body: string) => (
+    <View style={styles.root}>
+      {header}
+      <EmptyState icon="alert-triangle" title={s.notAllowedTitle} body={body} />
+    </View>
   );
 
   if (isRequest && !app.can('request_catalog') && !app.can('create_sku')) {
-    return (
-      <View style={styles.root}>
-        {header}
-        <EmptyState
-          icon="alert-triangle"
-          title="Not allowed"
-          body="You cannot request items."
-        />
-      </View>
-    );
+    return deny(s.notAllowedBody);
   }
-  if (!isRequest && existing && !app.can('edit_sku')) {
-    return (
-      <View style={styles.root}>
-        {header}
-        <EmptyState
-          icon="alert-triangle"
-          title="Not allowed"
-          body="You cannot edit items."
-        />
-      </View>
-    );
+  if (isEdit && !app.can('edit_sku')) {
+    return deny(s.notAllowedBody);
   }
-  if (!isRequest && !existing && !app.can('create_sku')) {
-    return (
-      <View style={styles.root}>
-        {header}
-        <EmptyState
-          icon="alert-triangle"
-          title="Not allowed"
-          body="You cannot create items."
-        />
-      </View>
-    );
+  if (!isRequest && !isEdit && !app.can('create_sku')) {
+    return deny(s.notAllowedBody);
   }
 
   const sendRequest = async () => {
@@ -121,7 +118,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
       setError(err);
       return;
     }
-    app.say("Sent. You'll be told when it's approved.");
+    app.say(s.itemRequested);
     navigation.goBack();
   };
 
@@ -145,18 +142,31 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
       if (created) {
         const up = await photo.upload(created.id, photoUri);
         if (!up.ok) {
-          app.say(`Saved, but the photo failed: ${up.error}`);
+          app.say(`${s.saveItem}. ${up.error}`);
           navigation.goBack();
           return;
         }
         const photoErr = await app.setSkuPhoto({sku: created.id, path: up.path});
-        if (photoErr) app.say(`Saved, but the photo failed: ${photoErr}`);
+        if (photoErr) app.say(`${s.saveItem}. ${photoErr}`);
       }
     }
     navigation.goBack();
   };
 
-  const barcodeEditable = isRequest ? !passedBarcode : !existing;
+  const barcodeEditable = isRequest ? !passedBarcode : !isEdit;
+  const scanGlyph = (
+    <Pressable
+      onPress={() => {
+        tapLight();
+        go('FindScan', {fill: 'CreateSku'});
+      }}
+      hitSlop={0}
+      accessibilityRole="button"
+      accessibilityLabel={s.scanBarcode}
+      style={state => [styles.fieldGlyph, pressedStyle('pill')(state)]}>
+      <Icon name="scan-line" size={20} color={color.ink} />
+    </Pressable>
+  );
 
   return (
     <View style={styles.root}>
@@ -165,114 +175,92 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
         <ScrollView
           keyboardShouldPersistTaps="handled"
           {...scrollDefaults}
-          contentContainerStyle={{
-            paddingHorizontal: gutter,
-            paddingBottom: space.x6,
-          }}>
-          <Card>
-            <View style={styles.formRow}>
-              {existing ? (
-                <View style={styles.photoCol}>
-                  <SkuPhoto sku={existing} size={96} editable />
+          contentContainerStyle={[
+            styles.body,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}>
+          {/*
+            `15 — Request item` opens with a card naming who approves the
+            request, and drops the photo block: a floor manager is describing
+            an item they cannot create, so a photo of it is not theirs to take.
+          */}
+          {isRequest ? (
+            <Card gapless>
+              <View style={styles.banner}>
+                <View style={styles.bannerDisc}>
+                  <Icon name="send" size={20} color={color.statusText.blue} />
                 </View>
-              ) : showPhotoPick ? (
-                <View style={styles.photoCol}>
-                  <Pressable
-                    onPress={async () => {
-                      const uri = await photo.pick();
-                      if (uri) setPhotoUri(uri);
-                    }}
-                    accessibilityRole="button"
-                    accessibilityLabel="Add item photo"
-                    android_ripple={{color: color.divider}}
-                    style={styles.photoBox}>
-                    {photoUri ? (
-                      <Image source={{uri: photoUri}} style={styles.photoImg} />
-                    ) : (
-                      <>
-                        <Icon name="image" size={24} color={color.n600} />
-                        <T v="caption" color="secondary" align="center">
-                          Add photo
-                        </T>
-                      </>
-                    )}
-                  </Pressable>
-                  {photoUri ? (
-                    <T v="caption" color="secondary">
-                      Photo picked — uploads on save.
-                    </T>
-                  ) : null}
-                </View>
-              ) : null}
-              <View style={styles.fieldsCol}>
-                <Stack gap="x4">
-                  <Field
-                    label="Barcode"
-                    value={barcode}
-                    onChange={t => {
-                      setBarcode(t);
-                      setError('');
-                    }}
-                    autoCapitalize="none"
-                    autoCorrect={false}
-                    editable={barcodeEditable}
-                    aside={
-                      barcodeEditable ? (
-                        <TextButton
-                          label="SCAN"
-                          onPress={() => {
-                            tapLight();
-                            go('FindScan', {fill: 'CreateSku'});
-                          }}
-                        />
-                      ) : undefined
-                    }
-                  />
-                  <Field
-                    label="Name"
-                    value={name}
-                    onChange={t => {
-                      setName(t);
-                      setError('');
-                    }}
-                  />
-                  <Field
-                    label="SKU code — optional"
-                    value={code}
-                    onChange={t => {
-                      setCode(t.toUpperCase());
-                      setError('');
-                    }}
-                    autoCapitalize="characters"
-                    autoCorrect={false}
-                    editable={!existing}
-                  />
-                  <Field
-                    label="Units in each box"
-                    value={pack}
-                    onChange={t => {
-                      setPack(t.replace(/[^0-9]/g, ''));
-                      setError('');
-                    }}
-                    keyboard="number-pad"
-                  />
-                </Stack>
+                <T v="h3" numberOfLines={1}>
+                  {s.goesTo(s.yourManager)}
+                </T>
               </View>
+            </Card>
+          ) : null}
+
+          <Field
+            label={s.barcode}
+            value={barcode}
+            onChange={t => {
+              setBarcode(t);
+              setError('');
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            editable={barcodeEditable}
+            trailing={barcodeEditable ? scanGlyph : undefined}
+          />
+          <Field
+            label={s.name}
+            value={name}
+            onChange={t => {
+              setName(t);
+              setError('');
+            }}
+          />
+          <View style={styles.pair}>
+            <View style={styles.pairCol}>
+              <Field
+                label={s.code}
+                value={code}
+                onChange={t => {
+                  setCode(t.toUpperCase());
+                  setError('');
+                }}
+                autoCapitalize="characters"
+                autoCorrect={false}
+                editable={!isEdit}
+              />
             </View>
-          </Card>
-          <T v="caption" color="secondary">
-            {isRequest
-              ? 'Your manager approves it into the catalog. The barcode stays blocked until then.'
-              : existing
-                ? 'Barcode and SKU code stay. Name and pack write to the catalog.'
-                : 'Your own short name, like ARIEL-1KG. Leave blank to use the barcode.'}
-          </T>
+            <View style={styles.pairCol}>
+              <Field
+                label={s.perBoxField}
+                value={pack}
+                onChange={t => {
+                  setPack(t.replace(/[^0-9]/g, ''));
+                  setError('');
+                }}
+                keyboard="number-pad"
+              />
+            </View>
+          </View>
+
+          {isEdit || showPhoto ? (
+            <SkuPhotoBlock
+              sku={existing}
+              uri={photoUri}
+              onPick={async () => {
+                const uri = await photo.pick();
+                if (uri) setPhotoUri(uri);
+              }}
+            />
+          ) : null}
+
           {error ? <Banner tone="bad" text={error} /> : null}
         </ScrollView>
       </KeyboardShell>
       <BottomBar>
         <PrimaryButton
-          label={isRequest ? 'SEND REQUEST' : 'SAVE ITEM'}
+          label={isRequest ? s.sendRequest : isEdit ? s.saveItem : s.createItem}
           onPress={isRequest ? sendRequest : save}
           busy={busy}
         />
@@ -283,19 +271,25 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
-  formRow: {flexDirection: 'row' as const, gap: space.x4},
-  photoCol: {width: 96, gap: space.x2},
-  photoBox: {
-    width: 96,
-    height: 96,
-    borderWidth: 1,
-    borderColor: color.divider,
-    backgroundColor: color.n200,
+  body: {flex: 1, paddingTop: 0, gap: space.x4},
+  /** `15 — New item`'s Code and Per box sit side by side, 12 apart. */
+  pair: {flexDirection: 'row' as const, gap: space.x3},
+  pairCol: {flex: 1, minWidth: 0},
+  /** The scan glyph: a 48 square flush at the field's right edge. */
+  fieldGlyph: {
+    width: 48,
+    height: 48,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
-    gap: space.x1,
   },
-  photoImg: {width: 96, height: 96},
-  fieldsCol: {flex: 1, minWidth: 0},
+  banner: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  /** The request banner's 36 px tinted circle. */
+  bannerDisc: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: color.tint.blue,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+  },
 });

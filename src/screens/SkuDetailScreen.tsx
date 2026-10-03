@@ -1,30 +1,34 @@
 import {useGo} from '../navigation/go';
-import React from 'react';
+import React, {useMemo} from 'react';
 import {ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
 import {useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
-import {
-  AppHeader,
-  Card,
-  EmptyState,
-  Numeral,
-  Row,
-  SectionHeader,
-  Stack,
-  Stat,
-  TextButton,
-} from '../ui/primitives';
+import {layout, space} from '../theme/tokens';
+import {AppHeader, Card, EmptyState, SectionHeader} from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
+import {scrollDefaults} from '../platform';
+import {CountCard, MoveRowCard, RackLocationCard, type RackLine} from './inventory/ItemCards';
+import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
 
-/** Inventory — SkuDetail. CTA in the header (EDIT); no BottomBar. */
+/**
+ * ITEM DETAIL — one catalog item and everywhere it is.
+ *
+ * Matched to `14 — Item detail` in
+ * `design/pages/06-staff-inventory.html` (render:
+ * `design/renders/step9/14-item-detail.png`): the inverted header carries the
+ * name, the code and per-box tags and the on-hand count; then the count card
+ * (Available, Reserved, Incoming), then `On racks` as one card per rack, then
+ * `History` as one card per movement.
+ *
+ * The cards are the same components `16 — Found` and `18 — List` use — the
+ * frames draw all three identically, and one component is how that stays true.
+ */
 export const SkuDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
@@ -32,173 +36,157 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
   const {gutter} = useLayout();
   const sku = app.skuByCode(route.params.code);
 
+  const holders: RackLine[] = useMemo(() => {
+    if (!sku) return [];
+    return app.racks
+      .filter(r => {
+        const c = app.stock[r.code]?.[sku.code];
+        return (c?.onHand || 0) > 0 || (c?.incoming || 0) > 0;
+      })
+      .map(r => {
+        const c = app.stock[r.code]?.[sku.code];
+        return {
+          code: r.code,
+          onHand: c?.onHand || 0,
+          available: c?.available || 0,
+          reserved: c?.reserved || 0,
+          incoming: c?.incoming || 0,
+          level: r.fillLevel,
+        };
+      })
+      .sort((a, b) => b.onHand - a.onHand || b.incoming - a.incoming);
+  }, [app.racks, app.stock, sku]);
+
+  const moves = useMemo(
+    () => (sku ? app.movements.filter(m => m.barcode === sku.barcode).slice(0, 8) : []),
+    [app.movements, sku],
+  );
+
+  const totals = useMemo(() => {
+    if (!sku) return null;
+    let available = 0;
+    let reserved = 0;
+    let incoming = 0;
+    app.racks.forEach(r => {
+      const c = app.stock[r.code]?.[sku.code];
+      available += c?.available || 0;
+      reserved += c?.reserved || 0;
+      incoming += c?.incoming || 0;
+    });
+    return {available, reserved, incoming};
+  }, [app.racks, app.stock, sku]);
+
   if (!sku) {
     return (
       <View style={styles.root}>
-        <AppHeader title="Item" onBack={() => navigation.goBack()} />
+        <AppHeader title={s.catalog} onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title="Item not found"
-          body="It may not be in the catalog."
+          title={s.itemGoneTitle}
+          body={s.itemGoneBody}
         />
       </View>
     );
   }
 
-  const holders = app.racks
-    .filter(r => {
-      const cell = app.qty(r.code, sku.code);
-      return cell.onHand > 0 || cell.incoming > 0;
-    })
-    .sort((a, b) => {
-      const ca = app.qty(a.code, sku.code);
-      const cb = app.qty(b.code, sku.code);
-      return cb.onHand - ca.onHand || cb.incoming - ca.incoming;
-    });
-
-  const moves = app.movements
-    .filter(m => m.barcode === sku.barcode)
-    .slice(0, 8);
-
-  const units = app.totalOf(sku.code);
-  const available = app.racks.reduce(
-    (n, r) => n + app.qty(r.code, sku.code).available,
-    0,
-  );
-  const reserved = app.racks.reduce(
-    (n, r) => n + app.qty(r.code, sku.code).reserved,
-    0,
-  );
-  const incoming = app.racks.reduce(
-    (n, r) => n + app.qty(r.code, sku.code).incoming,
-    0,
-  );
-  const canSheets = app.can('create_sheet');
+  const onHand = app.totalOf(sku.code);
+  const canEdit = app.can('edit_sku');
 
   return (
     <View style={styles.root}>
       <AppHeader
+        variant="inverted"
         title={sku.name}
-        sub={sku.barcode}
         onBack={() => navigation.goBack()}
-        action={
-          app.can('edit_sku')
-            ? {
-                label: 'Edit',
-                onPress: () =>
-                  go('CreateSku', {editCode: sku.code}),
-              }
+        tags={[sku.code, s.perBox(sku.pack)]}
+        tagTones={['outline', 'outline']}
+        sub={sku.barcode}
+        metaIcon="barcode"
+        trailing={`${onHand.toLocaleString('en-IN')} ${s.onHandWord}`}
+        actions={
+          canEdit
+            ? [
+                {
+                  icon: 'pencil',
+                  label: s.saveItem,
+                  onPress: () => go('CreateSku', {editCode: sku.code}),
+                },
+              ]
             : undefined
         }
       />
       <ScrollView
-        showsVerticalScrollIndicator={false}
+        {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: space.x6,
-        }}>
-        <Card>
-          <View style={styles.headRow}>
-            <SkuPhoto sku={sku} size={120} editable={app.can('edit_sku')} />
-            <View style={styles.statGrid}>
-              <View style={styles.statCell}>
-                <Stat
-                  label="Units"
-                  value={units.toLocaleString('en-IN')}
-                  unit={`pack ${sku.pack}`}
-                />
+        contentContainerStyle={[
+          styles.body,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}>
+        {/*
+          The count card's available column carries the quantity state colour,
+          because a fully-reserved item and a free one must not read alike;
+          reserved is amber for the same reason.
+        */}
+        <CountCard
+          columns={[
+            {
+              label: s.availableLabel,
+              value: totals?.available ?? 0,
+              tone: (totals?.available ?? 0) > 0 ? 'ok' : 'bad',
+            },
+            {
+              label: s.reservedLabel,
+              value: totals?.reserved ?? 0,
+              tone: (totals?.reserved ?? 0) > 0 ? 'warn' : 'primary',
+            },
+            {label: s.incomingLabel, value: totals?.incoming ?? 0},
+          ]}
+        />
+
+        <View style={styles.group}>
+          <SectionHeader row title={s.onRacks} meta={String(holders.length)} />
+          {holders.length === 0 ? (
+            <Card gapless>
+              <View style={styles.bare}>
+                <EmptyState icon="warehouse" title={s.noRacksTitle} body={s.noRacksBody} />
               </View>
-              <View style={styles.statCell}>
-                <Stat
-                  label="Available"
-                  value={available.toLocaleString('en-IN')}
-                  unit="units"
+            </Card>
+          ) : (
+            <View style={styles.stack}>
+              {holders.map(l => (
+                <RackLocationCard
+                  key={l.code}
+                  line={l}
+                  onPress={() => go('RackDetail', {code: l.code})}
                 />
-              </View>
-              <View style={styles.statCell}>
-                <Stat
-                  label="Reserved"
-                  value={reserved.toLocaleString('en-IN')}
-                  unit="units"
-                />
-              </View>
-              <View style={styles.statCell}>
-                <Stat
-                  label="Incoming"
-                  value={incoming.toLocaleString('en-IN')}
-                  unit="units"
-                />
-              </View>
+              ))}
             </View>
-          </View>
-        </Card>
+          )}
+        </View>
 
-        <SectionHeader title="Where it lives" meta={`${holders.length} racks`} />
-        {holders.length === 0 ? (
-          <EmptyState
-            icon="boxes"
-            title="Not on any rack"
-            body="In the catalog, but nowhere shelved."
-          />
-        ) : (
-          <Card>
-            <Stack gap="x3">
-              {holders.map(r => {
-                const cell = app.qty(r.code, sku.code);
-                return (
-                  <Row
-                    key={r.code}
-                    title={r.code}
-                    sub={[
-                      `avail ${cell.available}`,
-                      `res ${cell.reserved}`,
-                      `in ${cell.incoming}`,
-                    ].join(' · ')}
-                    trailing={
-                      <View style={styles.rowTrailing}>
-                        <Numeral value={cell.onHand} unit="units" />
-                        {canSheets ? (
-                          <TextButton
-                            label="OUT"
-                            onPress={() =>
-                              go('StockOut', {
-                                sku: sku.code,
-                                rack: r.code,
-                              })
-                            }
-                          />
-                        ) : null}
-                      </View>
-                    }
-                  />
-                );
-              })}
-            </Stack>
-          </Card>
-        )}
-
-        <SectionHeader title="History" meta={`${moves.length} moves`} />
-        {moves.length === 0 ? (
-          <Card>
-            <T v="body" color="secondary">
-              Nothing moved yet.
-            </T>
-          </Card>
-        ) : (
-          <Card>
-            <Stack gap="x3">
+        <View style={styles.group}>
+          <SectionHeader row title={s.history} />
+          {moves.length === 0 ? (
+            <Card gapless>
+              <T v="body" color="secondary">
+                {s.itemHistoryEmpty}
+              </T>
+            </Card>
+          ) : (
+            <View style={styles.stack}>
               {moves.map(m => (
-                <Row
+                <MoveRowCard
                   key={m.id}
-                  title={`${moveQtyLabel(m)} · ${m.rack}`}
-                  sub={`${moveTypeLabel(m.type)} · ${m.time}`}
+                  title={s.moveToRack(moveQtyLabel(m), m.rack)}
+                  caption={s.actorTime(m.actor, m.time)}
+                  direction={moveTypeLabel(m.type)}
+                  tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
                   onPress={() => go('MoveDetail', {id: m.id})}
                 />
               ))}
-            </Stack>
-          </Card>
-        )}
+            </View>
+          )}
+        </View>
       </ScrollView>
     </View>
   );
@@ -206,8 +194,15 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  headRow: {flexDirection: 'row' as const, gap: space.x4, alignItems: 'flex-start' as const},
-  statGrid: {flex: 1, minWidth: 0, flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x3},
-  statCell: {flexGrow: 1, flexBasis: '40%' as const, minWidth: 96},
-  rowTrailing: {alignItems: 'flex-end' as const, gap: space.x1},
+  /**
+   * `14 — Item detail` pads its body 12 at the top — unlike the list frames,
+   * which sit flush — and gaps its column at 10. The group titles bring their
+   * own 14 (`SectionHeader row`), so the group adds none: 10 then 14 lands the
+   * title exactly where the frame draws it.
+   */
+  body: {paddingTop: space.x3, gap: layout.cardGap},
+  group: {gap: layout.cardGap},
+  stack: {gap: layout.cardGap},
+  /** An empty reason inside a card keeps the frame's own 40/20 padding. */
+  bare: {minHeight: 120},
 });

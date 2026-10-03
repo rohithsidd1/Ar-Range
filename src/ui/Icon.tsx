@@ -84,6 +84,16 @@ export const iconNames = [
   // the earlier note above said no frame showed.
   'pencil',
   'chevron-down',
+  // Step 9b, off the `06-staff-inventory` renders for screens 13–19 and
+  // 25–27: the barcode glyph on the item header (`14 — Item detail`), the
+  // key disc that opens Reset password and the envelope meta on `26 — User
+  // detail`, the user-plus on `25 — Users` and the person-with-a-cross on its
+  // empty frame.
+  'barcode',
+  'key-round',
+  'mail',
+  'user-plus',
+  'user-x',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
@@ -170,6 +180,11 @@ const map: Record<IconName, React.ComponentType<any>> = {
   'lock': resolve('Lock'),
   pencil: resolve('Pencil'),
   'chevron-down': resolve('ChevronDown'),
+  barcode: resolve('Barcode'),
+  'key-round': resolve('KeyRound'),
+  mail: resolve('Mail'),
+  'user-plus': resolve('UserPlus'),
+  'user-x': resolve('UserX'),
 };
 
 /**

@@ -1,102 +1,91 @@
 import React, {useState} from 'react';
-import {
-  ScrollView,
-  Switch,
-  View,
-} from 'react-native';
+import {ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {PERMS, useAppData} from '../store/AppStore';
+import {useAppData} from '../store/AppStore';
 import {
   ROLE_LABEL,
   type Permission,
   type RoleTemplate,
 } from '../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {useThemedStyles, type Colors} from '../theme';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   Banner,
+  BottomBar,
   BottomSheet,
-  Card,
   ChipRow,
   EmptyState,
   Field,
   PrimaryButton,
-  Row,
   SectionHeader,
-  Stack,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
-import {KeyboardShell, scrollDefaults} from '../platform';
+import {KeyboardShell, scrollDefaults, tapLight} from '../platform';
+import {AccountTag, PermissionCard} from './inventory/UserCards';
+import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
-const TEMPS: RoleTemplate[] = [
-  'Admin',
-  'Manager',
-  'FloorManager',
-  'Picker',
-  'Custom',
-];
-
-const GROUPS: Array<{title: string; keys: Permission[]}> = [
-  {
-    title: 'Sheets',
-    keys: [
-      'create_sheet',
-      'assign_sheet',
-      'pick_sheet',
-      'confirm_receipt',
-      'resolve_issue',
-    ],
-  },
-  {
-    title: 'Catalog & racks',
-    keys: [
-      'request_catalog',
-      'approve_catalog',
-      'create_sku',
-      'edit_sku',
-      'create_rack',
-      'edit_rack',
-      'archive_rack',
-    ],
-  },
-  {
-    title: 'Reading & admin',
-    keys: ['find_stock', 'view_history', 'manage_users', 'manage_permissions'],
-  },
-];
-
-// Retired sheet keys, hidden from the UI list (Permission type unchanged).
-const HIDDEN_PERMS: Permission[] = ['stock_in', 'stock_out', 'undo_own'];
-
-const SwitchCell = ({
-  on,
-  disabled,
-  onChange,
-}: {
-  on: boolean;
-  disabled?: boolean;
-  onChange: () => void;
-}) => {
-  const {color} = useTheme();
-  return (
-    <Switch
-      value={on}
-      onValueChange={disabled ? undefined : onChange}
-      disabled={disabled}
-      trackColor={{true: color.ink, false: color.n200}}
-    />
-  );
-};
+/**
+ * The four templates `26 — User detail` and `27 — New user` offer, in the
+ * frame's order and with the frame's names. `Custom` is reachable from the
+ * detail screen's per-row ticks, not from a chip, so it is not offered here.
+ */
+const TEMPS: RoleTemplate[] = ['Picker', 'FloorManager', 'Manager', 'Admin'];
 
 /**
- * Staff shell — UserDetail. Template chips, permission groups, account
- * state, reset-password sheet and the audit line.
+ * The permission rows of `26 — User detail`, in the frame's three groups and
+ * the frame's order. The labels are the frames' own short verb phrases — the
+ * store's `PERMS` list carries the long sentence form for the API docs, which
+ * is not what a 16/22 row in a card is for.
+ */
+const GROUPS: Array<{
+  title: string;
+  rows: Array<{key: Permission; label: string}>;
+}> = [
+  {
+    title: s.sheets,
+    rows: [
+      {key: 'create_sheet', label: s.permCreateSheets},
+      {key: 'assign_sheet', label: s.permAssign},
+      {key: 'pick_sheet', label: s.permPick},
+      {key: 'resolve_issue', label: s.permResolve},
+    ],
+  },
+  {
+    title: s.racksAndItems,
+    rows: [
+      {key: 'create_rack', label: s.permCreateRacks},
+      {key: 'create_sku', label: s.permCreateItems},
+      {key: 'undo_any', label: s.permAdjust},
+    ],
+  },
+  {
+    title: s.admin,
+    rows: [
+      {key: 'view_history', label: s.permHistory},
+      {key: 'manage_users', label: s.permUsers},
+    ],
+  },
+];
+
+/**
+ * USER DETAIL — one person: their template, their permissions, their account.
+ *
+ * Matched to `26 — User detail` in
+ * `design/pages/06-staff-inventory.html` (render:
+ * `design/renders/step9/26-user-detail.png`): the inverted header carries the
+ * name, the role and account-state tags and the email, with the key disc
+ * opening the reset sheet; then the four template chips, then one card per
+ * permission group with a toggle per row; then the `Save` bar.
+ *
+ * An Admin's ticks are disabled: the store's `applyTemplate('Admin')` gives
+ * everything and nothing may take it away, so a switch that looks live but
+ * cannot move is worse than one that says why. The frame draws the Admin
+ * ticks greyed for exactly this reason.
  */
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
@@ -110,26 +99,27 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   const [error, setError] = useState('');
   const [resetBusy, setResetBusy] = useState(false);
 
-  const labelOf = (key: Permission) =>
-    PERMS.find(([k]) => k === key)?.[1] || key;
-
   if (!u) {
     return (
       <View style={styles.root}>
-        <AppHeader title="User" onBack={() => navigation.goBack()} />
+        <AppHeader title={s.users} onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title="User not found"
-          body="They may have been removed."
+          title={s.userGoneTitle}
+          body={s.userGoneBody}
         />
       </View>
     );
   }
 
-  const adminTools = app.can('manage_users') && u.id !== app.me?.id;
+  /** Admin holds everything, and nobody may take a tick off an admin. */
+  const lockedFor = (key: Permission) =>
+    u.template === 'Admin' || (u.id === app.me?.id && key === 'manage_users');
+
+  const canManage = app.can('manage_users') && u.id !== app.me?.id;
 
   const toggle = (key: Permission) => {
-    if (permBusy) return;
+    if (permBusy || lockedFor(key)) return;
     setPermBusy(true);
     void app.togglePerm(u.id, key).then(err => {
       setPermBusy(false);
@@ -139,11 +129,20 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
   const applyTemplate = (t: RoleTemplate) => {
     if (permBusy || t === u.template) return;
+    tapLight();
     setPermBusy(true);
     void app.applyTemplate(u.id, t).then(err => {
       setPermBusy(false);
       if (err) app.say(err);
     });
+  };
+
+  const setActive = async () => {
+    if (activeBusy || !canManage) return;
+    setActiveBusy(true);
+    const err = await app.setUserActive(u.id, !u.active);
+    setActiveBusy(false);
+    if (err) app.say(err);
   };
 
   const reset = async () => {
@@ -157,123 +156,91 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
     }
     setPassword('');
     setSheetOpen(false);
-    app.say('Password reset.');
+    app.say(s.passwordReset);
   };
 
   return (
     <View style={styles.root}>
       <AppHeader
+        variant="inverted"
         title={u.name}
-        sub={`${ROLE_LABEL[u.template]} · ${u.email}`}
         onBack={() => navigation.goBack()}
+        tags={[ROLE_LABEL[u.template], u.active ? s.on : s.off]}
+        tagTones={['neutral', u.active ? 'ok' : 'neutral']}
+        sub={u.email}
+        metaIcon="mail"
+        actions={
+          canManage
+            ? [
+                {
+                  icon: 'key-round',
+                  label: s.resetPassword,
+                  onPress: () => {
+                    setError('');
+                    setSheetOpen(true);
+                  },
+                },
+              ]
+            : undefined
+        }
       />
       <KeyboardShell style={styles.body}>
         <ScrollView
           keyboardShouldPersistTaps="handled"
           {...scrollDefaults}
-          contentContainerStyle={{paddingBottom: space.x6}}>
-          <View style={{paddingHorizontal: gutter}}>
-            <SectionHeader title="Template" />
-            <Card>
-              <ChipRow
-                items={[
-                  ...TEMPS.map(t => ({label: ROLE_LABEL[t], value: t as string})),
-                ]}
-                selected={u.template}
-                onSelect={v =>
-                  applyTemplate(v as RoleTemplate)
-                }
-              />
-            </Card>
+          contentContainerStyle={[
+            styles.body,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}>
+          {/*
+            `26 — User detail` gives the account state the header's second tag,
+            so the tag itself is the switch: a floor manager turns a picker off
+            from where they can see they are on.
+          */}
+          {canManage ? (
+            <View style={styles.tagRow}>
+              <AccountTag active={u.active} onPress={setActive} />
+            </View>
+          ) : null}
 
-            {GROUPS.map(g => (
-              <View key={g.title}>
-                <SectionHeader title={g.title} />
-                <Card>
-                  <Stack gap="x3">
-                    {g.keys
-                      .filter(k => !HIDDEN_PERMS.includes(k))
-                      .map(key => {
-                        const on = !!u.perms[key];
-                        const locked =
-                          u.template === 'Admin' ||
-                          (u.id === app.me?.id && key === 'manage_users');
-                        return (
-                          <Row
-                            key={key}
-                            title={labelOf(key)}
-                            sub={locked ? 'Admin has everything' : undefined}
-                            trailing={
-                              <SwitchCell
-                                on={on}
-                                disabled={locked || permBusy}
-                                onChange={() => toggle(key)}
-                              />
-                            }
-                          />
-                        );
-                      })}
-                  </Stack>
-                </Card>
-              </View>
-            ))}
-
-            <SectionHeader title="Account" />
-            <Card>
-              <Stack gap="x3">
-                {adminTools ? (
-                  <Row
-                    title="Account active"
-                    sub={u.active ? 'Can sign in' : 'Sign-in blocked'}
-                    trailing={
-                      <SwitchCell
-                        on={u.active}
-                        disabled={activeBusy}
-                        onChange={async () => {
-                          if (activeBusy) return;
-                          setActiveBusy(true);
-                          const err = await app.setUserActive(u.id, !u.active);
-                          setActiveBusy(false);
-                          if (err) app.say(err);
-                        }}
-                      />
-                    }
-                  />
-                ) : (
-                  <Row
-                    title="Account active"
-                    sub={u.active ? 'Can sign in' : 'Sign-in blocked'}
-                  />
-                )}
-                <Row
-                  title="Reset password"
-                  sub={adminTools ? 'Sets a temporary password' : 'Admin only'}
-                  onPress={
-                    adminTools
-                      ? () => {
-                          setError('');
-                          setSheetOpen(true);
-                        }
-                      : undefined
-                  }
-                />
-              </Stack>
-            </Card>
-
-            <SectionHeader title="Audit" />
-            <Card>
-              <T v="caption" color="secondary">
-                {app.audit}
-              </T>
-            </Card>
+          <View style={styles.group}>
+            <SectionHeader row title={s.role} />
+            <ChipRow
+              equal
+              items={TEMPS.map(t => ({label: ROLE_LABEL[t], value: t as string}))}
+              selected={u.template}
+              onSelect={v => applyTemplate(v as RoleTemplate)}
+            />
           </View>
+
+          {GROUPS.map(g => (
+            <View key={g.title} style={styles.group}>
+              <SectionHeader row title={g.title} />
+              <PermissionCard
+                rows={g.rows.map(r => ({
+                  key: r.key,
+                  label: r.label,
+                  on: !!u.perms[r.key],
+                  locked: lockedFor(r.key) || permBusy,
+                  onToggle: () => toggle(r.key),
+                }))}
+              />
+            </View>
+          ))}
         </ScrollView>
       </KeyboardShell>
+      <BottomBar>
+        <PrimaryButton
+          label={s.save}
+          onPress={() => navigation.goBack()}
+          busy={activeBusy || permBusy}
+        />
+      </BottomBar>
       {sheetOpen ? (
-        <BottomSheet title="Reset password" onClose={() => setSheetOpen(false)}>
-          <Stack gap="x4">
+        <BottomSheet title={s.resetPasswordTitle} onClose={() => setSheetOpen(false)}>
+          <View style={styles.sheet}>
             <Field
-              label="Temporary password"
+              label={s.tempPassword}
               value={password}
               onChange={t => {
                 setPassword(t);
@@ -281,15 +248,11 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
               }}
               secureTextEntry
               autoCapitalize="none"
-              helper="At least 6 characters"
+              helper={s.passwordHint}
             />
             {error ? <Banner tone="bad" text={error} /> : null}
-            <PrimaryButton
-              label="Reset password"
-              onPress={reset}
-              busy={resetBusy}
-            />
-          </Stack>
+            <PrimaryButton label={s.resetPassword} onPress={reset} busy={resetBusy} />
+          </View>
         </BottomSheet>
       ) : null}
     </View>
@@ -298,5 +261,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
+  /** `26 — User detail` pads its body 12 at the top, like the other details. */
+  body: {flex: 1, paddingTop: space.x3},
+  /** The account tag, then each group under its own 14-high title. */
+  tagRow: {paddingBottom: space.x2},
+  group: {gap: layout.cardGap, paddingTop: space.x1},
+  sheet: {gap: space.x4, paddingBottom: space.x3},
 });
