@@ -3,16 +3,17 @@ import {Animated, Easing, StyleSheet, View} from 'react-native';
 
 import {useTheme} from '../theme';
 import {mono, space} from '../theme/tokens';
-import {BrandMark} from './BrandMark';
+import {Icon} from './Icon';
 import {T} from './T';
 
 /**
  * SPLASH — the launch veil.
  *
  * Matched to `1 — Splash` in `design/pages/04-shared.html`
- * (render: `design/renders/step2/1-splash.png`): a centred ink disc with the
- * warehouse glyph beside the `AR Range` wordmark, a two-segment progress
- * track 40 px below it, and the version centred at the bottom.
+ * (render: `design/renders/step6/01-splash.png`): the 48 ink disc with the
+ * warehouse glyph beside the 24/30 `AR Range` wordmark, the 120 x 4
+ * two-segment progress track 32 below it, and the 13/18 version centred
+ * at the bottom.
  *
  * The platform timings live in `src/platform` rather than here; this file is
  * only the visual.
@@ -32,8 +33,7 @@ type Props = {
 };
 
 export const SplashGate = ({ready, children, version}: Props) => {
-  const {color} = useTheme();
-  const [veilOn, setVeilOn] = useState(true);
+  const {color} = useTheme();  const [veilOn, setVeilOn] = useState(true);
   const markOpacity = useRef(new Animated.Value(0)).current;
   const markScale = useRef(new Animated.Value(MARK_FROM)).current;
   const progress = useRef(new Animated.Value(0.4)).current;
@@ -93,8 +93,10 @@ export const SplashGate = ({ready, children, version}: Props) => {
           <Animated.View style={{opacity: markOpacity}}>
             <Animated.View style={{transform: [{scale: markScale}]}}>
               <View style={styles.lockup}>
-                <BrandMark size={48} />
-                <T v="h2">AR Range</T>
+                <View style={[styles.disc, {backgroundColor: color.ink}]}>
+                  <Icon name="warehouse" size={24} color={color.onInk} />
+                </View>
+                <T v="h1">AR Range</T>
               </View>
             </Animated.View>
             {/* Boot track. The fill grows via `scaleX`, NOT `width`: the
@@ -139,12 +141,20 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: space.x3,
   },
+  /** 48 ink disc carrying the 24 warehouse glyph. */
+  disc: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   track: {
     flexDirection: 'row',
     width: 120,
     height: 4,
     borderRadius: 2,
-    marginTop: space.x5,
+    marginTop: space.x7,
     overflow: 'hidden',
   },
   /** Full-width, scaled down from the left so the growth reads as a fill. */

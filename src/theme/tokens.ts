@@ -326,6 +326,9 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     bodyStrong: staffType.bodym,
     // Section kicker — caps, 0.8 tracking.
     label: staffType.child,
+    // Group title inside a list card (`New`, `Earlier`): 15/20 medium.
+    // Added in Step 6 off `04-shared.html` — the staff `section` role.
+    section: staffType.section,
     // Meta line.
     caption: staffType.cap,
     // Trailing quantity on a row.
@@ -354,6 +357,7 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     body: pickerType.pmeta,
     bodyStrong: pickerType.pmetam,
     label: pickerType.pchild,
+    section: pickerType.pmetam,
     caption: pickerType.pmeta,
     numeral: pickerType.pname,
     numeralLg: pickerType.pname,
@@ -379,6 +383,7 @@ export type TypeRole =
   | 'body'
   | 'bodyStrong'
   | 'label'
+  | 'section'
   | 'caption'
   | 'numeral'
   | 'numeralLg'

@@ -1903,6 +1903,13 @@ export const Field: React.FC<
     helper?: string;
     /** New API: sunken background + secondary text, not editable. */
     disabled?: boolean;
+    /**
+     * Node parked INSIDE the input box, flush right — the sign-in eye.
+     * Unlike `aside` (which sits beside the box), this keeps the 48-high
+     * 16-radius box intact with the glyph on its right edge, as drawn.
+     * Added in Step 6; `aside` callers are untouched.
+     */
+    trailing?: React.ReactNode;
     /** @deprecated — layout only. Kept for Prompt 17–20 migration. */
     height?: number;
     /** @deprecated — use Row/Card composition instead. */
@@ -1918,6 +1925,7 @@ export const Field: React.FC<
   disabled,
   height = 48,
   aside,
+  trailing,
   style,
   editable,
   onChangeText,
@@ -1928,6 +1936,65 @@ export const Field: React.FC<
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [focused, setFocused] = useState(false);
+  const boxState = [
+    focused && !disabled && styles.fieldFocused,
+    error && styles.fieldError,
+    disabled && styles.fieldDisabled,
+  ];
+  const inputProps = {
+    value,
+    onChangeText: onChange ?? onChangeText,
+    keyboardType: keyboard ?? rest.keyboardType,
+    placeholderTextColor: color.n600,
+    editable: disabled ? false : editable,
+    accessibilityState: {disabled: !!disabled},
+    onFocus: (e: any) => {
+      setFocused(true);
+      onFocus?.(e);
+    },
+    onBlur: (e: any) => {
+      setFocused(false);
+      onBlur?.(e);
+    },
+  };
+  if (trailing) {
+    return (
+      <View>
+        {label ? (
+          <T v="caption" color="secondary" numberOfLines={1}>
+            {label}
+          </T>
+        ) : null}
+        <View
+          style={[
+            styles.field,
+            styles.fieldBox,
+            {height},
+            ...boxState,
+            label ? styles.fieldGap : undefined,
+          ]}>
+          <TextInput
+            {...inputProps}
+            {...rest}
+            style={[inputTextStyle(color), disabled && {color: color.n700}, styles.fieldGrow, style]}
+          />
+          {trailing}
+        </View>
+        {error ? (
+          <View style={styles.fieldErrorRow}>
+            <Icon name="alert-triangle" size={16} color={color.statusText.red} />
+            <T v="caption" color="bad" numberOfLines={1}>
+              {error}
+            </T>
+          </View>
+        ) : helper ? (
+          <T v="caption" color="secondary">
+            {helper}
+          </T>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View>
       {label ? (
@@ -2931,6 +2998,17 @@ const makeStyles = (color: Colors) => {
       backgroundColor: color.paper,
       paddingHorizontal: space.x4,
     },
+    /**
+     * Input box carrying an inside trailing node (Step 6): the same 48/16
+     * box as `field`, as a row so the glyph sits on the right edge. The
+     * text entry itself flexes (`fieldGrow`) with no box of its own.
+     */
+    fieldBox: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      paddingRight: space.x2,
+    },
+    fieldGrow: {flex: 1, minWidth: 0, paddingVertical: 0},
     fieldFocused: {borderWidth: 2, borderColor: color.ink},
     fieldError: {borderWidth: 2, borderColor: color.statusText.red},
     fieldDisabled: {backgroundColor: color.sunken, borderColor: color.divider},

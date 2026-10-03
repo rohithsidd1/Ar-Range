@@ -16,10 +16,23 @@ import {T} from '../ui/T';
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 
 /**
+ * Copy for this screen, in one map. Staff screens stay English until
+ * Step 10; nothing outside this map may carry screen copy.
+ */
+export const moreStrings = {
+  title: 'More',
+  users: 'Users',
+  labels: 'Labels',
+  settings: 'Settings',
+  notifications: 'Notifications',
+  gallery: 'Design gallery',
+};
+
+/**
  * MORE — the fifth tab's root.
  *
  * Matched to the `More tab` frame in `design/pages/04-shared.html`
- * (render: `design/renders/step3/more-tab.png`).
+ * (render: `design/renders/step6/more-tab.png`).
  *
  * The frame is a root header and ONE bordered card holding rows: a 20 px icon
  * in a 36 px grey circle, a 16 px title, a 13 px count caption and a chevron,
@@ -30,6 +43,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
  * The theme toggle is deliberately absent: it lives on Home.
  */
 export const MoreScreen = ({}: Props) => {
+  const s = moreStrings;
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
@@ -48,7 +62,7 @@ export const MoreScreen = ({}: Props) => {
     {
       key: 'users',
       icon: 'users',
-      title: 'Users',
+      title: s.users,
       meta: String(app.users.length),
       onPress: () => go('Users'),
       hidden: !app.can('manage_users'),
@@ -56,27 +70,27 @@ export const MoreScreen = ({}: Props) => {
     {
       key: 'labels',
       icon: 'printer',
-      title: 'Labels',
+      title: s.labels,
       meta: String(app.racks.length),
       onPress: () => go('RackLabels'),
     },
     {
       key: 'settings',
       icon: 'settings',
-      title: 'Settings',
+      title: s.settings,
       onPress: () => go('Settings'),
     },
     {
       key: 'notifications',
       icon: 'bell',
-      title: 'Notifications',
+      title: s.notifications,
       meta: String(app.unreadCount),
       onPress: () => go('Notifications'),
     },
     {
       key: 'gallery',
       icon: 'image',
-      title: 'Design gallery',
+      title: s.gallery,
       onPress: () => go('Gallery'),
       hidden: !__DEV__,
     },
@@ -85,7 +99,7 @@ export const MoreScreen = ({}: Props) => {
   return (
     <View style={styles.root}>
       <View style={[styles.header, {paddingTop: 0}]}>
-        <T v="h1">More</T>
+        <T v="h1">{s.title}</T>
       </View>
       <ScrollView
         style={styles.body}

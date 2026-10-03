@@ -65,6 +65,20 @@ export const iconNames = [
   'flashlight',
   'check-check',
   'volume-2',
+  // Added in Step 6 — see the map below.
+  'eye',
+  'eye-off',
+  'warehouse',
+  'tag',
+  'badge-check',
+  'undo-2',
+  'arrow-right-left',
+  'circle-alert',
+  'circle-check',
+  'circle-x',
+  'copy',
+  'clock',
+  'lock',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
@@ -132,6 +146,23 @@ const map: Record<IconName, React.ComponentType<any>> = {
   'flashlight': resolve('Flashlight'),
   'check-check': resolve('CheckCheck', 'Check'),
   'volume-2': resolve('Volume2', 'Volume'),
+  // Added in Step 6 after checking the 04-shared renders against pixels: the
+  // sign-in eye, the warehouse disc on splash/login, the notification kind
+  // discs (tag, badge, undo, swap), the circled status glyphs, the error
+  // copy glyph and the login/settings banners (clock, lock).
+  'eye': resolve('Eye'),
+  'eye-off': resolve('EyeOff', 'Eye'),
+  'warehouse': resolve('Warehouse', 'House'),
+  'tag': resolve('Tag'),
+  'badge-check': resolve('BadgeCheck', 'Check'),
+  'undo-2': resolve('Undo2', 'RotateCcw'),
+  'arrow-right-left': resolve('ArrowRightLeft', 'ArrowLeftRight'),
+  'circle-alert': resolve('CircleAlert', 'AlertCircle'),
+  'circle-check': resolve('CircleCheck', 'CheckCircle'),
+  'circle-x': resolve('CircleX', 'XCircle'),
+  'copy': resolve('Copy', 'Square'),
+  'clock': resolve('Clock'),
+  'lock': resolve('Lock'),
 };
 
 /**

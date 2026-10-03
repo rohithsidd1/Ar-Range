@@ -13,7 +13,6 @@ import {
   pillCentring,
   radius,
   slots,
-  space,
   status,
   tagTone,
 } from '../../theme/tokens';

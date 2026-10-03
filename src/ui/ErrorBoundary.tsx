@@ -10,8 +10,22 @@ import {tapLight} from '../platform';
 import {useAppData} from '../store/AppStore';
 import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
-import {BottomBar, PrimaryButton, RoundButton, SecondaryButton} from './primitives';
+import {BottomBar, EmptyState, PrimaryButton, RoundButton} from './primitives';
 import {T} from './T';
+
+/**
+ * Copy for this screen, in one map — Step 10 translates from here.
+ */
+export const crashStrings = {
+  title: 'Something broke',
+  // The design's promise, verbatim: work is saved before the screen failed,
+  // so the copy reassures first and never asks the user to do anything risky.
+  body: 'Your work is saved',
+  copy: 'Copy details',
+  copied: 'Copied',
+  home: 'Home',
+  reload: 'Reload',
+};
 
 type BoundaryProps = {
   screen: string;
@@ -20,23 +34,25 @@ type BoundaryProps = {
 
 type BoundaryState = {
   error: Error | null;
+  /** When the screen failed — the card shows it as HH:MM, as drawn. */
+  errorAt: number | null;
 };
 
 export class ErrorBoundary extends React.Component<
   BoundaryProps,
   BoundaryState
 > {
-  state: BoundaryState = {error: null};
+  state: BoundaryState = {error: null, errorAt: null};
 
   static getDerivedStateFromError(error: Error): BoundaryState {
-    return {error};
+    return {error, errorAt: Date.now()};
   }
 
   componentDidCatch(error: Error): void {
     reportError(error, {screen: this.props.screen});
   }
 
-  private clear = () => this.setState({error: null});
+  private clear = () => this.setState({error: null, errorAt: null});
 
   render() {
     if (!this.state.error) {
@@ -44,8 +60,8 @@ export class ErrorBoundary extends React.Component<
     }
     return (
       <BoundaryFallback
-        screen={this.props.screen}
         error={this.state.error}
+        errorAt={this.state.errorAt ?? Date.now()}
         onClear={this.clear}
       />
     );
@@ -53,10 +69,10 @@ export class ErrorBoundary extends React.Component<
 }
 
 const BoundaryFallback: React.FC<{
-  screen: string;
   error: Error;
+  errorAt: number;
   onClear: () => void;
-}> = ({screen, error, onClear}) => {
+}> = ({error, errorAt, onClear}) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const navigation =
@@ -81,6 +97,11 @@ const BoundaryFallback: React.FC<{
     return hash.length === 4 ? `ERR-${hash}` : 'ERR-0000';
   })();
 
+  const clock = new Date(errorAt).toLocaleTimeString('en-GB', {
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+
   const goHome = () => {
     onClear();
     const name = app.isPickerOnly() ? 'PickerHome' : 'Home';
@@ -92,55 +113,53 @@ const BoundaryFallback: React.FC<{
     void app.refreshCloud();
   };
 
-  // The design's promise, verbatim: work is saved before the screen failed,
-  // so the copy reassures first and never asks the user to do anything risky.
+  // Matched to `4 — Something broke` in `design/pages/04-shared.html`
+  // (render: `design/renders/step6/04-something-broke.png`): the 64 disc,
+  // 16/22 title, 13/18 sub, then the bordered card with the error code and
+  // the time beside the 40 copy disc, and the white Home + ink Reload pills.
   return (
     <View style={styles.root}>
-      <View style={styles.centre}>
-        <RoundButton icon="alert-triangle" label="Something broke" onPress={noop} />
-        <T v="h3" align="center">
-          Something broke
-        </T>
-        <T v="body" align="center" color="secondary">
-          Your work is saved
-        </T>
-      </View>
+      <EmptyState
+        icon="alert-triangle"
+        title={crashStrings.title}
+        body={crashStrings.body}
+      />
 
       <View style={styles.card}>
         <View style={styles.cardText}>
           <T v="amount">{code}</T>
           <T v="caption" color="secondary" numberOfLines={1}>
-            {error.message}
+            {clock}
           </T>
         </View>
         <RoundButton
-          icon="square"
-          label={copied ? 'Copied' : 'Copy details'}
+          icon="copy"
+          label={copied ? crashStrings.copied : crashStrings.copy}
           muted
           onPress={copy}
         />
       </View>
 
-      <T v="caption" color="secondary" align="center" numberOfLines={1}>
-        {screen}
-      </T>
-
       <BottomBar>
         <View style={styles.actions}>
           <View style={styles.action}>
-            <SecondaryButton label="Home" onPress={goHome} />
+            <PrimaryButton
+              variant="outline"
+              label={crashStrings.home}
+              onPress={goHome}
+            />
           </View>
           <View style={styles.action}>
-            <PrimaryButton label="Reload" onPress={reloadData} />
+            <PrimaryButton
+              label={crashStrings.reload}
+              onPress={reloadData}
+            />
           </View>
         </View>
       </BottomBar>
     </View>
   );
 };
-
-/** The alert icon in the fallback is decorative: there is nothing to do. */
-const noop = () => {};
 
 export const withBoundary = <P extends object>(
   Screen: React.ComponentType<P>,
@@ -164,13 +183,7 @@ const makeStyles = (color: Colors) => ({
     justifyContent: 'space-between' as const,
     paddingBottom: space.x6,
   },
-  centre: {
-    flex: 1,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: space.x3,
-  },
-  /** The error-code card: the design shows code + time with a copy button. */
+  /** The error-code card: code + time with the copy disc. */
   card: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

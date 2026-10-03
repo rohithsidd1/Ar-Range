@@ -2,19 +2,28 @@ import React from 'react';
 import {View} from 'react-native';
 
 import {space} from '../theme/tokens';
-import {BottomBar, Card, PrimaryButton, RoundButton} from './primitives';
+import {BottomBar, Card, EmptyState, PrimaryButton} from './primitives';
 import {T} from './T';
+
+/**
+ * Copy for this screen, in one map — Step 10 translates from here.
+ */
+export const updateStrings = {
+  title: 'Update needed',
+  reload: 'Reload',
+};
 
 /**
  * UPDATE REQUIRED — the blocking "you are too old" screen.
  *
  * Matched to `3 — Update needed` in `design/pages/04-shared.html`
- * (render: `design/renders/step2/3-update-needed.png`):
+ * (render: `design/renders/step6/03-update-needed.png`):
  *
- *   - a 40 disc carrying a rotate-ccw glyph, centred
- *   - title at `h3` (18/24), sub 15/20 secondary reading `from → to`
- *   - one bordered card low on the screen: who/when above, the note below
- *   - a full-width ink pill in the bottom bar
+ *   - the 64 disc with the rotate glyph, centred (the empty-state block)
+ *   - title at 16/22, sub 13/18 secondary reading `from → to`
+ *   - one bordered card low on the screen: who/when above (13/18), the
+ *     16/22 note below
+ *   - a full-width ink pill with the reload glyph in the bottom bar
  *
  * The card carries the changelog. With nothing to say it is omitted entirely
  * rather than rendered empty, because an empty bordered card reads as a bug.
@@ -29,17 +38,15 @@ export const UpdateRequired: React.FC<{
   note?: {author: string; date: string; text: string} | null;
   /** Config warning. Shown instead of the note, since it outranks it. */
   configNotice?: string | null;
-}> = ({from, to, onReload, note, configNotice}) => (
+  // `onReload` stays on the props: App owns the reload and hands it to the
+  // bar below; the card itself never fires it.
+}> = ({from, to, note, configNotice}) => (
   <View style={styles.root}>
-    <View style={styles.centre}>
-      <RoundButton icon="rotate-ccw" label="Update" onPress={onReload} />
-      <T v="h3" align="center">
-        Update needed
-      </T>
-      <T v="body" align="center" color="secondary">
-        {`${from} → ${to}`}
-      </T>
-    </View>
+    <EmptyState
+      icon="rotate-ccw"
+      title={updateStrings.title}
+      body={`${from} → ${to}`}
+    />
 
     {configNotice ? (
       <Card gapless>
@@ -50,7 +57,7 @@ export const UpdateRequired: React.FC<{
         <T v="caption" color="secondary">
           {`${note.author}, ${note.date}`}
         </T>
-        <T v="body">{note.text}</T>
+        <T v="h3">{note.text}</T>
       </Card>
     ) : null}
   </View>
@@ -61,7 +68,11 @@ export const UpdateRequiredBar: React.FC<{onReload: () => void}> = ({
   onReload,
 }) => (
   <BottomBar>
-    <PrimaryButton label="Reload" icon="rotate-ccw" onPress={onReload} />
+    <PrimaryButton
+      label={updateStrings.reload}
+      icon="rotate-ccw"
+      onPress={onReload}
+    />
   </BottomBar>
 );
 
@@ -70,11 +81,5 @@ const styles = {
     flex: 1,
     paddingHorizontal: space.x5,
     justifyContent: 'space-between' as const,
-  },
-  centre: {
-    flex: 1,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    gap: space.x3,
   },
 };
