@@ -1,15 +1,16 @@
 import React from 'react';
 import {Pressable, View} from 'react-native';
-import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {PrimaryButton} from '../../ui/primitives';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {tapLight} from '../../platform/haptics';
+import {Card, PrimaryButton, TertiaryButton} from '../../ui/primitives';
+import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
-import {ErrorBanner} from './shared';
+import {ErrorBanner, RackSheetCard} from './shared';
+import {PickerFinder} from './RackStep';
 
 export type CountStepProps = {
   line: SheetLine;
@@ -18,23 +19,19 @@ export type CountStepProps = {
   confirmError: string | null;
   checkingItem: boolean;
   itemOk: boolean | null;
-  pausedForProblem: boolean;
+  itemName: string | null;
   onCount: (n: number) => void;
   onSameAsSheet: () => void;
   onToggleChecking: () => void;
-  onCloseChecking: () => void;
   onCode: (code: string) => void;
   onRackLabelDuringCheck: () => void;
   onNext: () => void;
   onProblem: () => void;
 };
 
-const StepKey: React.FC<{label: string; wide?: boolean; onPress: () => void}> = ({
-  label,
-  wide,
-  onPress,
-}) => {
+const StepKey: React.FC<{label: string; onPress: () => void}> = ({label, onPress}) => {
   const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const press = pressFeedback('pill', color.divider);
   return (
     <Pressable
@@ -46,11 +43,7 @@ const StepKey: React.FC<{label: string; wide?: boolean; onPress: () => void}> = 
       accessibilityLabel={label}
       hitSlop={4}
       android_ripple={press.android_ripple}
-      style={s => [
-        wide ? {minWidth: 72} : {minWidth: 56},
-        {minHeight: 60, justifyContent: 'center' as const},
-        press.style(s),
-      ]}>
+      style={s => [styles.key, press.style(s)]}>
       <T v="h2" scale="picker" align="center" numberOfLines={1}>
         {label}
       </T>
@@ -65,89 +58,131 @@ export const CountStep = ({
   confirmError,
   checkingItem,
   itemOk,
-  pausedForProblem,
+  itemName,
   onCount,
   onSameAsSheet,
   onToggleChecking,
-  onCloseChecking,
   onCode,
   onRackLabelDuringCheck,
   onNext,
   onProblem,
 }: CountStepProps) => {
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const tr = useStrings();
   const matches = count != null && count === line.qtyUnits;
   const differs = count != null && count !== line.qtyUnits;
+  const delta = count == null ? 0 : line.qtyUnits - count;
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <T v="label" scale="picker" color="secondary" numberOfLines={1}>
-        {tr('sheetSays')}
-      </T>
-      <T v="hero" scale="picker" numeric numberOfLines={1}>
-        {String(line.qtyUnits)}
-      </T>
-      <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+      <RackSheetCard rackCode={line.rackCode} qtyUnits={line.qtyUnits} />
+      <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
         {packLine || tr('units')}
       </T>
-      <T v="label" scale="picker" color="secondary" numberOfLines={1}>
+      <T v="label" scale="picker" color="primary" numberOfLines={1}>
         {tr('youCounted')}
       </T>
-      <View style={styles.counter}>
-        <StepKey label="−10" wide onPress={() => onCount((count ?? 0) - 10)} />
+      <Card scale="picker" gapless>
+        <View style={styles.countBox}>
+          <T v="hero" scale="picker" numeric align="center" numberOfLines={1}>
+            {count == null ? '—' : String(count)}
+          </T>
+          {count == null ? (
+            <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={1}>
+              {tr('tapToCount')}
+            </T>
+          ) : (
+            <View style={styles.verdictRow}>
+              <Icon
+                name={matches ? 'check' : 'alert-triangle'}
+                size={20}
+                color={matches ? color.statusText.green : color.statusText.red}
+              />
+              <T
+                v="bodyStrong"
+                scale="picker"
+                color={matches ? 'ok' : 'bad'}
+                align="center"
+                numberOfLines={1}>
+                {matches
+                  ? tr('matchesSheet')
+                  : delta > 0
+                    ? tr('shortFmt').replace('{n}', String(delta))
+                    : tr('extraFmt').replace('{n}', String(-delta))}
+              </T>
+            </View>
+          )}
+        </View>
+      </Card>
+      <View style={styles.keys}>
+        <StepKey label="−10" onPress={() => onCount((count ?? 0) - 10)} />
         <StepKey label="−1" onPress={() => onCount((count ?? 0) - 1)} />
-        <T v="hero" scale="picker" numeric align="center" numberOfLines={1}>
-          {count == null ? '—' : String(count)}
-        </T>
         <StepKey label="+1" onPress={() => onCount((count ?? 0) + 1)} />
-        <StepKey label="+10" wide onPress={() => onCount((count ?? 0) + 10)} />
+        <StepKey label="+10" onPress={() => onCount((count ?? 0) + 10)} />
       </View>
       <PrimaryButton
-        label={`${tr('sameAsSheet')} · ${line.qtyUnits}`}
-        onPress={() => {
-          onSameAsSheet();
-        }}
+        label={`${tr('sameAsSheet')} (${line.qtyUnits})`}
+        onPress={onSameAsSheet}
         variant="outline"
         picker
       />
-      <PrimaryButton
-        label={tr('checkItem')}
-        onPress={() => {
-          tapLight();
-          onToggleChecking();
-        }}
-        variant="outline"
-        picker
-      />
+      {itemOk == null && !checkingItem ? (
+        <TertiaryButton
+          label={tr('checkItem')}
+          icon="scan-line"
+          onPress={() => {
+            tapLight();
+            onToggleChecking();
+          }}
+        />
+      ) : null}
       {checkingItem ? (
-        <ScanChrome
-          bare
-          title=""
-          sub=""
-          paused={pausedForProblem}
+        <PickerFinder
           hint={tr('scanItem')}
-          onClose={onCloseChecking}
+          paused={false}
+          pausedLabel={tr('pausedWord')}
+          onRackToken={onRackLabelDuringCheck}
           onCode={onCode}
-          onRackLabel={onRackLabelDuringCheck}
         />
       ) : null}
       {itemOk === true ? (
-        <T v="h3" scale="picker" color="ok" numberOfLines={2}>
-          {tr('rightItem')}
-        </T>
+        <Card scale="picker" gapless onPress={onToggleChecking}>
+          <View style={styles.resultRow}>
+            <View style={[styles.resultDisc, {backgroundColor: color.tint.green}]}>
+              <Icon name="check" size={20} color={color.statusText.green} />
+            </View>
+            <T v="h3" scale="picker" numberOfLines={1}>
+              {tr('rightItem')}
+            </T>
+          </View>
+        </Card>
       ) : null}
       {itemOk === false ? (
-        <T v="h3" scale="picker" color="bad" numberOfLines={2}>
-          {`${tr('wrongItemNamed')} ${line.skuName}`}
-        </T>
+        <Card scale="picker" gapless onPress={onToggleChecking}>
+          <View style={styles.resultRow}>
+            <View style={[styles.resultDisc, {backgroundColor: color.tint.red}]}>
+              <Icon name="alert-triangle" size={20} color={color.statusText.red} />
+            </View>
+            <View style={styles.resultMid}>
+              <T v="h3" scale="picker" numberOfLines={1}>
+                {tr('wrongItem')}
+              </T>
+              {itemName ? (
+                <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                  {itemName}
+                </T>
+              ) : null}
+            </View>
+          </View>
+        </Card>
       ) : null}
       <View style={styles.primaryWrap}>
         {count == null ? (
-          <PrimaryButton label={tr('enterCount')} onPress={() => {}} disabled picker />
+          <PrimaryButton label={tr('confirmCount')} onPress={() => {}} disabled picker />
         ) : matches ? (
           <PrimaryButton
-            label={tr('next')}
+            label={tr('checkFill')}
             onPress={() => {
               tapLight();
               onNext();
@@ -156,12 +191,12 @@ export const CountStep = ({
           />
         ) : differs ? (
           <PrimaryButton
-            label={`${tr('reportProblem')} · ${count}`}
+            label={tr('reportProblem')}
+            icon="flag"
             onPress={() => {
               tapLight();
               onProblem();
             }}
-            variant="destructive"
             picker
           />
         ) : null}
@@ -171,15 +206,23 @@ export const CountStep = ({
 };
 
 const makeStyles = (color: Colors) => ({
-  stepBody: {flex: 1, paddingHorizontal: space.x5, paddingTop: space.x2, gap: space.x3},
-  counter: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'space-between' as const,
+  stepBody: {gap: space.x3, paddingBottom: space.x2},
+  countBox: {alignItems: 'center' as const, gap: space.x2, paddingVertical: space.x2},
+  verdictRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},
+  keys: {flexDirection: 'row' as const, gap: space.x2},
+  key: {
+    flex: 1,
+    minWidth: 0,
+    minHeight: 60,
     borderWidth: 1,
     borderColor: color.divider,
-    minHeight: 88,
-    paddingHorizontal: space.x1,
+    borderRadius: 999,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    backgroundColor: color.paper,
   },
-  primaryWrap: {marginTop: 'auto' as const, paddingBottom: space.x5},
+  resultRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  resultDisc: {width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const},
+  resultMid: {flex: 1, minWidth: 0, gap: 2},
+  primaryWrap: {marginTop: space.x2},
 });

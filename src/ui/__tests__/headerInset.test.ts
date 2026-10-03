@@ -105,13 +105,15 @@ describe('the top inset — applied once, in AppHeader', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('leaves exactly the three headerless screens owning their own inset', () => {
-    // Login, the scanner and the picker line flow each build their own header
+  it('leaves exactly the headerless screens owning their own inset', () => {
+    // Login, the scanner and the picker flows each build their own header
     // block, so they still pad their root. Everything else clears the notch
     // through a header: `AppHeader`, or `ScanChrome` for the dark chrome —
     // Stock In and Stock Out moved off their own padding when `ScanChrome`
     // took it, because both of those screens also render an `AppHeader` in
     // their "Not allowed" state and were one edit away from a double inset.
+    // Step 5b adds the picker problem, settings and messages screens: same
+    // back-row header block, same rule.
     const owners = walk(ROOT)
       .filter(f => /paddingTop:\s*insets\.top/.test(fs.readFileSync(f, 'utf8')))
       .map(f => path.relative(ROOT, f))
@@ -120,6 +122,9 @@ describe('the top inset — applied once, in AppHeader', () => {
       'screens/FindScanScreen.tsx',
       'screens/LoginScreen.tsx',
       'screens/picker/PickerLineScreen.tsx',
+      'screens/picker/PickerMessagesScreen.tsx',
+      'screens/picker/PickerProblemScreen.tsx',
+      'screens/picker/PickerSettingsScreen.tsx',
     ]);
   });
 

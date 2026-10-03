@@ -23,24 +23,22 @@ export type ConfirmDeps = {
   tr: (key: string) => string;
   setBusy: (b: boolean) => void;
   setConfirmError: (s: string | null) => void;
-  setVerified: (b: boolean) => void;
   setStep: (n: 1 | 2 | 3) => void;
   markDone: () => void;
   goBack: () => void;
+  onAlready: () => void;
 };
 
-const fillTemplate = (tpl: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tpl);
-
-// CONFIRM states the effect first (native dialog), then saves. Success is
-// haptics.success + toast; "Line already done" becomes "Already recorded".
+// CONFIRM states the effect in a native dialog, then saves. Success is
+// haptics.success + toast; "Line already done" becomes the Already-recorded
+// notice and stays on the screen (the frame shows it above the confirm pill).
 export const makeDoConfirm = (d: ConfirmDeps) => async () => {
   if (d.busy || d.count == null) {
     return;
   }
   const effect = d.isOut
-    ? fillTemplate(d.tr('confirmTake'), {count: String(d.count), rack: d.line.rackCode})
-    : fillTemplate(d.tr('confirmShelve'), {count: String(d.count), rack: d.line.rackCode});
+    ? d.tr('confirmTakeFmt').replace('{count}', String(d.count))
+    : d.tr('confirmPutFmt').replace('{count}', String(d.count)).replace('{rack}', d.line.rackCode);
   const ok = await confirm({title: effect, ok: d.tr('confirm')});
   if (!ok) {
     return;
@@ -66,14 +64,12 @@ export const makeDoConfirm = (d: ConfirmDeps) => async () => {
     hapticSuccess();
     void d.refreshSheets();
     d.say(d.tr('alreadyRecorded'));
-    d.markDone();
-    d.goBack();
+    d.onAlready();
     return;
   }
   hapticError();
   if (/wrong rack/i.test(err)) {
     d.setConfirmError(err);
-    d.setVerified(false);
     d.setStep(1);
   } else if (/count mismatch/i.test(err)) {
     d.setConfirmError(err);

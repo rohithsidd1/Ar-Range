@@ -57,6 +57,14 @@ export const iconNames = [
   'shopping-cart',
   'flag',
   'rotate-ccw',
+  'bluetooth',
+  'camera-off',
+  'trash-2',
+  'send',
+  'pause',
+  'flashlight',
+  'check-check',
+  'volume-2',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
@@ -113,6 +121,17 @@ const map: Record<IconName, React.ComponentType<any>> = {
   'shopping-cart': resolve('ShoppingCart'),
   'flag': resolve('Flag'),
   'rotate-ccw': resolve('RotateCcw'),
+  // Added in Step 5b after checking the rendered picker frames: the gun
+  // card, camera-off card, voice rows, kind pills and send pills each draw
+  // one of these six glyphs.
+  'bluetooth': resolve('Bluetooth'),
+  'camera-off': resolve('CameraOff'),
+  'trash-2': resolve('Trash2', 'Trash'),
+  'send': resolve('Send'),
+  'pause': resolve('Pause'),
+  'flashlight': resolve('Flashlight'),
+  'check-check': resolve('CheckCheck', 'Check'),
+  'volume-2': resolve('Volume2', 'Volume'),
 };
 
 /**

@@ -1,5 +1,29 @@
 # Scripts
 
+## `render-frames.mjs` — design frame renderer
+
+Screenshots every `div.v2-screen` frame in a Round 5 bundler export
+(`design/pages/<page>.html`) at 2× into `design/renders/<step>/`. Frames
+named by `design/renders/<step>/_meta.json` (`{page, board, title, lang?}`
+must match exactly); everything also lands in `raw/` and `index-<page>.json`.
+
+```bash
+npm i -D playwright                  # once
+npx playwright install chromium      # once (see main README)
+npm run render -- 03-picker step5    # render + name the 33 picker frames
+npm run render -- 08-responsive step5
+npm run compare -- step5              # stitch design | app screenshots
+```
+
+## `compare.mjs` — design-vs-app stitcher
+
+Stitches design PNG | app PNG into one image per frame (see `compare/`
+under each `design/renders/<step>/`). Created in Step 5, reused every step:
+
+```bash
+npm run compare -- step5
+```
+
 ## `race-test.mjs` — concurrent reservation race test
 
 Two Floor Managers sign in and race `add_sheet_line` against the same

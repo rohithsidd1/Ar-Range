@@ -9,6 +9,8 @@
     "start": "react-native start",
     "test": "jest",
     "race": "node scripts/race-test.mjs",
+    "render": "node scripts/render-frames.mjs",
+    "compare": "node scripts/compare.mjs",
     "clean:ios": "cd ios && rm -rf Podfile.lock build Pods && pod install && cd ..",
     "clean:android": "cd android && ./gradlew clean && cd .."
   },
@@ -58,6 +60,7 @@
     "babel-plugin-module-resolver": "^5.0.2",
     "eslint": "^8.19.0",
     "jest": "^29.6.3",
+    "playwright": "^1.63.0",
     "prettier": "2.8.8",
     "react-test-renderer": "18.3.1",
     "typescript": "5.0.4"

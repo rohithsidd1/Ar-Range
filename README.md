@@ -23,7 +23,19 @@ a scan screen is focused.
 ```bash
 cp src/lib/env.example.ts src/lib/env.ts   # fill in SUPABASE_URL + ANON_KEY
 npm install
+npx playwright install chromium  # design frame renderer only (Step 5b+)
 cd ios && pod install && cd ..             # iOS only
+```
+
+## Design renders
+
+`design/pages/` are the Round 5 source of truth. `npm run render`
+screenshots their frames at 2× into `design/renders/<step>/`
+(rendered, never committed — see `.gitignore`):
+
+```bash
+npm run render -- 03-picker step5
+npm run compare -- step5   # stitch design | app screenshots side by side
 ```
 
 ## Migrations

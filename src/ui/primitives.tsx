@@ -963,18 +963,20 @@ export const FillBar: React.FC<{
 /* SectionHeader                                                       */
 /* ------------------------------------------------------------------ */
 
-export const SectionHeader: React.FC<{title: string; meta?: string}> = ({
-  title,
-  meta,
-}) => {
+export const SectionHeader: React.FC<{
+  title: string;
+  meta?: string;
+  /** Picker kickers resolve `label` against the picker scale (pchild). */
+  scale?: Scale;
+}> = ({title, meta, scale = 'staff'}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.sectionHeader}>
-      <T v="label" color="primary" numberOfLines={1}>
+      <T v="label" scale={scale} color="primary" numberOfLines={1}>
         {title}
       </T>
       {meta ? (
-        <T v="caption" color="secondary" numberOfLines={1}>
+        <T v="caption" scale={scale} color="secondary" numberOfLines={1}>
           {meta}
         </T>
       ) : null}
@@ -1020,11 +1022,13 @@ export const EmptyState: React.FC<{
 
 /**
  * Offline state — the board's no-connection card: wifi-off in the 64 disc,
- * "No internet", the last-synced caption, and the black retry pill.
+ * a title (`No internet` on staff, `Offline` on picker frames), the
+ * last-synced caption, and the black retry pill.
  */
-export const OfflineState: React.FC<{synced: string; onRetry: () => void}> = ({
+export const OfflineState: React.FC<{synced: string; onRetry: () => void; title?: string}> = ({
   synced,
   onRetry,
+  title = 'No internet',
 }) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -1034,7 +1038,7 @@ export const OfflineState: React.FC<{synced: string; onRetry: () => void}> = ({
         <Icon name="wifi-off" size={slots.emptyIcon} color={color.ink} />
       </View>
       <T v="h3" align="center">
-        No internet
+        {title}
       </T>
       <T v="caption" color="secondary" align="center">
         {synced}

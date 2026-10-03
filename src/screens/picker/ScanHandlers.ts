@@ -9,23 +9,18 @@ export type ScanHandlerDeps = {
   racks: Array<{qrToken: string; code: string}>;
   say: (t: string) => void;
   tr: (key: string) => string;
-  setRackBanner: (b: {title: string; body: string} | null) => void;
+  /** Wrong-rack card state: the scanned code, or '' when it is unknown. */
+  setRackBanner: (b: {scanned: string} | null) => void;
   setConfirmError: (s: string | null) => void;
-  setVerified: (b: boolean) => void;
-  setRackFlash: (b: boolean) => void;
   setStep: (n: 1 | 2 | 3) => void;
   setItemOk: (b: boolean | null) => void;
   setItemBarcode: (s: string | null) => void;
   setCheckingItem: (b: boolean) => void;
-  flashTimer: React.MutableRefObject<ReturnType<typeof setTimeout> | null>;
 };
 
-const fillTemplate = (tpl: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tpl);
-
-// The two scan callbacks for PickerLineScreen. Rack unlock requires a scan
-// whose payload is `ARR-RACK:<token>` matching the line's rack; anything
-// else raises the full-width red banner naming both racks.
+// The two scan callbacks for PickerLineScreen. A rack scan unlocks the line
+// only when the payload is `ARR-RACK:<token>` matching the line's rack;
+// anything else raises the wrong-rack card naming both racks.
 export const makeScanHandlers = (d: ScanHandlerDeps) => {
   const handleRackToken = (payload: string) => {
     const token = stripToken(payload);
@@ -40,31 +35,12 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
       hapticSuccess();
       d.setRackBanner(null);
       d.setConfirmError(null);
-      d.setVerified(true);
-      d.setRackFlash(true);
-      if (d.flashTimer.current) {
-        clearTimeout(d.flashTimer.current);
-      }
-      d.flashTimer.current = setTimeout(() => d.setRackFlash(false), 800);
       d.setStep(2);
       return;
     }
     hapticError();
     const other = d.racks.find(r => r.qrToken === token);
-    if (other) {
-      d.setRackBanner({
-        title: d.tr('wrongRack'),
-        body: fillTemplate(d.tr('wrongRackDetail'), {
-          scanned: other.code,
-          needed: d.line.rackCode,
-        }),
-      });
-    } else {
-      d.setRackBanner({
-        title: d.tr('wrongRack'),
-        body: d.tr('rackNotHere'),
-      });
-    }
+    d.setRackBanner({scanned: other ? other.code : ''});
   };
   const handleCode = (code: string) => {
     if (d.checkingItem) {
@@ -75,6 +51,7 @@ export const makeScanHandlers = (d: ScanHandlerDeps) => {
       } else {
         hapticError();
         d.setItemOk(false);
+        d.setItemBarcode(code);
       }
       d.setCheckingItem(false);
       return;

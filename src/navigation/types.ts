@@ -73,6 +73,7 @@ export type MoreStackParamList = {
 export type PickerStackParamList = {
   PickerHome: undefined;
   PickerLine: {lineId: string};
+  PickerProblem: {lineId?: string; counted?: number} | undefined;
   Notifications: undefined;
   Settings: undefined;
 };
@@ -206,6 +207,7 @@ export type RootStackParamList = {
   SheetDetail: {id: string};
   PickerHome: undefined;
   PickerLine: {lineId: string};
+  PickerProblem: {lineId?: string; counted?: number} | undefined;
   Inbox:
     | {issueId?: string; requestId?: string; tab?: 'problems' | 'requests' | 'desk'}
     | undefined;

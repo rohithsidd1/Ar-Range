@@ -33,16 +33,11 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
  * Staff shell — Settings. Sections: Account · Godown · People ·
  * Scanning · Appearance · Dev · sign out. A settings page, not a
  * flow screen: no BottomBar.
- *
- * Picker variant: `<SettingsScreen picker />` (or the thin
- * `PickerSettingsScreen` wrapper) applies the picker type scale and the
- * 72-high rows. Same content, larger touch targets.
  */
-export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: boolean}) => {
+export const SettingsScreen = ({navigation}: Props) => {
   const go = useGo();
   const app = useAppData();
   const tr = useStrings();
-  const scale = picker ? 'picker' : 'staff';
   const scan = useScanSource();
   const {color, pref, setPref} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -75,15 +70,15 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
 
   return (
     <View style={styles.root}>
-      <AppHeader title={tr('settingsTitle')} onBack={() => navigation.goBack()} />
+      <AppHeader title="Settings" onBack={() => navigation.goBack()} />
       <ScrollView
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}>
         {/* Account */}
-        <SectionHeader title={tr('accountSection')} />
-        <Card scale={scale}>
-          <Row scale={scale}
+        <SectionHeader title="Account" />
+        <Card>
+          <Row
             leading={<Icon name="user" size={24} color={color.ink} />}
             title={me.name}
             sub={
@@ -97,8 +92,8 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
         {/* Godown */}
         {app.can('manage_users') ? (
           <>
-            <SectionHeader title={tr('godownSection')} />
-            <Card scale={scale}>
+            <SectionHeader title="Godown" />
+            <Card>
               <Stack gap="x3">
                 {editing ? (
                   <>
@@ -111,23 +106,23 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
                     />
                     <Stack gap="x2">
                       <TextButton
-                        label={tr('cancel')}
+                        label="Cancel"
                         onPress={() => {
                           setEditing(false);
                           setGodownName('');
                         }}
                         disabled={saving}
                       />
-                      <TextButton label={tr('saveBtn')} onPress={saveGodown} disabled={saving} />
+                      <TextButton label="Save" onPress={saveGodown} disabled={saving} />
                     </Stack>
                   </>
                 ) : (
-                  <Row scale={scale}
-                    title={tr('godownNameRow')}
+                  <Row
+                    title="Godown name"
                     sub={app.godownName || 'Godown'}
                     trailing={
                       <TextButton
-                        label={tr('renameBtn')}
+                        label="Rename"
                         onPress={() => {
                           setGodownName(app.godownName || '');
                           setEditing(true);
@@ -144,10 +139,10 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
         {/* People */}
         {app.can('manage_users') ? (
           <>
-            <SectionHeader title={tr('peopleSection')} />
-            <Card scale={scale}>
-              <Row scale={scale}
-                title={tr('usersRow')}
+            <SectionHeader title="People" />
+            <Card>
+              <Row
+                title="Users"
                 sub={`${app.users.length} ${app.users.length === 1 ? 'person' : 'people'}`}
                 onPress={() => go('Users')}
               />
@@ -158,14 +153,14 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
         {/* Scanning */}
         {!pickerOnly ? (
           <>
-            <SectionHeader title={tr('scanningSection')} />
-            <Card scale={scale}>
+            <SectionHeader title="Scanning" />
+            <Card>
               <Stack gap="x4">
                 <Stack gap="x2">
-                  <T v="label" scale={scale} color="secondary">
-                    {tr('scanSourceLabel')}
+                  <T v="label" color="secondary">
+                    Scan source
                   </T>
-                  <T v="caption" scale={scale} color="secondary">
+                  <T v="caption" color="secondary">
                     {scanStatus}
                   </T>
                   <Segmented
@@ -178,7 +173,7 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
                     onChange={v => scan.setPreference(v as 'auto' | 'camera' | 'hardware')}
                   />
                 </Stack>
-                <Row scale={scale}
+                <Row
                   title="Bluetooth gun capture"
                   sub="Listen for HID scans from a paired gun"
                   trailing={
@@ -190,13 +185,13 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
                     />
                   }
                 />
-                <Row scale={scale}
+                <Row
                   title="Camera permission"
                   sub={scanStatus}
                   trailing={
                     scan.useCamera ? undefined : (
                       <TextButton
-                        label={tr('openSettingsBtn')}
+                        label="Open settings"
                         onPress={() => void Linking.openSettings()}
                       />
                     )
@@ -208,11 +203,11 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
         ) : null}
 
         {/* Appearance */}
-        <SectionHeader title={tr('appearanceSection')} />
-        <Card scale={scale}>
+        <SectionHeader title="Appearance" />
+        <Card>
           <Stack gap="x4">
             <Stack gap="x2">
-              <T v="label" scale={scale} color="secondary">
+              <T v="label" color="secondary">
                 {tr('theme')}
               </T>
               <Segmented
@@ -226,7 +221,7 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
               />
             </Stack>
             <Stack gap="x2">
-              <T v="label" scale={scale} color="secondary">
+              <T v="label" color="secondary">
                 {tr('language')}
               </T>
               <Segmented
@@ -245,8 +240,8 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
         {__DEV__ ? (
           <>
             <SectionHeader title="Dev" />
-            <Card scale={scale}>
-              <Row scale={scale}
+            <Card>
+              <Row
                 title="Design gallery"
                 sub="Every primitive, every state"
                 onPress={() => go('Gallery')}
@@ -257,7 +252,7 @@ export const SettingsScreen = ({navigation, picker = false}: Props & {picker?: b
 
         <View style={styles.signOut}>
           <SecondaryButton
-            label={tr('signOutBtn')}
+            label="Sign out"
             icon="log-out"
             onPress={async () => {
               if (signingOut) return;

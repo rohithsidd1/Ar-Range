@@ -1,34 +1,27 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Pressable, ScrollView, View} from 'react-native';
-import {useCameraPermission} from 'react-native-vision-camera';
+import {ScrollView, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../../store/AppStore';
 import {useStrings} from '../../i18n/useStrings';
-import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useCloudRefresh} from '../../store/useCloudRefresh';
 import type {SheetLine} from '../../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {tapLight} from '../../platform/haptics';
-import {pressFeedback} from '../../platform/press';
+import {KeyboardShell, scrollDefaults} from '../../platform';
+import {RoundButton} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {PickerBody} from './PickerBody';
 import {makeScanHandlers} from './ScanHandlers';
 import {makeDoConfirm} from './ConfirmHandler';
-import {KeyboardShell, scrollDefaults} from '../../platform';
-import type {
-  PickerLineProps,
-  ProblemState,
-  RackBannerState,
-} from './shared';
+import {type PickerLineProps, type RackBannerState} from './shared';
 
 type Props = PickerLineProps;
 
 export const PickerLineScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const tr = useStrings();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   useCloudRefresh(true, 'sheets');
@@ -37,33 +30,18 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   appRef.current = app;
   const lineId = route.params.lineId;
   const doneRef = useRef(false);
-  const scan = useScanSource();
-  const {
-    hasPermission: camPermission,
-    requestPermission: requestCamPermission,
-  } = useCameraPermission();
-
-  useEffect(() => {
-    if (!scan.useCamera || camPermission) {
-      return;
-    }
-    requestCamPermission();
-  }, [scan.useCamera, camPermission, requestCamPermission]);
 
   const [step, setStep] = useState<1 | 2 | 3>(1);
-  const [verified, setVerified] = useState(false);
   const [count, setCount] = useState<number | null>(null);
   const [fill, setFill] = useState(0);
   const [checkingItem, setCheckingItem] = useState(false);
   const [itemOk, setItemOk] = useState<boolean | null>(null);
   const [itemBarcode, setItemBarcode] = useState<string | null>(null);
   const [rackBanner, setRackBanner] = useState<RackBannerState>(null);
-  const [rackFlash, setRackFlash] = useState(false);
   const [confirmError, setConfirmError] = useState<string | null>(null);
+  const [alreadyRecorded, setAlreadyRecorded] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [problem, setProblem] = useState<ProblemState>(null);
   const [devCode, setDevCode] = useState('');
-  const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stepRef = useRef(step);
   stepRef.current = step;
@@ -88,12 +66,19 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     const act = a.myActiveSheet();
     const inActive = act?.lines.find(l => l.id === lineId);
     if (inActive && act) {
-      return {line: inActive, sheetNumber: act.number, type: act.type};
+      const ordered = [...act.lines].sort((x, y) => x.position - y.position);
+      return {
+        line: inActive,
+        sheetNumber: act.number,
+        type: act.type,
+        linePos: ordered.findIndex(l => l.id === lineId) + 1,
+        lineTotal: ordered.length,
+      };
     }
     for (const s of a.sheets) {
       const l = s.lines.find(x => x.id === lineId);
       if (l) {
-        return {line: l, sheetNumber: s.number, type: s.type};
+        return {line: l, sheetNumber: s.number, type: s.type, linePos: 0, lineTotal: 0};
       }
     }
     return null;
@@ -115,30 +100,12 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     }
   }, [activeId, lineId, navigation, tr]);
 
-  useEffect(() => {
-    const timer = flashTimer.current;
-    return () => {
-      if (timer) {
-        clearTimeout(timer);
-      }
-    };
-  }, []);
-
-  const backPress = pressFeedback('pill', color.divider);
-
   if (!found) {
     return (
-      <View style={[styles.root, styles.light, {paddingTop: insets.top}]}>
-        <Pressable
-          onPress={() => navigation.goBack()}
-          accessibilityRole="button"
-          accessibilityLabel={tr('back')}
-          android_ripple={backPress.android_ripple}
-          style={s => [styles.back, backPress.style(s)]}>
-          <T v="btn" scale="picker" numberOfLines={1}>
-            {tr('back')}
-          </T>
-        </Pressable>
+      <View style={[styles.root, {paddingTop: insets.top}]}>
+        <View style={styles.header}>
+          <RoundButton icon="chevron-left" onPress={() => navigation.goBack()} label={tr('back')} />
+        </View>
         <View style={styles.pad}>
           <T v="h2" scale="picker" numberOfLines={2}>
             {tr('lineNotFound')}
@@ -154,8 +121,12 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const expectedToken = rack?.qrToken ?? '';
   const packLine =
     line.packMode && line.boxCount
-      ? `${line.boxCount} ${tr('boxesWord')} × ${line.packQty} = ${line.qtyUnits}`
+      ? `${line.boxCount} ${tr('boxesWord')} × ${line.packQty}`
       : null;
+  const verbLine = `${isOut ? tr('takeVerb') : tr('putVerb')} ${line.qtyUnits} ${tr('units')}`;
+  const itemName = itemBarcode
+    ? (app.skuByBar(itemBarcode)?.name ?? itemBarcode)
+    : null;
 
   const {handleRackToken, handleCode} = makeScanHandlers({
     checkingItem,
@@ -166,13 +137,10 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     tr,
     setRackBanner,
     setConfirmError,
-    setVerified,
-    setRackFlash,
     setStep,
     setItemOk,
     setItemBarcode,
     setCheckingItem,
-    flashTimer,
   });
 
   const setCountClamped = (n: number) => {
@@ -190,10 +158,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     if (count == null) {
       return;
     }
-    setProblem({
-      kind: count < line.qtyUnits ? 'short_stock' : 'other',
-      counted: count,
-    });
+    navigation.navigate('PickerProblem', {lineId: line.id, counted: count});
   };
 
   const doConfirm = makeDoConfirm({
@@ -210,12 +175,20 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     tr,
     setBusy,
     setConfirmError,
-    setVerified,
     setStep,
     markDone: () => {
       doneRef.current = true;
     },
     goBack: () => navigation.goBack(),
+    onAlready: () => {
+      setAlreadyRecorded(true);
+      setTimeout(() => {
+        if (!doneRef.current) {
+          doneRef.current = true;
+          navigation.goBack();
+        }
+      }, 1500);
+    },
   });
 
   const back = () => {
@@ -237,59 +210,66 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     }
   };
 
-  const scanning = (step === 1 && !verified) || checkingItem;
-  const paused = !scanning || problem != null;
-  const dark = step === 1;
-
   return (
-    <KeyboardShell
-      style={[
-        styles.root,
-        dark ? styles.dark : styles.light,
-        {paddingTop: insets.top},
-      ]}>
-      <Pressable
-        onPress={back}
-        accessibilityRole="button"
-        accessibilityLabel={tr('back')}
-        android_ripple={backPress.android_ripple}
-        style={s => [styles.back, backPress.style(s)]}>
-        <T v="btn" scale="picker" color={dark ? 'inverse' : 'primary'} numberOfLines={1}>
-          {tr('back')}
+    <KeyboardShell style={[styles.root, {paddingTop: insets.top}]}>
+      <View style={styles.header}>
+        <RoundButton icon="chevron-left" onPress={back} label={tr('back')} />
+        <View style={styles.headerMid}>
+          {step === 2 ? (
+            <T v="label" scale="picker" align="center" numberOfLines={1}>
+              {tr('countTitle')}
+            </T>
+          ) : (
+            <T v="code" scale="picker" align="center" numberOfLines={1}>
+              {line.rackCode}
+            </T>
+          )}
+        </View>
+        <T v="caption" scale="picker" color="secondary" align="right" numberOfLines={1}>
+          {`${step} / 3`}
         </T>
-      </Pressable>
-      <ScrollView style={styles.body} {...scrollDefaults} keyboardShouldPersistTaps="handled">
+      </View>
+      {step !== 1 && found.lineTotal > 0 ? (
+        <View style={styles.subRow}>
+          <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+            {found.sheetNumber}
+          </T>
+          <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+            {`${found.linePos} / ${found.lineTotal}`}
+          </T>
+        </View>
+      ) : null}
+      <ScrollView
+        style={styles.body}
+        contentContainerStyle={styles.bodyGrow}
+        {...scrollDefaults}
+        keyboardShouldPersistTaps="handled">
         <PickerBody
           line={line}
           sheetNumber={found.sheetNumber}
-          skuCode={line.skuCode}
-          skuName={line.skuName}
-          barcode={line.barcode}
           qtyUnits={line.qtyUnits}
-          rackCode={line.rackCode}
           step={step}
-          verified={verified}
-          rackFlash={rackFlash}
           rackBanner={rackBanner}
           devCode={devCode}
           setDevCode={setDevCode}
-          paused={paused}
           count={count}
           packLine={packLine}
+          verbLine={verbLine}
           confirmError={confirmError}
+          alreadyRecorded={alreadyRecorded}
           checkingItem={checkingItem}
           itemOk={itemOk}
-          problem={problem}
+          itemName={itemName}
           fill={fill}
+          currentLevel={rack?.fillLevel ?? 0}
           setFill={setFill}
           busy={busy}
           isOut={isOut}
-          skuPhotoSku={app.skuByCode(line.skuCode)}
+          photoSku={app.skuByCode(line.skuCode)}
           onRackToken={handleRackToken}
           onCode={handleCode}
-          onCloseScan={() => navigation.goBack()}
           onDevGo={handleDevGo}
-          onGotoCount={() => setStep(2)}
+          onClearBanner={() => setRackBanner(null)}
           onCount={setCountClamped}
           onSameAsSheet={() => {
             setCountClamped(line.qtyUnits);
@@ -299,16 +279,10 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
             setCheckingItem(v => !v);
             tapLight();
           }}
-          onCloseChecking={() => setCheckingItem(false)}
           onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
           onNext={goNext}
           onProblem={openProblem}
           onConfirm={doConfirm}
-          onCloseProblem={() => setProblem(null)}
-          onSentProblem={() => {
-            setProblem(null);
-            navigation.goBack();
-          }}
         />
       </ScrollView>
     </KeyboardShell>
@@ -316,14 +290,23 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  root: {flex: 1},
-  dark: {backgroundColor: color.scanBg},
-  light: {backgroundColor: color.ground},
-  body: {flex: 1},
-  back: {
+  root: {flex: 1, backgroundColor: color.ground},
+  header: {
     minHeight: 60,
-    justifyContent: 'center' as const,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
     paddingHorizontal: space.x5,
+    gap: space.x3,
   },
+  headerMid: {flex: 1, minWidth: 0, alignItems: 'center' as const},
+  subRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    paddingHorizontal: space.x5,
+    paddingBottom: space.x2,
+  },
+  body: {flex: 1},
+  bodyGrow: {paddingHorizontal: space.x5, paddingBottom: space.x5, gap: space.x3},
   pad: {paddingHorizontal: space.x5},
 });

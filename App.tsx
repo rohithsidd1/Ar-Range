@@ -53,6 +53,9 @@ import {SheetsScreen} from './src/screens/SheetsScreen';
 import {SheetDetailScreen} from './src/screens/sheet/SheetDetailScreen';
 import {PickerHomeScreen} from './src/screens/PickerHomeScreen';
 import {PickerLineScreen} from './src/screens/picker/PickerLineScreen';
+import {PickerProblemScreen} from './src/screens/picker/PickerProblemScreen';
+import {PickerSettingsScreen} from './src/screens/picker/PickerSettingsScreen';
+import {PickerMessagesScreen} from './src/screens/picker/PickerMessagesScreen';
 import {InboxScreen} from './src/screens/inbox/InboxScreen';
 import {NotificationsScreen} from './src/screens/NotificationsScreen';
 import {RackQrScreen} from './src/screens/RackQrScreen';
@@ -100,6 +103,9 @@ const SheetsB = withBoundary(SheetsScreen, 'Sheets');
 const SheetDetailB = withBoundary(SheetDetailScreen, 'SheetDetail');
 const PickerHomeB = withBoundary(PickerHomeScreen, 'PickerHome');
 const PickerLineB = withBoundary(PickerLineScreen, 'PickerLine');
+const PickerProblemB = withBoundary(PickerProblemScreen, 'PickerProblem');
+const PickerSettingsB = withBoundary(PickerSettingsScreen, 'Settings');
+const PickerMessagesB = withBoundary(PickerMessagesScreen, 'Notifications');
 const InboxB = withBoundary(InboxScreen, 'Inbox');
 const NotificationsB = withBoundary(NotificationsScreen, 'Notifications');
 const RackQrB = withBoundary(RackQrScreen, 'RackQr');
@@ -162,8 +168,9 @@ function RootNavigator() {
       <PickerStack.Navigator screenOptions={pickerStack} initialRouteName="PickerHome">
         <PickerStack.Screen name="PickerHome" component={PickerHomeB} />
         <PickerStack.Screen name="PickerLine" component={PickerLineB} />
-        <PickerStack.Screen name="Notifications" component={NotificationsB} />
-        <PickerStack.Screen name="Settings" component={SettingsB} />
+        <PickerStack.Screen name="PickerProblem" component={PickerProblemB} />
+        <PickerStack.Screen name="Notifications" component={PickerMessagesB} />
+        <PickerStack.Screen name="Settings" component={PickerSettingsB} />
       </PickerStack.Navigator>
     );
   }
