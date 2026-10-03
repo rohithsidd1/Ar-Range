@@ -80,8 +80,16 @@ describe('copy under the stats row', () => {
     expect(home).not.toMatch(/<RefreshControl[^>]*?title=/);
   });
 
-  it('keeps the header sub to a name and a role, joined by the design comma', () => {
+it('greets by name instead of naming the role', () => {
     // DESIGN.md: separators are a comma or a second line, never a middle dot.
-    expect(home).toMatch(/sub=\{`\$\{me\.name\}, \$\{ROLE_LABEL\[me\.template\]\}`\}/);
+    // Step 7 rebuilt Home to `7 — Manager`, whose header caption reads
+    // `Good morning, Priya` — the role is not on the frame at all.
+    expect(home).toMatch(/greetingFor\(me\.name\.trim\(\)\.split/);
+    expect(home).not.toMatch(/ROLE_LABEL/);
+    const strings = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'screens', 'home', 'strings.ts'),
+      'utf8',
+    );
+    expect(strings).toMatch(/greetingMorning: 'Good morning'/);
   });
 });

@@ -95,9 +95,9 @@ const iconRipple = (c: Colors) => rippleFor('icon', c.divider);
 /* ------------------------------------------------------------------ */
 
 export type SyncState =
-  | {kind: 'live'; clock: string; onRetry?: undefined; retrying?: boolean}
-  | {kind: 'syncing'}
-  | {kind: 'offline'; onRetry: () => void};
+  | {kind: 'live'; clock: string; onRetry?: undefined; retrying?: boolean; label?: string}
+  | {kind: 'syncing'; label?: string}
+  | {kind: 'offline'; onRetry: () => void; label?: string};
 
 /**
  * APP HEADER — the three headers the design defines, behind one component.
@@ -286,11 +286,12 @@ const RootHeader: React.FC<{
                 v="caption"
                 color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
                 numberOfLines={1}>
-                {syncState.kind === 'live'
-                  ? `Live · ${syncState.clock}`
-                  : syncState.kind === 'syncing'
-                    ? 'Syncing…'
-                    : 'Offline · tap to retry'}
+                {syncState.label ??
+                  (syncState.kind === 'live'
+                    ? `Live · ${syncState.clock}`
+                    : syncState.kind === 'syncing'
+                      ? 'Syncing…'
+                      : 'Offline · tap to retry')}
               </T>
             </Pressable>
           ) : null}
@@ -868,7 +869,12 @@ export const Pill: React.FC<{
    * header's number tag). Same 24 slot, same 12/14 caps.
    */
   outline?: boolean;
-}> = ({text, tone = 'neutral', outline}) => {
+  /**
+   * On-ink outline: no fill, a 45 % white ring and white text — the sheet
+   * direction tag in `23 — In progress`, drawn on the inverted header.
+   */
+  onInk?: boolean;
+}> = ({text, tone = 'neutral', outline, onInk}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Design status tag: 24 high, 12 pt caps on 0.6 tracking, tint fill with
@@ -876,18 +882,20 @@ export const Pill: React.FC<{
   // high (`pillCentring.offset(24, 12) === -1`) — the board nudges it
   // `-1.08px`, which is the same pixel.
   const name = pillStatus(tone);
-  const fg = outline ? color.ink : color.statusText[name];
+  const fg = onInk ? color.onInk : outline ? color.ink : color.statusText[name];
   return (
     <View
       style={[
         styles.pill,
-        outline
-          ? {backgroundColor: color.paper, borderWidth: 1, borderColor: color.ink}
-          : {backgroundColor: color.tint[name]},
+        onInk
+          ? {backgroundColor: 'transparent', borderWidth: 1, borderColor: onInkRing}
+          : outline
+            ? {backgroundColor: color.paper, borderWidth: 1, borderColor: color.ink}
+            : {backgroundColor: color.tint[name]},
       ]}>
       <T
         v="tag"
-        color="primary"
+        color={onInk ? 'inverse' : 'primary'}
         numberOfLines={1}
         style={[labelSmStyle(fg), {marginTop: pillCentring.offset(slots.tagRow, 12)}]}>
         {text}
@@ -1150,13 +1158,19 @@ export const ChildHeader: React.FC<{
 export const InvertedHeader: React.FC<{
   title: string;
   tags?: string[];
+  /**
+   * Per-tag rendering: `'outline'` draws the on-ink ring the direction tag
+   * uses in `23 — In progress`; anything else is a tinted status tag.
+   * Defaults to the status word's own tone.
+   */
+  tagTones?: Array<PillTone | 'outline'>;
   meta?: string;
   trailing?: string;
   onBack?: () => void;
   onMore?: () => void;
   /** Top safe-area inset, owned by `AppHeader`. Defaults to 0. */
   topInset?: number;
-}> = ({title, tags, meta, trailing, onBack, onMore, topInset = 0}) => {
+}> = ({title, tags, meta, tagTones, trailing, onBack, onMore, topInset = 0}) => {
   const styles = useThemedStyles(makeStyles);
   // Ink block, 24 bottom radius, 20 padding, 12 gaps: 40 button row, 24/30
   // title in two lines, tag row, then the 28 meta row with its unit pill.
@@ -1179,9 +1193,14 @@ export const InvertedHeader: React.FC<{
       </View>
       {tags && tags.length ? (
         <Stack direction="row" gap="x2" style={styles.invertedTags}>
-          {tags.map(t => (
-            <Pill key={t} text={t} tone={toneForTag(t)} />
-          ))}
+          {tags.map((t, i) => {
+            const mode = tagTones?.[i];
+            return mode === 'outline' ? (
+              <Pill key={t} text={t} onInk />
+            ) : (
+              <Pill key={t} text={t} tone={mode ?? toneForTag(t)} />
+            );
+          })}
         </Stack>
       ) : null}
       <View style={styles.invertedFooter}>
@@ -1434,9 +1453,22 @@ export const Tile: React.FC<{
   title: string;
   meta?: string;
   onPress: () => void;
-}> = ({icon, title, meta, onPress}) => {
+  /**
+   * Status tint for the icon disc. The Home quick actions draw In blue and
+   * Out red (`7 — Manager`), so the disc is not always sunken.
+   */
+  tone?: 'blue' | 'red';
+}> = ({icon, title, meta, onPress, tone}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const tint =
+    tone === 'blue' ? color.tint.blue : tone === 'red' ? color.tint.red : color.sunken;
+  const glyph =
+    tone === 'blue'
+      ? color.statusText.blue
+      : tone === 'red'
+        ? color.statusText.red
+        : color.ink;
   return (
     <Pressable
       onPress={onPress}
@@ -1444,8 +1476,8 @@ export const Tile: React.FC<{
       accessibilityLabel={title}
       android_ripple={cardRipple(color)}
       style={state => [styles.tileCard, pressedStyle('card')(state)]}>
-      <View style={[styles.tileDisc, {backgroundColor: color.sunken}]}>
-        <Icon name={icon} size={20} color={color.ink} />
+      <View style={[styles.tileDisc, {backgroundColor: tint}]}>
+        <Icon name={icon} size={20} color={glyph} />
       </View>
       <View style={styles.tileText}>
         <T v="h3" numberOfLines={1}>

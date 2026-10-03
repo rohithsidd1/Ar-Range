@@ -1,52 +1,51 @@
 import {useGo} from '../navigation/go';
-import React, {useEffect} from 'react';
+import React, {useEffect, useMemo} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {clockLabel, useAppData} from '../store/AppStore';
-import {isStaleDraft} from '../store/selectors';
+import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {ROLE_LABEL} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
-import {Icon, type IconName} from '../ui/Icon';
 import {
   AppHeader,
-  Card,
+  Banner,
   EmptyState,
-  Numeral,
-  PrimaryButton,
-  Row,
+  OfflineState,
   SectionHeader,
   Skeleton,
   Stack,
   Stat,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
+import {refreshControlProps} from '../platform';
+import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
+import {buildAttention, buildRecent, sheetTags} from './home/data';
+import {greetingFor, homeStrings as s} from './home/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
 
-type GoCell = {
-  key: string;
-  icon: IconName;
-  title: string;
-  meta: string;
-  go: () => void;
-};
-
 /**
- * Staff shell — Home (Admin · Manager · Floor Manager; one
- * permission-driven component). Zones: 1 stats · 2 needs attention ·
- * 3 flow · 4 actions · 5 go-to grid.
+ * Staff shell — Home. Matched to the `7 — *` frames in
+ * `design/pages/05-staff-sheets-stock.html` (renders:
+ * `design/renders/step7/7-*.png`).
+ *
+ * Zones, in frame order: header (title + greeting + live bit, search and
+ * bell round buttons) · the two 88 px quick-action Tiles · needs attention
+ * (only when a count is above zero) · the Today stat row · the Incoming and
+ * Reserved pair when either is non-zero · recent sheets. An empty godown
+ * replaces the body with the empty state.
+ *
+ * The old go-to grid and the old quick-action kicker are gone: neither is on
+ * a frame, and the two quick actions are cards, not pills.
  */
 export const HomeScreen = ({}: Props) => {
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {columns, gutter, isTablet} = useLayout();
+  const {gutter} = useLayout();
   const live = useLiveReload(true, 'full');
   const me = app.me;
   const refreshTodayCount = app.refreshTodayCount;
@@ -56,379 +55,175 @@ export const HomeScreen = ({}: Props) => {
     void refreshTodayCount();
   }, [refreshTodayCount, syncedAt]);
 
+  const attention = useMemo(
+    () => (me ? buildAttention(app, go) : []),
+    [app, me, go],
+  );
+  const recent = useMemo(() => (me ? buildRecent(app, 2) : []), [app, me]);
+
   if (!me) {
     return <Skeleton h={400} />;
-  }
-  if (!app.ready) {
-    return (
-      <View style={styles.loading}>
-        <Skeleton h={96} />
-        <Skeleton h={64} />
-        <Skeleton h={64} />
-      </View>
-    );
   }
 
   const unitsOnHand = app.racks.reduce((n, r) => n + app.rackUnits(r.code), 0);
   const noRacks = app.racks.length === 0;
-  const todayMoves = app.todayCount;
+  const attentionTotal = attention.reduce((n, a) => n + a.count, 0);
 
-  const inSheets = app.sheets.filter(
-    s =>
-      s.type === 'in' &&
-      (s.status === 'open' ||
-        s.status === 'assigned' ||
-        s.status === 'in_progress' ||
-        s.status === 'draft'),
-  );
-  const outSheets = app.sheets.filter(
-    s =>
-      s.type === 'out' &&
-      (s.status === 'open' ||
-        s.status === 'assigned' ||
-        s.status === 'in_progress' ||
-        s.status === 'picked' ||
-        s.status === 'draft'),
-  );
+  const syncState = live.busy
+    ? {kind: 'syncing' as const, label: s.syncing}
+    : live.failed
+      ? {kind: 'offline' as const, onRetry: live.onReload, label: `${s.tapToRetry}`}
+      : {
+          kind: 'live' as const,
+          clock: live.clock,
+          label: s.live,
+        };
 
-  const openIssues = app.openIssues();
-  const pendingRequests = app.pendingRequests();
-  const trolleys = app.sheets.filter(s => s.type === 'out' && s.status === 'picked');
-  const unassigned = app.sheets.filter(s => s.status === 'open');
-  const activeCount = app.activeSheets().length;
-
-  const attention: Array<{title: string; go: () => void}> = [];
-  if (app.can('resolve_issue') && openIssues.length > 0) {
-    attention.push({
-      title: `${openIssues.length} problem${openIssues.length === 1 ? '' : 's'} need you`,
-      go: () => go('Inbox', {tab: 'problems'}),
-    });
+  if (!app.ready) {
+    return (
+      <View style={styles.root}>
+        <AppHeader title={s.title} />
+        <View style={styles.loading}>
+          <Skeleton h={88} />
+          <Skeleton h={200} />
+          <Skeleton h={96} />
+        </View>
+      </View>
+    );
   }
-  if (app.can('approve_catalog') && pendingRequests.length > 0) {
-    attention.push({
-      title: `${pendingRequests.length} item request${pendingRequests.length === 1 ? '' : 's'}`,
-      go: () => go('Inbox', {tab: 'requests'}),
-    });
-  }
-  if (app.can('confirm_receipt') && trolleys.length > 0) {
-    attention.push({
-      title: `${trolleys.length} ${trolleys.length === 1 ? 'trolley' : 'trolleys'} at the desk`,
-      go: () => go('Inbox', {tab: 'desk'}),
-    });
-  }
-  if (app.can('assign_sheet') && unassigned.length > 0) {
-    attention.push({
-      title: `${unassigned.length} ${unassigned.length === 1 ? 'sheet' : 'sheets'} not assigned`,
-      go: () => go('Sheets'),
-    });
-  }
-  if (app.can('assign_sheet')) {
-    const staleHolding = app.sheets.filter(
-      s =>
-        s.type === 'out' &&
-        isStaleDraft(s) &&
-        s.lines.some(l => l.status === 'pending'),
-    ).length;
-    if (staleHolding > 0) {
-      attention.push({
-        title: `${staleHolding} stale sheet${staleHolding === 1 ? '' : 's'} holding stock`,
-        go: () => go('Sheets'),
-      });
-    }
-  }
-
-  const cells: GoCell[] = [];
-  cells.push({
-    key: 'sheets',
-    icon: 'clipboard-list',
-    title: 'Sheets',
-    meta: `${activeCount} active`,
-    go: () => go('Sheets'),
-  });
-  if (app.can('find_stock')) {
-    cells.push({
-      key: 'find',
-      icon: 'search',
-      title: 'Find stock',
-      meta: 'Where is this code?',
-      go: () => go('Find', {}),
-    });
-  }
-  cells.push({
-    key: 'catalog',
-    icon: 'package',
-    title: 'Catalog',
-    meta: `${app.skus.length} items`,
-    go: () => go('Catalog'),
-  });
-  if (app.can('create_rack') || app.can('edit_rack') || app.can('archive_rack')) {
-    cells.push({
-      key: 'racks',
-      icon: 'boxes',
-      title: 'Racks',
-      meta: `${app.racks.length} racks`,
-      go: () => go('Racks'),
-    });
-  }
-  if (app.can('view_history')) {
-    cells.push({
-      key: 'history',
-      icon: 'history',
-      title: 'History',
-      meta: 'Full ledger',
-      go: () => go('History'),
-    });
-  }
-  if (app.can('resolve_issue') || app.can('approve_catalog')) {
-    cells.push({
-      key: 'inbox',
-      icon: 'inbox',
-      title: 'Inbox',
-      meta: `${openIssues.length + pendingRequests.length} waiting`,
-      go: () => go('Inbox'),
-    });
-  }
-  if (app.can('manage_users')) {
-    cells.push({
-      key: 'users',
-      icon: 'users',
-      title: 'Users',
-      meta: `${app.users.length} people`,
-      go: () => go('Users'),
-    });
-  }
-  cells.push({
-    key: 'settings',
-    icon: 'settings',
-    title: 'Settings',
-    meta: ROLE_LABEL[me.template],
-    go: () => go('Settings'),
-  });
-  // Pad to a whole number of rows so the grid never leaves a hole.
-  const pad = (columns - (cells.length % columns)) % columns;
-  const padded = cells.concat(
-    Array.from({length: pad}, (_, i) => ({key: `pad-${i}`}) as GoCell),
-  );
-
-  const stats: Array<{label: string; value: string; unit?: string}> = [
-    {label: 'Racks', value: app.racks.length.toLocaleString('en-IN')},
-    {label: 'Units on hand', value: unitsOnHand.toLocaleString('en-IN')},
-    {label: 'Today', value: todayMoves.toLocaleString('en-IN')},
-  ];
-  // Tablet: Incoming and Reserved promoted from the flow strip.
-  if (isTablet) {
-    stats.push({
-      label: 'Incoming',
-      value: app.incomingUnits.toLocaleString('en-IN'),
-      unit: 'units',
-    });
-    stats.push({
-      label: 'Reserved',
-      value: app.reservedUnits.toLocaleString('en-IN'),
-      unit: 'units',
-    });
-  }
-
-  const canSheets = app.can('create_sheet');
-  const Refresh = (
-    <RefreshControl
-      refreshing={live.busy}
-      onRefresh={live.onReload}
-      tintColor={color.accent}
-      colors={[color.accent]}
-      progressBackgroundColor={color.ground}
-      // No `title`: the iOS spinner caption is the platform's to draw. Ours
-      // carried a line from before the release, which sat under the stats row
-      // on pull and read as part of the design.
-    />
-  );
 
   return (
     <View style={styles.root}>
       <AppHeader
-        title={app.godownName || 'Godown'}
-        sub={`${me.name}, ${ROLE_LABEL[me.template]}`}
+        title={s.title}
+        sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
+        actions={[
+          {icon: 'search', label: 'Search', onPress: () => go('Find', {})},
+        ]}
         bell={
           app.unreadCount > 0
-            ? {
-                count: app.unreadCount,
-                onPress: () => go('Notifications'),
-              }
+            ? {count: app.unreadCount, onPress: () => go('Notifications')}
             : undefined
         }
-        syncState={
-          live.busy
-            ? {kind: 'syncing'}
-            : live.failed
-              ? {kind: 'offline', onRetry: live.onReload}
-              : {kind: 'live', clock: clockLabel(app.cloudSyncedAt ?? undefined)}
-        }
+        syncState={syncState}
       />
       <ScrollView
-        showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
-        refreshControl={Refresh}
-        contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}>
-        {/* 1 — Stats */}
-        <View style={styles.statsRow}>
-          {stats.map(s => (
-            <View key={s.label} style={styles.statCell}>
-              <Stat label={s.label} value={s.value} unit={s.unit} />
-            </View>
-          ))}
-        </View>
+        refreshControl={
+          <RefreshControl
+            {...refreshControlProps(color)}
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+          />
+        }
+        contentContainerStyle={[
+          styles.body,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}>
+        {live.failed ? (
+          <View style={styles.offline}>
+            <OfflineState
+              synced={`${s.synced} ${live.clock}`}
+              onRetry={live.onReload}
+            />
+          </View>
+        ) : null}
 
-        {/* 2 — Needs attention */}
+        {app.can('create_sheet') ? (
+          <HomeTiles
+            onStockIn={() => go('StockIn', {})}
+            onStockOut={() => go('StockOut', {})}
+          />
+        ) : null}
+
         {attention.length > 0 ? (
           <>
-            <SectionHeader title="Needs attention" />
-            <Stack gap="x3">
-              {attention.map(a => (
-                <Card key={a.title} emphasis="warn" onPress={a.go}>
-                  <Row
-                    leading={<Icon name="alert-triangle" size={24} color={color.ink} />}
-                    title={a.title}
-                    trailing={undefined}
-                  />
-                </Card>
-              ))}
-            </Stack>
+            <SectionHeader
+              title={s.needsAttention}
+              meta={String(attentionTotal)}
+            />
+            <AttentionCard rows={attention} go={row => row.go()} />
           </>
         ) : null}
 
-        {/* 3 — Flow */}
-        {!isTablet && (app.incomingUnits > 0 || app.reservedUnits > 0) ? (
-          <>
-            <SectionHeader title="Flow" />
-            <View style={styles.flowRow}>
-              {app.incomingUnits > 0 ? (
-                <View style={styles.flowCell}>
-                  <Card onPress={() => go('Sheets', {filter: 'in'})}>
-                    <Stack gap="x2">
-                      <T v="label" color="secondary">
-                        Incoming · not shelved
-                      </T>
-                      <Numeral value={app.incomingUnits} unit="units" />
-                      <T v="caption" color="secondary">
-                        {`${inSheets.length} IN sheet${inSheets.length === 1 ? '' : 's'}`}
-                      </T>
-                    </Stack>
-                  </Card>
-                </View>
-              ) : null}
-              {app.reservedUnits > 0 ? (
-                <View style={styles.flowCell}>
-                  <Card onPress={() => go('Sheets', {filter: 'out'})}>
-                    <Stack gap="x2">
-                      <T v="label" color="secondary">
-                        Reserved for dispatch
-                      </T>
-                      <Numeral value={app.reservedUnits} unit="units" />
-                      <T v="caption" color="secondary">
-                        {`${outSheets.length} OUT sheet${outSheets.length === 1 ? '' : 's'}`}
-                      </T>
-                    </Stack>
-                  </Card>
-                </View>
-              ) : null}
-            </View>
-          </>
+        <SectionHeader title={s.today} />
+        <View style={styles.statRow}>
+          <View style={styles.statCell}>
+            <Stat
+              label={s.racks}
+              value={app.racks.length.toLocaleString('en-IN')}
+              unit={s.racksUnit}
+            />
+          </View>
+          <View style={styles.statCell}>
+            <Stat
+              label={s.onHand}
+              value={unitsOnHand.toLocaleString('en-IN')}
+              unit={s.units}
+              tone="ok"
+            />
+          </View>
+          <View style={styles.statCell}>
+            <Stat
+              label={s.moved}
+              value={app.todayCount.toLocaleString('en-IN')}
+              unit={s.units}
+            />
+          </View>
+        </View>
+
+        {app.incomingUnits > 0 || app.reservedUnits > 0 ? (
+          <View style={styles.flowRow}>
+            {app.incomingUnits > 0 ? (
+              <Banner
+                tone="in"
+                icon="arrow-down-to-line"
+                text={s.incoming}
+                sub={`${app.incomingUnits.toLocaleString('en-IN')} ${s.units}`}
+                action={{label: 'Open', onPress: () => go('Sheets', {filter: 'in'})}}
+              />
+            ) : null}
+            {app.reservedUnits > 0 ? (
+              <Banner
+                tone="out"
+                icon="arrow-up-from-line"
+                text={s.reserved}
+                sub={`${app.reservedUnits.toLocaleString('en-IN')} ${s.units}`}
+                action={{label: 'Open', onPress: () => go('Sheets', {filter: 'out'})}}
+              />
+            ) : null}
+          </View>
         ) : null}
 
-        {/* 4 — Actions */}
-        {canSheets ? (
-          <>
-            <SectionHeader title="Actions" />
-            {/*
-              Two equal halves holding a plain 56 px `PrimaryButton`.
-
-              They rendered as two full-width pills on the `tall` 88 px tile
-              variant, stacked in a column — which is neither the shell's
-              button rule (a button is `buttonMetrics.primaryHeight`, never a
-              share of its column) nor the design's two-up pair. A fixed
-              `height` is the only thing that survives an ancestor that grows,
-              so the fix is the shape rather than a number: the row's
-              `alignItems: 'stretch'` divides the width between the two
-              *cells*, and each button keeps its own `height` with no flex
-              anywhere in its chain (`ui/buttonStyle.ts`, pinned by
-              `buttonStyle.test.ts`; the layout by `homeActions.test.ts`).
-
-              The frame draws this pair as 88 px cards with an icon disc. That
-              is a `Card`, not a button — `HomeActionsTile` in Step 4 — so it
-              is left here as the 56 px primary pill the rule asks for.
-            */}
-            <Stack direction="row" gap="x3" style={styles.actionsRow}>
-              <View style={styles.actionCell}>
-                <PrimaryButton
-                  label="STOCK IN"
-                  icon="arrow-down-to-line"
-                  tone="ink"
-                  onPress={() => go('StockIn', {})}
-                />
-              </View>
-              <View style={styles.actionCell}>
-                <PrimaryButton
-                  label="STOCK OUT"
-                  icon="arrow-up-from-line"
-                  tone="accent"
-                  onPress={() => go('StockOut', {})}
-                />
-              </View>
-            </Stack>
-          </>
-        ) : null}
-
-        {/* 5 — Go to, or the empty-racks EmptyState */}
         {noRacks ? (
           <View style={styles.emptyWrap}>
             <EmptyState
-              icon="boxes"
-              title="No racks yet"
-              body={
-                app.can('create_rack')
-                  ? 'Create racks before you can receive a truck.'
-                  : 'Ask your manager to create racks.'
-              }
+              icon="warehouse"
+              title={s.noRacksYet}
               action={
                 app.can('create_rack')
-                  ? {
-                      label: 'CREATE RACK',
-                      onPress: () => go('CreateRack'),
-                    }
+                  ? {label: s.createRack, onPress: () => go('CreateRack')}
                   : undefined
               }
             />
           </View>
-        ) : (
+        ) : recent.length > 0 ? (
           <>
-            <SectionHeader title="Go to" />
-            <View style={styles.grid}>
-              {padded.map(c =>
-                c.icon ? (
-                  <View key={c.key} style={[styles.cell, {flexBasis: `${100 / columns}%`}]}>
-                    <Card gapless onPress={c.go}>
-                      <Stack gap="x2">
-                        <Icon name={c.icon} size={24} color={color.ink} />
-                        <T v="h3" numberOfLines={1}>
-                          {c.title}
-                        </T>
-                        <T v="caption" color="secondary" numberOfLines={1}>
-                          {c.meta}
-                        </T>
-                      </Stack>
-                    </Card>
-                  </View>
-                ) : (
-                  <View
-                    key={c.key}
-                    style={[styles.cell, {flexBasis: `${100 / columns}%`}]}
-                    accessibilityElementsHidden
-                  />
-                ),
-              )}
-            </View>
+            <SectionHeader title={s.recentSheets} />
+            <Stack gap="x3">
+              {recent.map(r => (
+                <RecentSheetCard
+                  key={r.id}
+                  number={r.number}
+                  caption={`${r.who}, ${r.count} ${s.lines(r.count)}`}
+                  units={r.units.toLocaleString('en-IN')}
+                  tags={sheetTags(r)}
+                  go={() => go('SheetDetail', {id: r.id})}
+                />
+              ))}
+            </Stack>
           </>
-        )}
+        ) : null}
       </ScrollView>
     </View>
   );
@@ -436,15 +231,11 @@ export const HomeScreen = ({}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  loading: {flex: 1, gap: space.x3, padding: space.x4, backgroundColor: color.ground},
-  statsRow: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x3},
-  statCell: {flexGrow: 1, flexBasis: '30%' as const, minWidth: 96},
-  flowRow: {flexDirection: 'row' as const, gap: space.x3},
-  flowCell: {flex: 1, minWidth: 0},
-  /** The two quick actions share the row; the buttons keep their own height. */
-  actionsRow: {alignItems: 'stretch' as const},
-  actionCell: {flex: 1, minWidth: 0},
-  grid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
-  cell: {padding: space.x1, minHeight: 96},
+  body: {gap: space.x2},
+  loading: {flex: 1, gap: space.x3, padding: space.x4},
+  offline: {paddingBottom: space.x2},
+  statRow: {flexDirection: 'row' as const, gap: space.x3},
+  statCell: {flex: 1, minWidth: 0},
+  flowRow: {gap: space.x3, paddingTop: space.x2},
   emptyWrap: {flex: 1},
 });

@@ -2,7 +2,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {clockLabel} from '../../store/AppStore';
-import type {SheetActionDef} from '../../store/selectors';
 import type {
   IssueKind,
   IssueResolution,
@@ -32,16 +31,6 @@ export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   dismissed: 'Dismissed',
 };
 
-export const ACTION_LABEL: Record<SheetActionDef['key'], string> = {
-  continue: 'CONTINUE',
-  addLines: 'ADD LINES',
-  assign: 'ASSIGN PICKER',
-  reassign: 'REASSIGN',
-  takeBack: 'TAKE BACK',
-  cancel: 'CANCEL',
-  received: 'RECEIVED',
-};
-
 export const statusLabel = (status: Sheet['status']): string => {
   if (status === 'in_progress') return 'In progress';
   return status[0].toUpperCase() + status.slice(1);
@@ -55,6 +44,38 @@ export const statusTone = (status: Sheet['status']): PillTone =>
       : status === 'cancelled'
         ? 'bad'
         : 'neutral';
+
+/** Timeline disc tint per event, so a problem never reads as progress. */
+export const eventTone = (kind: SheetEvent['kind']) => {
+  switch (kind) {
+    case 'line_escalated':
+      return 'red' as const;
+    case 'line_confirmed':
+    case 'completed':
+    case 'issue_resolved':
+      return 'green' as const;
+    case 'picked':
+    case 'assigned':
+      return 'blue' as const;
+    case 'line_cancelled':
+    case 'cancelled':
+      return 'red' as const;
+    default:
+      return 'grey' as const;
+  }
+};
+
+/** Glyph colour for a timeline disc — never hue alone, the row has a word. */
+export const glyphFor = (color: {
+  statusText: {red: string; green: string; blue: string; amber: string; grey: string};
+  ink: string;
+}) => ({
+  red: color.statusText.red,
+  green: color.statusText.green,
+  blue: color.statusText.blue,
+  amber: color.statusText.amber,
+  grey: color.ink,
+});
 
 export const atTime = (iso: string | null): string => {
   if (!iso) return '';
@@ -106,7 +127,7 @@ export const eventSentence = (
       const rack = strOf(p.rack_code) || 'a rack';
       const fill = numOf(p.fill_level);
       const fillBit =
-        fill != null && FILL_LABELS[fill] ? ` · fill ${FILL_LABELS[fill]}` : '';
+        fill != null && FILL_LABELS[fill] ? `, fill ${FILL_LABELS[fill]}` : '';
       return `confirmed ${qty} at ${rack}${fillBit}`;
     }
     case 'line_escalated': {
@@ -123,7 +144,7 @@ export const eventSentence = (
     case 'line_cancelled':
       return 'cancelled a line';
     case 'picked':
-      return 'all lines picked · at the desk';
+      return 'all lines picked, at the desk';
     case 'completed':
       return 'completed';
     case 'cancelled': {
