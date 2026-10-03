@@ -1,0 +1,4 @@
+# Retry helper: re-taps the Notifications row. See scripts/README.md.
+appId: com.arrangescanner
+---
+- tapOn: Notifications.*

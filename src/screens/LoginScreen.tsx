@@ -134,6 +134,7 @@ export const LoginScreen = () => {
           <Field
             label={s.email}
             value={email}
+            testID="login-email"
             onChange={t => {
               setEmail(t);
               setError('');
@@ -146,6 +147,7 @@ export const LoginScreen = () => {
           <Field
             label={s.password}
             value={password}
+            testID="login-password"
             onChange={t => {
               setPassword(t);
               setError('');
@@ -179,6 +181,7 @@ export const LoginScreen = () => {
           />
           <PrimaryButton
             label={busy ? s.signingIn : s.signIn}
+            testID="login-submit"
             onPress={submit}
             busy={busy}
             disabled={!canSubmit}

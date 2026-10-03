@@ -310,6 +310,7 @@ export const RackStep = ({
             <Field
               label={tr('typeRackCode')}
               value={devCode}
+              testID="rack-code-input"
               onChangeText={setDevCode}
               autoCapitalize="characters"
               placeholder="B-12"

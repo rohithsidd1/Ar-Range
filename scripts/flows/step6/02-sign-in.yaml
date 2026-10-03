@@ -1,0 +1,21 @@
+appId: com.arrangescanner
+---
+- launchApp:
+    clearState: true
+# The splash veil mounts the form underneath itself, so the footer existing
+# proves nothing — but the veil's own version caption unmounts when the veil
+# lifts, and only then is the form actually visible.
+- extendedWaitUntil:
+    visible: No account.*
+    timeout: 20000
+- assertNotVisible: 2.0.0
+# The design default frame shows filled fields and the enabled pill, so type
+# both fields (and dismiss the keyboard) without submitting.
+- tapOn:
+    id: login-email
+- inputText: manager@demo.local
+- tapOn:
+    id: login-password
+- inputText: demo1234
+- hideKeyboard
+- takeScreenshot: app-02-sign-in

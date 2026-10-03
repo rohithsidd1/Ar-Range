@@ -1,0 +1,26 @@
+appId: com.arrangescanner
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-email
+- inputText: picker1@demo.local
+- tapOn:
+    id: login-password
+- inputText: demo1234
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- tapOn:
+    text: Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: My work
+    timeout: 25000
+- tapOn:
+    text: Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: Live.*
+    timeout: 30000
+- takeScreenshot: app-29-assigned

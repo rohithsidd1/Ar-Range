@@ -584,12 +584,12 @@ export const ChipRow: React.FC<{
       contentContainerStyle={styles.chipRow}>
       {items.map(it => {
         const on = it.value === selected;
-        return (
-          <Pressable
-            key={it.value}
-            onPress={() => onSelect(it.value)}
-            hitSlop={4}
-            accessibilityRole="button"
+  return (
+    <Pressable
+      key={it.value}
+      onPress={() => onSelect(it.value)}
+      hitSlop={4}
+      accessibilityRole="button"
             accessibilityState={{selected: on}}
             android_ripple={ripple(color)}
             style={state => [
@@ -1239,13 +1239,15 @@ export const PrimaryButton: React.FC<{
   ink?: boolean;
   /** @deprecated — size is fixed. */
   size?: 'lg' | 'md';
+  /** Test hook for the screenshot flows. Never affects layout. */
+  testID?: string;
   /**
    * The board shows three pills: `solid` (ink fill), `outline` (white +
    * hairline) and `destructive` (white + hairline with a red label). Only the
    * label changes on destructive — the pill is deliberately not red.
    */
   variant?: 'solid' | 'outline' | 'destructive';
-}> = ({label, onPress, secondLine, picker, tone, icon, disabled, busy, tall, size, variant}) => {
+}> = ({label, onPress, secondLine, picker, tone, icon, disabled, busy, tall, size, variant, testID}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Primary = solid ink pill, white label. There is no accent fill.
@@ -1278,6 +1280,7 @@ export const PrimaryButton: React.FC<{
       accessibilityLabel={label}
       accessibilityState={{disabled: !!disabled, busy: !!busy}}
       android_ripple={ripple(color)}
+      testID={testID}
       style={state => [
         ...primaryButtonStyle(color, {
           outline,
@@ -1982,7 +1985,7 @@ export const Field: React.FC<
         </View>
         {error ? (
           <View style={styles.fieldErrorRow}>
-            <Icon name="alert-triangle" size={16} color={color.statusText.red} />
+            <Icon name="circle-alert" size={16} color={color.statusText.red} />
             <T v="caption" color="bad" numberOfLines={1}>
               {error}
             </T>
@@ -2035,7 +2038,7 @@ export const Field: React.FC<
       </View>
       {error ? (
         <View style={styles.fieldErrorRow}>
-          <Icon name="alert-triangle" size={16} color={color.statusText.red} />
+          <Icon name="circle-alert" size={16} color={color.statusText.red} />
           <T v="caption" color="bad" numberOfLines={1}>
             {error}
           </T>

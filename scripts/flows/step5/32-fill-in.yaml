@@ -1,0 +1,51 @@
+appId: com.arrangescanner
+---
+- launchApp:
+    clearState: true
+- tapOn:
+    id: login-email
+- inputText: picker1@demo.local
+- tapOn:
+    id: login-password
+- inputText: demo1234
+- hideKeyboard
+- tapOn:
+    id: login-submit
+- tapOn:
+    text: Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: My work
+    timeout: 25000
+- tapOn:
+    text: Not Now
+    optional: true
+- extendedWaitUntil:
+    visible: Live.*
+    timeout: 30000
+- tapOn: Go to A-01
+- extendedWaitUntil:
+    visible: Scan rack label
+    timeout: 15000
+- tapOn:
+    id: rack-code-input
+- inputText: A-01
+- hideKeyboard
+- tapOn: GO
+- extendedWaitUntil:
+    visible: YOU COUNTED
+    timeout: 15000
+- tapOn: Same as sheet (24)
+- extendedWaitUntil:
+    visible: Matches sheet
+    timeout: 15000
+- scrollUntilVisible:
+    element: Check fill
+    direction: DOWN
+    timeout: 15000
+- tapOn: Check fill
+- extendedWaitUntil:
+    visible: How full now\?
+    timeout: 15000
+- tapOn: Half
+- takeScreenshot: app-32-fill-in
