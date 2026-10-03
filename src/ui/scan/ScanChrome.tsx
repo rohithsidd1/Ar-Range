@@ -1,11 +1,5 @@
-import React, {useEffect, useRef} from 'react';
-import {
-  Animated,
-  Linking,
-  Pressable,
-  StyleSheet,
-  View,
-} from 'react-native';
+import React, {useEffect, useRef, useState} from 'react';
+import {Linking, Pressable, StyleSheet, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -16,64 +10,70 @@ import {useIsFocused} from '@react-navigation/native';
 
 import {HardwarePlate} from '../../scan/HardwarePlate';
 import {useScanIngress} from '../../scan/useScanIngress';
+import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useAppData} from '../../store/AppStore';
-import {useLiveReload} from '../../store/useCloudRefresh';
-import {useEdges} from '../../platform/edges';
-import {useTheme} from '../../theme';
-import {space} from '../../theme/tokens';
-import {Icon} from '../Icon';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {layout, space, slots} from '../../theme/tokens';
 import {T} from '../T';
-import {useLayout} from '../responsive';
+import {FinderPlate, SearchField, Segmented} from '../primitives';
+import {pressedStyle, rippleFor, tapLight} from '../../platform';
+import {ScanTorchButton} from './ScanTorchButton';
 
 /**
- * THE SCAN CHROME'S HEADER OWNS THE TOP INSET.
+ * THE SCAN BLOCK THE STOCK FLOWS SHARE.
  *
- * `AppHeader` owns it for the light screens, and this is the same rule for the
- * dark one: a header clears the notch, and nothing else does. Stock In and
- * Stock Out used to pad their own root by `insets.top` instead, which meant
- * the moment either screen fell back to `AppHeader` for its "Not allowed"
- * state it applied the inset twice. `bare` (the finder with no chrome, used by
- * the picker's steps) applies nothing: its screen owns that layout already.
+ * `design/pages/05-staff-sheets-stock.html`, boards `Stock In` and
+ * `Stock Out` (renders: `design/renders/step8/20-*.png`, `21-*.png`). It is an
+ * **inset** plate on a white screen, not a full-bleed dark camera header: a
+ * 320-wide plate inset by the 20 gutter, 20 radius, the torch disc 4 from its
+ * top-right corner, the Camera/Gun two-up beneath it and the catalog search
+ * under that. `box="bare"` drops the two rows and the plate shrinks to 120,
+ * exactly as `20 — New barcode, FM` draws it.
+ *
+ * The top safe-area inset belongs to `ChildHeader`, which both stock screens
+ * draw above this block — the same single-owner rule as the light screens.
+ * Nothing here pads the top.
+ *
+ * The two-up is the real scan preference (`ScanSourceProvider`), so `Gun` is
+ * the same preference the picker screens and `FindScanScreen` read.
  */
-
-/** Finder height: 240 default, 200 compact, 320 tablet. */
-export const finderHeight = (isCompact: boolean, isTablet: boolean) =>
-  isTablet ? 320 : isCompact ? 200 : 240;
-
 export const ScanChrome: React.FC<{
-  title: string;
-  sub: string;
-  paused: boolean;
+  /** Barcode hint on the plate's hint pill. */
   hint: string;
-  /** Shown under the dimmed finder while paused. */
-  pausedReason?: string;
-  onClose: () => void;
+  /** A panel owns the screen: the plate veils and stops reading. */
+  paused: boolean;
+  /** `full` = 168 with the two-up and search beneath; `bare` = 120 alone. */
+  box?: 'full' | 'bare';
+  /** Replaces the hint pill while paused — `Paused` on every frame. */
+  pausedHint?: string;
   onCode: (code: string) => void;
   onRackLabel?: (code: string) => void;
-  bare?: boolean;
+  /** Search text, held by the screen so it survives a panel opening. */
+  query: string;
+  onQuery: (q: string) => void;
+  /** The search field's scan glyph — the same read path as the plate. */
+  onScanTap?: () => void;
 }> = ({
-  title,
-  sub,
-  paused,
   hint,
-  pausedReason,
-  onClose,
+  paused,
+  box = 'full',
+  pausedHint,
   onCode,
   onRackLabel,
-  bare,
+  query,
+  onQuery,
+  onScanTap,
 }) => {
   const app = useAppData();
-  const {color: c} = useTheme();
-  const {top} = useEdges();
-  const {isCompact, isTablet} = useLayout();
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
-  const {onReload, busy, failed} = useLiveReload(true, 'sheets');
 
   const lastAt = useRef(0);
   const lastCode = useRef('');
-  const sweep = useRef(new Animated.Value(0)).current;
+  const [lit, setLit] = useState(false);
 
   const onCodeRef = useRef(onCode);
   onCodeRef.current = onCode;
@@ -82,29 +82,12 @@ export const ScanChrome: React.FC<{
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
 
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(sweep, {
-          toValue: 1,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-        Animated.timing(sweep, {
-          toValue: 0,
-          duration: 1600,
-          useNativeDriver: true,
-        }),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [sweep]);
-
   const accept = (raw: string) => {
     const code = raw.trim();
     if (!code) return;
     const now = Date.now();
+    // The same 800 ms guard the old chrome carried: a gun fires the same
+    // label twice and a camera re-reads a resting barcode.
     if (code === lastCode.current && now - lastAt.current < 800) return;
     lastCode.current = code;
     lastAt.current = now;
@@ -112,13 +95,15 @@ export const ScanChrome: React.FC<{
     if (code.startsWith('ARR-RACK:')) {
       const handler = onRackLabelRef.current;
       if (handler) handler(code);
-      else app.say("That's a rack label. Scan a box.");
+      else app.say("That's a rack label. Scan an item.");
       return;
     }
     onCodeRef.current(code);
   };
 
-  const ingress = useScanIngress(accept, focused && !paused);
+  const acceptRef = useRef(accept);
+  acceptRef.current = accept;
+  const ingress = useScanIngress(c => acceptRef.current(c), focused && !paused);
 
   useEffect(() => {
     if (!ingress.useCamera || hasPermission) return;
@@ -133,119 +118,82 @@ export const ScanChrome: React.FC<{
     },
   });
 
-  const showCamera = ingress.useCamera && device && hasPermission;
-  const translateY = sweep.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-66, 66],
-  });
-
-  const finder = (
-    <View
-      style={[
-        styles.finder,
-        {
-          height: finderHeight(isCompact, isTablet),
-          backgroundColor: c.scanField,
-        },
-      ]}>
-      {showCamera ? (
-        <Camera
-          style={StyleSheet.absoluteFill}
-          device={device}
-          isActive={focused && !paused}
-          codeScanner={scanner}
-        />
-      ) : ingress.useCamera ? (
-        <CameraOff />
-      ) : (
-        <HardwarePlate kind={ingress.kind} accent={c.white} hint={hint} />
-      )}
-      {ingress.useCamera ? (
-        <>
-          <View style={styles.vignette} />
-          <View style={[styles.reticle, {borderColor: c.white}]}>
-            <Animated.View
-              style={[
-                styles.sweep,
-                {backgroundColor: c.white, transform: [{translateY}]},
-              ]}
-            />
-          </View>
-          {paused ? (
-            <View style={[styles.pausedVeil, {backgroundColor: c.scanBg}]}>
-              <T v="body" color="inverse">
-                Camera paused
-              </T>
-              {pausedReason ? (
-                <T v="caption" color="inverse" align="center">
-                  {pausedReason}
-                </T>
-              ) : null}
-            </View>
-          ) : (
-            <View style={styles.hintWrap}>
-              <T v="label" color="inverse" align="center">
-                {hint}
-              </T>
-            </View>
-          )}
-        </>
-      ) : null}
-    </View>
-  );
-
-  if (bare) return finder;
+  if (!ingress.useCamera) {
+    // The gun wins, so there is no camera to pause or torch: the plate
+    // carries the hardware card instead, as it always has.
+    return (
+      <View style={styles.root}>
+        <View style={styles.plateBox}>
+          <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
+        </View>
+        {box === 'bare' ? null : <SourceRow gun />}
+      </View>
+    );
+  }
 
   return (
-    <>
-      <View style={[styles.header, {backgroundColor: c.scanBg, paddingTop: space.x2 + top}]}>
-        <Pressable
-          onPress={onClose}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          android_ripple={{color: c.white}}
-          style={({pressed}) => [
-            styles.back,
-            pressed && {opacity: 0.72},
-          ]}>
-          <Icon name="chevron-left" size={24} color={c.white} />
-        </Pressable>
-        <View style={styles.headerText}>
-          <T v="h2" color="inverse" numberOfLines={1}>
-            {title}
-          </T>
-          <T v="caption" color="inverse" numberOfLines={1}>
-            {sub}
-          </T>
-        </View>
-        <Pressable
-          onPress={busy ? undefined : onReload}
-          disabled={busy}
-          hitSlop={8}
-          accessibilityRole="button"
-          accessibilityLabel={failed ? 'Retry sync' : 'Reload live data'}
-          accessibilityState={{busy, disabled: busy}}
-          android_ripple={{color: c.white}}
-          style={({pressed}) => [
-            styles.sync,
-            failed && !busy && styles.syncFail,
-            pressed && !busy && {opacity: 0.72},
-          ]}>
-          <T v="caption" color="inverse" align="center">
-            {busy ? 'Syncing…' : failed ? 'Offline · tap to retry' : 'Live'}
-          </T>
-        </Pressable>
+    <View style={styles.root}>
+      <View style={styles.plateBox}>
+        {device && hasPermission ? (
+          <Camera
+            style={StyleSheet.absoluteFill}
+            device={device}
+            isActive={focused && !paused}
+            torch={lit ? 'on' : 'off'}
+            codeScanner={scanner}
+          />
+        ) : (
+          <CameraOff />
+        )}
+        <FinderPlate
+          size="staff"
+          height={box === 'bare' ? slots.finderStaffBare : slots.finderStaff}
+          hint={paused ? pausedHint ?? 'Paused' : hint}
+          hintIcon={paused ? 'pause' : 'scan-line'}
+          state={paused ? 'paused' : 'live'}
+        />
+        <ScanTorchButton lit={lit} onToggle={() => setLit(v => !v)} />
       </View>
-      {finder}
-    </>
+      {box === 'bare' ? null : (
+        <>
+          <SourceRow gun={false} />
+          <SearchField
+            value={query}
+            onChange={onQuery}
+            placeholder="Search catalog"
+            onScan={onScanTap}
+          />
+        </>
+      )}
+    </View>
   );
 };
 
-export const CameraOff: React.FC = () => {
-  const {color: c} = useTheme();
+/** Camera / Gun, wired to the scan preference the whole app shares. */
+const SourceRow: React.FC<{gun: boolean}> = ({gun}) => {
+  const source = useScanSource();
   return (
-    <View style={[styles.permBox, {backgroundColor: c.scanField}]}>
+    <Segmented
+      variant="pills"
+      value={gun ? 'gun' : 'camera'}
+      options={[
+        {label: 'Camera', value: 'camera'},
+        {label: 'Gun', value: 'gun'},
+      ]}
+      onChange={v => {
+        source.setPreference(v === 'gun' ? 'hardware' : 'camera');
+        tapLight();
+      }}
+    />
+  );
+};
+
+/** Camera permission refused — the plate keeps its frame and its reticle. */
+export const CameraOff: React.FC = () => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.permBox}>
       <T v="body" color="inverse" align="center">
         Camera is off for AR Range. Turn it on in Settings.
       </T>
@@ -253,12 +201,8 @@ export const CameraOff: React.FC = () => {
         onPress={() => Linking.openSettings()}
         accessibilityRole="button"
         accessibilityLabel="Open system settings"
-        android_ripple={{color: c.white}}
-        style={({pressed}) => [
-          styles.permBtn,
-          {borderColor: c.white},
-          pressed && {opacity: 0.72},
-        ]}>
+        android_ripple={rippleFor('pill', color.paper)}
+        style={({pressed}) => [styles.permBtn, pressedStyle('pill')({pressed})]}>
         <T v="label" color="inverse" align="center">
           Open settings
         </T>
@@ -267,57 +211,23 @@ export const CameraOff: React.FC = () => {
   );
 };
 
-const styles = StyleSheet.create({
-  header: {
-    minHeight: 64,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: space.x3,
-    paddingHorizontal: space.x4,
-    paddingBottom: space.x2,
-    borderBottomWidth: 2,
-    borderBottomColor: 'rgba(255,255,255,0.35)',
-  },
-  back: {width: 48, height: 48, alignItems: 'center', justifyContent: 'center'},
-  headerText: {flex: 1, minWidth: 0},
-  sync: {minHeight: 48, justifyContent: 'center', paddingHorizontal: space.x2},
-  syncFail: {},
-  finder: {
-    overflow: 'hidden',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  vignette: {
-    ...StyleSheet.absoluteFillObject,
-    backgroundColor: 'rgba(0,0,0,0.28)',
-  },
-  reticle: {width: 216, height: 132, borderWidth: 2},
-  sweep: {position: 'absolute', left: 0, right: 0, height: 2, top: 65},
-  hintWrap: {
-    position: 'absolute',
-    left: space.x4,
-    right: space.x4,
-    bottom: space.x3,
-    alignItems: 'center',
-  },
-  pausedVeil: {
-    ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: space.x1,
-    paddingHorizontal: space.x5,
-  },
+const makeStyles = (color: Colors) => ({
+  root: {gap: layout.scanRowGap},
+  /** The plate box: inset by the 20 gutter, 20 radius, clipped. */
+  plateBox: {borderRadius: 20, overflow: 'hidden' as const},
   permBox: {
     ...StyleSheet.absoluteFillObject,
-    alignItems: 'center',
-    justifyContent: 'center',
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
     paddingHorizontal: space.x5,
     gap: space.x3,
+    backgroundColor: color.scanField,
   },
   permBtn: {
     minHeight: 48,
     borderWidth: 1,
+    borderColor: color.paper,
     paddingHorizontal: space.x4,
-    justifyContent: 'center',
+    justifyContent: 'center' as const,
   },
 });

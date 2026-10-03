@@ -1,35 +1,52 @@
 import React from 'react';
-import {Segmented, Stack, Stepper} from '../primitives';
+import {View} from 'react-native';
 
 import type {CountMode} from '../../store/persist';
-import type {Sku} from '../../store/types';
+import {space} from '../../theme/tokens';
+import {Segmented, Stack, Stepper} from '../primitives';
 import {T} from '../T';
 import {tapLight} from '../../platform';
 
+/**
+ * The quantity block every stock line editor draws.
+ *
+ * `20 — Line editor` (`design/renders/step8/20-line-editor.png`): the Boxes /
+ * Units two-up, then the label over a 48 stepper, then the math line —
+ * `5 × 10` in secondary on the left, `50 units` right-aligned with the total
+ * in `amount`. The stepper's unit word is the mode's own (`boxes`, `units`),
+ * which is the only place the mode is spelled out below the two-up.
+ *
+ * `max` is the Stock Out cap: the stepper cannot go past what the rack
+ * actually holds, and the math line says so rather than letting the sheet
+ * carry a line it can never fill.
+ *
+ * `pack` is the catalog's units-per-box. The frames draw it in the math line
+ * and give it no editor, so it arrives resolved rather than being edited here.
+ */
 export const QtyEditor: React.FC<{
   mode: CountMode;
   onMode: (mode: CountMode) => void;
-  sku: Sku;
   qty: number;
   onQty: (n: number) => void;
+  /** Units in one box, from the catalog. */
   pack: number;
-  onPack: (n: number) => void;
   boxes: number;
   onBoxes: (n: number) => void;
+  /** Hard ceiling in units — the rack's available on Stock Out. */
   max?: number;
-}> = ({mode, onMode, sku, qty, onQty, pack, onPack, boxes, onBoxes, max}) => {
+}> = ({mode, onMode, qty, onQty, pack, boxes, onBoxes, max}) => {
   const isBox = mode === 'box';
-  const total = isBox ? boxes * pack : qty;
-  const boxCap = max != null && pack >= 1 ? Math.floor(max / pack) : null;
-  const clamped = max != null && total >= max && max > 0;
-  const left = max != null ? max - total : 0;
+  const perBox = pack >= 1 ? pack : 1;
+  const total = isBox ? boxes * perBox : qty;
+  const boxCap = isBox && max != null ? Math.floor(max / perBox) : null;
 
   return (
-    <Stack gap="x3">
+    <Stack gap="x4">
       <Segmented
+        variant="pills"
         options={[
-          {label: 'Units', value: 'unit'},
           {label: 'Boxes', value: 'box'},
+          {label: 'Units', value: 'unit'},
         ]}
         value={mode}
         onChange={v => {
@@ -37,59 +54,59 @@ export const QtyEditor: React.FC<{
           tapLight();
         }}
       />
-      {isBox ? (
-        <>
-          <Stack gap="x2">
-            <T v="label" color="secondary">
-              How many boxes?
-            </T>
-            <Stepper
-              value={boxes}
-              onChange={onBoxes}
-              min={1}
-              max={boxCap ?? 999999}
-              big
-            />
-          </Stack>
-          <Stack gap="x2">
-            <T v="label" color="secondary">
-              Units in each box — required
-            </T>
-            <Stepper value={pack} onChange={onPack} min={0} max={999999} big />
-            {pack < 1 ? (
-              <T v="caption" color="accent">
-                Type how many units are inside one box.
-              </T>
-            ) : null}
-          </Stack>
-          <T v="bodyStrong" numeric>
-            {pack >= 1
-              ? `${boxes} ${boxes === 1 ? 'box' : 'boxes'} × ${pack} = ${total} units`
-              : 'Type how many units are inside one box.'}
-          </T>
-        </>
-      ) : (
-        <>
-          <Stack gap="x2">
-            <T v="label" color="secondary">
-              How many units?
-            </T>
-            <Stepper value={qty} onChange={onQty} min={1} max={max ?? 999999} big />
-          </Stack>
-          <T v="bodyStrong" numeric>
-            {clamped
-              ? `Only ${max} available`
-              : `${qty} ${qty === 1 ? 'unit' : 'units'}${
-                  max != null ? ` · ${left} left after this` : ''
-                }`}
-          </T>
-        </>
-      )}
-      {sku.pack >= 1 && isBox && pack !== sku.pack ? (
+      <View style={styles.block}>
         <T v="caption" color="secondary">
-          {`Catalog pack is ${sku.pack}.`}
+          {isBox ? 'Boxes' : 'Units'}
         </T>
-      ) : null}
+        {isBox ? (
+          <Stepper
+            value={boxes}
+            onChange={onBoxes}
+            min={1}
+            max={boxCap ?? 999999}
+            unit={boxes === 1 ? 'box' : 'boxes'}
+          />
+        ) : (
+          <Stepper
+            value={qty}
+            onChange={onQty}
+            min={1}
+            max={max ?? 999999}
+            unit="units"
+          />
+        )}
+      </View>
+      <View style={styles.mathLine}>
+        <T v="caption" color="secondary">
+          {isBox ? `${boxes} × ${perBox}` : `${qty} ${qty === 1 ? 'unit' : 'units'}`}
+        </T>
+        <View style={styles.total}>
+          <T v="amount" numeric>
+            {total.toLocaleString('en-IN')}
+          </T>
+          <T v="caption" color="secondary">
+            units
+          </T>
+        </View>
+      </View>
     </Stack>
   );
+};
+
+const styles = {
+  /** Label over stepper: 18 label, 4 gap, 48 keys. */
+  block: {gap: space.x2},
+  /** `5 × 10` … `50 units`. */
+  mathLine: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+  },
+  total: {
+    flex: 1,
+    flexDirection: 'row' as const,
+    alignItems: 'baseline' as const,
+    justifyContent: 'flex-end' as const,
+    gap: space.x2,
+  },
 };

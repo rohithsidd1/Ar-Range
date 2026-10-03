@@ -1,87 +1,91 @@
 import React from 'react';
-import {FlatList, RefreshControl} from 'react-native';
+import {FlatList, RefreshControl, View} from 'react-native';
 
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {lineById} from '../../store/selectors';
 import type {SheetIssue} from '../../store/types';
 import {useTheme} from '../../theme';
-import {space} from '../../theme/tokens';
-import {
-  Card,
-  EmptyState,
-  Pill,
-  Row,
-} from '../../ui/primitives';
+import {EmptyState, OfflineState} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
-import {RecentSection} from './RecentSection';
-import {atTime, KIND_LABEL} from './shared';
 import {scrollDefaults} from '../../platform';
+import {atTime, content, ProblemRow, SkeletonRows, voice} from './shared';
+import {inboxStrings as s} from './strings';
 
+/**
+ * `24 — Problems` and its three states.
+ *
+ * One row per open issue: the item over its sheet-and-line caption, the
+ * PROBLEM tag with its rack, the counted pair red when it differs, and the
+ * voice note in its own row under the card when the picker left one. Loading,
+ * empty and offline are the frames' own shapes, not a spinner.
+ */
 export const ProblemsTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
   problems: SheetIssue[];
-  showRecent: boolean;
   onOpenIssue: (id: string) => void;
-}> = ({live, problems, showRecent, onOpenIssue}) => {
+}> = ({live, problems, onOpenIssue}) => {
   const app = useAppData();
   const {color} = useTheme();
   const {gutter} = useLayout();
+
+  if (live.failed && problems.length === 0) {
+    return (
+      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+    );
+  }
 
   return (
     <FlatList
       data={problems}
       renderItem={({item: issue}) => {
-        const sheet = app.sheets.find(s => s.id === issue.sheetId);
+        const sheet = app.sheets.find(sh => sh.id === issue.sheetId);
         const line = lineById(app.sheets, issue.lineId);
+        const asked = line?.qtyUnits ?? 0;
+        const counted = issue.countedQty;
         return (
-          <Card
-            emphasis="out"
-            gapless
-            onPress={() => onOpenIssue(issue.id)}>
-            <Row
-              leading={<Pill text={KIND_LABEL[issue.kind] ?? issue.kind} tone="bad" />}
-              title={line?.skuName ?? 'Item'}
-              sub={[
-                `${sheet?.number ?? '…'} · line ${line?.position ?? '—'}`,
-                line ? `${line.qtyUnits} → ${line.rackCode}` : null,
-                issue.countedQty != null ? `counted ${issue.countedQty}` : null,
-                `by ${issue.raisedByName} · ${atTime(issue.createdAt)}`,
-                issue.voicePath ? 'voice note' : null,
-              ]
-                .filter(Boolean)
-                .join(' · ')}
-              trailing={
-                issue.voicePath ? (
-                  <VoiceNotePlayer path={issue.voicePath} />
-                ) : undefined
-              }
+          <React.Fragment>
+            <ProblemRow
+              line={line}
+              caption={`${s.sheetLine(
+                sheet?.number ?? s.lineDash,
+                line?.position ?? 0,
+              )}, ${issue.raisedByName}, ${atTime(issue.createdAt)}`}
+              rackCode={line?.rackCode ?? s.lineDash}
+              counted={counted}
+              asked={asked}
+              differs={counted != null && counted !== asked}
+              onPress={() => onOpenIssue(issue.id)}
             />
-          </Card>
+            {issue.voicePath ? (
+              <View style={voice}>
+                <VoiceNotePlayer path={issue.voicePath} />
+              </View>
+            ) : null}
+          </React.Fragment>
         );
       }}
-      keyExtractor={(_, index) => `problems-${index}`}
+      keyExtractor={(_, i) => `problems-${i}`}
       initialNumToRender={12}
       windowSize={7}
       {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
+      contentContainerStyle={content(gutter)}
       ListEmptyComponent={
-        <EmptyState
-          icon="check"
-          title="No open problems"
-          body="Pickers will raise them here."
-        />
+        live.busy ? (
+          <SkeletonRows />
+        ) : (
+          <EmptyState icon="circle-check" title={s.noProblems} />
+        )
       }
-      ListFooterComponent={showRecent ? <RecentSection /> : null}
       refreshControl={
         <RefreshControl
           refreshing={live.busy}
           onRefresh={live.onReload}
-          tintColor={color.accent}
-          colors={[color.accent]}
-          progressBackgroundColor={color.ground}
+          tintColor={color.ink}
+          colors={[color.ink]}
+          progressBackgroundColor={color.paper}
         />
       }
     />

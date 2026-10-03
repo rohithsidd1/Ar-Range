@@ -1,308 +1,244 @@
 import {useGo} from '../../navigation/go';
-import React, {useCallback, useRef, useState} from 'react';
+import React, {useState} from 'react';
 import {View} from 'react-native';
-import {useFocusEffect} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData, useAppUi} from '../../store/AppStore';
-import type {Sku} from '../../store/types';
+import {useLiveReload} from '../../store/useCloudRefresh';
 import {useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
-  AppHeader,
-  Banner,
   BottomBar,
+  ChildHeader,
   EmptyState,
   PrimaryButton,
   Stack,
 } from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
-import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {tapLight} from '../../platform';
-import {InLineEditor, acceptInCode} from './InLineEditor';
-import {KeyboardShell} from '../../platform';
-import {
-  closeInDraft,
-  confirmRemoveLine,
-  findFreshDraft,
-  finishDoneSheet,
-  finishInLine,
-  useFlashBanner,
-  useOfferDraft,
-  useParamSheet,
-  usePendingFirst,
-  type PendingFirst,
-} from './shared';
+import {KeyboardShell, tapLight} from '../../platform';
+import {InLineEditor} from './InLineEditor';
+import {PickerChips, RefusalCard} from './StockPieces';
+import {ReadyCard} from './StockStates';
+import {DraftResumeSheet} from './StockSheets';
+import {StockBody} from './StockBody';
+import {useStockIn} from './useStockIn';
+import {stockStrings as s} from './strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockIn'>;
 
-/** Stock In — a flow screen, so the single CTA lives in the BottomBar. */
+/**
+ * Stock In — `20 — *` (`design/renders/step8/20-*.png`).
+ *
+ * The child-header frame: caption row, scan block, lines, one bottom bar. The
+ * bar's pill is the two-line one the frames draw — `Done` over
+ * `3 lines, 170 units` — disabled while the sheet is empty.
+ *
+ * `Done` opens the sheet and stays put: `20 — Done, assign` draws the picker
+ * chooser inline, not on a new screen, so the CTA hands over to that state and
+ * only an actual assignment moves on to the sheet detail.
+ *
+ * The behaviour is the old screen's — the same store actions, the same
+ * draft-resume offer and the same close rule (an inward draft keeps its lines;
+ * only an outward one offers to release them). All of it lives in
+ * `useStockIn`; this file is the frame.
+ */
 export const StockInScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
   const ui = useAppUi();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
+  const live = useLiveReload(true, 'sheets');
+  const [query, setQuery] = useState('');
 
-  const appRef = useRef(app);
-  appRef.current = app;
-
-  const [sheetId, setSheetId] = useState<string | null>(null);
-  const [editorSku, setEditorSku] = useState<Sku | null>(null);
-  const [units, setUnits] = useState(1);
-  const [boxes, setBoxes] = useState(1);
-  const [pack, setPack] = useState(1);
-  const [rackCode, setRackCode] = useState('');
-  const [rackQuery, setRackQuery] = useState('');
-  const [editorBusy, setEditorBusy] = useState(false);
-  const [doneBusy, setDoneBusy] = useState(false);
-  const [removingId, setRemovingId] = useState<string | null>(null);
-
-  const pendingBarcode = useRef('');
-  const pendingFirst = useRef<PendingFirst | null>(null);
-  const editorRef = useRef<Sku | null>(null);
-  editorRef.current = editorSku;
-
-  const canCreate = app.can('create_sheet');
-  const paramSheetId = route.params?.sheetId;
-  const paramRack = route.params?.rack;
-  const sheet = sheetId ? app.sheetById(sheetId) : undefined;
-  const liveLines = (sheet?.lines || []).filter(l => l.status !== 'cancelled');
-  const lineUnits = liveLines.reduce((n, l) => n + l.qtyUnits, 0);
-  const isBox = app.countMode === 'box';
-
-  const paused = editorSku !== null || !!ui.actionSheet || !!ui.banner;
-
-  const flashBanner = useFlashBanner(appRef as any);
-  useParamSheet('in', paramSheetId, setSheetId, navigation, appRef as any, app.sheets as any);
-  useOfferDraft('in', paramSheetId, sheetId, setSheetId, appRef as any, app.sheets as any);
-
-  const openEditor = (sku: Sku) => {
-    const a = appRef.current;
-    const preset =
-      paramRack && a.racks.some(r => r.code === paramRack) ? paramRack : '';
-    pendingBarcode.current = '';
-    setUnits(1);
-    setBoxes(1);
-    setPack(sku.pack >= 1 ? sku.pack : 1);
-    setRackCode(preset);
-    setRackQuery('');
-    setEditorBusy(false);
-    setEditorSku(sku);
-    tapLight();
-  };
-
-  const closeEditor = () => {
-    setEditorSku(null);
-    setEditorBusy(false);
-  };
-
-  const openEditorRef = useRef(openEditor);
-  openEditorRef.current = openEditor;
-
-  const accept = (code: string) => {
-    acceptInCode({appRef: appRef as any, editorRef: editorRef as any, actionSheet: ui.actionSheet, openEditor, flashBanner, pendingBarcode, go: go as any}, code);
-  };
-
-  const acceptRef = useRef(accept);
-  acceptRef.current = accept;
-
-  useFocusEffect(
-    useCallback(() => {
-      const code = pendingBarcode.current;
-      if (!code) {
-        return;
-      }
-      const sku = appRef.current.skuByBar(code);
-      if (sku) {
-        openEditorRef.current(sku);
-      }
-    }, []),
+  const flow = useStockIn(
+    navigation,
+    route.params?.sheetId,
+    route.params?.rack,
+    !!ui.banner,
   );
+  const {
+    sheet,
+    lines,
+    lineUnits,
+    busy,
+    assignBusy,
+    assigning,
+    picker,
+    free,
+    offer,
+    clearOffer,
+    continueDraft,
+    accept,
+    refusal,
+    clearRefusal,
+    editor,
+    addLine,
+    removeLine,
+    finish,
+    assign,
+    close,
+    canFinish,
+  } = flow;
 
-  const finishAddLine = async (
-    targetId: string,
-    targetNumber: string,
-    p: PendingFirst,
-  ): Promise<void> => {
-    await finishInLine(appRef as any, setEditorBusy, flashBanner, closeEditor, targetId, targetNumber, p);
-  };
-
-  const finishAddLineRef = useRef(finishAddLine);
-  finishAddLineRef.current = finishAddLine;
-  usePendingFirst('in', setSheetId, finishAddLineRef as any, pendingFirst, appRef as any, app.sheets as any);
-
-  const addLine = async () => {
-    if (!editorSku || editorBusy) {
-      return;
-    }
-    const a = appRef.current;
-    const rack = a.racks.find(r => r.code === rackCode);
-    if (!rack) {
-      return;
-    }
-    const qtyUnits = isBox ? boxes * pack : units;
-    if (qtyUnits < 1) {
-      return;
-    }
-    if (isBox && pack < 1) {
-      return;
-    }
-    const current = sheetId ? a.sheetById(sheetId) : undefined;
-    if (current) {
-      const existing = (current.lines || []).find(
-        l =>
-          l.status === 'pending' &&
-          l.skuId === editorSku.id &&
-          l.rackId === rack.id &&
-          l.packMode === isBox &&
-          l.packQty === (isBox ? pack : editorSku.pack),
-      );
-      setEditorBusy(true);
-      await finishAddLine(current.id, current.number, {
-        beforeIds: [],
-        skuId: editorSku.id,
-        skuName: editorSku.name,
-        rackId: rack.id,
-        rackCode: rack.code,
-        qtyUnits,
-        packMode: isBox,
-        packQty: isBox ? pack : editorSku.pack,
-        boxCount: isBox ? boxes : null,
-        beforeQty: existing?.qtyUnits || 0,
-      });
-      return;
-    }
-    const beforeIds = a.myDrafts().map(s => s.id);
-    const args: PendingFirst = {
-      beforeIds,
-      skuId: editorSku.id,
-      skuName: editorSku.name,
-      rackId: rack.id,
-      rackCode: rack.code,
-      qtyUnits,
-      packMode: isBox,
-      packQty: isBox ? pack : editorSku.pack,
-      boxCount: isBox ? boxes : null,
-      beforeQty: 0,
-    };
-    setEditorBusy(true);
-    const err = await a.createSheet({type: 'in'});
-    if (err) {
-      setEditorBusy(false);
-      flashBanner('Not created', err);
-      return;
-    }
-    const created = findFreshDraft(appRef as any, 'in', beforeIds);
-    if (created) {
-      setSheetId(created.id);
-      await finishAddLine(created.id, created.number, args);
-      return;
-    }
-    pendingFirst.current = args;
-  };
-
-  const removeLine = (lineId: string, name: string) => {
-    confirmRemoveLine(appRef as any, removingId, setRemovingId, flashBanner, lineId, name);
-  };
-
-  const done = async () => {
-    await finishDoneSheet(appRef as any, sheet as any, doneBusy, setDoneBusy, flashBanner, navigation as any);
-  };
-
-  const close = () => {
-    closeInDraft(appRef as any, sheet as any, navigation);
-  };
-
-  if (!canCreate) {
+  if (!app.can('create_sheet')) {
     return (
       <View style={styles.root}>
-        <AppHeader title="Stock in" onBack={() => navigation.goBack()} />
-        <EmptyState
-          icon="alert-triangle"
-          title="Not allowed"
-          body="You cannot create sheets."
-        />
+        <ChildHeader label={s.in} onClose={() => navigation.goBack()} />
+        <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
       </View>
     );
   }
 
-  return (
-    <KeyboardShell
-      style={styles.root}>
-      <ScanChrome
-        title={`IN · ${sheet ? sheet.number : 'new'}`}
-        sub={`${liveLines.length} lines · ${lineUnits} units`}
-        paused={paused}
-        pausedReason="Close a panel to resume scanning."
-        hint={`Scan a box · ${isBox ? 'BOX' : 'UNIT'}`}
-        onClose={close}
-        onCode={code => acceptRef.current(code)}
+  const picked = free.find(p => p.userId === picker)?.name ?? '';
+
+  const bar = assigning ? (
+    <BottomBar>
+      <View style={styles.pair}>
+        <View style={styles.cell}>
+          <PrimaryButton
+            variant="outline"
+            label={s.leave}
+            onPress={() => {
+              void finish();
+            }}
+          />
+        </View>
+        <View style={styles.cell}>
+          <PrimaryButton
+            label={s.assign(picked)}
+            onPress={() => {
+              void assign();
+            }}
+            busy={assignBusy}
+            disabled={!picker}
+          />
+        </View>
+      </View>
+    </BottomBar>
+  ) : (
+    <BottomBar>
+      <PrimaryButton
+        label={s.done}
+        secondLine={s.linesMeta(lines.length, lineUnits)}
+        onPress={() => {
+          void finish();
+        }}
+        busy={busy}
+        disabled={!canFinish}
       />
-      {editorSku ? (
+    </BottomBar>
+  );
+
+  return (
+    <KeyboardShell style={styles.root}>
+      <StockBody
+        direction="in"
+        sheet={sheet}
+        paused={!!editor || !!ui.banner || !!refusal || assigning}
+        plateBox={refusal ? 'bare' : 'full'}
+        query={query}
+        onQuery={setQuery}
+        onClose={close}
+        onMore={clearRefusal}
+        onCode={accept}
+        onRackLabel={() => app.say(s.rackLabelIn)}
+        banner={ui.banner ? ui.banner.text : null}
+        refreshing={live.busy}
+        onRefresh={live.onReload}
+        body={
+          refusal ? (
+            <RefusalCard
+              code={refusal.code}
+              at={refusal.at}
+              requested={refusal.requested}
+              canCreateSku={app.can('create_sku')}
+              canRequest={app.can('request_catalog')}
+              onPickItem={mode => {
+                const barcode = refusal.code;
+                clearRefusal();
+                go(
+                  'CreateSku',
+                  mode === 'create' ? {barcode} : {barcode, mode: 'request'},
+                );
+              }}
+              onScanAgain={clearRefusal}
+            />
+          ) : (
+            <Stack gap="x3">
+              {assigning ? (
+                <>
+                  <ReadyCard lines={lines.length} units={lineUnits} />
+                  <PickerChips
+                    pickers={free}
+                    selected={picker}
+                    onPick={flow.setPicker}
+                  />
+                </>
+              ) : null}
+              <LinesList
+                lines={lines}
+                meta={s.linesMeta(lines.length, lineUnits)}
+                title={s.lines}
+                skuByCode={app.skuByCode}
+                onPressLine={line => removeLine(line.id, line.skuName)}
+              />
+              <CatalogPicker
+                skus={app.skus}
+                query={query}
+                right={sku => app.totalOf(sku.code)}
+                onPick={sku => {
+                  tapLight();
+                  accept(sku.barcode);
+                }}
+                emptyText={s.search}
+              />
+            </Stack>
+          )
+        }
+        bar={bar}
+      />
+
+      {editor ? (
         <InLineEditor
-          app={app}
-          editorSku={editorSku}
-          units={units}
-          boxes={boxes}
-          pack={pack}
-          rackCode={rackCode}
-          rackQuery={rackQuery}
-          editorBusy={editorBusy}
-          onQty={setUnits}
-          onBoxes={setBoxes}
-          onPack={setPack}
-          onRackCode={setRackCode}
-          onRackQuery={setRackQuery}
+          sku={editor.sku}
+          mode={app.countMode}
+          onMode={app.setCountMode}
+          units={editor.units}
+          boxes={editor.boxes}
+          pack={editor.pack}
+          rackCode={editor.rack}
+          racks={editor.racks}
+          existingQty={editor.existingQty}
+          editorBusy={busy}
+          onQty={editor.setUnits}
+          onBoxes={editor.setBoxes}
+          onRackCode={editor.setRack}
           onAdd={() => {
             void addLine();
           }}
-          onDiscard={closeEditor}
+          onDiscard={editor.discard}
         />
-      ) : (
-        <>
-          <CatalogPicker
-            skus={app.skus}
-            onPick={s => accept(s.barcode)}
-            right={s => app.totalOf(s.code)}
-            contentContainerStyle={{
-              paddingHorizontal: gutter,
-              paddingBottom: space.x6,
-            }}
-            ListHeaderComponent={
-              <Stack gap="x4">
-                {ui.banner ? (
-                  <Banner tone="bad" text={`${ui.banner.title} · ${ui.banner.text}`} />
-                ) : null}
-                <LinesList
-                  lines={liveLines}
-                  onRemove={removeLine}
-                  busyLineId={removingId}
-                />
-              </Stack>
-            }
-          />
-          <BottomBar>
-            <PrimaryButton
-              label={`Done · ${liveLines.length} ${
-                liveLines.length === 1 ? 'line' : 'lines'
-              }`}
-              tone="ink"
-              onPress={() => {
-                void done();
-              }}
-              busy={doneBusy}
-              disabled={liveLines.length === 0}
-            />
-          </BottomBar>
-        </>
-      )}
+      ) : null}
+
+      {offer ? (
+        <DraftResumeSheet
+          sheet={offer}
+          onContinue={() => {
+            continueDraft(offer.id);
+            clearOffer();
+          }}
+          onStartNew={clearOffer}
+        />
+      ) : null}
     </KeyboardShell>
   );
 };
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /** `Leave` / `Assign Lakshmi`, the two-up `20 — Done, assign` draws. */
+  pair: {flexDirection: 'row' as const, gap: space.x3},
+  cell: {flex: 1, minWidth: 0},
 });

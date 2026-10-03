@@ -136,6 +136,12 @@ export const layout = {
   cardGap: 10,
   /** Gap between sections. */
   sectionGap: 24,
+  /**
+   * Gap between the finder plate and the rows under it. Off the 4 dp grid and
+   * measured twice on `20 — Scanning`: plate 342–510, source row 516, search
+   * 570. The same 6 sits between those two rows.
+   */
+  scanRowGap: 6,
 } as const;
 
 /* ------------------------------------------------------------------ */
@@ -331,6 +337,8 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     section: staffType.section,
     // Meta line.
     caption: staffType.cap,
+    // Meta line in medium — the staff finder hint pill (`20 — Scanning`).
+    capm: staffType.capm,
     // Trailing quantity on a row.
     numeral: staffType.amount,
     numeralLg: staffType.stat2,
@@ -359,6 +367,7 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     label: pickerType.pchild,
     section: pickerType.pmetam,
     caption: pickerType.pmeta,
+    capm: pickerType.pmetam,
     numeral: pickerType.pname,
     numeralLg: pickerType.pname,
     mono: {...pickerType.pmeta, tabular: true},
@@ -385,6 +394,7 @@ export type TypeRole =
   | 'label'
   | 'section'
   | 'caption'
+  | 'capm'
   | 'numeral'
   | 'numeralLg'
   | 'mono'
@@ -499,6 +509,17 @@ export const slots = {
   reticleH: 80,
   reticleCorner: 24,
   hintPill: 32,
+  /**
+   * The staff finder, measured off `20 — Scanning` / `21 — Rack tiles`
+   * (`design/renders/step8/`): 168 high above the source pills, 120 when the
+   * plate stands alone (`20 — New barcode, FM`, `21 — Never received`), 26
+   * corner arms and a 34-high hint pill. The picker's 200/24/32 is a
+   * different board (`02-system.html`) and both ship.
+   */
+  finderStaff: 168,
+  finderStaffBare: 120,
+  reticleCornerStaff: 26,
+  hintPillStaff: 34,
   /** Toast pill: 56 min high, 16 radius (not the full pill radius). */
   toastMin: 56,
   toastRadius: 16,
@@ -519,6 +540,8 @@ export const slots = {
   skeletonRadius: 8,
   /** Chip label-to-count gap. */
   chipGap: 6,
+  /** `Segmented variant="pills"`: a 48 row holding 40-high pills. */
+  pillSegH: 40,
 } as const;
 
 /* ------------------------------------------------------------------ */

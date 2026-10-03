@@ -6,98 +6,83 @@ import {useLiveReload} from '../../store/useCloudRefresh';
 import type {Sheet} from '../../store/types';
 import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
-import {
-  Card,
-  EmptyState,
-  PrimaryButton,
-  Row,
-  Stack,
-} from '../../ui/primitives';
+import {EmptyState, OfflineState, PrimaryButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
-import {T} from '../../ui/T';
-import {RecentSection} from './RecentSection';
-import {atTime} from './shared';
 import {scrollDefaults} from '../../platform';
+import {content, DeskRow, SkeletonRows} from './shared';
+import {inboxStrings as s} from './strings';
 
 /**
- * Trolleys at the desk. RECEIVED is the row's own inline action — allowed,
- * because it is not a list-level action under the list.
+ * `24 — At desk` and its three states.
+ *
+ * One row per outward sheet that has been picked and has not been received,
+ * with `Received` in its own full-width pill under the card. That is a
+ * list-level action, so it is deliberately outside the row's own hit area —
+ * tapping the card opens the sheet, tapping the pill closes it.
  */
 export const DeskTab: React.FC<{
   live: ReturnType<typeof useLiveReload>;
   desk: Sheet[];
-  showRecent: boolean;
   receivingId: string | null;
   onReceive: (sheet: Sheet) => void;
   onOpenSheet: (id: string) => void;
-}> = ({live, desk, showRecent, receivingId, onReceive, onOpenSheet}) => {
+}> = ({live, desk, receivingId, onReceive, onOpenSheet}) => {
   const app = useAppData();
   const {color} = useTheme();
   const {gutter} = useLayout();
 
+  if (live.failed && desk.length === 0) {
+    return (
+      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+    );
+  }
+
   return (
     <FlatList
       data={desk}
-      renderItem={({item: sheet}) => {
-        const d = app.derived(sheet);
-        return (
-          <Card gapless>
-            <Row
-              title={sheet.number}
-              sub={[
-                `${d.totalLines} ${d.totalLines === 1 ? 'line' : 'lines'} · ${
-                  d.totalUnits
-                } units`,
-                `picked by ${sheet.assignedToName ?? 'picker'} · ${atTime(
-                  sheet.pickedAt,
-                )}`,
-              ].join(' · ')}
-              onPress={() => onOpenSheet(sheet.id)}
-              trailing={
-                <View style={styles.receiveCell}>
-                  <PrimaryButton
-                    label="Received"
-                    tone="accent"
-                    onPress={() => onReceive(sheet)}
-                    busy={receivingId === sheet.id}
-                    disabled={!!receivingId}
-                  />
-                </View>
-              }
+      renderItem={({item}) => (
+        <React.Fragment>
+          <DeskRow
+            sheet={item}
+            units={app.derived(item).totalUnits}
+            onPress={() => onOpenSheet(item.id)}
+          />
+          <View style={pill}>
+            <PrimaryButton
+              label={s.received}
+              icon="check"
+              onPress={() => onReceive(item)}
+              busy={receivingId === item.id}
+              disabled={!!receivingId}
             />
-          </Card>
-        );
-      }}
-      keyExtractor={(_, index) => `desk-${index}`}
+          </View>
+        </React.Fragment>
+      )}
+      keyExtractor={(_, i) => `desk-${i}`}
       initialNumToRender={12}
       windowSize={7}
       {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
+      contentContainerStyle={content(gutter)}
       ListEmptyComponent={
-        <EmptyState
-          icon="clipboard-list"
-          title="No trolleys waiting"
-          body="Picked outward sheets arrive here."
-        />
+        live.busy ? (
+          <SkeletonRows />
+        ) : (
+          <EmptyState icon="circle-check" title={s.nothingAtDesk} />
+        )
       }
-      ListFooterComponent={showRecent ? <RecentSection /> : null}
       refreshControl={
         <RefreshControl
           refreshing={live.busy}
           onRefresh={live.onReload}
-          tintColor={color.accent}
-          colors={[color.accent]}
-          progressBackgroundColor={color.ground}
+          tintColor={color.ink}
+          colors={[color.ink]}
+          progressBackgroundColor={color.paper}
         />
       }
     />
   );
 };
 
-const styles = {
-  receiveCell: {minWidth: 128},
-};
-
-void Stack;
-void T;
+/** The gap between the card and its `Received` pill. */
+const pill = {paddingBottom: space.x2};

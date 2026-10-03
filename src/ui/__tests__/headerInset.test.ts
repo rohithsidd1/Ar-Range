@@ -25,6 +25,11 @@ import path from 'path';
  *      It no longer can, and it is only wrapped around screens that own a
  *      `TextInput` (asserted below).
  *
+ * Step 8 removes the last exception that was not a screen: the scan chrome
+ * used to be a dark camera header with the inset baked in. It is an inset
+ * plate on a white screen now, so the chrome owns nothing and Stock In and
+ * Stock Out clear the notch through `ChildHeader` like everyone else.
+ *
  * Reading source is not a shortcut here: `primitives.tsx` imports
  * `lucide-react-native`, whose untranspiled `.mjs` jest cannot parse, so a
  * rendered assertion is not available and these invariants would otherwise
@@ -93,9 +98,9 @@ describe('the top inset — applied once, in AppHeader', () => {
     for (const file of walk(ROOT)) {
       const src = fs.readFileSync(file, 'utf8');
       if (!/paddingTop:\s*insets\.top/.test(src)) continue;
-      // A screen that pads itself is only correct when it draws no AppHeader
-      // — the dark scan chrome (ScanChrome), the login screen and the picker
-      // line flow are the three, and each owns its own header block.
+      // A screen that pads itself is only correct when it draws no header of
+      // its own making: the login screen and the picker flows, which each
+      // build their own back row.
       if (/<AppHeader|<Screen\b|from '\.\.\/ui\/primitives'/.test(src)) {
         if (/<AppHeader\b/.test(src)) {
           offenders.push(path.relative(ROOT, file));
@@ -128,11 +133,21 @@ describe('the top inset — applied once, in AppHeader', () => {
     ]);
   });
 
-  it('has the scan chrome clear the notch for the screens that use it', () => {
-    const chrome = read('ui', 'scan', 'ScanChrome.tsx');
-    expect(code(chrome)).toMatch(/paddingTop: space\.x2 \+ top/);
-    // `bare` returns the finder alone, so it must add nothing.
-    expect(chrome).toMatch(/if \(bare\) return finder;/);
+  it('leaves the stock screens clearing the notch through ChildHeader', () => {
+    // Step 8: the scan chrome stopped being a header. `20 — Scanning` draws a
+    // white screen with a centred caps title, a close disc and an overflow —
+    // the child header — and the camera became an inset plate under it. So the
+    // chrome owns no inset at all, and the two stock screens take theirs from
+    // the header, exactly like every other light screen.
+    const chrome = code(read('ui', 'scan', 'ScanChrome.tsx'));
+    expect(chrome).not.toMatch(/paddingTop/);
+    expect(chrome).not.toMatch(/useEdges/);
+    expect(chrome).not.toMatch(/useSafeAreaInsets/);
+    for (const screen of ['StockInScreen.tsx', 'StockOutScreen.tsx']) {
+      const src = read('screens', 'stock', screen);
+      expect(src).toMatch(/<ChildHeader|<StockBody/);
+      expect(src).not.toMatch(/paddingTop:\s*insets\.top/);
+    }
   });
 
   it('stops iOS adding the inset a second time under the header', () => {

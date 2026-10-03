@@ -1,8 +1,8 @@
-import {useEffect, useRef} from 'react';
-import {Alert} from 'react-native';
+import {useEffect, useRef, useState} from 'react';
+
 import {clockLabel} from '../../store/AppStore';
-import type {Sheet} from '../../store/types';
-import {success as hapticSuccess} from '../../platform';
+import type {CatalogRequest, Sheet, Sku} from '../../store/types';
+import type {PillTone} from '../../theme/tokens';
 
 export type PendingFirst = {
   beforeIds: string[];
@@ -20,41 +20,96 @@ export type PendingFirst = {
 export const byCreatedDesc = (a: Sheet, b: Sheet) =>
   b.createdAt.localeCompare(a.createdAt);
 
-type AppApi = {
+/** The gauge words, shared by every surface that draws a `FillBar`. */
+export const FILL_WORDS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+
+/**
+ * What the stock screens need from the store, and nothing more. Each screen
+ * holds its store in a ref so the scan callbacks never close over a stale
+ * render; this is the shape those refs are typed against.
+ */
+export type StockApp = {
   setBanner: (b: {title: string; text: string} | null) => void;
   myDrafts: () => Sheet[];
   sheetById: (id: string) => Sheet | undefined;
-  setActionSheet: (s: any) => void;
   removeSheetLine: (args: {line: string}) => Promise<string | null>;
   openSheet: (args: {sheet: string}) => Promise<string | null>;
   cancelSheet: (args: {sheet: string; reason: string}) => Promise<string | null>;
+  createSheet: (args: {type: 'in' | 'out'}) => Promise<string | null>;
+  addSheetLine: (args: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+  }) => Promise<string | null>;
+  setLastUsedRack: (code: string) => void;
+  skuByBar: (barcode: string) => Sku | undefined;
+  qty: (
+    rack: string,
+    skuCode: string,
+  ) => {onHand: number; available: number; reserved: number; incoming: number};
+  pendingRequests: () => CatalogRequest[];
+  racks: Array<{id: string; code: string; fillLevel: number}>;
   say: (t: string) => void;
 };
 
-export const useFlashBanner = (appRef: React.MutableRefObject<AppApi>) => {
-  const bannerTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  useEffect(() => {
-    return () => {
-      if (bannerTimer.current) {
-        clearTimeout(bannerTimer.current);
-      }
-    };
-  }, []);
-  const flashBanner = (title: string, text: string) => {
-    const a = appRef.current;
-    a.setBanner({title, text});
-    if (bannerTimer.current) {
-      clearTimeout(bannerTimer.current);
-    }
-    bannerTimer.current = setTimeout(() => {
+/** The caption tag's tone, from the sheet status the screen already holds. */
+export const tagToneFor = (status: string): PillTone => {
+  switch (status) {
+    case 'open':
+      return 'warn';
+    case 'picked':
+      return 'out';
+    case 'done':
+      return 'ok';
+    default:
+      return 'neutral';
+  }
+};
+
+/** `Saved 11:06` — the caption row's right side. */
+export const savedLabel = (
+  iso: string | null | undefined,
+): string | undefined => {
+  if (!iso) return undefined;
+  const ms = new Date(iso).getTime();
+  if (!Number.isFinite(ms)) return undefined;
+  return clockLabel(ms);
+};
+
+/** Live lines only — a cancelled line is not on the sheet. */
+export const liveLines = (sheet: Sheet | undefined) =>
+  (sheet?.lines || []).filter(l => l.status !== 'cancelled');
+
+export const unitsOf = (lines: Sheet['lines']) =>
+  lines.filter(l => l.status !== 'cancelled').reduce((n, l) => n + l.qtyUnits, 0);
+
+/** `Done` is refused on an empty sheet, and so is the pill that calls it. */
+export const canFinish = (sheet: Sheet | undefined) =>
+  liveLines(sheet).length > 0;
+
+export const useFlashBanner = (appRef: React.MutableRefObject<StockApp>) => {
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  return (title: string, text: string) => {
+    appRef.current.setBanner({title, text});
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => {
       appRef.current.setBanner(null);
     }, 3000);
   };
-  return flashBanner;
 };
 
 export const findFreshDraft = (
-  appRef: React.MutableRefObject<AppApi>,
+  appRef: React.MutableRefObject<StockApp>,
   type: 'in' | 'out',
   beforeIds: string[],
 ): Sheet | null => {
@@ -65,48 +120,52 @@ export const findFreshDraft = (
   return fresh.length > 0 ? fresh[0] : null;
 };
 
+/** Resolve the `sheetId` route param, or leave with a spoken reason. */
 export const useParamSheet = (
   type: 'in' | 'out',
   paramSheetId: string | undefined,
   setSheetId: (id: string) => void,
   navigation: {goBack: () => void},
-  appRef: React.MutableRefObject<AppApi>,
+  appRef: React.MutableRefObject<StockApp>,
   sheets: Sheet[],
+  reason: string,
 ) => {
-  const paramResolved = useRef(false);
+  const resolved = useRef(false);
   useEffect(() => {
-    if (paramResolved.current || !paramSheetId) {
+    if (resolved.current || !paramSheetId) {
       return;
     }
     const s = appRef.current.sheetById(paramSheetId);
     if (!s) {
       return;
     }
-    paramResolved.current = true;
+    resolved.current = true;
     if (s.type === type && (s.status === 'draft' || s.status === 'open')) {
       setSheetId(s.id);
     } else {
-      appRef.current.say(
-        type === 'out'
-          ? 'That sheet is not an open outward sheet.'
-          : 'That sheet is not an open inward sheet.',
-      );
+      appRef.current.say(reason);
       navigation.goBack();
     }
-  }, [sheets, navigation, paramSheetId, type, appRef, setSheetId]);
+  }, [sheets, navigation, paramSheetId, type, appRef, setSheetId, reason]);
 };
 
+/**
+ * `20 — Draft found`: offer the newest draft of this direction exactly once,
+ * as soon as the drafts have loaded. The screen renders the offer as a
+ * BottomSheet; the hook only decides *whether* to offer, and the second value
+ * is how the offer is taken back.
+ */
 export const useOfferDraft = (
   type: 'in' | 'out',
   paramSheetId: string | undefined,
   sheetId: string | null,
-  setSheetId: (id: string) => void,
-  appRef: React.MutableRefObject<AppApi>,
+  appRef: React.MutableRefObject<StockApp>,
   sheets: Sheet[],
-) => {
-  const offeredRef = useRef(false);
+): readonly [Sheet | null, () => void] => {
+  const offered = useRef(false);
+  const [offer, setOffer] = useState<Sheet | null>(null);
   useEffect(() => {
-    if (offeredRef.current || paramSheetId || sheetId) {
+    if (offered.current || paramSheetId || sheetId) {
       return;
     }
     const drafts = appRef.current
@@ -116,40 +175,17 @@ export const useOfferDraft = (
     if (drafts.length === 0) {
       return;
     }
-    offeredRef.current = true;
-    const d = drafts[0];
-    const live = d.lines.filter(l => l.status !== 'cancelled');
-    const unitsCount = live.reduce((n, l) => n + l.qtyUnits, 0);
-    let started = '';
-    const at = new Date(d.createdAt).getTime();
-    if (Number.isFinite(at)) {
-      started = `, started ${clockLabel(at)}`;
-    }
-    const a = appRef.current;
-    a.setActionSheet({
-      title: `Continue ${d.number}?`,
-      body: `${live.length} lines · ${unitsCount} units${started}`,
-      actions: [
-        {
-          label: 'CONTINUE',
-          kind: 'accent',
-          onPress: () => {
-            a.setActionSheet(null);
-            setSheetId(d.id);
-          },
-        },
-        {
-          label: 'START NEW',
-          kind: 'plain',
-          onPress: () => {
-            a.setActionSheet(null);
-          },
-        },
-      ],
-    });
-  }, [sheets, paramSheetId, sheetId, type, appRef, setSheetId]);
+    offered.current = true;
+    setOffer(drafts[0]);
+  }, [sheets, paramSheetId, sheetId, type, appRef]);
+  // `20 — Draft found` is an offer, not a route: Start new simply drops it.
+  return [offer, () => setOffer(null)] as const;
 };
 
+/**
+ * The first line of a sheet may be added before the draft exists: the store
+ * creates the sheet on the caller's behalf, so the line waits for it to land.
+ */
 export const usePendingFirst = (
   type: 'in' | 'out',
   setSheetId: (id: string) => void,
@@ -157,7 +193,7 @@ export const usePendingFirst = (
     (targetId: string, targetNumber: string, p: PendingFirst) => Promise<void>
   >,
   pendingFirst: React.MutableRefObject<PendingFirst | null>,
-  appRef: React.MutableRefObject<AppApi>,
+  appRef: React.MutableRefObject<StockApp>,
   sheets: Sheet[],
 ) => {
   useEffect(() => {
@@ -177,106 +213,4 @@ export const usePendingFirst = (
     setSheetId(created.id);
     void finishAddLineRef.current(created.id, created.number, p);
   }, [sheets, type, appRef, setSheetId, finishAddLineRef, pendingFirst]);
-};
-
-export const confirmRemoveLine = (
-  appRef: React.MutableRefObject<AppApi>,
-  removingId: string | null,
-  setRemovingId: (id: string | null) => void,
-  flashBanner: (t: string, x: string) => void,
-  lineId: string,
-  name: string,
-) => {
-  if (removingId) return;
-  Alert.alert('Remove line?', `${name} comes off this sheet.`, [
-    {text: 'CANCEL', style: 'cancel'},
-    {
-      text: 'REMOVE',
-      style: 'destructive',
-      onPress: () => {
-        setRemovingId(lineId);
-        void (async () => {
-          const err = await appRef.current.removeSheetLine({line: lineId});
-          setRemovingId(null);
-          if (err) {
-            flashBanner('Not removed', err);
-          }
-        })();
-      },
-    },
-  ]);
-};
-
-export const finishDoneSheet = async (
-  appRef: React.MutableRefObject<AppApi>,
-  sheet: Sheet | undefined,
-  doneBusy: boolean,
-  setDoneBusy: (b: boolean) => void,
-  flashBanner: (t: string, x: string) => void,
-  navigation: {replace: (s: string, p: any) => void},
-) => {
-  if (!sheet || doneBusy || sheet.lines.filter(l => l.status !== 'cancelled').length === 0) {
-    return;
-  }
-  setDoneBusy(true);
-  const err = await appRef.current.openSheet({sheet: sheet.id});
-  setDoneBusy(false);
-  if (err) {
-    flashBanner('Not opened', err);
-    return;
-  }
-  appRef.current.say(`${sheet.number} is open. Assign a picker.`);
-  navigation.replace('SheetDetail', {id: sheet.id});
-};
-
-export const closeOutDraft = (appRef: React.MutableRefObject<AppApi>, sheet: Sheet | undefined, navigation: {goBack: () => void}, flashBanner: (t: string, x: string) => void) => {
-  const a = appRef.current;
-  if (!sheet) { navigation.goBack(); return; }
-  const pending = sheet.lines.filter(l => l.status === 'pending');
-  if (pending.length === 0) {
-    void (async () => {
-      const err = await a.cancelSheet({sheet: sheet.id, reason: 'Empty draft'});
-      if (err) a.say(err);
-      navigation.goBack();
-    })();
-    return;
-  }
-  const unitsCount = pending.reduce((n: number, l: any) => n + l.qtyUnits, 0);
-  const rackCount = new Set(pending.map((l: any) => l.rackCode)).size;
-  a.setActionSheet({
-    title: 'Keep this draft?',
-    body: `${sheet.number} is holding ${unitsCount} units reserved on ${rackCount} ${rackCount === 1 ? 'rack' : 'racks'}.`,
-    actions: [
-      {label: 'KEEP DRAFT', kind: 'accent', onPress: () => { a.setActionSheet(null); a.say(`Draft saved as ${sheet.number}.`); navigation.goBack(); }},
-      {label: 'RELEASE & CANCEL', kind: 'plain', onPress: () => { a.setActionSheet(null); void (async () => { const err = await a.cancelSheet({sheet: sheet.id, reason: 'Draft cancelled'}); if (err) { flashBanner('Not cancelled', err); return; } navigation.goBack(); })(); }},
-    ],
-  });
-};
-
-export const closeInDraft = (appRef: React.MutableRefObject<AppApi>, sheet: Sheet | undefined, navigation: {goBack: () => void}) => {
-  const a = appRef.current;
-  if (!sheet) { navigation.goBack(); return; }
-  const pending = sheet.lines.filter(l => l.status === 'pending');
-  if (pending.length === 0) {
-    void (async () => {
-      const err = await a.cancelSheet({sheet: sheet.id, reason: 'Empty draft'});
-      if (err) a.say(err);
-      navigation.goBack();
-    })();
-    return;
-  }
-  a.say(`Draft saved as ${sheet.number}. Finish it from Sheets.`);
-  navigation.goBack();
-};
-
-export const finishInLine = async (appRef: React.MutableRefObject<AppApi>, setEditorBusy: (b: boolean) => void, flashBanner: (t: string, x: string) => void, closeEditor: () => void, targetId: string, targetNumber: string, p: PendingFirst) => {
-  const a: any = appRef.current;
-  const err = await a.addSheetLine({sheet: targetId, sku: p.skuId, rack: p.rackId, qtyUnits: p.qtyUnits, packMode: p.packMode, packQty: p.packQty, boxCount: p.boxCount});
-  setEditorBusy(false);
-  if (err) { flashBanner('Not added', err); return; }
-  a.setLastUsedRack(p.rackCode);
-  hapticSuccess();
-  if (p.beforeQty > 0) { a.say(`Added ${p.qtyUnits} × ${p.skuName} to ${p.rackCode} · ${targetNumber} · now ${p.beforeQty + p.qtyUnits} on this line`); }
-  else { a.say(`Added ${p.qtyUnits} × ${p.skuName} to ${p.rackCode} · ${targetNumber}`); }
-  closeEditor();
 };

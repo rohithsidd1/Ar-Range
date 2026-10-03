@@ -936,10 +936,17 @@ export const FillBar: React.FC<{
   /** Picker gauge: 8 x 12 segments instead of 8 x 8. */
   big?: boolean;
   scale?: Scale;
-}> = ({level, showWord, wordOverride, big, scale = 'staff'}) => {
+  /**
+   * On the ink tile (`21 — Rack tiles`, the selected rack): the filled
+   * segments and the word go white and the track drops to 25 % white, because
+   * the level colours are unreadable against ink.
+   */
+  onInk?: boolean;
+}> = ({level, showWord, wordOverride, big, scale = 'staff', onInk}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const levelColor = fillLevelColor(color, level);
+  const levelColor = onInk ? color.paper : fillLevelColor(color, level);
+  const track = onInk ? 'rgba(255,255,255,0.25)' : color.n200;
   const filledCount = fillSegments[level];
   return (
     <View style={styles.fillWrap}>
@@ -950,16 +957,13 @@ export const FillBar: React.FC<{
             style={[
               styles.fillSeg,
               big && styles.fillSegBig,
-              {
-                backgroundColor:
-                  i < filledCount ? levelColor : color.n200,
-              },
+              {backgroundColor: i < filledCount ? levelColor : track},
             ]}
           />
         ))}
       </View>
       {showWord ? (
-        <T v="caption" scale={scale} color="secondary">
+        <T v="caption" scale={scale} color={onInk ? 'inverse' : 'secondary'}>
           {wordOverride ?? FILL_WORDS[level]}
         </T>
       ) : null}
@@ -980,7 +984,11 @@ export const SectionHeader: React.FC<{
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.sectionHeader}>
-      <T v="label" scale={scale} color="primary" numberOfLines={1}>
+      {/* The `section` role, not `label`: every group title the frames draw —
+          `Drafts` in `22 — All`, `Lines` in `20 — Scanning`, `Take from` in
+          `21 — Rack tiles` — is 15/20 medium in sentence case. The caps
+          `child` role is the header and the picker kicker, never this. */}
+      <T v="section" scale={scale} color="primary" numberOfLines={1}>
         {title}
       </T>
       {meta ? (
@@ -1704,13 +1712,23 @@ export const PhotoFrame: React.FC<{
  * Finder plate — the camera plate: 200 high, 20 radius, a 200 x 80
  * reticle of 24 white corners, the scan line while live, and the 32 hint
  * pill 12 from the bottom. Paused veils it; read swaps in the 72 green disc.
+ *
+ * `size="staff"` is the same plate at the geometry the staff stock frames draw
+ * (`design/renders/step8/20-scanning.png`): 168 high, 26 corner arms and a
+ * 34-high hint pill carrying a glyph. `height` overrides the plate box for the
+ * bare card states (`20 — New barcode, FM` draws it 120 with nothing under it).
  */
 export const FinderPlate: React.FC<{
   hint: string;
   state?: 'live' | 'paused' | 'read';
-}> = ({hint, state = 'live'}) => {
+  size?: 'picker' | 'staff';
+  height?: number;
+  /** Glyph in the hint pill — the staff frames give every hint one. */
+  hintIcon?: IconName;
+}> = ({hint, state = 'live', size = 'picker', height, hintIcon}) => {
   const styles = useThemedStyles(makeStyles);
-  const c = slots.reticleCorner;
+  const staff = size === 'staff';
+  const c = staff ? slots.reticleCornerStaff : slots.reticleCorner;
   const corner = (
     vertical: 'top' | 'bottom',
     horizontal: 'left' | 'right',
@@ -1730,7 +1748,14 @@ export const FinderPlate: React.FC<{
         : {borderBottomRightRadius: 10}),
   });
   return (
-    <View style={styles.finderPlate}>
+    <View
+      style={[
+        styles.finderPlate,
+        {
+          height:
+            height ?? (staff ? slots.finderStaff : slots.finderPlate),
+        },
+      ]}>
       {state === 'read' ? (
         <SuccessPlate />
       ) : (
@@ -1743,8 +1768,19 @@ export const FinderPlate: React.FC<{
           </View>
           {state === 'live' ? <View style={styles.scanLine} /> : null}
           {state === 'paused' ? <View style={styles.finderVeil} /> : null}
-          <View style={styles.hintPill}>
-            <T v="caption" color="inverse" align="center" numberOfLines={1}>
+          <View
+            style={[
+              styles.hintPill,
+              staff && {height: slots.hintPillStaff},
+            ]}>
+            {hintIcon ? (
+              <Icon name={hintIcon} size={16} color={onInkToken.text} />
+            ) : null}
+            <T
+              v={staff ? 'capm' : 'caption'}
+              color="inverse"
+              align="center"
+              numberOfLines={1}>
               {hint}
             </T>
           </View>
@@ -2211,13 +2247,59 @@ export const CountBox: React.FC<{value: string; unit?: string}> = ({
 /* Segmented                                                           */
 /* ------------------------------------------------------------------ */
 
+/**
+ * Segmented — two or more exclusive choices.
+ *
+ * `boxed` (default) is one 48 pill with a hairline ring and the selected
+ * segment filled ink: the `31 — Count` fill-level chooser. `pills` is the
+ * staff two-up the stock frames draw — a 48 row holding two independent 40
+ * pills 8 apart with no outer ring (`20 — Line editor`'s Boxes/Units,
+ * `20 — Scanning`'s Camera/Gun).
+ */
 export const Segmented: React.FC<{
   options: Array<{label: string; value: string}>;
   value: string;
   onChange: (v: string) => void;
-}> = ({options, value, onChange}) => {
+  variant?: 'boxed' | 'pills';
+}> = ({options, value, onChange, variant = 'boxed'}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  if (variant === 'pills') {
+    return (
+      <View style={styles.pillRow}>
+        {options.map(o => {
+          const on = o.value === value;
+          return (
+            <Pressable
+              key={o.value}
+              onPress={() => onChange(o.value)}
+              hitSlop={4}
+              accessibilityRole="button"
+              accessibilityState={{selected: on}}
+              android_ripple={ripple(color)}
+              style={state => [
+                styles.pillSeg,
+                on
+                  ? {backgroundColor: color.ink, borderColor: color.ink}
+                  : {
+                      backgroundColor: color.paper,
+                      borderColor: color.divider,
+                    },
+                pressedStyle('pill')(state),
+              ]}>
+              <T
+                v="btn"
+                color={on ? 'inverse' : 'primary'}
+                align="center"
+                numberOfLines={1}>
+                {o.label}
+              </T>
+            </Pressable>
+          );
+        })}
+      </View>
+    );
+  }
   return (
     <View style={styles.segmented}>
       {options.map(o => {
@@ -3129,6 +3211,21 @@ const makeStyles = (color: Colors) => {
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
       paddingHorizontal: space.x2,
+    },
+    /** `variant="pills"`: a 48 row of independent 40 pills, 8 apart. */
+    pillRow: {
+      height: buttonMetrics.secondaryHeight,
+      flexDirection: 'row' as const,
+      gap: slots.stepperGap,
+    },
+    pillSeg: {
+      flex: 1,
+      height: slots.pillSegH,
+      borderRadius: radius.pill,
+      borderWidth: 1,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      paddingHorizontal: space.x3,
     },
 
     /* Banner — bordered card, 16 padding, 12 gaps, 36 icon disc. */

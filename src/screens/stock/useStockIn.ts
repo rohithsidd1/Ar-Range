@@ -1,0 +1,293 @@
+import React, {useCallback, useRef, useState} from 'react';
+import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
+
+import {isAlreadyDone} from '../../lib/idempotent';
+import type {RootStackParamList} from '../../navigation/types';
+import {clockLabel, useAppData} from '../../store/AppStore';
+import type {Sheet, Sku} from '../../store/types';
+import {success as hapticSuccess} from '../../platform';
+import type {RackChoice} from './InLineEditor';
+import {FILL_WORDS, canFinish} from './shared';
+import {confirmRemoveLine, finishDoneSheet, finishInLine} from './flows';
+import {
+  findFreshDraft,
+  liveLines,
+  unitsOf,
+  useFlashBanner,
+  useOfferDraft,
+  useParamSheet,
+  usePendingFirst,
+  type PendingFirst,
+  type StockApp,
+} from './shared';
+import {stockStrings as s} from './strings';
+
+type Nav = NativeStackNavigationProp<RootStackParamList>;
+
+/** A scan that could not become a line. */
+export type Refusal = {
+  code: string;
+  /** Set when the code is already waiting on a manager. */
+  requested: boolean;
+  at: string;
+};
+
+/**
+ * Everything `StockInScreen` does, with no rendering in it. The scan
+ * callbacks live in refs so a code read by the camera never lands on a stale
+ * closure.
+ */
+export const useStockIn = (
+  navigation: Nav,
+  paramSheetId: string | undefined,
+  paramRack: string | undefined,
+  bannerUp: boolean,
+) => {
+  const app = useAppData();
+  const appRef = useRef(app) as React.MutableRefObject<StockApp>;
+  appRef.current = app;
+
+  const [sheetId, setSheetId] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
+  const [units, setUnits] = useState(1);
+  const [boxes, setBoxes] = useState(1);
+  const [editor, setEditor] = useState<{sku: Sku; rack: string} | null>(null);
+  const [refusal, setRefusal] = useState<Refusal | null>(null);
+  const [picker, setPicker] = useState<string | null>(null);
+  const editorRef = useRef(editor);
+  editorRef.current = editor;
+  const pendingFirst = useRef<PendingFirst | null>(null);
+
+  const sheet = sheetId ? app.sheetById(sheetId) : undefined;
+  const lines = liveLines(sheet);
+  const lineUnits = unitsOf(sheet?.lines || []);
+  const pack = editor && editor.sku.pack >= 1 ? editor.sku.pack : 1;
+  const total = app.countMode === 'box' ? boxes * pack : units;
+  const assigning = !!sheet && sheet.status !== 'draft';
+
+  const [offer, clearOffer] = useOfferDraft('in', paramSheetId, sheetId, appRef, app.sheets);
+  const flashBanner = useFlashBanner(appRef);
+  useParamSheet('in', paramSheetId, setSheetId, navigation, appRef, app.sheets, s.notInSheet);
+
+  const accept = useCallback(
+    (code: string) => {
+      if (editorRef.current || bannerUp || refusal) {return;}
+      const a = appRef.current;
+      const sku = a.skuByBar(code) as Sku | undefined;
+      if (sku) {
+        setEditor({
+          sku,
+          rack:
+            paramRack && a.racks.some(r => r.code === paramRack) ? paramRack : '',
+        });
+        setUnits(1);
+        setBoxes(1);
+        return;
+      }
+      const wanted = a
+        .pendingRequests()
+        .find((r: {barcode: string}) => r.barcode === code);
+      if (wanted) {
+        const ms = new Date(wanted.createdAt ?? '').getTime();
+        setRefusal({
+          code,
+          requested: true,
+          at: Number.isFinite(ms) ? clockLabel(ms) : '',
+        });
+        return;
+      }
+      setRefusal({code, requested: false, at: ''});
+    },
+    [appRef, bannerUp, paramRack, refusal],
+  );
+
+  const finishAddLine = useCallback(
+    async (targetId: string, targetNumber: string, p: PendingFirst) => {
+      await finishInLine(
+        appRef,
+        setBusy,
+        flashBanner,
+        () => setEditor(null),
+        targetId,
+        targetNumber,
+        p,
+        {notAdded: s.notAdded, added: s.added},
+      );
+    },
+    [appRef, flashBanner],
+  );
+  const finishAddLineRef = useRef(finishAddLine);
+  finishAddLineRef.current = finishAddLine;
+  usePendingFirst('in', setSheetId, finishAddLineRef, pendingFirst, appRef, app.sheets);
+
+  const addLine = async () => {
+    if (!editor || busy) {return;}
+    const a = appRef.current;
+    const rack = a.racks.find(r => r.code === editor.rack);
+    if (!rack || total < 1) {return;}
+    const sku = editor.sku;
+    const packMode = app.countMode === 'box';
+    const packQty = packMode ? pack : sku.pack;
+    const current = sheetId ? a.sheetById(sheetId) : undefined;
+    const existing = current
+      ? liveLines(current).find(
+          l =>
+            l.skuId === sku.id &&
+            l.rackId === rack.id &&
+            l.packMode === packMode &&
+            l.packQty === packQty,
+        )
+      : undefined;
+    const args: PendingFirst = {
+      beforeIds: [],
+      skuId: sku.id,
+      skuName: sku.name,
+      rackId: rack.id,
+      rackCode: rack.code,
+      qtyUnits: total,
+      packMode,
+      packQty,
+      boxCount: packMode ? boxes : null,
+      beforeQty: existing?.qtyUnits || 0,
+    };
+    setBusy(true);
+    if (current) {
+      await finishAddLine(current.id, current.number, args);
+      return;
+    }
+    args.beforeIds = a.myDrafts().map(x => x.id);
+    const err = await a.createSheet({type: 'in'});
+    if (err) {
+      setBusy(false);
+      flashBanner(s.notCreated, err);
+      return;
+    }
+    const created = findFreshDraft(appRef, 'in', args.beforeIds);
+    if (created) {
+      setSheetId(created.id);
+      await finishAddLine(created.id, created.number, args);
+      return;
+    }
+    pendingFirst.current = args;
+  };
+
+  const removeLine = (lineId: string, name: string) => {
+    void confirmRemoveLine(appRef, () => undefined, flashBanner, {
+      title: s.removeTitle,
+      body: s.removeLine(name),
+      ok: s.remove,
+      cancel: s.cancel,
+      notRemoved: s.notRemoved,
+    }, lineId);
+  };
+
+  const finish = async () => {
+    await finishDoneSheet(
+      appRef,
+      sheet,
+      busy,
+      setBusy,
+      flashBanner,
+      // The assign state is inline (`20 — Done, assign`), so opening stops
+      // here; only an assignment goes on to the sheet detail.
+      () => setPicker(app.freePickers()[0]?.userId ?? null),
+      {notOpened: s.notOpened, isOpen: s.isOpen(sheet?.number ?? '')},
+    );
+  };
+
+  const assign = async () => {
+    if (!sheet || !picker || assignBusy) {return;}
+    setAssignBusy(true);
+    const err = await app.assignSheet({sheet: sheet.id, picker});
+    setAssignBusy(false);
+    if (err && !isAlreadyDone(err)) {
+      flashBanner(s.notOpened, err);
+      return;
+    }
+    hapticSuccess();
+    navigation.replace('SheetDetail', {id: sheet.id});
+  };
+
+  /** An inward draft keeps its lines, so closing never asks anything. */
+  const close = () => {
+    if (sheet) {app.say(s.draftKept(sheet.number));}
+    navigation.goBack();
+  };
+
+  return {
+    app,
+    sheet,
+    lines,
+    lineUnits,
+    busy,
+    assignBusy,
+    assigning,
+    picker,
+    setPicker,
+    free: app.freePickers(),
+    offer,
+    clearOffer,
+    continueDraft: (id: string) => setSheetId(id),
+    accept,
+    refusal,
+    clearRefusal: () => setRefusal(null),
+    addLine,
+    removeLine,
+    finish,
+    assign,
+    close,
+    canFinish: canFinish(sheet),
+    editor: editor && {
+      sku: editor.sku,
+      rack: editor.rack,
+      units,
+      boxes,
+      pack,
+      total,
+      racks: rackChoices(app),
+      existingQty: mergedOn(app, sheet, editor.sku, editor.rack, packQtyOf(app, pack)),
+      setUnits,
+      setBoxes,
+      setRack: (rack: string) =>
+        setEditor(e => (e ? {...e, rack} : e)),
+      add: addLine,
+      discard: () => setEditor(null),
+    },
+  };
+};
+
+const packQtyOf = (app: ReturnType<typeof useAppData>, pack: number) =>
+  app.countMode === 'box' ? pack : 0;
+
+/**
+ * Units already on the line this scan merges into. Zero means the scan is a
+ * new line, which is what turns `Add N → RACK` into `Update to N`.
+ */
+const mergedOn = (
+  app: ReturnType<typeof useAppData>,
+  sheet: Sheet | undefined,
+  sku: Sku,
+  rackCode: string,
+  packQty: number,
+) => {
+  const rack = app.racks.find(r => r.code === rackCode);
+  if (!sheet || !rack) {return 0;}
+  return (
+    liveLines(sheet).find(
+      l => l.skuId === sku.id && l.rackId === rack.id && l.packQty === packQty,
+    )?.qtyUnits ?? 0
+  );
+};
+
+/** Every rack, code order, with the numbers the editor's card needs. */
+const rackChoices = (app: ReturnType<typeof useAppData>): RackChoice[] =>
+  app.racks
+    .slice()
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map(r => ({
+      code: r.code,
+      level: r.fillLevel,
+      word: FILL_WORDS[r.fillLevel],
+      onHand: app.rackUnits(r.code),
+    }));

@@ -1,12 +1,25 @@
 import React from 'react';
-import {StyleSheet, View} from 'react-native';
+import {View} from 'react-native';
 
 import {useAppData} from '../../store/AppStore';
-import {recentReceived, recentResolved, recentReviewed} from '../../store/selectors';
+import {
+  recentReceived,
+  recentResolved,
+  recentReviewed,
+} from '../../store/selectors';
 import {Row, SectionHeader, Stack} from '../../ui/primitives';
-import {atTime, RES_LABEL, userNameOf} from './shared';
+import {T} from '../../ui/T';
+import {atTime, RES_WORD, userNameOf} from './shared';
+import {inboxStrings as s} from './strings';
 
-/** Last 7 days of resolved / reviewed / received work. */
+/**
+ * The last seven days of work this desk finished.
+ *
+ * Read-only, and that is the point: the Inbox is a queue of things to do, and
+ * this is the receipt for the ones already done. There is no action on any row
+ * and no way back into them — a resolved problem or a received sheet is not
+ * something a manager edits from their phone at the desk.
+ */
 export const RecentSection = () => {
   const app = useAppData();
   const resolved = recentResolved(app.issues);
@@ -20,51 +33,51 @@ export const RecentSection = () => {
   ) {
     return (
       <View>
-        <SectionHeader title="Recent" />
-        <Row title="Nothing in the last 7 days." />
+        <SectionHeader title={s.recentTitle} />
+        <T v="body" color="secondary">
+          {s.recentEmpty}
+        </T>
       </View>
     );
   }
+
   return (
     <View>
-      <SectionHeader title="Recent · 7 days" />
+      <SectionHeader title={s.recentTitle} meta={`${s.last7}`} />
       <Stack gap="x3">
         {resolved.map(i => {
-          const sheet = app.sheets.find(s => s.id === i.sheetId);
+          const sheet = app.sheets.find(sh => sh.id === i.sheetId);
           return (
             <Row
               key={`res-${i.id}`}
-              title={
-                i.resolution ? RES_LABEL[i.resolution] : 'Resolved'
-              }
+              title={i.resolution ? RES_WORD[i.resolution] : s.recentTitle}
               sub={`${
-                sheet ? `${sheet.number} · ` : ''
-              }by ${userNameOf(app, i.resolvedBy)} · ${atTime(i.resolvedAt)}`}
+                sheet ? `${sheet.number}, ` : ''
+              }${userNameOf(app.users, i.resolvedBy)}, ${atTime(i.resolvedAt)}`}
             />
           );
         })}
         {reviewed.map(r => (
           <Row
             key={`rev-${r.id}`}
-            title={r.status === 'approved' ? 'Approved' : 'Rejected'}
+            title={r.status === 'approved' ? s.recentApproved : s.recentRejected}
             sub={`${
               r.status === 'approved' ? r.name : r.rejectReason ?? ''
-            } · ${atTime(r.reviewedAt)}`}
+            }, ${atTime(r.reviewedAt)}`}
           />
         ))}
-        {received.map(s => {
-          const d = app.derived(s);
-          return (
-            <Row
-              key={`rec-${s.id}`}
-              title={`${s.number} received`}
-              sub={`${d.totalUnits} units · ${atTime(s.completedAt)}`}
-            />
-          );
-        })}
+        {received.map(sh => (
+          <Row
+            key={`rec-${sh.id}`}
+            title={`${sh.number} ${s.received.toLowerCase()}`}
+            sub={`${app
+              .derived(sh)
+              .totalUnits.toLocaleString('en-IN')} ${s.units}, ${atTime(
+              sh.completedAt,
+            )}`}
+          />
+        ))}
       </Stack>
     </View>
   );
 };
-
-void StyleSheet;

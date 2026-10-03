@@ -1,26 +1,19 @@
-import React, {useState} from 'react';
+import React from 'react';
 import {FlatList, Image, View} from 'react-native';
 
 import type {Sku} from '../../store/types';
 import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
-import {
-  Card,
-  EmptyState,
-  Numeral,
-  Row,
-  SearchField,
-  SectionHeader,
-  Stack,
-} from '../primitives';
+import {Card, EmptyState, Numeral, Row} from '../primitives';
 import {SkuPhoto} from '../SkuPhoto';
 import {T} from '../T';
 import {hit} from '../../utils/search';
 import {scrollDefaults} from '../../platform/scroll';
 
 /**
- * Square item thumb. Kept for the picker surfaces (rebuilt in
- * Prompt 20); the staff flows use <SkuPhoto> with a real sku.
+ * Square item thumb. Kept for the surfaces that have no photo yet — a line
+ * whose sku was deleted, the picker screens — while the staff flows use
+ * `<SkuPhoto>` with a real sku.
  */
 export const SkuThumb: React.FC<{
   uri: string | null;
@@ -30,7 +23,12 @@ export const SkuThumb: React.FC<{
   const {color} = useTheme();
   const letter = (name[0] || '?').toUpperCase();
   if (uri) {
-    return <Image source={{uri}} style={{width: size, height: size, backgroundColor: color.n200}} />;
+    return (
+      <Image
+        source={{uri}}
+        style={{width: size, height: size, backgroundColor: color.n200}}
+      />
+    );
   }
   return (
     <View
@@ -48,82 +46,73 @@ export const SkuThumb: React.FC<{
   );
 };
 
+/**
+ * The catalog results behind the stock screens' search field.
+ *
+ * The `20 — *` and `21 — *` frames draw the field and nothing else under it:
+ * with an empty query the frames show the lines list, never a catalog. So the
+ * results render **only while the query has something in it** — the empty
+ * state is exactly what the design draws, and the search still reaches the
+ * whole catalog the moment a letter is typed.
+ */
 export const CatalogPicker: React.FC<{
-  skus: Sku[];
+  /** Catalog rows. Ignored when `lines` is given. */
+  skus?: Sku[];
+  query: string;
   onPick: (sku: Sku) => void;
-  /** Units / available shown trailing. */
-  right: (sku: Sku) => number;
-  rightSub?: (sku: Sku) => string | null;
-  title?: string;
+  /** Units shown trailing on a sku row. */
+  right?: (sku: Sku) => number;
   emptyText?: string;
-  ListHeaderComponent?: React.ReactNode;
-  refreshControl?: React.ReactElement;
-  contentContainerStyle?: object;
-}> = ({
-  skus,
-  onPick,
-  right,
-  rightSub,
-  title,
-  emptyText,
-  ListHeaderComponent,
-  refreshControl,
-  contentContainerStyle,
-}) => {
-  const [query, setQuery] = useState('');
-  const rows = skus.filter(s => hit(query, s.name, s.barcode, s.code));
+}> = ({skus, query, onPick, right, emptyText}) => {
+  const q = query.trim();
+
+  const rows = (skus || [])
+    .filter(s => hit(q, s.name, s.barcode, s.code))
+    .map(s => ({id: s.id, sku: s, qty: right ? right(s) : 0}));
+
+  if (!q) {
+    return null;
+  }
 
   return (
     <FlatList
       data={rows}
       renderItem={({item}) => (
-        <Card gapless onPress={() => onPick(item)}>
-          <Row
-            leading={<SkuPhoto sku={item} size={44} />}
-            title={item.name}
-            sub={`${item.barcode} · pack ${item.pack}`}
-            trailing={
-              <View style={styles.trailing}>
-                <Numeral value={right(item)} unit="units" />
-                {rightSub ? (
-                  <T v="caption" color="secondary" align="right">
-                    {rightSub(item)}
-                  </T>
-                ) : null}
-              </View>
-            }
-          />
-        </Card>
+        <SkuResultRow
+          sku={item.sku}
+          qty={item.qty}
+          onPress={() => onPick(item.sku)}
+        />
       )}
-      keyExtractor={s => s.id}
+      keyExtractor={r => r.id}
       initialNumToRender={12}
       windowSize={7}
       {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={contentContainerStyle}
-      ListHeaderComponent={
-        <Stack gap="x3">
-          {ListHeaderComponent}
-          <SectionHeader title={title || 'Catalog'} />
-          <SearchField
-            value={query}
-            onChange={setQuery}
-            placeholder="Search name, barcode or SKU"
-          />
-        </Stack>
-      }
+      contentContainerStyle={{gap: space.x3, paddingBottom: space.x6}}
       ListEmptyComponent={
         <EmptyState
           icon="boxes"
           title="No items match"
-          body={emptyText || 'Scan a box to add it.'}
+          body={emptyText || 'Try another name or barcode.'}
         />
       }
-      refreshControl={refreshControl}
     />
   );
 };
 
-const styles = {
-  trailing: {alignItems: 'flex-end' as const, gap: space.x1},
-};
+/** One catalog result: photo, name over barcode, units and the chevron. */
+const SkuResultRow: React.FC<{sku: Sku; qty: number; onPress: () => void}> = ({
+  sku,
+  qty,
+  onPress,
+}) => (
+  <Card gapless onPress={onPress}>
+    <Row
+      leading={<SkuPhoto sku={sku} size={48} />}
+      title={sku.name}
+      sub={sku.barcode}
+      trailing={<Numeral value={qty} unit="units" />}
+    />
+  </Card>
+);

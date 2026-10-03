@@ -1,38 +1,56 @@
 import React, {useRef, useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {ScrollView} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
-import type {IssueResolution, Rack, SheetIssue} from '../../store/types';
-import {useTheme, useThemedStyles} from '../../theme';
+import type {IssueResolution, SheetIssue} from '../../store/types';
 import {space} from '../../theme/tokens';
+import {type IconName} from '../../ui/Icon';
 import {
   BottomSheet,
-  BottomSheetAction,
   Card,
   Field,
+  Pill,
   PrimaryButton,
-  Row,
+  RackTag,
   Segmented,
   Stack,
 } from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
-import {success as hapticSuccess} from '../../platform';
-import {atTime, FILL_LABELS, KIND_LABEL, RES_LABEL} from './shared';
+import {confirm, success as hapticSuccess} from '../../platform';
+import {ChoiceRow} from './ResolveChoices';
+import {RackChooser, type RackCandidate} from './ResolveRack';
+import {atTime, KIND_WORD, RES_WORD} from './shared';
+import {inboxStrings as s} from './strings';
 
-type Pending = {
-  title?: string;
-  body?: string;
+const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+
+/** One resolution as the frame words it: glyph, word, and what it does. */
+type Choice = {
   resolution: IssueResolution;
-  rackId?: string | null;
-  fill?: number | null;
+  word: string;
+  icon: IconName;
+  consequence: string;
 };
 
-/** Resolve a raised problem — full-height BottomSheet. */
+/**
+ * `24 — Resolve` — the full-height BottomSheet a manager clears a problem from.
+ *
+ * The card leads with what is in dispute: the item, the rack, and the counted
+ * pair in red when the picker and the sheet disagree. Below it the four
+ * resolutions the frame draws, each a row of glyph, word and consequence, and
+ * each asked about through the platform confirm before it writes — the panel
+ * stays open until the write lands, so a refusal never looks like a result.
+ *
+ * Accepting a count is the one resolution with its own button in the bar,
+ * because it is the one a manager reaches for; with no count from the picker
+ * there is nothing to accept, so the button is not drawn at all rather than
+ * drawn disabled — a disabled accept would invite a guess.
+ */
 export const ResolvePanel = ({
   issue,
   onClose,
@@ -41,103 +59,120 @@ export const ResolvePanel = ({
   onClose: () => void;
 }) => {
   const app = useAppData();
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const {gutter} = useLayout();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
-  const [newRackId, setNewRackId] = useState<string | null>(null);
-  const [pending, setPending] = useState<Pending | null>(null);
+  const [rackId, setRackId] = useState<string | null>(null);
+  const [fillLevel, setFillLevel] = useState(0);
   const [error, setError] = useState('');
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
-  const sheet = app.sheets.find(s => s.id === issue.sheetId);
+  const sheet = app.sheets.find(sh => sh.id === issue.sheetId);
   const line = lineById(app.sheets, issue.lineId);
-  const rack = line ? app.racks.find(r => r.id === line.rackId) ?? null : null;
-  const [fillLevel, setFillLevel] = useState<number>(rack?.fillLevel ?? 0);
 
-  if (sheet == null || line == null) {
+  if (!sheet || !line) {
     return (
-      <BottomSheet title="Problem" onClose={onClose}>
+      <BottomSheet title={s.resolveTitle} onClose={onClose}>
         <T v="body" color="secondary">
-          That line is no longer on this sheet.
+          {s.goneLine}
         </T>
       </BottomSheet>
     );
   }
 
   const isOut = sheet.type === 'out';
+  const asked = line.qtyUnits;
   const counted = issue.countedQty;
-  const shortfall = counted != null ? line.qtyUnits - counted : 0;
-  const acceptVisible = counted != null && !(isOut && counted > line.qtyUnits);
-  const acceptConsequence =
-    counted == null
-      ? ''
-      : counted === 0
-        ? 'Cancels this line. Nothing moves.'
-        : isOut
-          ? `Takes ${counted} from ${line.rackCode} and releases the rest of the reservation.`
-          : `Writes ${counted} onto ${line.rackCode}. Shortfall ${shortfall} is recorded.`;
+  const canAccept = counted != null && !(isOut && counted > asked);
+  const acceptWord = counted != null ? s.accept(counted) : '';
+  const differs = counted != null && counted !== asked;
 
-  const rackOptions: Rack[] = (
+  const candidates: RackCandidate[] = (
     isOut
       ? app.racks.filter(
           r =>
             r.id !== line.rackId &&
-            app.availableOn(r.code, line.skuCode) >= line.qtyUnits,
+            app.availableOn(r.code, line.skuCode) >= asked,
         )
       : app.racks.filter(r => r.id !== line.rackId)
-  ).sort((a, b) => a.code.localeCompare(b.code));
-  const newRack = newRackId
-    ? app.racks.find(r => r.id === newRackId) ?? null
-    : null;
+  )
+    .sort((a, b) => a.code.localeCompare(b.code))
+    .map(r => ({
+      rack: r,
+      available: app.availableOn(r.code, line.skuCode),
+      onHand: app.rackUnits(r.code),
+    }));
 
-  const run = async (p: Pending) => {
-    setPending(null);
-    if (busyRef.current) return;
+  const run = async (resolution: IssueResolution) => {
+    if (busyRef.current) {
+      return;
+    }
+    const word = RES_WORD[resolution];
+    const ok = await confirm({
+      title: s.resolveAsks(word),
+      body: s.resolveExplains,
+      ok: word,
+      cancel: s.cancel,
+      destructive: resolution === 'dismissed',
+    });
+    if (!ok) {
+      return;
+    }
     setBusy(true);
     const err = await app.resolveIssue({
       issue: issue.id,
-      resolution: p.resolution,
-      newRack: p.rackId ?? null,
+      resolution,
+      newRack: rackId,
       note,
-      fillLevel: p.fill ?? null,
+      fillLevel: resolution === 'accepted_count' ? fillLevel : null,
     });
     setBusy(false);
     if (err) {
       if (isAlreadyDone(err)) {
         hapticSuccess();
-        app.say('Already recorded');
+        app.say(s.alreadyDone);
         onClose();
         return;
       }
       setError(err);
       return;
     }
-    app.say(`${RES_LABEL[p.resolution]}.`);
+    app.say(word);
     onClose();
   };
 
-  const actionCard = (
-    title: string,
-    consequence: string,
-    p: Pending,
-    disabled?: boolean,
-  ) => (
-    <Card
-      gapless
-      emphasis={disabled ? 'none' : 'in'}
-      onPress={busy || disabled ? undefined : () => setPending(p)}>
-      <Row title={busy ? 'Working…' : title} sub={consequence} />
-    </Card>
+  const choices: Choice[] = [];
+  if (canAccept && counted != null) {
+    choices.push({
+      resolution: 'accepted_count',
+      word: acceptWord,
+      icon: 'check',
+      consequence:
+        counted === 0
+          ? s.nothingMoves
+          : isOut
+            ? s.acceptTakes(counted, line.rackCode)
+            : s.acceptWrites(counted, line.rackCode),
+    });
+  }
+  const chosen = candidates.find(c => c.rack.id === rackId);
+  choices.push(
+    {
+      resolution: 'rack_changed',
+      word: s.changeRack,
+      icon: 'warehouse',
+      consequence: chosen ? s.acceptWrites(asked, chosen.rack.code) : s.pickRack,
+    },
+    {resolution: 'sent_back', word: s.sendBack, icon: 'undo-2', consequence: s.retryLine},
+    {resolution: 'dismissed', word: s.dismissLine, icon: 'circle-x', consequence: s.nothingMoves},
   );
 
   return (
-    <BottomSheet title={`${sheet.number} · line ${line.position}`} onClose={onClose}>
+    <BottomSheet title={s.resolveTitle} onClose={onClose}>
       <ScrollView
-        style={{maxHeight: 620}}
+        style={sheetBody}
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         automaticallyAdjustKeyboardInsets
@@ -151,144 +186,99 @@ export const ResolvePanel = ({
               <T v="h2" numberOfLines={2}>
                 {line.skuName}
               </T>
-              <T v="caption" color="secondary">
-                {`${line.qtyUnits} → ${line.rackCode} · ${
-                  KIND_LABEL[issue.kind] ?? issue.kind
-                }`}
-              </T>
-              <T
-                v="caption"
-                color={
-                  counted != null && counted !== line.qtyUnits ? 'accent' : 'secondary'
-                }
-                numeric>
-                {counted != null
-                  ? `Sheet says ${line.qtyUnits} · counted ${counted}`
-                  : `Sheet says ${line.qtyUnits} · no count given`}
-              </T>
+              <Stack gap="x2" direction="row" style={tags}>
+                <Pill text={KIND_WORD[issue.kind]} tone="bad" />
+                <RackTag code={line.rackCode} />
+              </Stack>
+              {differs ? (
+                <T v="caption" color="bad" numeric>
+                  {s.of(counted ?? 0, asked)}
+                </T>
+              ) : (
+                <T v="caption" color="secondary" numeric>
+                  {s.of(counted ?? 0, asked)}
+                </T>
+              )}
               {issue.note ? <T v="body">{issue.note}</T> : null}
-              <T v="caption" color="secondary">
-                {`by ${issue.raisedByName} · ${atTime(issue.createdAt)}`}
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {`${issue.raisedByName} · ${atTime(issue.createdAt)}`}
               </T>
-              {issue.voicePath ? (
-                <VoiceNotePlayer path={issue.voicePath} />
-              ) : null}
+              {issue.voicePath ? <VoiceNotePlayer path={issue.voicePath} /> : null}
             </Stack>
           </Card>
 
-          {acceptVisible && counted != null ? (
-            <>
-              {actionCard(
-                `Accept count ${counted}`,
-                acceptConsequence,
-                {resolution: 'accepted_count', fill: fillLevel},
-              )}
-              {counted > 0 ? (
-                <Stack gap="x2">
-                  <T v="label" color="secondary">
-                    Fill of {line.rackCode} after this
-                  </T>
-                  <Segmented
-                    options={FILL_LABELS.map((label, level) => ({
-                      label,
-                      value: String(level),
-                    }))}
-                    value={String(fillLevel)}
-                    onChange={v => setFillLevel(Number(v))}
-                  />
-                </Stack>
-              ) : null}
-            </>
-          ) : null}
-
-          {actionCard(
-            'Change rack',
-            newRack
-              ? `Cancels this line and creates a new one on ${newRack.code} for the same picker.`
-              : 'Pick a rack below first.',
-            {resolution: 'rack_changed', rackId: newRack?.id ?? null},
-            newRack == null,
-          )}
           <Stack gap="x2">
-            {rackOptions.map(r => {
-              const selected = r.id === newRackId;
-              return (
-                <Card
-                  key={r.id}
-                  gapless
-                  emphasis={selected ? 'in' : 'none'}
-                  onPress={() => setNewRackId(selected ? null : r.id)}>
-                  <Row
-                    title={r.code}
-                    sub={
-                      isOut
-                        ? `available ${app.availableOn(r.code, line.skuCode)}`
-                        : `on hand ${app.rackUnits(r.code)}`
-                    }
-                    leading={
-                      <View
-                        style={[
-                          styles.dot,
-                          {backgroundColor: color.fill[app.rackFillColor(r.fillLevel)]},
-                        ]}
-                      />
-                    }
-                  />
-                </Card>
-              );
-            })}
-            {rackOptions.length === 0 ? (
-              <T v="body" color="secondary">
-                {isOut
-                  ? 'No other rack holds enough available stock.'
-                  : 'No other rack to move to.'}
-              </T>
-            ) : null}
+            {choices.map(c => (
+              <ChoiceRow
+                key={c.resolution}
+                word={c.word}
+                icon={c.icon}
+                consequence={c.consequence}
+                on={false}
+                disabled={busy || (c.resolution === 'rack_changed' && !chosen)}
+                onPress={() => {
+                  void run(c.resolution);
+                }}
+              />
+            ))}
           </Stack>
 
-          {actionCard('Send back', 'Picker retries the same line.', {
-            resolution: 'sent_back',
-          })}
-          {actionCard(
-            'Dismiss line',
-            isOut
-              ? 'Cancels the line. Nothing moves. Reservation released.'
-              : 'Cancels the line. Nothing moves.',
-            {resolution: 'dismissed'},
-          )}
+          {candidates.length > 0 ? (
+            <Stack gap="x2">
+              <T v="label" color="secondary">
+                {s.pickRack}
+              </T>
+              <RackChooser
+                candidates={candidates}
+                selected={rackId}
+                isOut={isOut}
+                onPick={setRackId}
+              />
+            </Stack>
+          ) : null}
+
+          {canAccept && counted != null && counted > 0 ? (
+            <Stack gap="x2">
+              <T v="label" color="secondary">
+                {s.fillAfter(line.rackCode)}
+              </T>
+              <Segmented
+                options={FILL_LABELS.map((label, l) => ({label, value: String(l)}))}
+                value={String(fillLevel)}
+                onChange={v => setFillLevel(Number(v))}
+              />
+            </Stack>
+          ) : null}
 
           <Field
-            label="Note (optional)"
+            label={s.note}
             value={note}
             onChange={t => {
               setNote(t);
               setError('');
             }}
-            placeholder="Told the picker…"
+            placeholder={s.notePlaceholder}
             error={error || undefined}
           />
+
+          {canAccept && counted != null ? (
+            <PrimaryButton
+              label={acceptWord}
+              onPress={() => {
+                void run('accepted_count');
+              }}
+              busy={busy}
+            />
+          ) : (
+            <T v="caption" color="secondary" align="center">
+              {s.pickAResolution}
+            </T>
+          )}
         </Stack>
       </ScrollView>
-
-      {pending ? (
-        <BottomSheet
-          title={pending.title ?? 'Confirm'}
-          onClose={() => setPending(null)}>
-          <T v="body" color="secondary">
-            {pending.body ?? 'This writes to the sheet and the ledger.'}
-          </T>
-          <PrimaryButton
-            label="CONFIRM"
-            onPress={() => void run(pending)}
-            busy={busy}
-          />
-          <BottomSheetAction label="Cancel" onPress={() => setPending(null)} />
-        </BottomSheet>
-      ) : null}
     </BottomSheet>
   );
 };
 
-const makeStyles = () => ({
-  dot: {width: 8, height: 8},
-});
+const sheetBody = {maxHeight: 620};
+const tags = {flexWrap: 'wrap' as const};
