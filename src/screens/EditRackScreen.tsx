@@ -1,8 +1,5 @@
-import React, {useState} from 'react';
-import {
-  ScrollView,
-  View,
-} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -14,21 +11,32 @@ import {
   Banner,
   BottomBar,
   BottomSheet,
-  BottomSheetAction,
-  Card,
   EmptyState,
-  Field,
   PrimaryButton,
-  SecondaryButton,
+  SectionHeader,
   Stack,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
-import {KeyboardShell, scrollDefaults} from '../platform';
+import {KeyboardShell} from '../platform';
+import {NoteField, RackCodeField, ZoneField, zonesOf} from './racks/RackForm';
+import {racksStrings as s} from './racks/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditRack'>;
 
-/** Inventory — EditRack. Flow screen: CTA in the BottomBar, archive in a sheet. */
+/**
+ * EDIT RACK — `10 — Edit, archive blocked`
+ * (`design/renders/step9/10-edit-archive-blocked.png`).
+ *
+ * A child form like the create screen, except the code is fixed: a rack's
+ * code is printed on its label and every movement points at it, so that field
+ * reads greyed rather than editable and the title is the code itself rather
+ * than a verb.
+ *
+ * Archive sits under its own heading and refuses itself out loud — only an
+ * empty rack can go, so a rack holding units opens a sheet that says how many
+ * and keeps its Archive button disabled. The store would refuse the write
+ * anyway; the frame refuses it before the tap.
+ */
 export const EditRackScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -38,8 +46,10 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   const [note, setNote] = useState(rack?.note || '');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const [archiveSheet, setArchiveSheet] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   const [archiveBusy, setArchiveBusy] = useState(false);
+
+  const zones = useMemo(() => zonesOf(app.racks), [app.racks]);
 
   if (!rack) {
     return (
@@ -47,12 +57,15 @@ export const EditRackScreen = ({navigation, route}: Props) => {
         <AppHeader title="Rack" onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title="That rack is gone"
-          body="It may have been archived."
+          title={s.rackGoneTitle}
+          body={s.rackGoneBody}
         />
       </View>
     );
   }
+
+  const units = app.rackUnits(rack.code);
+  const empty = units <= 0;
 
   const save = async () => {
     if (busy) return;
@@ -67,88 +80,90 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   };
 
   const archive = async () => {
-    if (archiveBusy) return;
+    if (archiveBusy || !empty) return;
     setArchiveBusy(true);
     const err = await app.archiveRack(rack.code);
     setArchiveBusy(false);
+    setArchiveOpen(false);
     if (err) {
       app.say(err);
       return;
     }
+    app.say(s.archived(rack.code));
     navigation.goBack();
   };
 
   return (
     <View style={styles.root}>
-      <AppHeader title="Edit rack" sub={rack.code} onBack={() => navigation.goBack()} />
+      <AppHeader variant="child" title={rack.code} onBack={() => navigation.goBack()} />
       <KeyboardShell style={styles.body}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          {...scrollDefaults}
-          contentContainerStyle={{
-            paddingHorizontal: gutter,
-            paddingBottom: space.x6,
-          }}>
-          <Stack gap="x4">
-            <Field label="Code" value={rack.code} onChange={() => {}} disabled />
-            <Field
-              label="Zone"
-              value={zone}
-              onChange={t => {
-                setZone(t);
-                setError('');
-              }}
-              placeholder="Zone B"
-              autoCapitalize="words"
-            />
-            <Field
-              label="Note"
-              value={note}
-              onChange={t => {
-                setNote(t);
-                setError('');
-              }}
-              placeholder="Fast movers"
-            />
-          </Stack>
+        <Stack gap="x4" style={[styles.form, {paddingHorizontal: gutter}]}>
+          <RackCodeField value={rack.code} onChange={() => {}} editable={false} />
+          <ZoneField
+            value={zone}
+            onChange={t => {
+              setZone(t);
+              setError('');
+            }}
+            zones={zones}
+          />
+          <NoteField
+            value={note}
+            onChange={t => {
+              setNote(t);
+              setError('');
+            }}
+          />
           {error ? <Banner tone="bad" text={error} /> : null}
           {app.can('archive_rack') ? (
-            <Card>
-              <Stack gap="x2">
-                <T v="label" color="secondary">
-                  Danger
-                </T>
-                <SecondaryButton
-                  label="ARCHIVE"
-                  icon="archive"
-                  onPress={() => setArchiveSheet(true)}
-                />
-              </Stack>
-            </Card>
+            <View style={styles.archive}>
+              <SectionHeader row top={space.x2} title={s.archiveSection} />
+              <PrimaryButton
+                label={s.archiveRack}
+                icon="archive"
+                variant="destructive"
+                onPress={() => setArchiveOpen(true)}
+              />
+            </View>
           ) : null}
-        </ScrollView>
+        </Stack>
       </KeyboardShell>
       <BottomBar>
-        <PrimaryButton label="SAVE RACK" onPress={save} busy={busy} />
+        <PrimaryButton label={s.save} onPress={() => void save()} busy={busy} />
       </BottomBar>
-      {archiveSheet ? (
-        <BottomSheet
-          title={`Archive ${rack.code}?`}
-          onClose={() => setArchiveSheet(false)}>
-          <T v="body" color="secondary">
-            Only empty racks can be archived. Stock history stays.
-          </T>
-          <BottomSheetAction
-            label="ARCHIVE"
-            kind="accent"
-            onPress={() => void archive()}
-          />
-          <BottomSheetAction
-            label="Keep rack"
-            onPress={() => setArchiveSheet(false)}
-          />
-        </BottomSheet>
-      ) : null}
+      <BottomSheet
+        visible={archiveOpen}
+        title={s.archiveTitle(rack.code)}
+        onClose={() => setArchiveOpen(false)}>
+        <View style={styles.sheetStack}>
+          {!empty ? (
+            <Banner
+              tone="warn"
+              icon="lock"
+              text={s.rackNotEmpty}
+              sub={s.unitPill(units)}
+            />
+          ) : null}
+          <View style={styles.twoUp}>
+            <View style={styles.half}>
+              <PrimaryButton
+                label={s.keep}
+                variant="outline"
+                onPress={() => setArchiveOpen(false)}
+              />
+            </View>
+            <View style={styles.half}>
+              <PrimaryButton
+                label={s.archiveSection}
+                variant="outline"
+                disabled={!empty}
+                busy={archiveBusy}
+                onPress={() => void archive()}
+              />
+            </View>
+          </View>
+        </View>
+      </BottomSheet>
     </View>
   );
 };
@@ -156,4 +171,11 @@ export const EditRackScreen = ({navigation, route}: Props) => {
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   body: {flex: 1},
+  form: {paddingTop: space.x2, paddingBottom: space.x6},
+  /** The heading sits on the form's own 16 gap plus the frame's 8. */
+  archive: {gap: space.x4},
+  sheetStack: {gap: space.x4},
+  /** The frame's sheet buttons: two equal 56 pills, 12 apart. */
+  twoUp: {flexDirection: 'row' as const, gap: space.x3},
+  half: {flex: 1, minWidth: 0},
 });

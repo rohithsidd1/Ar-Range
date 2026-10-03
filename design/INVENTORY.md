@@ -380,12 +380,14 @@ confirmed before that screen is built.
 | `inbox/RecentSection.tsx` | `5 — List` recent style; no dedicated inbox frame | 04-shared |
 | `inbox/shared.tsx` | supporting pieces of the above | 05-staff-sheets-stock |
 | `RacksScreen.tsx` | `8 — List`, `Empty`, `Loading`, `No internet` | 06-staff-inventory |
-| `RackDetailScreen.tsx` | `9 — Rack detail` | 06-staff-inventory |
-| `CreateRackScreen.tsx` | `10 — New rack` | 06-staff-inventory |
+| `RackDetailScreen.tsx` | `9 — Rack detail` (+ `28 — Adjust stock` as its panel) | 06-staff-inventory |
+| `CreateRackScreen.tsx` | `10 — New rack`, `10 — Code taken` | 06-staff-inventory |
 | `EditRackScreen.tsx` | `10 — Edit, archive blocked` | 06-staff-inventory |
-| `RackQrScreen.tsx` | `11 — Label` (label/QR presentation) | 06-staff-inventory |
-| `RackLabelsScreen.tsx` | `12 — All labels` (re-exports `LabelsPdfScreen`) | 06-staff-inventory |
-| `LabelsPdfScreen.tsx` | `11 — Label`, `12 — All labels` | 06-staff-inventory |
+| `RackQrScreen.tsx` | `11 — Label`, `11 — New code` | 06-staff-inventory |
+| `StockScreen.tsx` | the header and sub-tab row of `8 — List` | 06-staff-inventory |
+| `LabelsPdfScreen.tsx` | `11 — Label`, `11 — New code`, `12 — All labels` | 06-staff-inventory |
+| `racks/RackLabel.tsx` | the printed label object in `11 — Label` and `12 — All labels` | 06-staff-inventory |
+| `racks/AdjustPanel.tsx` | `28 — Adjust stock` | 06-staff-inventory |
 | `CatalogScreen.tsx` | `13 — List`, `Empty, FM`, `No match`, `Loading`, `No internet` | 06-staff-inventory |
 | `SkuDetailScreen.tsx` | `14 — Item detail` | 06-staff-inventory |
 | `CreateSkuScreen.tsx` | `15 — New item`, `15 — Request item` | 06-staff-inventory |

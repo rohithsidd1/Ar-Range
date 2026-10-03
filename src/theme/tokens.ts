@@ -310,6 +310,40 @@ export const pickerType = {
 export type DesignRole = keyof typeof staffType;
 
 /**
+ * PRINT LABEL TYPE — the third scale, and the only one that is not UI.
+ *
+ * A rack label is a fixed printed object with its own type sizes, measured on
+ * the label frames: `11 — Label` draws the code at 600 41/41 beside a
+ * 500 16/20.8 zone line and a 400 14/18.2 godown line; `12 — All labels`
+ * repeats the same three lines at 600 17, 500 13 and 400 13 inside a 137 x 91
+ * tile. None of these sizes belongs to the staff or picker UI scales — a
+ * label is paper, and it must look the same in both colour schemes.
+ *
+ * The line-heights below are the frames' own `line-height: 1` and `1.3`
+ * multiplied out, so nothing here is invented.
+ */
+export const labelType = {
+  /** `11 — Label`: the big rack code. */
+  code: {size: 41, lineHeight: 41, weight: 'semibold'},
+  zone: {size: 16, lineHeight: 21, weight: 'medium'},
+  meta: {size: 14, lineHeight: 18, weight: 'regular'},
+  /** `12 — All labels`: the same three lines inside the small tile. */
+  tileCode: {size: 17, lineHeight: 17, weight: 'semibold'},
+  tileZone: {size: 13, lineHeight: 17, weight: 'medium'},
+  tileMeta: {size: 13, lineHeight: 17, weight: 'regular'},
+} as const satisfies Record<string, TypeSpec>;
+
+export type LabelRole = keyof typeof labelType;
+
+/**
+ * Resolve a label role. Deliberately NOT part of `typeForScale`: the two UI
+ * scales have rules the label scale has no business breaking — the picker
+ * never drops below 15, and its largest size is the picker count — and a
+ * 41 pt printed rack code is neither a UI size nor a localisation concern.
+ */
+export const labelRole = (role: LabelRole): TypeSpec => labelType[role];
+
+/**
  * Which design role each v2 `<T v="...">` role resolves to, per scale.
  *
  * This is the seam that lets every screen change appearance without a single
@@ -542,6 +576,38 @@ export const slots = {
   chipGap: 6,
   /** `Segmented variant="pills"`: a 48 row holding 40-high pills. */
   pillSegH: 40,
+  /**
+   * The group's section header, measured off `8 — List` and `9 — Rack
+   * detail`: a 20-high row, title left and count right, 14 above. The 14 is
+   * off the 4 dp grid and is measured, not chosen — the parent column's own
+   * 10 gap sits under it.
+   */
+  sectionRowH: 20,
+  sectionRowTop: 14,
+  /**
+   * The live caption's green dot — `8 — List` and `22 — All` both draw
+   * `Live` with an 8 px green disc 6 to its left. Off the 4 dp grid, and
+   * measured twice on the same two frames.
+   */
+  liveDot: 8,
+  liveDotGap: 6,
+  /**
+   * The printed rack label — `11 — Label`'s preview card: a 320 x 213 box,
+   * 22 padding, 19 between the QR and the type, and a 128 QR. These are
+   * print geometry, so they live beside the other measured slots rather than
+   * in the component sizes: a label is a fixed object, not a responsive row.
+   * The preview in `12 — All labels` is the same label at 137 x 91.
+   */
+  labelW: 320,
+  labelH: 213,
+  labelPad: 22,
+  labelGap: 19,
+  labelQr: 128,
+  labelTileW: 137,
+  labelTileH: 91,
+  labelTilePad: 9,
+  labelTileGap: 8,
+  labelTileQr: 54,
 } as const;
 
 /* ------------------------------------------------------------------ */

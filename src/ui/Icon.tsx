@@ -48,9 +48,8 @@ export const iconNames = [
   'globe',
   'info',
   // Added in Step 2 after checking the rendered frames. `arrow-left`,
-  // `chevron-down`, `check-circle` and `tag` were proposed at the same time
-  // and deliberately NOT added: the headers use a chevron, no frame shows a
-  // dropdown or a circled check or a tag glyph.
+  // `check-circle` was proposed at the same time and deliberately NOT added:
+  // no frame shows a circled check.
   'home',
   'more-horizontal',
   'wifi-off',
@@ -79,6 +78,12 @@ export const iconNames = [
   'copy',
   'clock',
   'lock',
+  // Step 9a, off the `06-staff-inventory` frames: `9 — Rack detail` and
+  // `28 — Adjust stock` both draw a pencil, and the zone field on
+  // `10 — New rack` is a select with a chevron-down — which is exactly what
+  // the earlier note above said no frame showed.
+  'pencil',
+  'chevron-down',
 ] as const;
 
 export type IconName = (typeof iconNames)[number];
@@ -163,6 +168,8 @@ const map: Record<IconName, React.ComponentType<any>> = {
   'copy': resolve('Copy', 'Square'),
   'clock': resolve('Clock'),
   'lock': resolve('Lock'),
+  pencil: resolve('Pencil'),
+  'chevron-down': resolve('ChevronDown'),
 };
 
 /**

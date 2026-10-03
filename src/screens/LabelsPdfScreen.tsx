@@ -1,12 +1,13 @@
 import React, {useCallback, useMemo, useState} from 'react';
 import {InteractionManager, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import QRCode from 'react-native-qrcode-svg';
+
 import type {RootStackParamList} from '../navigation/types';
-import {useAppData} from '../store/AppStore';
+import {reportError} from '../lib/report';
 import {generateAndShareLabelSheet, godownSlug} from '../media/labels';
+import {useAppData} from '../store/AppStore';
 import {useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   BottomBar,
@@ -17,94 +18,57 @@ import {
   SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
-import {reportError} from '../lib/report';
+import {scrollDefaults} from '../platform';
+import {SummaryCard} from './racks/RackCards';
+import {RackLabelTile} from './racks/RackLabel';
+import {zonesOf} from './racks/RackForm';
+import {racksStrings as s} from './racks/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackLabels'>;
 
-type ZoneFilter = 'all' | string;
+/** Six labels to an A4 page: two across, three down. */
+const PER_PAGE = 6;
 
-// Print-stable mini label (same rationale as RackQrScreen's CARD).
-const PRINT = {
-  paper: '#ffffff',
-  ink: '#201e1d',
-  grey: '#605d5d',
-  faint: '#bab6b6',
-};
-
-const miniStyles: Record<string, object> = {
-  cell: {
-    flexBasis: '31%' as const,
-    aspectRatio: 1,
-    backgroundColor: PRINT.paper,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    paddingVertical: 12,
-    paddingHorizontal: 8,
-    borderWidth: 1,
-    borderColor: PRINT.faint,
-  },
-  code: {color: PRINT.ink, marginTop: space.x2},
-  zone: {color: PRINT.grey},
-  godown: {color: PRINT.faint},
-  foot: {color: PRINT.faint, marginTop: space.x1},
-};
-
-const MiniLabel = ({token, code, zone, godown}: {
-  token: string;
-  code: string;
-  zone: string;
-  godown: string;
-}) => (
-  <View style={miniStyles.cell}>
-    <QRCode value={`ARR-RACK:${token}`} size={90} ecl="M" />
-    <T v="h3" style={miniStyles.code}>
-      {code}
-    </T>
-    <T v="caption" style={miniStyles.zone}>
-      {zone || 'No zone'}
-    </T>
-    <T v="caption" style={miniStyles.godown}>
-      {godown}
-    </T>
-    <T v="label" style={miniStyles.foot}>
-      ARR-RACK
-    </T>
-  </View>
-);
-
-/** Inventory — LabelsPdf. Flow screen: the CTA lives in the BottomBar. */
+/**
+ * ALL LABELS — `12 — All labels`
+ * (`design/renders/step9/12-all-labels.png`).
+ *
+ * The header is the child form's, the zone chips are the frame's equal-share
+ * group, and the body is a count of what will print followed by page one as it
+ * will look. Only page one is drawn: the PDF itself is built by
+ * `media/labels.ts`, which this screen does not touch.
+ *
+ * The button carries the page count as its second line, because the question
+ * a manager asks before printing forty labels is how many sheets of paper
+ * this is going to be.
+ */
 export const LabelsPdfScreen = ({navigation}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
-  const [zoneFilter, setZoneFilter] = useState<ZoneFilter>('all');
+  const [zone, setZone] = useState('all');
   const [busy, setBusy] = useState(false);
 
-  const zones = useMemo(() => {
-    const set = new Set<string>();
-    app.racks.forEach(r => {
-      if (r.zone) set.add(r.zone);
-    });
-    return Array.from(set).sort();
-  }, [app.racks]);
+  const zones = useMemo(() => zonesOf(app.racks), [app.racks]);
 
-  const activeRacks = useMemo(() => {
-    const base =
-      zoneFilter === 'all' ? app.racks : app.racks.filter(r => r.zone === zoneFilter);
-    return base.filter(r => !r.archivedAt);
-  }, [app.racks, zoneFilter]);
+  const active = useMemo(
+    () =>
+      app.racks
+        .filter(r => !r.archivedAt)
+        .filter(r => (zone === 'all' ? true : r.zone === zone)),
+    [app.racks, zone],
+  );
 
-  const pages = Math.ceil(activeRacks.length / 6) || 1;
-  const previewRacks = activeRacks.slice(0, 6);
+  const pages = Math.max(1, Math.ceil(active.length / PER_PAGE));
+  const preview = active.slice(0, PER_PAGE);
 
   const buildAndShare = useCallback(async () => {
-    if (busy || activeRacks.length === 0) return;
+    if (busy || active.length === 0) return;
     setBusy(true);
     try {
       await InteractionManager.runAfterInteractions();
       await generateAndShareLabelSheet(
-        activeRacks.map(r => ({
+        active.map(r => ({
           code: r.code,
           qrToken: r.qrToken,
           zone: r.zone || '',
@@ -114,71 +78,84 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
         {name: app.godownName, slug: godownSlug(app.godownName)},
       );
     } catch (err) {
-      const msg =
-        err instanceof Error ? err.message : 'Could not generate labels.';
-      app.setBanner({title: 'Labels failed', text: msg});
+      const msg = err instanceof Error ? err.message : s.labelsFailedBody;
+      app.setBanner({title: s.labelsFailed, text: msg});
       reportError(err, {screen: 'LabelsPdf'});
     } finally {
       setBusy(false);
     }
-  }, [busy, activeRacks, app]);
+  }, [busy, active, app]);
 
   return (
     <View style={styles.root}>
       <AppHeader
-        title="Rack labels"
-        sub={`${activeRacks.length} racks · ${pages} ${pages === 1 ? 'page' : 'pages'} · 6 per page`}
+        variant="child"
+        title={s.labelsTitle}
+        closeIcon="chevron-left"
         onBack={() => navigation.goBack()}
       />
       <ScrollView
-        showsVerticalScrollIndicator={false}
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: space.x6,
-        }}>
-        {zones.length > 0 ? (
-          <ChipRow
-            items={[
-              {label: 'All', value: 'all'},
-              ...zones.map(z => ({label: z, value: z})),
-            ]}
-            selected={zoneFilter}
-            onSelect={setZoneFilter}
+        {...scrollDefaults}
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.body,
+          {paddingHorizontal: gutter, paddingBottom: space.x6},
+        ]}>
+        <ChipRow
+          equal
+          items={[
+            {label: 'All', value: 'all'},
+            ...zones.map(z => ({label: z, value: z})),
+          ]}
+          selected={zone}
+          onSelect={setZone}
+        />
+        {active.length === 0 ? (
+          <EmptyState
+            icon="printer"
+            title={s.noRacksToPrint}
+            body={s.noRacksToPrintBody}
           />
-        ) : null}
-
-        {activeRacks.length > 0 ? (
+        ) : (
           <>
-            <SectionHeader title="Page 1 preview" meta="A4 · 2 × 3" />
-            <Card>
-              <View style={styles.previewGrid}>
-                {previewRacks.map(r => (
-                  <MiniLabel
+            <SummaryCard
+              columns={[
+                {
+                  label: s.labelsTitle,
+                  value: active.length.toLocaleString('en-IN'),
+                  unit: s.labelsCount,
+                },
+                {
+                  label: s.pagesLabel,
+                  value: pages.toLocaleString('en-IN'),
+                  unit: s.pagesUnit,
+                },
+              ]}
+            />
+            <SectionHeader row title={s.pageOf(1, pages)} />
+            <Card gapless>
+              <View style={styles.grid}>
+                {preview.map(r => (
+                  <RackLabelTile
                     key={r.code}
-                    token={r.qrToken}
                     code={r.code}
-                    zone={r.zone || ''}
+                    zone={r.zone ? s.zoneGroup(r.zone) : s.noZone}
                     godown={app.godownName}
+                    token={r.qrToken}
                   />
                 ))}
               </View>
             </Card>
           </>
-        ) : (
-          <EmptyState
-            icon="printer"
-            title="No racks to print"
-            body="Archived racks are skipped. Create a rack to print its label."
-          />
         )}
       </ScrollView>
       <BottomBar>
         <PrimaryButton
-          label="SAVE / PRINT PDF"
-          icon="printer"
+          label={s.savePdf}
+          secondLine={s.pages(pages)}
           onPress={() => void buildAndShare()}
           busy={busy}
-          disabled={activeRacks.length === 0}
+          disabled={active.length === 0}
         />
       </BottomBar>
     </View>
@@ -187,7 +164,12 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  previewGrid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
+  body: {gap: layout.cardGap},
+  /** The frame's page grid: two across, 12 apart, centred in the card. */
+  grid: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    justifyContent: 'center' as const,
+    gap: space.x3,
+  },
 });
-
-export const RackLabelsScreen = LabelsPdfScreen;

@@ -1,432 +1,279 @@
-import {useGo} from '../navigation/go';
-import React, {useRef, useState} from 'react';
-import {
-  ScrollView,
-  View,
-} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
+import {useGo} from '../navigation/go';
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
-import {Icon} from '../ui/Icon';
+import type {Sku} from '../store/types';
+import {useThemedStyles, type Colors} from '../theme';
+import {layout, space, type PillTone} from '../theme/tokens';
 import {
   AppHeader,
   BottomBar,
   BottomSheet,
-  BottomSheetAction,
-  Banner,
   Card,
   EmptyState,
-  Field,
   FillBar,
-  Numeral,
   PrimaryButton,
-  Row,
-  SecondaryButton,
   SectionHeader,
-  Stack,
-  Stat,
-  Stepper,
-  TextButton,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {SkuPhoto} from '../ui/SkuPhoto';
 import {T} from '../ui/T';
 import {KeyboardShell, scrollDefaults} from '../platform';
+import {SummaryCard} from './racks/RackCards';
+import {RackContentsCard, RackMoveCard, type RackLine} from './racks/RackParts';
+import {AdjustPanel, type AdjustTarget} from './racks/AdjustPanel';
+import {SetFillSheet} from './racks/SetFillSheet';
+import {racksStrings as s} from './racks/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
 
-const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+/** IN is blue, OUT is red, and an adjustment is neither direction. */
+const moveTone = (type: string): PillTone =>
+  type === 'out' ? 'out' : type === 'in' ? 'in' : 'neutral';
 
-type Contents = {
-  code: string;
-  skuId: string;
-  name: string;
-  barcode: string;
-  qty: number;
-  avail: number;
-  res: number;
-  inc: number;
-};
-
-/** Inventory — RackDetail. BottomBar launches the in/out flows. */
+/**
+ * RACK DETAIL — `9 — Rack detail` (`design/renders/step9/9-rack-detail.png`).
+ *
+ * The header is the frame's inverted block: the code, the zone tag with the
+ * fill gauge hung off it, and the total on a white pill. Below it the
+ * three-column summary, the contents, the recent moves and the two-up bar.
+ *
+ * Two of the header's round buttons are also its affordances: the QR opens
+ * the label and the pencil opens the edit form. Adjusting a count is reached
+ * from the count itself — the green or red figure on a contents row, the one
+ * part of the row that answers "how many are really here".
+ */
 export const RackDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
   const code = route.params.code;
   const rack = app.racks.find(r => r.code === code);
-  const busy = useRef(false);
-  const [fillSheet, setFillSheet] = useState(false);
-  const [adjust, setAdjust] = useState<Contents | null>(null);
-  const [adjustQty, setAdjustQty] = useState(0);
-  const [adjustReason, setAdjustReason] = useState('');
-  const [adjustBusy, setAdjustBusy] = useState(false);
-  const [adjustError, setAdjustError] = useState('');
+  const [fillOpen, setFillOpen] = useState(false);
+  const [adjust, setAdjust] = useState<AdjustTarget | null>(null);
+
+  const lines = useRackLines(code);
+  const moves = useRackMoves(code);
 
   if (!rack) {
     return (
       <View style={styles.root}>
-        <AppHeader
-          title="Rack"
-          sub={code}
-          onBack={() => navigation.goBack()}
-        />
+        <AppHeader title="Rack" sub={code} onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title="That rack is gone"
-          body="It may have been archived."
+          title={s.rackGoneTitle}
+          body={s.rackGoneBody}
         />
       </View>
     );
   }
 
-  const contents: Contents[] = Object.entries(app.stock[code] || {})
-    .filter(([, cell]) => (cell?.onHand || 0) > 0)
-    .map(([skuCode, cell]) => {
-      const sku = app.skuByCode(skuCode);
-      return {
-        code: skuCode,
-        skuId: sku?.id ?? '',
-        name: sku?.name || skuCode,
-        barcode: sku?.barcode || '',
-        qty: cell?.onHand || 0,
-        avail: cell?.available || 0,
-        res: cell?.reserved || 0,
-        inc: cell?.incoming || 0,
-      };
-    })
-    .sort((a, b) => b.qty - a.qty);
+  const cells = Object.values(app.stock[code] || {});
+  const reserved = cells.reduce((n, c) => n + (c?.reserved || 0), 0);
+  const incoming = cells.reduce((n, c) => n + (c?.incoming || 0), 0);
+  const itemCount = app.rackSkus(code);
+  const canAdjust = app.can('undo_any');
+  const canEdit = app.can('edit_rack');
+  const latest = moves[0];
 
-  const moves = app.movements
-    .filter(m => m.rack === code)
-    .slice(0, 5);
-
-  const reserved = Object.values(app.stock[code] || {}).reduce(
-    (n, cell) => n + (cell?.reserved || 0),
-    0,
-  );
-  const incoming = Object.values(app.stock[code] || {}).reduce(
-    (n, cell) => n + (cell?.incoming || 0),
-    0,
-  );
-
-  const skuOf = (skuCode: string) => app.skuByCode(skuCode);
-
-  const setFill = async (level: number) => {
-    if (busy.current) return;
-    setFillSheet(false);
-    busy.current = true;
-    const err = await app.setRackFill({rack: rack.id, level});
-    busy.current = false;
-    app.say(err || `Fill set to ${FILL_LABELS[level]}.`);
-  };
-
-  const openAdjust = (c: Contents) => {
-    setAdjust(c);
-    setAdjustQty(c.qty);
-    setAdjustReason('');
-    setAdjustError('');
-  };
-
-  const doAdjust = async () => {
-    if (!adjust || adjustBusy) return;
-    setAdjustBusy(true);
-    const err = await app.adjustStock({
-      rack: rack.id,
-      sku: adjust.skuId,
-      newQty: adjustQty,
-      reason: adjustReason,
+  // A line with no catalog row behind it has no sku id to write against, so
+  // the count is not a target.
+  const openAdjust = (line: RackLine, sku: Sku | undefined) => {
+    if (!sku) return;
+    setAdjust({
+      rackId: rack.id,
+      skuId: sku.id,
+      rackCode: rack.code,
+      name: line.name,
+      barcode: line.barcode,
+      onHand: line.onHand,
+      reserved: line.reserved,
     });
-    setAdjustBusy(false);
-    if (err) {
-      setAdjustError(err);
-      return;
-    }
-    app.say(`Adjusted to ${adjustQty}.`);
-    setAdjust(null);
   };
-
-  const adjustDelta = adjust ? adjustQty - adjust.qty : 0;
-  const canSheets = app.can('create_sheet');
 
   return (
     <View style={styles.root}>
       <AppHeader
+        variant="inverted"
         title={rack.code}
-        sub={[rack.zone || 'No zone', rack.note].filter(Boolean).join(' · ')}
-        onBack={() => navigation.goBack()}
-        action={
-          app.can('edit_rack')
-            ? {
-                label: 'Edit',
-                onPress: () => go('EditRack', {code}),
-              }
-            : undefined
+        tags={[rack.zone ? s.zoneGroup(rack.zone) : s.noZone]}
+        tagTones={['outline']}
+        gauge={
+          <FillBar
+            level={rack.fillLevel}
+            showWord
+            onInk
+            onPress={canEdit ? () => setFillOpen(true) : undefined}
+          />
         }
+        sub={latest ? s.updated(latest.time) : undefined}
+        metaIcon="clock"
+        trailing={s.unitPill(app.rackUnits(code))}
+        onBack={() => navigation.goBack()}
+        actions={[
+          {icon: 'qr-code', label: s.labelLabel, onPress: () => go('RackQr', {code})},
+          ...(canEdit
+            ? [{icon: 'pencil' as const, label: s.editRack, onPress: () => go('EditRack', {code})}]
+            : []),
+        ]}
       />
-      <KeyboardShell style={styles.body}>
+      {/* The adjust sheet's reason field lives on this screen, so the keyboard
+          is handled here even though the body itself has no input. */}
+      <KeyboardShell style={styles.fill}>
         <ScrollView
-          keyboardShouldPersistTaps="handled"
           {...scrollDefaults}
-          contentContainerStyle={{
-            paddingHorizontal: gutter,
-            paddingBottom: space.x6,
-          }}>
-          {/* 1 — Fill + SET FILL */}
+          contentContainerStyle={[
+            styles.body,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}>
+        <SummaryCard
+          columns={[
+            {
+              label: s.itemsLabel,
+              value: itemCount.toLocaleString('en-IN'),
+              unit: s.itemsUnit,
+            },
+            {
+              label: s.reservedLabel,
+              value: reserved.toLocaleString('en-IN'),
+              unit: s.units,
+              tone: reserved > 0 ? 'warn' : 'primary',
+            },
+            {
+              label: s.incomingLabel,
+              value: incoming.toLocaleString('en-IN'),
+              unit: s.units,
+            },
+          ]}
+        />
+
+        <SectionHeader row title={s.contents} meta={`${lines.length}`} />
+        {lines.length === 0 ? (
           <Card>
-            <View style={styles.fillRow}>
-              <View style={styles.fillBarWrap}>
-                <FillBar level={rack.fillLevel} showWord />
-              </View>
-              {app.can('edit_rack') ? (
-                <TextButton label="SET FILL" onPress={() => setFillSheet(true)} />
-              ) : null}
-            </View>
+            <T v="caption" color="secondary">
+              {s.nothingOnRack}
+            </T>
           </Card>
-
-          {/* 2 — Stats 2x2 */}
-          <View style={styles.statGrid}>
-            <View style={styles.statCell}>
-              <Stat
-                label="Units"
-                value={app.rackUnits(code).toLocaleString('en-IN')}
-                unit="units"
-              />
-            </View>
-            <View style={styles.statCell}>
-              <Stat
-                label="Items"
-                value={app.rackSkus(code).toLocaleString('en-IN')}
-                unit="items"
-              />
-            </View>
-            <View style={styles.statCell}>
-              <Stat
-                label="Reserved"
-                value={reserved.toLocaleString('en-IN')}
-                unit="units"
-              />
-            </View>
-            <View style={styles.statCell}>
-              <Stat
-                label="Incoming"
-                value={incoming.toLocaleString('en-IN')}
-                unit="units"
-              />
-            </View>
-          </View>
-
-          {/* 3 — QR / Adjust */}
-          <Stack gap="x3" direction="row">
-            <View style={styles.half}>
-              <SecondaryButton
-                label="QR label"
-                icon="qr-code"
-                onPress={() => go('RackQr', {code})}
-              />
-            </View>
-            <View style={styles.half}>
-              <SecondaryButton
-                label="Adjust"
-                icon="package"
-                onPress={() =>
-                  contents[0] ? openAdjust(contents[0]) : app.say('Nothing to adjust.')
+        ) : (
+          <View style={styles.gap}>
+            {lines.map(line => (
+              <RackContentsCard
+                key={line.code}
+                line={line}
+                onPress={() => go('Sku', {code: line.code})}
+                onPressCount={
+                  canAdjust
+                    ? () => openAdjust(line, app.skuByCode(line.code))
+                    : undefined
                 }
               />
-            </View>
-          </Stack>
+            ))}
+          </View>
+        )}
 
-          {/* 4 — Contents */}
-          <SectionHeader title="Contents" meta={`${contents.length} items`} />
-          {contents.length === 0 ? (
-            <EmptyState
-              icon="package"
-              title="Nothing on this rack yet"
-              body="Rack is empty. Valid, but nothing to dispatch."
-            />
-          ) : (
-            <Stack gap="x3">
-              {contents.map(c => (
-                <Card
-                  key={c.code}
-                  gapless
-                  onPress={() => go('Sku', {code: c.code})}>
-                  <View style={styles.contentsRow}>
-                    {skuOf(c.code) ? <SkuPhoto sku={skuOf(c.code)!} size={44} /> : null}
-                    <View style={styles.contentsText}>
-                      <T v="h3" numberOfLines={1}>
-                        {c.name}
-                      </T>
-                      <T v="caption" color="secondary" numberOfLines={1}>
-                        {[
-                          c.barcode,
-                          `avail ${c.avail}`,
-                          `res ${c.res}`,
-                          `in ${c.inc}`,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </T>
-                    </View>
-                    <Numeral value={c.qty} unit="units" />
-                    <Icon name="chevron-right" size={20} color={color.n600} />
-                  </View>
-                </Card>
-              ))}
-            </Stack>
-          )}
-
-          {/* 5 — Recent moves */}
-          <SectionHeader title="Recent moves" />
-          {moves.length === 0 ? (
-            <Card>
-              <T v="body" color="secondary">
-                Nothing moved here yet.
-              </T>
-            </Card>
-          ) : (
-            <Card>
-              <Stack gap="x3">
-                {moves.map(m => (
-                  <Row
-                    key={m.id}
-                    leading={
-                      <Icon
-                        name={m.type === 'out' ? 'arrow-up-from-line' : 'arrow-down-to-line'}
-                        size={20}
-                        color={color.n600}
-                      />
-                    }
-                    title={`${moveQtyLabel(m)} · ${m.name}`}
-                    sub={`${moveTypeLabel(m.type)} · ${m.time}`}
-                    onPress={() => go('MoveDetail', {id: m.id})}
-                  />
-                ))}
-              </Stack>
-            </Card>
-          )}
-        </ScrollView>
+        <SectionHeader row title={s.recentMoves} />
+        {moves.length === 0 ? (
+          <Card>
+            <T v="caption" color="secondary">
+              {s.nothingMoved}
+            </T>
+          </Card>
+        ) : (
+          <View style={styles.gap}>
+            {moves.map(m => (
+              <RackMoveCard
+                key={m.id}
+                title={`${moveQtyLabel(m)} ${m.name}`}
+                caption={`${m.actor}, ${m.time}`}
+                direction={moveTypeLabel(m.type)}
+                tone={moveTone(m.type)}
+                onPress={() => go('MoveDetail', {id: m.id})}
+              />
+            ))}
+          </View>
+        )}
+      </ScrollView>
       </KeyboardShell>
 
-      {/* 6 — BottomBar launches the flows */}
-      {canSheets ? (
+      {app.can('create_sheet') ? (
         <BottomBar>
-          <Stack gap="x3" direction="row">
+          <View style={styles.twoUp}>
             <View style={styles.half}>
               <PrimaryButton
-                label="Stock in here"
-                icon="arrow-down-to-line"
-                tone="ink"
-                onPress={() => go('StockIn', {rack: code})}
-              />
-            </View>
-            <View style={styles.half}>
-              <PrimaryButton
-                label="Stock out"
+                label={s.stockOut}
                 icon="arrow-up-from-line"
-                tone="accent"
+                variant="outline"
                 onPress={() => go('StockOut', {rack: code})}
               />
             </View>
-          </Stack>
+            <View style={styles.half}>
+              <PrimaryButton
+                label={s.stockIn}
+                icon="arrow-down-to-line"
+                onPress={() => go('StockIn', {rack: code})}
+              />
+            </View>
+          </View>
         </BottomBar>
       ) : null}
 
-      {fillSheet ? (
-        <BottomSheet
-          title={`Set fill · ${code}`}
-          onClose={() => setFillSheet(false)}>
-          <T v="body" color="secondary">
-            Eyes, not numbers.
-          </T>
-          {FILL_LABELS.map((label, level) => (
-            <BottomSheetAction
-              key={label}
-              label={`${level} · ${label}`}
-              kind={level === rack.fillLevel ? 'accent' : 'plain'}
-              onPress={() => setFill(level)}
-            />
-          ))}
+      {fillOpen ? (
+        <BottomSheet title={s.setFill(code)} onClose={() => setFillOpen(false)}>
+          <SetFillSheet rack={rack} onClose={() => setFillOpen(false)} />
         </BottomSheet>
       ) : null}
 
       {adjust ? (
-        <BottomSheet
-          title={`Adjust ${adjust.name}`}
-          onClose={() => setAdjust(null)}>
-          <Stack gap="x4">
-            <Stack gap="x3" direction="row">
-              <View style={styles.half}>
-                <Stat label="On hand" value={String(adjust.qty)} unit="units" />
-              </View>
-              <View style={styles.half}>
-                <Stat label="Reserved" value={String(adjust.res)} unit="units" />
-              </View>
-            </Stack>
-            <Stack gap="x2">
-              <T v="label" color="secondary">
-                New count
-              </T>
-              <Stepper
-                value={adjustQty}
-                onChange={setAdjustQty}
-                min={adjust.res}
-                max={99999}
-                big
-              />
-            </Stack>
-            <Field
-              label="Reason"
-              value={adjustReason}
-              onChange={t => {
-                setAdjustReason(t);
-                setAdjustError('');
-              }}
-              placeholder="Why is the count wrong?"
-              helper="At least 3 characters"
-            />
-            <T v="body" color="secondary">
-              {`Writes an adjustment of ${adjustDelta >= 0 ? '+' : '−'}${Math.abs(
-                adjustDelta,
-              )}. Reserved stock is untouched.`}
-            </T>
-            {adjustError ? <Banner tone="bad" text={adjustError} /> : null}
-            <PrimaryButton
-              label="CONFIRM ADJUSTMENT"
-              onPress={doAdjust}
-              busy={adjustBusy}
-              disabled={
-                adjustReason.trim().length < 3 || adjustQty === adjust.qty
-              }
-            />
-          </Stack>
+        <BottomSheet title={s.adjust(rack.code)} onClose={() => setAdjust(null)}>
+          <AdjustPanel target={adjust} onDone={() => setAdjust(null)} />
         </BottomSheet>
       ) : null}
     </View>
   );
 };
 
+/** What is on this rack, biggest count first. */
+function useRackLines(code: string): RackLine[] {
+  const app = useAppData();
+  return useMemo(
+    () =>
+      Object.entries(app.stock[code] || {})
+        .filter(([, cell]) => (cell?.onHand || 0) > 0)
+        .map(([skuCode, cell]) => {
+          const sku = app.skuByCode(skuCode);
+          return {
+            code: skuCode,
+            name: sku?.name || skuCode,
+            barcode: sku?.barcode || '',
+            onHand: cell?.onHand || 0,
+            available: cell?.available || 0,
+            reserved: cell?.reserved || 0,
+            incoming: cell?.incoming || 0,
+          };
+        })
+        .sort((a, b) => b.onHand - a.onHand),
+    [app, code],
+  );
+}
+
+/** The rack's last five movements, newest first — the store keeps them so. */
+function useRackMoves(code: string) {
+  const app = useAppData();
+  return useMemo(
+    () => app.movements.filter(m => m.rack === code).slice(0, 5),
+    [app.movements, code],
+  );
+}
+
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
-  fillRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x3,
-  },
-  fillBarWrap: {flex: 1, minWidth: 0},
-  statGrid: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x3},
-  statCell: {flexGrow: 1, flexBasis: '40%' as const, minWidth: 120},
+  /** The frame's body column: 12 below the header, 10 between the cards. */
+  body: {paddingTop: space.x3, gap: layout.cardGap},
+  gap: {gap: layout.cardGap},
+  /** The frame's bottom bar: two equal 56 pills, 12 apart. */
+  twoUp: {flexDirection: 'row' as const, gap: space.x3},
   half: {flex: 1, minWidth: 0},
-  contentsRow: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x3,
-  },
-  contentsText: {flex: 1, minWidth: 0},
 });

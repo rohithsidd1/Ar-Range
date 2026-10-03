@@ -27,11 +27,15 @@ module.exports = {
         'src/screens/picker/**/*.ts',
         'src/ui/picker/**/*.tsx',
         'src/ui/picker/**/*.ts',
-        // Prompt 18 — inventory screens.
+        // Step 9a — the racks group, split by component.
         'src/screens/RacksScreen.tsx',
         'src/screens/RackDetailScreen.tsx',
         'src/screens/CreateRackScreen.tsx',
         'src/screens/EditRackScreen.tsx',
+        'src/screens/StockScreen.tsx',
+        'src/screens/racks/**/*.tsx',
+        'src/screens/racks/**/*.ts',
+        // Prompt 18 — inventory screens.
         'src/screens/CatalogScreen.tsx',
         'src/screens/SkuDetailScreen.tsx',
         'src/screens/CreateSkuScreen.tsx',
@@ -98,11 +102,15 @@ module.exports = {
         'src/screens/picker/**/*.ts',
         'src/ui/picker/**/*.tsx',
         'src/ui/picker/**/*.ts',
-        // Prompt 18 — inventory screens.
+        // Step 9a — the racks group, split by component.
         'src/screens/RacksScreen.tsx',
         'src/screens/RackDetailScreen.tsx',
         'src/screens/CreateRackScreen.tsx',
         'src/screens/EditRackScreen.tsx',
+        'src/screens/StockScreen.tsx',
+        'src/screens/racks/**/*.tsx',
+        'src/screens/racks/**/*.ts',
+        // Prompt 18 — inventory screens.
         'src/screens/CatalogScreen.tsx',
         'src/screens/SkuDetailScreen.tsx',
         'src/screens/CreateSkuScreen.tsx',

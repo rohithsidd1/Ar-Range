@@ -12,6 +12,8 @@ const HEX = /#[0-9a-fA-F]{6}\b|#[0-9a-fA-F]{3}\b/g;
  * - labels.ts print colours (spec'd whitelist; matched by filename).
  * - RackQrScreen: QR print colours (paper output, same rationale).
  * - LabelsPdfScreen: PDF print surface colours.
+ * - racks/RackLabel.tsx: the on-screen label preview, which must print
+ *   identically to the PDF, so it shares media/labels.ts' print palette.
  * - FindScanScreen + src/ui/scan/**: camera-overlay whites on the
  *   viewfinder (scan surfaces rebuilt in Prompt 18/19).
  * - src/ui/picker/**: picker surfaces rebuilt in Prompt 18/19.
@@ -20,6 +22,7 @@ const ALLOW = [
   'labels',
   'RackQrScreen',
   'LabelsPdfScreen',
+  `${path.sep}racks${path.sep}RackLabel`,
   'FindScanScreen',
   `${path.sep}scan${path.sep}`,
   `${path.sep}picker${path.sep}`,

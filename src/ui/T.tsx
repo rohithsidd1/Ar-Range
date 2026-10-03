@@ -3,8 +3,10 @@ import {Text, type TextProps, type TextStyle} from 'react-native';
 
 import {font, semantic, useColors} from '../theme';
 import {
+  labelRole,
   maxFontScale,
   typeForScale,
+  type LabelRole,
   type Scale,
   type TextTone,
   type TypeRole,
@@ -15,7 +17,22 @@ import {androidTextMetrics} from '../platform/scroll';
 import {useLang} from './useLang';
 import type {Lang} from '../store/persist';
 
-export type TVariant = TypeRole;
+/**
+ * A design role, or one of the printed-label roles. The label scale is
+ * deliberately outside `typeForScale` — a 41 pt rack code on paper is neither
+ * a UI size nor a localisation concern — but `<T>` still resolves it, so a
+ * screen can never spell out a font size to get at it.
+ */
+export type TVariant = TypeRole | LabelRole;
+
+const LABEL_ROLES: ReadonlySet<string> = new Set<LabelRole>([
+  'code',
+  'zone',
+  'meta',
+  'tileCode',
+  'tileZone',
+  'tileMeta',
+]);
 export type TColor = TextTone;
 
 export interface TProps extends Omit<TextProps, 'style'> {
@@ -81,7 +98,9 @@ export const T: React.FC<TProps> = ({
   const c = useColors();
   const s = semantic(c);
   const {lang} = useLang();
-  const spec: TypeSpec = typeForScale(scale, v);
+  const spec: TypeSpec = LABEL_ROLES.has(v)
+    ? labelRole(v as LabelRole)
+    : typeForScale(scale, v as TypeRole);
   const resolved: TextStyle = useMemo(
     () => ({
       fontFamily: weightToFamily(spec.weight, lang),

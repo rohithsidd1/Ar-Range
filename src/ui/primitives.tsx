@@ -8,6 +8,7 @@ import {
   Switch,
   TextInput,
   View,
+  type StyleProp,
   type TextInputProps,
   type ViewStyle,
 } from 'react-native';
@@ -47,6 +48,7 @@ import {
   type PillTone,
   type Scale,
   type StatusName,
+  type TextTone,
 } from '../theme/tokens';
 import {Icon, type IconName} from './Icon';
 import {
@@ -133,7 +135,18 @@ export const AppHeader: React.FC<{
   metaRight?: string;
   /** inverted: status tags, meta line and trailing key number. */
   tags?: string[];
+  /** inverted: per-tag rendering — `'outline'` or a status tone. */
+  tagTones?: Array<PillTone | 'outline'>;
   trailing?: string;
+  /** inverted: glyph before the meta line. */
+  metaIcon?: IconName;
+  /** inverted: node hung off the right of the tag row (the fill gauge). */
+  gauge?: React.ReactNode;
+  /** child: the left glyph — `x` to dismiss, `chevron-left` to go back. */
+  closeIcon?: IconName;
+  /** child: the right glyph and its accessibility name. */
+  moreIcon?: IconName;
+  moreLabel?: string;
   /**
    * The header title, for the Gallery's inset probe. `AppHeader` owns the top
    * safe-area inset; this only lets a dev screen measure where the title
@@ -152,7 +165,13 @@ export const AppHeader: React.FC<{
   metaLeft,
   metaRight,
   tags,
+  tagTones,
   trailing,
+  metaIcon,
+  gauge,
+  closeIcon,
+  moreIcon,
+  moreLabel,
   titleRef,
 }) => {
   // THE TOP INSET IS APPLIED HERE, ONCE, FOR ALL THREE VARIANTS.
@@ -171,6 +190,10 @@ export const AppHeader: React.FC<{
         captionLeft={metaLeft}
         captionRight={metaRight}
         onClose={onBack ?? noop}
+        closeIcon={closeIcon}
+        onMore={actions?.[0] ? () => actions[0].onPress() : undefined}
+        moreIcon={moreIcon ?? actions?.[0]?.icon}
+        moreLabel={moreLabel ?? actions?.[0]?.label}
         topInset={topInset}
       />
     );
@@ -180,10 +203,13 @@ export const AppHeader: React.FC<{
       <InvertedHeader
         title={title}
         tags={tags}
+        tagTones={tagTones}
         meta={sub}
+        metaIcon={metaIcon}
+        gauge={gauge}
         trailing={trailing}
         onBack={onBack}
-        onMore={actions?.[0] ? () => actions[0].onPress() : undefined}
+        actions={actions}
         topInset={topInset}
       />
     );
@@ -211,12 +237,24 @@ const ChildHeaderWithCaption: React.FC<{
   captionLeft?: string;
   captionRight?: string;
   onClose: () => void;
+  closeIcon?: IconName;
+  onMore?: () => void;
+  moreIcon?: IconName;
+  moreLabel?: string;
   topInset: number;
-}> = ({label, captionLeft, captionRight, onClose, topInset}) => {
+}> = ({label, captionLeft, captionRight, onClose, closeIcon, onMore, moreIcon, moreLabel, topInset}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View>
-      <ChildHeader label={label} onClose={onClose} topInset={topInset} />
+      <ChildHeader
+        label={label}
+        onClose={onClose}
+        onMore={onMore}
+        closeIcon={closeIcon}
+        moreIcon={moreIcon}
+        moreLabel={moreLabel}
+        topInset={topInset}
+      />
       {captionLeft || captionRight ? (
         <View style={styles.childCaptionRow}>
           {captionLeft ? (
@@ -281,7 +319,14 @@ const RootHeader: React.FC<{
               accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
               accessibilityLabel={
                 syncState.kind === 'offline' ? 'Retry sync' : undefined
-              }>
+              }
+              style={styles.syncRow}>
+              {/* The green dot is the live word's other half: `8 — List` and
+                  `22 — All` both draw `Live` with an 8 px green disc 6 to its
+                  left, and the disc is what says "this is current". */}
+              {syncState.kind === 'live' ? (
+                <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
+              ) : null}
               <T
                 v="caption"
                 color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
@@ -496,7 +541,7 @@ export const Stack: React.FC<{
   gap?: 'x2' | 'x3' | 'x4';
   direction?: 'row' | 'column';
   children: React.ReactNode;
-  style?: ViewStyle;
+  style?: StyleProp<ViewStyle>;
 }> = ({gap = 'x3', direction = 'column', children, style}) => (
   <View
     style={[
@@ -574,45 +619,57 @@ export const ChipRow: React.FC<{
   items: Array<{label: string; value: string; count?: number}>;
   selected: string;
   onSelect: (value: string) => void;
-}> = ({items, selected, onSelect}) => {
+  /**
+   * The frame's own chip group: every pill takes an equal share of the row
+   * (`flex: 1 1 0`) and the row does not scroll. `8 — List` splits four
+   * sub-tabs evenly and `12 — All labels` splits All/A/B/C evenly; the
+   * scrolling strip is the long filter list on `22 — All`.
+   */
+  equal?: boolean;
+}> = ({items, selected, onSelect, equal}) => {
   const {color} = useTheme();
   const s = semantic(color);
   const styles = useThemedStyles(makeStyles);
+  const pill = (it: {label: string; value: string; count?: number}) => {
+    const on = it.value === selected;
+    return (
+      <Pressable
+        key={it.value}
+        onPress={() => onSelect(it.value)}
+        hitSlop={4}
+        accessibilityRole="button"
+        accessibilityState={{selected: on}}
+        android_ripple={ripple(color)}
+        style={state => [
+          styles.chipPill,
+          equal && styles.chipPillEqual,
+          {borderColor: on ? color.ink : color.divider},
+          on && {backgroundColor: s.text.primary},
+          pressedStyle('pill')(state),
+        ]}>
+        <T v="chip" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
+          {it.label}
+        </T>
+        {it.count !== undefined ? (
+          <T
+            v="caption"
+            color={on ? 'inverse' : 'secondary'}
+            numberOfLines={1}>
+            {it.count}
+          </T>
+        ) : null}
+      </Pressable>
+    );
+  };
+  if (equal) {
+    return <View style={styles.chipGroup}>{items.map(pill)}</View>;
+  }
   return (
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
       contentContainerStyle={styles.chipRow}>
-      {items.map(it => {
-        const on = it.value === selected;
-  return (
-    <Pressable
-      key={it.value}
-      onPress={() => onSelect(it.value)}
-      hitSlop={4}
-      accessibilityRole="button"
-            accessibilityState={{selected: on}}
-            android_ripple={ripple(color)}
-            style={state => [
-              styles.chipPill,
-              {borderColor: on ? color.ink : color.divider},
-              on && {backgroundColor: s.text.primary},
-              pressedStyle('pill')(state),
-            ]}>
-            <T v="chip" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
-              {it.label}
-            </T>
-            {it.count !== undefined ? (
-              <T
-                v="caption"
-                color={on ? 'inverse' : 'secondary'}
-                numberOfLines={1}>
-                {it.count}
-              </T>
-            ) : null}
-          </Pressable>
-        );
-      })}
+      {items.map(pill)}
     </ScrollView>
   );
 };
@@ -655,8 +712,16 @@ export const Card: React.FC<{
   scale?: Scale;
   /** Ink card for dark-on-light blocks. Borderless, radius kept. */
   inverted?: boolean;
+  /**
+   * Draw the trailing chevron. Defaults to true whenever the card navigates,
+   * which is every card in the design that has one. A screen whose frame puts
+   * the chevron somewhere else — beside the count, on `9 — Rack detail`'s
+   * contents card — sets this false and draws its own, so the 8 px gap the
+   * frame uses is the gap it gets.
+   */
+  chevron?: boolean;
   children: React.ReactNode;
-}> = ({onPress, emphasis = 'none', bleed, gapless, scale, inverted, children}) => {
+}> = ({onPress, emphasis = 'none', bleed, gapless, scale, inverted, chevron, children}) => {
   const {color} = useTheme();
   const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
@@ -677,7 +742,7 @@ export const Card: React.FC<{
         ]}>
         {children}
       </View>
-      {onPress ? (
+      {onPress && chevron !== false ? (
         <Icon name="chevron-right" size={20} color={color.n600} />
       ) : null}
     </View>
@@ -942,13 +1007,29 @@ export const FillBar: React.FC<{
    * the level colours are unreadable against ink.
    */
   onInk?: boolean;
-}> = ({level, showWord, wordOverride, big, scale = 'staff', onInk}) => {
+  /**
+   * Make the whole gauge a tap target — `9 — Rack detail` opens the Set fill
+   * sheet from the header gauge. Purely a hit area; nothing is drawn.
+   */
+  onPress?: () => void;
+}> = ({level, showWord, wordOverride, big, scale = 'staff', onInk, onPress}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const levelColor = onInk ? color.paper : fillLevelColor(color, level);
   const track = onInk ? 'rgba(255,255,255,0.25)' : color.n200;
   const filledCount = fillSegments[level];
-  return (
+  // The word carries the level, not the segment: `8 — List` draws Low in amber
+  // text and Full in red while Half, High and Empty stay ink, and `21 — Rack
+  // tiles` agrees. Amber here is the *text* tone, where the segment itself
+  // uses the icon tone — the two are deliberately not the same colour.
+  const wordColor: TextTone = onInk
+    ? 'inverse'
+    : level === 1
+      ? 'warn'
+      : level === 4
+        ? 'bad'
+        : 'primary';
+  const gauge = (
     <View style={styles.fillWrap}>
       <View style={styles.fillSegs}>
         {[0, 1, 2, 3, 4].map(i => (
@@ -963,11 +1044,23 @@ export const FillBar: React.FC<{
         ))}
       </View>
       {showWord ? (
-        <T v="caption" scale={scale} color={onInk ? 'inverse' : 'secondary'}>
+        <T v="caption" scale={scale} color={wordColor}>
           {wordOverride ?? FILL_WORDS[level]}
         </T>
       ) : null}
     </View>
+  );
+  if (!onPress) return gauge;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel="Set fill"
+      hitSlop={8}
+      android_ripple={ripple(color)}
+      style={state => [pressedStyle('pill')(state)]}>
+      {gauge}
+    </Pressable>
   );
 };
 
@@ -980,14 +1073,37 @@ export const SectionHeader: React.FC<{
   meta?: string;
   /** Picker kickers resolve `label` against the picker scale (pchild). */
   scale?: Scale;
-}> = ({title, meta, scale = 'staff'}) => {
+  /**
+   * The group's own header row, as `8 — List`, `9 — Rack detail` and
+   * `12 — All labels` draw it: a 20-high line with the title left and the
+   * count right, 14 below whatever came before. The stacked default is the
+   * Components-board specimen, which puts the count on its own line.
+   */
+  row?: boolean;
+  /** `row` only: the gap above the row. 14 in the list groups, 8 on the
+   *  archive block of `10 — Edit, archive blocked`. */
+  top?: number;
+}> = ({title, meta, scale = 'staff', row, top}) => {
   const styles = useThemedStyles(makeStyles);
+  if (row) {
+    return (
+      <View style={[styles.sectionHeaderRow, top === undefined ? null : {paddingTop: top}]}>
+        {/* The `section` role, not `label`: every group title the frames draw —
+            `Zone A`, `Contents`, `Page 1 of 25` — is 15/20 medium in sentence
+            case. The caps `child` role is the header and the picker kicker. */}
+        <T v="section" scale={scale} color="primary" numberOfLines={1}>
+          {title}
+        </T>
+        {meta ? (
+          <T v="caption" scale={scale} color="secondary" numberOfLines={1}>
+            {meta}
+          </T>
+        ) : null}
+      </View>
+    );
+  }
   return (
     <View style={styles.sectionHeader}>
-      {/* The `section` role, not `label`: every group title the frames draw —
-          `Drafts` in `22 — All`, `Lines` in `20 — Scanning`, `Take from` in
-          `21 — Rack tiles` — is 15/20 medium in sentence case. The caps
-          `child` role is the header and the picker kicker, never this. */}
       <T v="section" scale={scale} color="primary" numberOfLines={1}>
         {title}
       </T>
@@ -1129,18 +1245,28 @@ export const ChildHeader: React.FC<{
   onClose: () => void;
   onMore?: () => void;
   /**
+   * Left glyph. The board draws both: `x` on the screens you dismiss
+   * (`10 — New rack`), a chevron on the ones you go back from (`11 — Label`,
+   * `12 — All labels`). Defaults to the dismiss glyph.
+   */
+  closeIcon?: IconName;
+  /** Right glyph. `11 — Label` puts `refresh-cw` there, not the ellipsis. */
+  moreIcon?: IconName;
+  /** Right-glyph label, for the accessibility name. */
+  moreLabel?: string;
+  /**
    * The top safe-area inset. `AppHeader` passes it; it defaults to 0 so a
    * specimen drawn mid-scroll (the Gallery board) carries no notch padding.
    */
   topInset?: number;
-}> = ({label, onClose, onMore, topInset = 0}) => {
+}> = ({label, onClose, onMore, closeIcon = 'x', moreIcon = 'more-horizontal', moreLabel = 'More', topInset = 0}) => {
   const styles = useThemedStyles(makeStyles);
   // Three columns — 92 px sides, centred caps label between — with 20 sides
   // and 12 below, as the board draws the child header.
   return (
     <View style={[styles.header, {paddingTop: topInset}, styles.childHeaderRow]}>
       <View style={styles.childHeaderSide}>
-        <RoundButton icon="x" onPress={onClose} label="Close" />
+        <RoundButton icon={closeIcon} onPress={onClose} label="Close" />
       </View>
       <View style={styles.childHeaderLabel}>
         <T v="label" color="primary" align="center" numberOfLines={1}>
@@ -1149,7 +1275,7 @@ export const ChildHeader: React.FC<{
       </View>
       <View style={[styles.childHeaderSide, styles.childHeaderSideRight]}>
         {onMore ? (
-          <RoundButton icon="more-horizontal" onPress={onMore} label="More" />
+          <RoundButton icon={moreIcon} onPress={onMore} label={moreLabel} />
         ) : (
           <View style={styles.iconBtn} />
         )}
@@ -1173,12 +1299,36 @@ export const InvertedHeader: React.FC<{
    */
   tagTones?: Array<PillTone | 'outline'>;
   meta?: string;
+  /** Glyph before the meta line — `9 — Rack detail` puts a clock there. */
+  metaIcon?: IconName;
   trailing?: string;
   onBack?: () => void;
   onMore?: () => void;
+  /**
+   * The right-hand round buttons, drawn after the back chevron. `9 — Rack
+   * detail` carries two: the label QR and the pencil.
+   */
+  actions?: Array<{icon: IconName; label: string; onPress: () => void}>;
+  /**
+   * A node pinned to the right of the tag row. `9 — Rack detail` hangs the
+   * fill gauge and its word off the zone tag there.
+   */
+  gauge?: React.ReactNode;
   /** Top safe-area inset, owned by `AppHeader`. Defaults to 0. */
   topInset?: number;
-}> = ({title, tags, meta, tagTones, trailing, onBack, onMore, topInset = 0}) => {
+}> = ({
+  title,
+  tags,
+  tagTones,
+  meta,
+  metaIcon,
+  trailing,
+  onBack,
+  onMore,
+  actions,
+  gauge,
+  topInset = 0,
+}) => {
   const styles = useThemedStyles(makeStyles);
   // Ink block, 24 bottom radius, 20 padding, 12 gaps: 40 button row, 24/30
   // title in two lines, tag row, then the 28 meta row with its unit pill.
@@ -1190,9 +1340,14 @@ export const InvertedHeader: React.FC<{
         ) : (
           <View style={styles.iconBtn} />
         )}
-        {onMore ? (
-          <RoundButton icon="info" onPress={onMore} label="More" onInk />
-        ) : null}
+        <Stack direction="row" gap="x3">
+          {actions?.map(a => (
+            <RoundButton key={a.label} icon={a.icon} onPress={a.onPress} label={a.label} onInk />
+          ))}
+          {onMore ? (
+            <RoundButton icon="info" onPress={onMore} label="More" onInk />
+          ) : null}
+        </Stack>
       </View>
       <View style={styles.invertedTitle}>
         <T v="h1" color="inverse" numberOfLines={2}>
@@ -1200,22 +1355,30 @@ export const InvertedHeader: React.FC<{
         </T>
       </View>
       {tags && tags.length ? (
-        <Stack direction="row" gap="x2" style={styles.invertedTags}>
-          {tags.map((t, i) => {
-            const mode = tagTones?.[i];
-            return mode === 'outline' ? (
-              <Pill key={t} text={t} onInk />
-            ) : (
-              <Pill key={t} text={t} tone={mode ?? toneForTag(t)} />
-            );
-          })}
-        </Stack>
+        <View style={styles.invertedTagRow}>
+          <Stack direction="row" gap="x2" style={styles.invertedTags}>
+            {tags.map((t, i) => {
+              const mode = tagTones?.[i];
+              return mode === 'outline' ? (
+                <Pill key={t} text={t} onInk />
+              ) : (
+                <Pill key={t} text={t} tone={mode ?? toneForTag(t)} />
+              );
+            })}
+          </Stack>
+          {gauge}
+        </View>
       ) : null}
       <View style={styles.invertedFooter}>
         {meta ? (
-          <T v="caption" numberOfLines={1} style={styles.invertedMeta}>
-            {meta}
-          </T>
+          <View style={styles.invertedMetaRow}>
+            {metaIcon ? (
+              <Icon name={metaIcon} size={buttonMetrics.roundIcon} color={mono.disabled} />
+            ) : null}
+            <T v="caption" numberOfLines={1} style={styles.invertedMeta}>
+              {meta}
+            </T>
+          </View>
         ) : null}
         {trailing ? (
           <View style={styles.invertedPill}>
@@ -1328,7 +1491,15 @@ export const PrimaryButton: React.FC<{
             <Icon
               name={icon}
               size={buttonMetrics.roundIcon}
-              color={disabled ? color.n700 : outline ? color.ink : color.onInk}
+              color={
+                disabled
+                  ? color.n700
+                  : destructive
+                    ? color.statusText.red
+                    : outline
+                      ? color.ink
+                      : color.onInk
+              }
             />
           ) : null}
           <View style={styles.primaryText}>
@@ -2661,6 +2832,18 @@ const makeStyles = (color: Colors) => {
       paddingBottom: slots.headerPadB,
     },
     headerText: {flex: 1, minWidth: 0, justifyContent: 'center' as const},
+    /** The live caption: an 18-high row, dot then word, 6 apart. */
+    syncRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: slots.liveDotGap,
+      minHeight: slots.statLabel,
+    },
+    syncDot: {
+      width: slots.liveDot,
+      height: slots.liveDot,
+      borderRadius: slots.liveDot / 2,
+    },
 
     /* 48 hit area holding a 40 disc that overhangs by 4. */
     iconBtn: {
@@ -2755,6 +2938,14 @@ const makeStyles = (color: Colors) => {
     },
     invertedTitle: {},
     invertedTags: {flexDirection: 'row' as const, gap: space.x2},
+    /** The tag row with the gauge hung off its right end. */
+    invertedTagRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: space.x3,
+      minHeight: slots.tagRow,
+    },
     invertedFooter: {
       minHeight: slots.invertedUnitPill,
       flexDirection: 'row' as const,
@@ -2762,7 +2953,13 @@ const makeStyles = (color: Colors) => {
       justifyContent: 'space-between' as const,
       gap: space.x3,
     },
-    /** Meta line on ink: 13/18 in disabled grey. */
+    /** Meta line on ink: a glyph then 13/18 in disabled grey. */
+    invertedMetaRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x2,
+      minWidth: 0,
+    },
     invertedMeta: {color: mono.disabled},
     /** Trailing unit pill: 28 high, 12 sides. */
     invertedPill: {
@@ -2840,6 +3037,13 @@ const makeStyles = (color: Colors) => {
 
     /* Chips — 40 high pills, label and count 6 apart, 48 tap target. */
     chipRow: {gap: space.x2, paddingVertical: space.x2},
+    /** The frame's chip group: equal shares, no scrolling. */
+    chipGroup: {
+      flexDirection: 'row' as const,
+      gap: space.x2,
+      paddingVertical: space.x2,
+    },
+    chipPillEqual: {flex: 1, minWidth: 0},
     chipPill: {
       height: buttonMetrics.chip,
       paddingHorizontal: buttonMetrics.chipPadding,
@@ -3060,6 +3264,15 @@ const makeStyles = (color: Colors) => {
       paddingBottom: space.x2,
       gap: 2,
     },
+    /** `row`: the frame's own 20-high line, title left, count right. */
+    sectionHeaderRow: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      justifyContent: 'space-between' as const,
+      gap: space.x3,
+      minHeight: slots.sectionRowH,
+      paddingTop: slots.sectionRowTop,
+    },
 
     /* Empty — 64 disc, 16/22 title, full-width action. */
     empty: {
@@ -3129,11 +3342,11 @@ const makeStyles = (color: Colors) => {
     fieldFocused: {borderWidth: 2, borderColor: color.ink},
     fieldError: {borderWidth: 2, borderColor: color.statusText.red},
     fieldDisabled: {backgroundColor: color.sunken, borderColor: color.divider},
-    /** Error caption: 16 glyph + 13/18 text on an 18 row. */
+    /** Error caption: 16 glyph + 13/18 text on an 18 row, 8 apart. */
     fieldErrorRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
-      gap: 6,
+      gap: space.x2,
       minHeight: slots.statLabel,
     },
 

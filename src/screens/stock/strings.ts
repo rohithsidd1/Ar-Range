@@ -109,3 +109,28 @@ export const stockStrings = {
   rackLabelIn: "That's a rack label. Scan a box.",
   rackLabelOut: "That's a rack label. Scan an item.",
 } as const;
+
+/**
+ * Copy for the STOCK shell itself — the tab's root header and its sub-tab
+ * row. It lives beside the Stock In / Out copy because the same tab owns
+ * both, and because `8 — List` is the frame for the whole column.
+ */
+export const stockShellStrings = {
+  /** The root header's title is the active sub-tab, never "Stock". */
+  subTabs: {
+    racks: 'Racks',
+    catalog: 'Catalog',
+    find: 'Find',
+    history: 'History',
+  } as Record<string, string>,
+  /** The header caption, with its green dot. */
+  live: 'Live',
+  syncing: 'Syncing…',
+  offline: 'Offline, tap to retry',
+  /** Header round buttons, per sub-tab. */
+  printLabels: 'Labels',
+  newRack: 'New rack',
+  newItem: 'New item',
+  requestItem: 'Request item',
+  scan: 'Scan',
+} as const;

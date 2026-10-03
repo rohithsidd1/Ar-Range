@@ -1,206 +1,124 @@
-import {useGo} from '../navigation/go';
 import React, {useMemo, useState} from 'react';
-import {RefreshControl, SectionList, View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import {RefreshControl, ScrollView, SectionList, View} from 'react-native';
 
-import type {RootStackParamList} from '../navigation/types';
+import {useGo} from '../navigation/go';
+import type {Rack} from '../store/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import type {Rack} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
-  AppHeader,
-  Card,
-  ChipRow,
   EmptyState,
-  FillBar,
-  Numeral,
-  Pill,
+  OfflineState,
   SearchField,
+  SectionHeader,
   Stack,
-  TextButton,
-  Toolbar,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
+import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
-import {scrollDefaults} from '../platform';
-
-type Props = NativeStackScreenProps<RootStackParamList, 'Racks'>;
+import {RackListCard, RackSkeletonCard} from './racks/RackCards';
+import {racksStrings as s} from './racks/strings';
 
 type Section = {title: string; data: Rack[]};
 
-const RackCard = ({
-  item,
-  reserved,
-  incoming,
-  stacked,
-  onPress,
-}: {
-  item: Rack;
-  reserved: number;
-  incoming: number;
-  stacked: boolean;
-  onPress: () => void;
-}) => {
-  const app = useAppData();
-  const styles = useThemedStyles(makeStyles);
-  const onHand = app.rackUnits(item.code);
-    const itemsCount = Object.values(app.stock[item.code] || {}).filter(
-    c => (c?.onHand || 0) > 0,
-  ).length;
+const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
 
-  return (
-    <Card gapless onPress={onPress}>
-        <View style={stacked ? styles.cardStacked : styles.cardRow}>
-        <View style={styles.left}>
-          <T v="h2" numberOfLines={1}>
-            {item.code}
-          </T>
-          {item.note ? (
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {item.note}
-            </T>
-          ) : null}
-        </View>
-        <View style={stacked ? styles.centerStacked : styles.center}>
-          <FillBar level={item.fillLevel} showWord />
-        </View>
-        <View style={styles.right}>
-          <Numeral value={onHand} unit="units" />
-          <T v="caption" color="secondary" align="right">
-            {`${itemsCount.toLocaleString('en-IN')} items`}
-          </T>
-        </View>
-      </View>
-      {reserved > 0 || incoming > 0 ? (
-        <Stack gap="x2" direction="row" style={styles.chips}>
-          {reserved > 0 ? (
-            <Pill text={`res ${reserved.toLocaleString('en-IN')}`} tone="out" />
-          ) : null}
-          {incoming > 0 ? (
-            <Pill
-              text={`+${incoming.toLocaleString('en-IN')} incoming`}
-              tone="in"
-            />
-          ) : null}
-        </Stack>
-      ) : null}
-    </Card>
-  );
-};
-
-/** Inventory — Racks. List screen: CTA in the header, filters in Toolbars. */
-export const RacksScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
+/**
+ * RACKS — the Stock tab's first sub-tab. Matched to `8 — List` and its three
+ * states in `design/pages/06-staff-inventory.html` (renders:
+ * `design/renders/step9/8-*.png`): the search field, then one bordered card
+ * per rack grouped under a zone header carrying the group count.
+ *
+ * The root header and the sub-tab row belong to `StockScreen` — the frame
+ * draws them above this list — so this screen contributes the list only.
+ */
+export const RacksScreen = () => {
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, isTablet} = useLayout();
+  const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
-  const [zoneFilter, setZoneFilter] = useState<'all' | string>('all');
 
-  const rows = useMemo(() => {
-    const filtered = app.racks.filter(r => hit(q, r.code, r.zone, r.note));
-    return filtered.sort((a, b) => {
-      const za = a.zone || '';
-      const zb = b.zone || '';
-      if (za !== zb) return za.localeCompare(zb);
-      return a.code.localeCompare(b.code);
-    });
-  }, [app.racks, q]);
+  const rows = useMemo(
+    () => app.racks.filter(r => hit(q, r.code, r.zone, r.note)),
+    [app.racks, q],
+  );
 
-  const zones = useMemo(() => {
-    const set = new Set<string>();
+  const sections = useMemo<Section[]>(() => {
+    const byZone = new Map<string, Rack[]>();
     rows.forEach(r => {
-      if (r.zone) set.add(r.zone);
+      const zone = r.zone || '';
+      const bucket = byZone.get(zone);
+      if (bucket) bucket.push(r);
+      else byZone.set(zone, [r]);
     });
-    return Array.from(set).sort();
+    return Array.from(byZone.entries())
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([zone, data]) => ({
+        title: zoneTitle(zone),
+        data: data.slice().sort((a, b) => a.code.localeCompare(b.code)),
+      }));
   }, [rows]);
 
-  const filteredRows = useMemo(
-    () => (zoneFilter === 'all' ? rows : rows.filter(r => r.zone === zoneFilter)),
-    [rows, zoneFilter],
-  );
-
-  const grouped = useMemo<Section[]>(
-    () =>
-      zoneFilter !== 'all'
-        ? [{title: zoneFilter, data: filteredRows}]
-        : filteredRows.reduce((acc: Section[], r) => {
-            const zone = r.zone || 'No zone';
-            const existing = acc.find(s => s.title === zone);
-            if (existing) existing.data.push(r);
-            else acc.push({title: zone, data: [r]});
-            return acc;
-          }, []),
-    [filteredRows, zoneFilter],
-  );
-
-  // Tablet: 2 cards per row, so each row is a pre-paired array.
-  const listSections: Array<{title: string; data: Array<Rack | Rack[]>}> =
-    isTablet
-      ? grouped.map(s => ({
-          title: s.title,
-          data: Array.from({length: Math.ceil(s.data.length / 2)}, (_, i) =>
-            s.data.slice(i * 2, i * 2 + 2),
-          ),
-        }))
-      : grouped.map(s => ({title: s.title, data: s.data}));
-
-  const totalRacks = filteredRows.length;
-  const totalUnits = filteredRows.reduce(
-    (n, r) => n + app.rackUnits(r.code),
-    0,
-  );
-  const canCreate = app.can('create_rack');
-
-  // When embedded in StockScreen the root header and the sub-tab row come
-  // from the parent, so this screen contributes its list only.
-  const header = embedded ? null : (
-    <AppHeader
-      title="Racks"
-      sub={`${totalRacks.toLocaleString('en-IN')} racks · ${totalUnits.toLocaleString('en-IN')} units`}
-      onBack={() => navigation.goBack()}
-      action={
-        canCreate
-          ? {
-              label: 'Rack',
-              icon: 'plus',
-              onPress: () => go('CreateRack'),
-            }
-          : undefined
-      }
-      syncState={
-        live.busy
-          ? {kind: 'syncing'}
-          : live.failed
-            ? {kind: 'offline', onRetry: live.onReload}
-            : {kind: 'live', clock: live.clock}
-      }
+  const search = (
+    <SearchField
+      value={q}
+      onChange={setQ}
+      placeholder={s.search}
+      onScan={() => go('FindScan', {})}
     />
   );
 
-  if (rows.length === 0) {
+  // `8 — Empty` draws no search field: with nothing to filter, the field is
+  // not worth a row. `8 — Loading` and `8 — No internet` both keep it.
+  const noRows = rows.length === 0;
+  if (noRows && live.failed) {
     return (
       <View style={styles.root}>
-        {header}
+        <View style={[styles.search, {paddingHorizontal: gutter}]}>{search}</View>
+        <OfflineState
+          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          onRetry={live.onReload}
+          title={s.offlineTitle}
+        />
+      </View>
+    );
+  }
+
+  if (noRows && live.busy) {
+    return (
+      <View style={styles.root}>
+        <ScrollView
+          {...scrollDefaults}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={[
+            styles.list,
+            {paddingHorizontal: gutter, paddingBottom: space.x6},
+          ]}>
+          <View style={styles.search}>{search}</View>
+          <Stack gap="x3">
+            {[0, 1, 2].map(i => (
+              <RackSkeletonCard key={i} />
+            ))}
+          </Stack>
+        </ScrollView>
+      </View>
+    );
+  }
+
+  if (noRows) {
+    return (
+      <View style={styles.root}>
         <EmptyState
           icon="boxes"
-          title={q ? 'No racks match' : 'No racks yet'}
-          body={
-            q
-              ? 'Try another code, zone or note.'
-              : 'Create the first rack and print its label.'
-          }
+          title={q ? s.noMatchTitle : s.emptyTitle}
+          body={q ? s.noMatchBody : undefined}
           action={
-            canCreate
-              ? {
-                  label: 'CREATE RACK',
-                  onPress: () => go('CreateRack'),
-                }
+            !q && app.can('create_rack')
+              ? {label: s.emptyAction, onPress: () => go('CreateRack')}
               : undefined
           }
         />
@@ -209,124 +127,54 @@ export const RacksScreen = ({navigation, embedded}: Props & {embedded?: boolean}
   }
 
   return (
-    <View style={styles.root}>
-      {header}
-      <Toolbar>
-        <View style={styles.toolbarRow}>
-          <SearchField
-            value={q}
-            onChange={setQ}
-            placeholder="Search rack code, zone or note"
+    <SectionList<Rack>
+      style={styles.root}
+      sections={sections}
+      keyExtractor={item => item.id}
+      initialNumToRender={12}
+      {...scrollDefaults}
+      keyboardShouldPersistTaps="handled"
+      stickySectionHeadersEnabled={false}
+      contentContainerStyle={[
+        styles.list,
+        {paddingHorizontal: gutter, paddingBottom: space.x6},
+      ]}
+      ListHeaderComponent={<View style={styles.search}>{search}</View>}
+      renderSectionHeader={({section}) => (
+        <SectionHeader
+          row
+          title={section.title}
+          meta={s.zoneCount(section.data.length)}
+        />
+      )}
+      renderItem={({item}) => {
+        const cells = Object.values(app.stock[item.code] || {});
+        return (
+          <RackListCard
+            code={item.code}
+            items={cells.filter(c => (c?.onHand || 0) > 0).length}
+            units={app.rackUnits(item.code)}
+            level={item.fillLevel}
+            reserved={cells.reduce((n, c) => n + (c?.reserved || 0), 0)}
+            incoming={cells.reduce((n, c) => n + (c?.incoming || 0), 0)}
+            onPress={() => go('RackDetail', {code: item.code})}
           />
-          {app.can('edit_rack') ? (
-            <TextButton
-              label="PDF labels"
-              onPress={() => go('RackLabels')}
-            />
-          ) : null}
-        </View>
-      </Toolbar>
-      {zones.length > 0 ? (
-        <View style={styles.chipStrip}>
-          <ChipRow
-            items={[
-              {label: 'All', value: 'all', count: rows.length},
-              ...zones.map(z => ({
-                label: z,
-                value: z,
-                count: rows.filter(r => r.zone === z).length,
-              })),
-            ]}
-            selected={zoneFilter}
-            onSelect={setZoneFilter}
-          />
-        </View>
-      ) : null}
-      <SectionList<Rack | Rack[]>
-        sections={listSections}
-        keyExtractor={(item, index) =>
-          Array.isArray(item)
-            ? `pair-${index}-${item[0]?.id ?? ''}`
-            : String(item.id)
-        }
-        initialNumToRender={10}
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        stickySectionHeadersEnabled={false}
-        contentContainerStyle={[
-          styles.listContent,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}
-        renderSectionHeader={({section}) => (
-          <T v="label" color="secondary" style={styles.sectionLabel}>
-            {section.title === 'No zone'
-              ? 'No zone'
-              : `Zone ${section.title}`}
-          </T>
-        )}
-        renderItem={({item}) => {
-          const card = (r: Rack) => (
-            <RackCard
-              item={r}
-              reserved={Object.values(app.stock[r.code] || {}).reduce(
-                (n, cell) => n + (cell?.reserved || 0),
-                0,
-              )}
-              incoming={Object.values(app.stock[r.code] || {}).reduce(
-                (n, cell) => n + (cell?.incoming || 0),
-                0,
-              )}
-              stacked={isTablet}
-              onPress={() => go('RackDetail', {code: r.code})}
-            />
-          );
-          if (Array.isArray(item)) {
-            return (
-              <View style={styles.pairRow}>
-                {item.map(r => (
-                  <View key={r.id} style={styles.pairCell}>
-                    {card(r)}
-                  </View>
-                ))}
-              </View>
-            );
-          }
-          return card(item);
-        }}
-        ListEmptyComponent={
-          <EmptyState
-            icon="boxes"
-            title="No racks match"
-            body="This zone has nothing after your search."
-          />
-        }
-        refreshControl={
-          <RefreshControl
-            refreshing={live.busy}
-            onRefresh={live.onReload}
-            tintColor={color.accent}
-            colors={[color.accent]}
-            progressBackgroundColor={color.ground}
-          />
-        }
-      />
-    </View>
+        );
+      }}
+      refreshControl={
+        <RefreshControl
+          {...refreshControlProps(color)}
+          refreshing={live.busy}
+          onRefresh={live.onReload}
+        />
+      }
+    />
   );
 };
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  toolbarRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},
-  chipStrip: {paddingVertical: space.x1},
-  listContent: {paddingTop: space.x2},
-  sectionLabel: {paddingTop: space.x4, paddingBottom: space.x2},
-  cardRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
-  cardStacked: {gap: space.x3},
-  left: {flex: 2, minWidth: 0},
-  center: {flex: 1, alignItems: 'flex-start' as const},
-  centerStacked: {alignItems: 'flex-start' as const},
-  right: {alignItems: 'flex-end' as const},
-  chips: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
-  pairRow: {flexDirection: 'row' as const, gap: space.x3},
-  pairCell: {flex: 1, minWidth: 0},
+  list: {paddingTop: 0},
+  /** The search field sits on the body column's own 10 gap. */
+  search: {marginBottom: layout.cardGap},
 });

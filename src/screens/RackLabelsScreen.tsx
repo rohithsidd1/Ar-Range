@@ -1,1 +1,0 @@
-export {LabelsPdfScreen as RackLabelsScreen} from './LabelsPdfScreen';
