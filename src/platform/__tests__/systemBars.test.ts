@@ -148,17 +148,26 @@ describe('bottomClearance — one number, one owner', () => {
         if (rel === path.join('src', 'platform', 'sheet.tsx')) return false;
         const src = fs
           .readFileSync(f, 'utf8')
-          .replace(/tabListClearance\(edges\.bottomInset\)/g, '');
+          .replace(
+            /bottomClearance\(edges\.bottomInset(?:, \d+)?\)/g,
+            '',
+          );
         return /contentContainerStyle[\s\S]{0,200}(bottomInset|tabBarHeight)/.test(
           src,
         );
       })
       .map(f => path.relative(ROOT, f));
     expect(listPads).toEqual([]);
-    // ...and the helper itself clears the bar plus the inset.
+    // Round 5 #4: `tabListClearance` is GONE. Round 4 put every detail above
+    // the tabs, so the four bodies that used it were carrying 56 pt + inset of
+    // dead space at the bottom of a screen with no bar under it. Details now
+    // use `bottomClearance(inset, 24)`; nothing needs the bar's height.
     const edges = code(read('src', 'platform', 'edges.ts'));
-    expect(edges).toMatch(/export const tabListClearance/);
-    expect(edges).toMatch(/Math\.max\(space\.x6, tabBarHeight\(bottomInset\)\)/);
+    expect(edges).not.toMatch(/tabListClearance/);
+    const allSrc = walk(path.join(ROOT, 'src'))
+      .map(f => fs.readFileSync(f, 'utf8'))
+      .join('\n');
+    expect(allSrc).not.toMatch(/tabListClearance/);
   });
 
   it('keeps the tab bar in flow, so it cannot overlap a list', () => {

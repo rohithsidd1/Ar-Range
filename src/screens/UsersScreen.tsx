@@ -18,7 +18,7 @@ import {
   SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {refreshControlProps, scrollDefaults, tabListClearance, useEdges} from '../platform';
+import {bottomClearance, refreshControlProps, scrollDefaults, useEdges} from '../platform';
 import {hit} from '../utils/search';
 import {RackSkeletonCard} from './racks/RackCards';
 import {UserRowCard, userBusy} from './inventory/UserCards';
@@ -167,7 +167,7 @@ export const UsersScreen = ({navigation}: Props) => {
           stickySectionHeadersEnabled={false}
           contentContainerStyle={[
             styles.list,
-            {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
+            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
           ]}
           ListHeaderComponent={
             <View style={[styles.head, styles.listHead]}>
@@ -232,7 +232,7 @@ export const UsersScreen = ({navigation}: Props) => {
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[
         styles.list,
-        {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
+        {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
       ]}
       ListHeaderComponent={
         <View style={[styles.head, styles.listHead]}>

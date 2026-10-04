@@ -1,6 +1,5 @@
 import React from 'react';
-import {ScrollView, View} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {View} from 'react-native';
 
 import type {CountMode} from '../../store/persist';
 import type {Sku} from '../../store/types';
@@ -16,7 +15,6 @@ import {
   RackTag,
   Stack,
 } from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {stockStrings as s} from './strings';
 
@@ -68,91 +66,79 @@ export const OutLineEditor = ({
   onDiscard: () => void;
 }) => {
   const {color} = useTheme();
-  const insets = useSafeAreaInsets();
-  const {gutter} = useLayout();
   const perBox = pack >= 1 ? pack : 1;
   const total = mode === 'box' ? boxes * perBox : units;
   const atCap = total >= available;
   const ready = total >= 1 && total <= available;
 
   return (
-    <BottomSheet title={sku.name} onClose={onDiscard}>
-      <ScrollView
-        style={{maxHeight: 640}}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: Math.max(insets.bottom, space.x4),
-        }}>
-        <Stack gap="x4">
-          <View style={styles.rackRow}>
-            <RackTag code={rackCode} />
-            <FillBar level={rackLevel} showWord wordOverride={rackWord} />
-            <View style={styles.spacer} />
-            <View style={styles.value}>
-              <T v="amount" color="ok" numeric>
-                {available.toLocaleString('en-IN')}
+    <BottomSheet title={sku.name} onClose={onDiscard} detents={['content', 'full']}>
+      <Stack gap="x4">
+        <View style={styles.rackRow}>
+          <RackTag code={rackCode} />
+          <FillBar level={rackLevel} showWord wordOverride={rackWord} />
+          <View style={styles.spacer} />
+          <View style={styles.value}>
+            <T v="amount" color="ok" numeric>
+              {available.toLocaleString('en-IN')}
+            </T>
+            <T v="caption" color="ok">
+              available
+            </T>
+          </View>
+        </View>
+
+        <QtyEditor
+          mode={mode}
+          onMode={onMode}
+          qty={units}
+          onQty={onQty}
+          pack={pack}
+          boxes={boxes}
+          onBoxes={onBoxes}
+          max={available}
+        />
+
+        <Card>
+          <View style={styles.infoRow}>
+            <View
+              style={[
+                styles.disc,
+                {
+                  backgroundColor: atCap
+                    ? color.tint.amber
+                    : color.tint.blue,
+                },
+              ]}>
+              <Icon
+                name={atCap ? 'alert-triangle' : 'lock'}
+                size={20}
+                color={
+                  atCap ? color.statusIcon.amber : color.statusText.blue
+                }
+              />
+            </View>
+            <View style={styles.text}>
+              <T v="h2" numberOfLines={1}>
+                {atCap ? s.maxHere(available) : s.reservedNow}
               </T>
-              <T v="caption" color="ok">
-                available
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {atCap
+                  ? s.pickAnother
+                  : `${total.toLocaleString('en-IN')} ${s.units}`}
               </T>
             </View>
           </View>
+        </Card>
 
-          <QtyEditor
-            mode={mode}
-            onMode={onMode}
-            qty={units}
-            onQty={onQty}
-            pack={pack}
-            boxes={boxes}
-            onBoxes={onBoxes}
-            max={available}
-          />
-
-          <Card>
-            <View style={styles.infoRow}>
-              <View
-                style={[
-                  styles.disc,
-                  {
-                    backgroundColor: atCap
-                      ? color.tint.amber
-                      : color.tint.blue,
-                  },
-                ]}>
-                <Icon
-                  name={atCap ? 'alert-triangle' : 'lock'}
-                  size={20}
-                  color={
-                    atCap ? color.statusIcon.amber : color.statusText.blue
-                  }
-                />
-              </View>
-              <View style={styles.text}>
-                <T v="h2" numberOfLines={1}>
-                  {atCap ? s.maxHere(available) : s.reservedNow}
-                </T>
-                <T v="caption" color="secondary" numberOfLines={1}>
-                  {atCap
-                    ? s.pickAnother
-                    : `${total.toLocaleString('en-IN')} ${s.units}`}
-                </T>
-              </View>
-            </View>
-          </Card>
-
-          <PrimaryButton
-            label={s.reserve(total)}
-            icon="lock"
-            onPress={onAdd}
-            busy={editorBusy}
-            disabled={!ready}
-          />
-        </Stack>
-      </ScrollView>
+        <PrimaryButton
+          label={s.reserve(total)}
+          icon="lock"
+          onPress={onAdd}
+          busy={editorBusy}
+          disabled={!ready}
+        />
+      </Stack>
     </BottomSheet>
   );
 };

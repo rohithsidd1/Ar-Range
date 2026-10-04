@@ -272,17 +272,40 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheetSizeIndex(['content', 'half', 'full'])).toBe(1);
     // An empty detent list must not read as a form sheet.
     expect(sheetSizeIndex([])).toBe(0);
-    // The gallery's three-detent specimen is the only 'full' caller.
+    // Round 5 #3: the choice/form split is explicit at the call sites, so it
+    // is enumerable. Every caller that passes `detents` opens `large`; every
+    // choice/list sheet passes none and opens `auto`. A form sheet opening
+    // `auto` is exactly the wrong-height symptom from the log.
     const callers = walk(SRC)
       .filter(f => /detents=/.test(fs.readFileSync(f, 'utf8')))
       .map(f => path.relative(SRC, f))
       .sort();
-    // The gallery specimen is the only caller that opens full; every product
-    // sheet is a confirm or a choice and opens `auto`.
+    // (sorted; `screens/dev/…` sorts before `screens/inbox/…`)
+    // FORM sheets (a Field, or tall input-driven content) -> large, plus the
+    // pass-through in the primitive and the specimen board.
     expect(callers).toEqual([
+      'screens/RackDetailScreen.tsx',
+      'screens/UserDetailScreen.tsx',
       'screens/dev/gallery/GalleryScreen.tsx',
+      'screens/inbox/ResolvePanel.tsx',
+      'screens/inbox/ReviewPanel.tsx',
+      'screens/racks/RackForm.tsx',
+      'screens/sheet/SheetSheets.tsx',
+      'screens/stock/InLineEditor.tsx',
+      'screens/stock/OutLineEditor.tsx',
       'ui/primitives.tsx',
     ]);
+
+    // No sheet declares a size of its own any more: a fixed height or
+    // max-height inside a sheet fights the native measurement.
+    const fixed = callers
+      .filter(f => f !== 'ui/primitives.tsx')
+      .filter(f =>
+        /maxHeight:\s*\d{3}|height:\s*\d{3}/.test(
+          fs.readFileSync(path.join(SRC, f), 'utf8'),
+        ),
+      );
+    expect(fixed).toEqual([]);
   });
 
   it('dismisses on scrim, drag and back — natively', () => {
@@ -290,9 +313,12 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheet).toMatch(/onDismiss=\{onDismiss\}/);
     // The native dismissal clears the ready flag before reporting, so the
     // next open re-presents instead of talking to a dismissed sheet.
-    expect(sheet).toMatch(
-      /const onDismiss = useCallback\(\(\) => \{[\s\S]*?mountedRef\.current = false;[\s\S]*?onClose\(\);/,
-    );
+    // Round 5 #1: the native-ready flag is set ONCE and never cleared, so a
+    // second open of the same sheet really presents again; only the echo guard
+    // is per-dismissal.
+    expect(sheet).toMatch(/nativeReadyRef\.current = true;/);
+    expect(sheet).toMatch(/const onDismiss = useCallback\(\(\) => \{[\s\S]*?closingRef\.current\)?[\s\S]*?onClose\(\);/);
+    expect(sheet).not.toMatch(/mountedRef/);
     // The hand-rolled pan and the JS back handler are both gone: the native
     // sheet owns scrim, drag and back. (Prose may name them; code must not.)
     expect(code(sheet)).not.toMatch(/PanResponder|registerBackHandler/);
@@ -302,6 +328,33 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
   it('is keyboard aware and scrolls through the native scroll ref', () => {
     expect(sheet).toMatch(/keyboardShouldPersistTaps="handled"/);
     expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
+  });
+
+  it('keeps ONE content root: the handle is outside the single scroll view', () => {
+    // Round 5 #2: the handle and title were siblings of the ScrollView inside
+    // a padding container, so the sheet had two roots and the handle scrolled
+    // with the content. There is now one content column and one scroll root.
+    // Written before the scroll view, and closed before it: the head (handle +
+    // title) is a sibling ABOVE the one content root, not a peer that scrolls
+    // with it.
+    const headIdx = sheet.indexOf('<View style={styles.head}>');
+    // `ref={scrollRef}` rather than `<ScrollView`, because the type annotation
+    // `useRef<ScrollView>` matches the tag name too.
+    const scrollIdx = sheet.indexOf('ref={scrollRef}');
+    expect(headIdx).toBeGreaterThan(-1);
+    expect(scrollIdx).toBeGreaterThan(headIdx);
+    expect(sheet.slice(headIdx, scrollIdx)).toContain('</View>');
+    // Exactly ONE ScrollView element in the wrapper.
+    expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+  });
+
+  it('never grows the content column — `auto` must be able to measure it', () => {
+    // Round 5 #2: `flexGrow: 1` on the scroll content makes the child report a
+    // hypothetical size instead of an intrinsic one, which is how `auto`
+    // measures wrong and clips.
+    const body = /body:\s*\{[^}]*\}/.exec(sheet);
+    expect(body).not.toBeNull();
+    expect(body![0]).not.toMatch(/flexGrow|height|minHeight/);
   });
 
   it('keeps the app\'s own handle, radius and bottom inset', () => {

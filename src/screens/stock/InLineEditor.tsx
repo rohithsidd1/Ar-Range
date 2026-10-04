@@ -1,6 +1,5 @@
 import React from 'react';
-import {ScrollView, View} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {View} from 'react-native';
 
 import type {CountMode} from '../../store/persist';
 import type {Sku} from '../../store/types';
@@ -17,7 +16,6 @@ import {
   RackTag,
   Stack,
 } from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {tapLight} from '../../platform';
 import {RackChips} from './StockPieces';
@@ -77,102 +75,90 @@ export const InLineEditor = ({
   onAdd: () => void;
   onDiscard: () => void;
 }) => {
-  const insets = useSafeAreaInsets();
-  const {gutter} = useLayout();
   const perBox = pack >= 1 ? pack : 1;
   const total = mode === 'box' ? boxes * perBox : units;
   const chosen = racks.find(r => r.code === rackCode);
   const ready = !!chosen && total >= 1;
 
   return (
-    <BottomSheet title={sku.name} onClose={onDiscard}>
-      <ScrollView
-        style={sheetScroll}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: Math.max(insets.bottom, space.x4),
-        }}>
-        <Stack gap="x4">
-          {existingQty > 0 ? <MergedCard total={existingQty + total} /> : null}
+    <BottomSheet title={sku.name} onClose={onDiscard} detents={['content', 'full']}>
+      <Stack gap="x4">
+        {existingQty > 0 ? <MergedCard total={existingQty + total} /> : null}
 
-          <View style={styles.row}>
-            <SkuPhoto sku={sku} size={48} />
-            <View style={styles.text}>
-              <T v="h2" numberOfLines={2}>
-                {sku.name}
-              </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {sku.barcode}
-              </T>
-            </View>
-          </View>
-
-          <QtyEditor
-            mode={mode}
-            onMode={onMode}
-            qty={units}
-            onQty={onQty}
-            pack={pack}
-            boxes={boxes}
-            onBoxes={onBoxes}
-          />
-
-          <Stack gap="x2">
-            <T v="caption" color="secondary">
-              {s.rack}
+        <View style={styles.row}>
+          <SkuPhoto sku={sku} size={48} />
+          <View style={styles.text}>
+            <T v="h2" numberOfLines={2}>
+              {sku.name}
             </T>
-            <RackChips
-              codes={racks.map(r => r.code)}
-              selected={rackCode}
-              onPick={code => {
-                onRackCode(code);
-                tapLight();
-              }}
-            />
-            {racks.length === 0 ? (
-              <T v="body" color="secondary">
-                {s.noRacks}
-              </T>
-            ) : null}
-          </Stack>
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {sku.barcode}
+            </T>
+          </View>
+        </View>
 
-          {chosen ? (
-            <Card>
-              <View style={styles.cardRow}>
-                <RackTag code={chosen.code} />
-                <FillBar
-                  level={chosen.level}
-                  showWord
-                  wordOverride={chosen.word}
-                />
-                <View style={styles.spacer} />
-                <View style={styles.value}>
-                  <T v="amount" color="ok" numeric>
-                    {chosen.onHand.toLocaleString('en-IN')}
-                  </T>
-                  <T v="caption" color="ok">
-                    {s.units}
-                  </T>
-                </View>
-              </View>
-            </Card>
-          ) : null}
+        <QtyEditor
+          mode={mode}
+          onMode={onMode}
+          qty={units}
+          onQty={onQty}
+          pack={pack}
+          boxes={boxes}
+          onBoxes={onBoxes}
+        />
 
-          <PrimaryButton
-            label={
-              existingQty > 0
-                ? s.updateTo(existingQty + total)
-                : s.addLine(total, chosen?.code ?? '')
-            }
-            onPress={onAdd}
-            busy={editorBusy}
-            disabled={!ready}
+        <Stack gap="x2">
+          <T v="caption" color="secondary">
+            {s.rack}
+          </T>
+          <RackChips
+            codes={racks.map(r => r.code)}
+            selected={rackCode}
+            onPick={code => {
+              onRackCode(code);
+              tapLight();
+            }}
           />
+          {racks.length === 0 ? (
+            <T v="body" color="secondary">
+              {s.noRacks}
+            </T>
+          ) : null}
         </Stack>
-      </ScrollView>
+
+        {chosen ? (
+          <Card>
+            <View style={styles.cardRow}>
+              <RackTag code={chosen.code} />
+              <FillBar
+                level={chosen.level}
+                showWord
+                wordOverride={chosen.word}
+              />
+              <View style={styles.spacer} />
+              <View style={styles.value}>
+                <T v="amount" color="ok" numeric>
+                  {chosen.onHand.toLocaleString('en-IN')}
+                </T>
+                <T v="caption" color="ok">
+                  {s.units}
+                </T>
+              </View>
+            </View>
+          </Card>
+        ) : null}
+
+        <PrimaryButton
+          label={
+            existingQty > 0
+              ? s.updateTo(existingQty + total)
+              : s.addLine(total, chosen?.code ?? '')
+          }
+          onPress={onAdd}
+          busy={editorBusy}
+          disabled={!ready}
+        />
+      </Stack>
     </BottomSheet>
   );
 };
@@ -199,7 +185,6 @@ const MergedCard = ({total}: {total: number}) => {
   );
 };
 
-const sheetScroll = {maxHeight: 640};
 
 const styles = {
   row: {

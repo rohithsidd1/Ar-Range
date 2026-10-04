@@ -1,6 +1,5 @@
 import React, {useState} from 'react';
-import {Image, ScrollView, View} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {Image, View} from 'react-native';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useSkuPhoto} from '../../media/useSkuPhoto';
@@ -18,7 +17,6 @@ import {
   PrimaryButton,
   Stack,
 } from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {success as hapticSuccess} from '../../platform';
 import {atTime} from './shared';
@@ -47,8 +45,6 @@ export const ReviewPanel = ({
 }) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const insets = useSafeAreaInsets();
-  const {gutter} = useLayout();
   const photo = useSkuPhoto();
   const [name, setName] = useState(request.name);
   const [code, setCode] = useState(request.skuCode);
@@ -122,81 +118,71 @@ export const ReviewPanel = ({
   };
 
   return (
-    <BottomSheet title={s.approveTitle} onClose={onClose}>
-      <ScrollView
-        style={sheetBody}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: Math.max(insets.bottom, space.x4),
-        }}>
-        <Stack gap="x4">
-          {banner ? <Banner tone="bad" text={banner} /> : null}
-          <Card>
-            <Stack gap="x2">
-              <T v="mono">{request.barcode}</T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {`${request.requestedByName} · ${atTime(request.createdAt)}`}
-              </T>
-              {request.note ? <T v="body">{request.note}</T> : null}
-            </Stack>
-          </Card>
-
-          <Stack gap="x3">
-            <View style={styles.photoRow}>
-              <PhotoFrame
-                size={96}
-                editable
-                icon="image"
-                onPress={async () => {
-                  const uri = await photo.pick();
-                  if (uri) {
-                    setPhotoUri(uri);
-                  }
-                }}
-              />
-              {photoUri ? (
-                <Image source={{uri: photoUri}} style={styles.shot} />
-              ) : null}
-              <T v="caption" color="secondary" align="center">
-                {photoUri ? s.photoAdded : s.photoAdd}
-              </T>
-            </View>
-
-            <Field label={s.name} value={name} onChange={setName} />
-            <Field
-              label={s.code}
-              value={code}
-              onChange={t => {
-                setCode(t.toUpperCase());
-                setCodeError('');
-              }}
-              autoCapitalize="characters"
-              error={codeError || undefined}
-            />
-            <Field
-              label={s.perBoxLabel}
-              value={pack}
-              onChange={t => setPack(t.replace(/[^0-9]/g, ''))}
-              keyboard="number-pad"
-              returnKey="numeric"
-            />
-
-            <PrimaryButton
-              label={s.approve.toUpperCase()}
-              onPress={approve}
-              busy={busy}
-            />
-            <BottomSheetAction
-              label={`${s.reject}…`}
-              kind="accent"
-              onPress={() => setRejecting(true)}
-            />
+    <BottomSheet title={s.approveTitle} onClose={onClose} detents={['content', 'full']}>
+      <Stack gap="x4">
+        {banner ? <Banner tone="bad" text={banner} /> : null}
+        <Card>
+          <Stack gap="x2">
+            <T v="mono">{request.barcode}</T>
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {`${request.requestedByName} · ${atTime(request.createdAt)}`}
+            </T>
+            {request.note ? <T v="body">{request.note}</T> : null}
           </Stack>
+        </Card>
+
+        <Stack gap="x3">
+          <View style={styles.photoRow}>
+            <PhotoFrame
+              size={96}
+              editable
+              icon="image"
+              onPress={async () => {
+                const uri = await photo.pick();
+                if (uri) {
+                  setPhotoUri(uri);
+                }
+              }}
+            />
+            {photoUri ? (
+              <Image source={{uri: photoUri}} style={styles.shot} />
+            ) : null}
+            <T v="caption" color="secondary" align="center">
+              {photoUri ? s.photoAdded : s.photoAdd}
+            </T>
+          </View>
+
+          <Field label={s.name} value={name} onChange={setName} />
+          <Field
+            label={s.code}
+            value={code}
+            onChange={t => {
+              setCode(t.toUpperCase());
+              setCodeError('');
+            }}
+            autoCapitalize="characters"
+            error={codeError || undefined}
+          />
+          <Field
+            label={s.perBoxLabel}
+            value={pack}
+            onChange={t => setPack(t.replace(/[^0-9]/g, ''))}
+            keyboard="number-pad"
+            returnKey="numeric"
+          />
+
+          <PrimaryButton
+            label={s.approve.toUpperCase()}
+            onPress={approve}
+            busy={busy}
+          />
+          <BottomSheetAction
+            label={`${s.reject}…`}
+            kind="accent"
+            onPress={() => setRejecting(true)}
+          />
         </Stack>
-      </ScrollView>
+      </Stack>
 
       {rejecting ? (
         <BottomSheet title={s.rejectTitle} onClose={() => setRejecting(false)}>
@@ -237,7 +223,6 @@ const RejectForm = ({
   );
 };
 
-const sheetBody = {maxHeight: 620};
 
 const makeStyles = (color: Colors) => ({
   photoRow: {

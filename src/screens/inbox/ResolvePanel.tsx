@@ -1,12 +1,10 @@
 import React, {useRef, useState} from 'react';
-import {ScrollView} from 'react-native';
-import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {} from 'react-native';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
 import type {IssueResolution, SheetIssue} from '../../store/types';
-import {space} from '../../theme/tokens';
 import {type IconName} from '../../ui/Icon';
 import {
   BottomSheet,
@@ -18,7 +16,6 @@ import {
   Segmented,
   Stack,
 } from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
 import {confirm, success as hapticSuccess} from '../../platform';
@@ -59,8 +56,6 @@ export const ResolvePanel = ({
   onClose: () => void;
 }) => {
   const app = useAppData();
-  const insets = useSafeAreaInsets();
-  const {gutter} = useLayout();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [rackId, setRackId] = useState<string | null>(null);
@@ -74,7 +69,7 @@ export const ResolvePanel = ({
 
   if (!sheet || !line) {
     return (
-      <BottomSheet title={s.resolveTitle} onClose={onClose}>
+      <BottomSheet title={s.resolveTitle} onClose={onClose} detents={['content', 'full']}>
         <T v="body" color="secondary">
           {s.goneLine}
         </T>
@@ -171,114 +166,103 @@ export const ResolvePanel = ({
 
   return (
     <BottomSheet title={s.resolveTitle} onClose={onClose}>
-      <ScrollView
-        style={sheetBody}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: Math.max(insets.bottom, space.x4),
-        }}>
-        <Stack gap="x4">
-          <Card>
-            <Stack gap="x2">
-              <T v="h2" numberOfLines={2}>
-                {line.skuName}
-              </T>
-              <Stack gap="x2" direction="row" style={tags}>
-                <Pill text={KIND_WORD[issue.kind]} tone="bad" />
-                <RackTag code={line.rackCode} />
-              </Stack>
-              {differs ? (
-                <T v="caption" color="bad" numeric>
-                  {s.of(counted ?? 0, asked)}
-                </T>
-              ) : (
-                <T v="caption" color="secondary" numeric>
-                  {s.of(counted ?? 0, asked)}
-                </T>
-              )}
-              {issue.note ? <T v="body">{issue.note}</T> : null}
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {`${issue.raisedByName} · ${atTime(issue.createdAt)}`}
-              </T>
-              {issue.voicePath ? <VoiceNotePlayer path={issue.voicePath} /> : null}
-            </Stack>
-          </Card>
-
+      <Stack gap="x4">
+        <Card>
           <Stack gap="x2">
-            {choices.map(c => (
-              <ChoiceRow
-                key={c.resolution}
-                word={c.word}
-                icon={c.icon}
-                consequence={c.consequence}
-                on={false}
-                disabled={busy || (c.resolution === 'rack_changed' && !chosen)}
-                onPress={() => {
-                  void run(c.resolution);
-                }}
-              />
-            ))}
-          </Stack>
-
-          {candidates.length > 0 ? (
-            <Stack gap="x2">
-              <T v="label" color="secondary">
-                {s.pickRack}
-              </T>
-              <RackChooser
-                candidates={candidates}
-                selected={rackId}
-                isOut={isOut}
-                onPick={setRackId}
-              />
-            </Stack>
-          ) : null}
-
-          {canAccept && counted != null && counted > 0 ? (
-            <Stack gap="x2">
-              <T v="label" color="secondary">
-                {s.fillAfter(line.rackCode)}
-              </T>
-              <Segmented
-                options={FILL_LABELS.map((label, l) => ({label, value: String(l)}))}
-                value={String(fillLevel)}
-                onChange={v => setFillLevel(Number(v))}
-              />
-            </Stack>
-          ) : null}
-
-          <Field
-            label={s.note}
-            value={note}
-            onChange={t => {
-              setNote(t);
-              setError('');
-            }}
-            placeholder={s.notePlaceholder}
-            error={error || undefined}
-          />
-
-          {canAccept && counted != null ? (
-            <PrimaryButton
-              label={acceptWord}
-              onPress={() => {
-                void run('accepted_count');
-              }}
-              busy={busy}
-            />
-          ) : (
-            <T v="caption" color="secondary" align="center">
-              {s.pickAResolution}
+            <T v="h2" numberOfLines={2}>
+              {line.skuName}
             </T>
-          )}
+            <Stack gap="x2" direction="row" style={tags}>
+              <Pill text={KIND_WORD[issue.kind]} tone="bad" />
+              <RackTag code={line.rackCode} />
+            </Stack>
+            {differs ? (
+              <T v="caption" color="bad" numeric>
+                {s.of(counted ?? 0, asked)}
+              </T>
+            ) : (
+              <T v="caption" color="secondary" numeric>
+                {s.of(counted ?? 0, asked)}
+              </T>
+            )}
+            {issue.note ? <T v="body">{issue.note}</T> : null}
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {`${issue.raisedByName} · ${atTime(issue.createdAt)}`}
+            </T>
+            {issue.voicePath ? <VoiceNotePlayer path={issue.voicePath} /> : null}
+          </Stack>
+        </Card>
+
+        <Stack gap="x2">
+          {choices.map(c => (
+            <ChoiceRow
+              key={c.resolution}
+              word={c.word}
+              icon={c.icon}
+              consequence={c.consequence}
+              on={false}
+              disabled={busy || (c.resolution === 'rack_changed' && !chosen)}
+              onPress={() => {
+                void run(c.resolution);
+              }}
+            />
+          ))}
         </Stack>
-      </ScrollView>
+
+        {candidates.length > 0 ? (
+          <Stack gap="x2">
+            <T v="label" color="secondary">
+              {s.pickRack}
+            </T>
+            <RackChooser
+              candidates={candidates}
+              selected={rackId}
+              isOut={isOut}
+              onPick={setRackId}
+            />
+          </Stack>
+        ) : null}
+
+        {canAccept && counted != null && counted > 0 ? (
+          <Stack gap="x2">
+            <T v="label" color="secondary">
+              {s.fillAfter(line.rackCode)}
+            </T>
+            <Segmented
+              options={FILL_LABELS.map((label, l) => ({label, value: String(l)}))}
+              value={String(fillLevel)}
+              onChange={v => setFillLevel(Number(v))}
+            />
+          </Stack>
+        ) : null}
+
+        <Field
+          label={s.note}
+          value={note}
+          onChange={t => {
+            setNote(t);
+            setError('');
+          }}
+          placeholder={s.notePlaceholder}
+          error={error || undefined}
+        />
+
+        {canAccept && counted != null ? (
+          <PrimaryButton
+            label={acceptWord}
+            onPress={() => {
+              void run('accepted_count');
+            }}
+            busy={busy}
+          />
+        ) : (
+          <T v="caption" color="secondary" align="center">
+            {s.pickAResolution}
+          </T>
+        )}
+      </Stack>
     </BottomSheet>
   );
 };
 
-const sheetBody = {maxHeight: 620};
 const tags = {flexWrap: 'wrap' as const};

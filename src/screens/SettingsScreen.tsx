@@ -27,7 +27,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {confirm, KeyboardShell, scrollDefaults, tabListClearance} from '../platform';
+import {bottomClearance, confirm, KeyboardShell, scrollDefaults} from '../platform';
 import {useEdges} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
@@ -196,7 +196,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         {...scrollDefaults}
         contentContainerStyle={{
           paddingHorizontal: gutter,
-          paddingBottom: tabListClearance(edges.bottomInset),
+          paddingBottom: bottomClearance(edges.bottomInset, 24),
         }}>
         <Card>
           <View style={styles.profile}>

@@ -81,24 +81,32 @@ describe('round 3 #4 — scroll bodies clear the tab bar', () => {
   const rack = read('screens', 'RackDetailScreen.tsx');
 
   it('clears the bar plus the inset through one helper', () => {
-    expect(edges).toMatch(/export const tabListClearance/);
-    expect(edges).toMatch(/Math\.max\(space\.x6, tabBarHeight\(bottomInset\)\)/);
+    // Round 5 #4 superseded this: every one of those bodies moved ABOVE the
+    // tabs, so the bar height became dead space and `tabListClearance` was
+    // deleted. `src/platform/__tests__/systemBars.test.ts` now asserts that
+    // nothing references it. What still holds from round 3 is the flex chain
+    // below — an unbounded body overflows its scene regardless of insets.
+    expect(edges).not.toMatch(/tabListClearance/);
   });
 
   it('bounds the rack body: the shell style exists and is flex: 1', () => {
     // `styles.fill` was referenced but never defined, so the shell sized
     // to its content and the last rows rendered under the bar.
     expect(rack).toMatch(/fill: \{flex: 1\},/);
-    expect(rack).toMatch(/tabListClearance\(edges\.bottomInset\)/);
+    // Round 5 #4: the tab-bar half of this row is gone — the body sits above
+    // the tabs now, so it clears the home indicator only.
+    expect(rack).toMatch(/bottomClearance\(edges\.bottomInset, 24\)/);
   });
 
-  it('pads the other tab-visible bodies through the same helper', () => {
+  it('pads the other detail bodies with the safe inset, and no bar height', () => {
     for (const f of [
       ['screens', 'sheet', 'SheetDetailScreen.tsx'],
       ['screens', 'UsersScreen.tsx'],
       ['screens', 'SettingsScreen.tsx'],
     ] as const) {
-      expect(read(...f)).toMatch(/tabListClearance\(edges\.bottomInset\)/);
+      const src = read(...f);
+      expect(src).toMatch(/bottomClearance\(edges\.bottomInset, 24\)/);
+      expect(src).not.toMatch(/tabListClearance/);
     }
   });
 });

@@ -13,7 +13,7 @@
 import 'react-native-gesture-handler/jestSetup';
 
 import React from 'react';
-import {Text} from 'react-native';
+import {ScrollView, Text} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 
 // `mock`-prefixed so jest's mock factory may close over them.
@@ -21,7 +21,6 @@ const mockPresent = jest.fn();
 const mockDismiss = jest.fn();
 
 jest.mock('react-native-safe-area-context', () => {
-  const React2 = require('react');
   const inset = {top: 47, left: 0, right: 0, bottom: 34};
   return {
     SafeAreaProvider: ({children}: any) => children,
@@ -200,6 +199,77 @@ describe('BottomSheet on TrueSheet — the contract the native view is driven wi
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  it('a 5-row chooser fits: opens auto, one scroll root, no forced height', () => {
+    // The verification case in the log. `auto` measures the content, so a short
+    // chooser must present at index 0 and must carry no height of its own —
+    // a fixed height here is what made sheets open at the wrong size.
+    const rows = (n: number) => (
+      <>
+        {Array.from({length: n}, (_, i) => (
+          <Text key={i}>{`row-${i}`}</Text>
+        ))}
+      </>
+    );
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Scan with">
+          {rows(5)}
+        </BottomSheet>,
+      );
+    });
+    act(() => nativeProps(tree).onMount());
+    expect(mockPresent).toHaveBeenCalledWith(0);
+    expect(labels(tree)).toContain('row-4');
+    // One scroll root, and it is the native sheet's.
+    expect(tree.root.findAllByType(ScrollView)).toHaveLength(1);
+  });
+
+  it('a 12-row chooser uses the same single scroll root, so it can scroll', () => {
+    // The long-list case: same structure, more rows. Nothing about a long
+    // sheet may add a second scroll view or a max-height clamp — both were the
+    // old 'UI on UI' failure.
+    const rows = Array.from({length: 12}, (_, i) => <Text key={i}>{`row-${i}`}</Text>);
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Pick a rack">
+          {rows}
+        </BottomSheet>,
+      );
+    });
+    act(() => nativeProps(tree).onMount());
+    expect(labels(tree)).toContain('row-11');
+    // Counted by TYPE: the same prop is forwarded down to the native view, so
+    // a prop search matches several nodes for one scroll view.
+    const scrolls = tree.root.findAllByType(ScrollView);
+    expect(scrolls).toHaveLength(1);
+    expect(scrolls[0].props.nestedScrollEnabled).toBe(true);
+  });
+
+  it('the line editor opens large and is keyboard aware', () => {
+    // The log's third verification case.
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet
+          visible
+          onClose={() => {}}
+          title="Detergent"
+          detents={['content', 'full']}>
+          <Text>qty stepper</Text>
+        </BottomSheet>,
+      );
+    });
+    act(() => nativeProps(tree).onMount());
+    expect(mockPresent).toHaveBeenCalledWith(1);
+    // Max height available by dragging up to the second size.
+    expect(nativeProps(tree).sizes).toEqual(['auto', 'large']);
+    const scroll = tree.root.findAll(n => n.props?.nestedScrollEnabled === true)[0];
+    expect(scroll.props.keyboardShouldPersistTaps).toBe('handled');
+    expect(scroll.props.keyboardDismissMode).toBe('interactive');
+  });
+
   it('draws the title and children the app asked for', () => {
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
@@ -254,6 +324,72 @@ describe('BottomSheet on TrueSheet — the contract the native view is driven wi
     });
     expect(mockDismiss).toHaveBeenCalledTimes(1);
     act(() => nativeProps(tree).onDismiss());
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('re-opens after a gesture dismissal — present() is called AGAIN', () => {
+    // THE DEFECT: TrueSheet is declared once and never unmounted, so `onMount`
+    // fires exactly once for the component's lifetime. If the ready flag is
+    // cleared on dismiss, the second open queues a `present` that never
+    // flushes and the sheet simply does not come back.
+    const onClose = jest.fn();
+    let visible = true;
+    let tree!: TestRenderer.ReactTestRenderer;
+    const sheet = (v: boolean) => (
+      <BottomSheet visible={v} onClose={onClose} title="Close draft?">
+        <Text>body</Text>
+      </BottomSheet>
+    );
+    act(() => {
+      tree = TestRenderer.create(sheet(visible));
+    });
+
+    // First open.
+    act(() => nativeProps(tree).onMount());
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+    expect(mockPresent).toHaveBeenLastCalledWith(0);
+
+    // The user drags it away: native dismiss -> onClose -> parent sets false.
+    act(() => nativeProps(tree).onDismiss());
+    expect(onClose).toHaveBeenCalledTimes(1);
+    visible = false;
+    act(() => {
+      tree.update(sheet(visible));
+    });
+    act(() => nativeProps(tree).onDismiss());
+
+    // Second open, on the SAME mounted native view.
+    visible = true;
+    act(() => {
+      tree.update(sheet(visible));
+    });
+
+    expect(mockPresent).toHaveBeenCalledTimes(2);
+    expect(mockPresent).toHaveBeenLastCalledWith(0);
+  });
+
+  it('re-opens after the X button closed it declaratively', () => {
+    // Same second-open path, reached the other way: X -> onClose -> false.
+    const onClose = jest.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    const sheet = (v: boolean) => (
+      <BottomSheet visible={v} onClose={onClose} title="Close draft?">
+        <Text>body</Text>
+      </BottomSheet>
+    );
+    act(() => {
+      tree = TestRenderer.create(sheet(true));
+    });
+    act(() => nativeProps(tree).onMount());
+    act(() => {
+      tree.update(sheet(false));
+    });
+    act(() => nativeProps(tree).onDismiss());
+    act(() => {
+      tree.update(sheet(true));
+    });
+    expect(mockPresent).toHaveBeenCalledTimes(2);
+    // The X press must close it exactly once, too.
     expect(onClose).not.toHaveBeenCalled();
   });
 

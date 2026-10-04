@@ -140,7 +140,11 @@ export const CancelSheetSheet = ({
   const styles = useThemedStyles(makeStyles);
   const [reason, setReason] = useState('');
   return (
-    <BottomSheet visible={visible} onClose={onClose} title={s.cancelTitle(sheetNumber)}>
+    <BottomSheet
+      visible={visible}
+      onClose={onClose}
+      title={s.cancelTitle(sheetNumber)}
+      detents={['content', 'full']}>
       <Stack gap="x4">
         <Field
           label={s.reason}

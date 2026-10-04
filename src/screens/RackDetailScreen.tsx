@@ -20,7 +20,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {KeyboardShell, scrollDefaults, tabListClearance, useEdges} from '../platform';
+import {bottomClearance, KeyboardShell, scrollDefaults, useEdges} from '../platform';
 import {SummaryCard} from './racks/RackCards';
 import {RackContentsCard, RackMoveCard, type RackLine} from './racks/RackParts';
 import {AdjustPanel, type AdjustTarget} from './racks/AdjustPanel';
@@ -128,7 +128,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           {...scrollDefaults}
           contentContainerStyle={[
             styles.body,
-            {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
+            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
           ]}>
         <SummaryCard
           columns={[
@@ -229,7 +229,10 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
       ) : null}
 
       {adjust ? (
-        <BottomSheet title={s.adjust(rack.code)} onClose={() => setAdjust(null)}>
+        <BottomSheet
+          title={s.adjust(rack.code)}
+          onClose={() => setAdjust(null)}
+          detents={['content', 'full']}>
           <AdjustPanel target={adjust} onDone={() => setAdjust(null)} />
         </BottomSheet>
       ) : null}

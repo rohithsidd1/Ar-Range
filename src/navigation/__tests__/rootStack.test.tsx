@@ -410,6 +410,8 @@ describe('the mounted staff shell — tabs inside one root stack', () => {
         </>
       );
     };
+    // `Sku` is defined and never registered — that is the point of the case.
+    expect(typeof Sku).toBe('function');
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
       tree = TestRenderer.create(

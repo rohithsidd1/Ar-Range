@@ -63,18 +63,25 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const edges = useEdges();
   const sheetRef = useRef<TrueSheet>(null);
   const scrollRef = useRef<ScrollView>(null);
-  // `present` before the native view mounts is dropped, so an open that lands
-  // in the same commit as the mount waits for `onMount`. `mountedRef` tracks
-  // whether the native side is ready at all: it goes false on `visible: false`
-  // so a re-open always re-presents rather than assuming a stale ready state.
-  const mountedRef = useRef(false);
+  /**
+   * Whether the NATIVE view has mounted at least once — and it never goes back
+   * to false.
+   *
+   * TrueSheet is declared once for the wrapper's lifetime and driven
+   * imperatively, so `onMount` fires EXACTLY ONCE. Clearing this flag on
+   * dismissal (as round 4's version did) meant the second open of the same
+   * sheet queued a `present()` that no `onMount` would ever flush: the sheet
+   * came back for nobody, and the X button looked dead because it was the same
+   * broken path one step later.
+   */
+  const nativeReadyRef = useRef(false);
   const pendingRef = useRef<number | null>(null);
   // True while a declarative `visible: false` is animating out, so the
   // resulting `onDismiss` is recognised as our own echo (see `onDismiss`).
   const closingRef = useRef(false);
 
   const present = useCallback((index: number) => {
-    if (mountedRef.current) {
+    if (nativeReadyRef.current) {
       void sheetRef.current?.present(index);
     } else {
       pendingRef.current = index;
@@ -82,7 +89,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   }, []);
 
   const onMount = useCallback(() => {
-    mountedRef.current = true;
+    nativeReadyRef.current = true;
     if (pendingRef.current !== null) {
       void sheetRef.current?.present(pendingRef.current);
       pendingRef.current = null;
@@ -98,7 +105,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     //     the caller has already closed itself. The dismissal we now hear is
     //     the ECHO of our own call, and calling `onClose()` again would fire a
     //     second time (a toast, a navigate) for one user action.
-    mountedRef.current = false;
     if (closingRef.current) {
       closingRef.current = false;
       return;
@@ -115,7 +121,6 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       present(sheetSizeIndex(detents));
     } else {
       pendingRef.current = null;
-      mountedRef.current = false;
       closingRef.current = true;
       void sheetRef.current?.dismiss();
     }
@@ -130,37 +135,53 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       grabber={false}
       backgroundColor={color.paper}
       cornerRadius={radius.sheetTop}
+      // The ONE scroll root, handed to the native sheet so a drag scrolls the
+      // content instead of fighting it. A second ScrollView inside this one
+      // (which four call sites used to add) is invisible to the native side
+      // and its drag never resolves — the "UI on UI" report.
       scrollRef={scrollRef}
-      contentContainerStyle={[
-        styles.content,
-        {paddingBottom: Math.max(edges.bottomInset, space.x4)},
-      ]}
+      contentContainerStyle={styles.content}
       onMount={onMount}
       onDismiss={onDismiss}>
-      <View style={styles.handleWrap}>
-        <View style={[styles.handle, {backgroundColor: color.divider}]} />
-      </View>
-      {title ? (
-        <View style={styles.head}>
-          <T v="h2" numberOfLines={2} style={styles.headTitle}>
-            {title}
-          </T>
-          <Pressable
-            onPress={onClose}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Close"
-            android_ripple={rippleFor('icon', color.divider)}
-            style={s => [styles.close, pressedStyle('icon')(s)]}>
-            <Icon name="x" size={20} color={color.ink} />
-          </Pressable>
+      {/* Fixed head: the handle and the title never scroll away, and they are
+          NOT inside the scroll root, so the content below is one column. */}
+      <View style={styles.head}>
+        <View style={styles.handleWrap}>
+          <View style={[styles.handle, {backgroundColor: color.divider}]} />
         </View>
-      ) : null}
+        {title ? (
+          <View style={styles.titleRow}>
+            <T v="h2" numberOfLines={2} style={styles.headTitle}>
+              {title}
+            </T>
+            <Pressable
+              onPress={onClose}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel="Close"
+              android_ripple={rippleFor('icon', color.divider)}
+              style={s => [styles.close, pressedStyle('icon')(s)]}>
+              <Icon name="x" size={20} color={color.ink} />
+            </Pressable>
+          </View>
+        ) : null}
+      </View>
       <ScrollView
         ref={scrollRef}
-        keyboardShouldPersistTaps="handled"
+        // Per-OS defaults FIRST: `contentInsetAdjustmentBehavior: 'never'` in
+        // particular — the sheet already carries the bottom inset itself, and
+        // 'automatic' would add it a second time.
         {...scrollDefaults}
-        contentContainerStyle={styles.body}>
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        // The native sheet drags this scroll view; without this the two
+        // gesture systems contend and long sheets (12-row choosers, the line
+        // editor) will not move.
+        nestedScrollEnabled
+        contentContainerStyle={[
+          styles.body,
+          {paddingBottom: Math.max(edges.bottomInset, space.x4)},
+        ]}>
         {children}
       </ScrollView>
     </TrueSheet>
@@ -170,16 +191,17 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 const makeStyles = (color: Colors) =>
   StyleSheet.create({
     content: {
-      paddingHorizontal: space.x5,
       paddingTop: space.x2,
     },
+    /** Fixed head above the scroll root: handle, then the title row. */
+    head: {paddingHorizontal: space.x5},
     handleWrap: {
       alignItems: 'center',
       paddingTop: space.x2,
       paddingBottom: space.x2,
     },
     handle: {width: 36, height: 4, borderRadius: 2, backgroundColor: color.divider},
-    head: {
+    titleRow: {
       flexDirection: 'row',
       alignItems: 'center',
       justifyContent: 'space-between',
@@ -196,5 +218,14 @@ const makeStyles = (color: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    body: {paddingBottom: space.x4, flexGrow: 1},
+    /**
+     * The content column. `paddingHorizontal` is the sheet's gutter; the
+     * bottom padding is applied inline so it can carry the safe-area inset.
+     *
+     * NO `flexGrow` / `height` / `minHeight` here: the native `auto` size
+     * measures this container's INTRINSIC height, and a flex-grown child
+     * reports a hypothetical size instead, which is how a sheet ends up
+     * clipped or measuring 0.
+     */
+    body: {paddingHorizontal: space.x5},
   });

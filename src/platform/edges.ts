@@ -103,22 +103,6 @@ export const useEdges = (): Edges => {
   };
 };
 
-import {tabBarHeight} from './tabMetrics';
-
-/**
- * Bottom clearance for a scroll/list body on a TAB-VISIBLE screen.
- *
- * The tab bar is a flow sibling (never an overlay), so in theory no inset is
- * needed — but an unbounded scroll body (a ScrollView whose ancestor chain
- * lacks flex: 1) overflows the scene and its last rows render under the bar
- * with no way to reach them (round 3 #4). The flex: 1 chain is the real fix;
- * this clearance is the belt: the last row always clears the 56 pt bar plus
- * the home-indicator / navigation-pill inset, on exactly the screens whose
- * tab bar is showing.
- */
-export const tabListClearance = (bottomInset: number): number =>
-  Math.max(space.x6, tabBarHeight(bottomInset));
-
 /**
  * The bottom clearance a screen body leaves below its last row.
  *

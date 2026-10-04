@@ -180,7 +180,9 @@ describe('Stock In — the eight frames, in frame order', () => {
 
 describe('Stock In — the line editor', () => {
   it('is a BottomSheet with the item name as the title', () => {
-    expect(inEditor).toMatch(/<BottomSheet title=\{sku\.name\} onClose=\{onDiscard\}>/);
+    expect(inEditor).toMatch(
+      /<BottomSheet title=\{sku\.name\} onClose=\{onDiscard\} detents=\{\['content', 'full'\]\}>/,
+    );
   });
 
   it('boxes or units, one stepper, and the math line', () => {
@@ -406,7 +408,9 @@ describe('Resolve panel — `24 — Resolve`', () => {
 
 describe('Review panel — `24 — Approve`', () => {
   it('edits the name, the code and the pack side by side', () => {
-    expect(review).toMatch(/<BottomSheet title=\{s\.approveTitle\} onClose=\{onClose\}>/);
+    expect(review).toMatch(
+      /<BottomSheet title=\{s\.approveTitle\} onClose=\{onClose\} detents=\{\['content', 'full'\]\}>/,
+    );
     expect(review).toMatch(/<Field label=\{s\.name\} value=\{name\} onChange=\{setName\} \/>/);
     expect(review).toMatch(/label=\{s\.code\}/);
     expect(review).toMatch(/label=\{s\.perBoxLabel\}/);

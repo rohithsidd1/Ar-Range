@@ -7,7 +7,7 @@ import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {sheetActions} from '../../store/selectors';
 import type {Sheet, SheetEvent} from '../../store/types';
-import {refreshControlProps, scrollDefaults, tabListClearance, useEdges} from '../../platform';
+import {bottomClearance, refreshControlProps, scrollDefaults, useEdges} from '../../platform';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
@@ -168,7 +168,7 @@ export const SheetDetailPane = ({
         }
         contentContainerStyle={[
           styles.body,
-          {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
+          {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
         ]}>
         {notice ? <Banner tone="bad" text={notice} /> : null}
         {blocked ? <SheetBlockedBanner caption={blocked.caption ?? ''} /> : null}

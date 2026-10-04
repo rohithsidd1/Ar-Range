@@ -79,7 +79,11 @@ export const ZoneField = ({
           ) : null
         }
       />
-      <BottomSheet visible={open} title={s.pickZone} onClose={() => setOpen(false)}>
+      <BottomSheet
+      visible={open}
+      title={s.pickZone}
+      onClose={() => setOpen(false)}
+      detents={['content', 'full']}>
         {others.map(z => (
           <BottomSheetAction
             key={z}

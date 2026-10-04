@@ -237,7 +237,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
         />
       </BottomBar>
       {sheetOpen ? (
-        <BottomSheet title={s.resetPasswordTitle} onClose={() => setSheetOpen(false)}>
+        <BottomSheet
+      title={s.resetPasswordTitle}
+      onClose={() => setSheetOpen(false)}
+      detents={['content', 'full']}>
           <View style={styles.sheet}>
             <Field
               label={s.tempPassword}
