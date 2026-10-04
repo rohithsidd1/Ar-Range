@@ -9,7 +9,7 @@ import {useTheme} from '../../theme';
 import {EmptyState, OfflineState} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
-import {scrollDefaults} from '../../platform';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import {atTime, content, ProblemRow, SkeletonRows, voice} from './shared';
 import {inboxStrings as s} from './strings';
 
@@ -81,11 +81,8 @@ export const ProblemsTab: React.FC<{
       }
       refreshControl={
         <RefreshControl
-          refreshing={live.busy}
+          {...refreshControlProps(color, live.busy)}
           onRefresh={live.onReload}
-          tintColor={color.ink}
-          colors={[color.ink]}
-          progressBackgroundColor={color.paper}
         />
       }
     />

@@ -7,6 +7,7 @@ import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {sheetActions} from '../../store/selectors';
 import type {Sheet, SheetEvent} from '../../store/types';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
@@ -150,13 +151,11 @@ export const SheetDetailPane = ({
       />
       <ScrollView
         keyboardShouldPersistTaps="handled"
+        {...scrollDefaults}
         refreshControl={
           <RefreshControl
-            refreshing={live.busy}
+            {...refreshControlProps(color, live.busy)}
             onRefresh={live.onReload}
-            tintColor={color.ink}
-            colors={[color.ink]}
-            progressBackgroundColor={color.paper}
           />
         }
         contentContainerStyle={[

@@ -127,13 +127,13 @@ const RackTile = ({
       accessibilityLabel={`Rack ${cell.code}, ${cell.available} available`}
       accessibilityState={{disabled: dead, checked: selected}}
       android_ripple={rippleFor('card', color.divider)}
-      style={({pressed}) => [
+      style={state => [
         styles.tile,
         {
           backgroundColor: selected ? color.ink : color.paper,
           borderColor: selected ? color.ink : color.divider,
         },
-        pressedStyle('card')({pressed}),
+        pressedStyle('card')(state),
       ]}>
       <View style={styles.tileBody}>
         <View style={[styles.tileLeft, dead && !selected && styles.dim]}>

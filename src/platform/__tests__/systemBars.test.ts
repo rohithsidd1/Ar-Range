@@ -1,0 +1,156 @@
+import fs from 'fs';
+import path from 'path';
+
+import {
+  ROOT,
+  code,
+  read,
+  walk,
+  loadFor,
+} from './harness';
+
+/**
+ * STEP 11 — STATUS BAR AND SYSTEM BARS: one owner, declared per screen.
+ *
+ * iOS takes the glyph style per screen through react-native-screens; Android's
+ * is a window flag, so the *declaration* is per screen and the *application* is
+ * single. The bottom clearance is the other half of the safe area: one number,
+ * one owner, and never inside a list's own content container.
+ */
+
+describe('the system bars follow the surface a screen declares', () => {
+  const {statusBarStyleForSurface, systemBarStyleForSurface} = require('../edges');
+
+  it('inverts the glyphs for a dark plate and not for a light one', () => {
+    // The camera plate is #161616, so a screen drawn on it needs light
+    // glyphs; everything else is on `ground` and needs dark ones.
+    expect(statusBarStyleForSurface('dark')).toBe('light');
+    expect(statusBarStyleForSurface('light')).toBe('dark');
+    expect(systemBarStyleForSurface('dark')).toBe('light');
+    expect(systemBarStyleForSurface('light')).toBe('dark');
+  });
+
+  it('reads the same way as the palette the iOS options use', async () => {
+    const nav = await loadFor('ios', 'navigation');
+    const {statusBarStyleFor} = nav;
+    // A light screen: the palette's ink is dark, so the bar wants dark
+    // glyphs — and the surface mapping agrees.
+    const light = statusBarStyleFor({ink: '#111111'} as never);
+    expect(light).toBe(statusBarStyleForSurface('light'));
+    // A dark screen: light ink, light glyphs.
+    expect(statusBarStyleFor({ink: '#F2F2F2'} as never)).toBe(
+      statusBarStyleForSurface('dark'),
+    );
+  });
+
+  it('hands the platform library a style, and never imports it directly', () => {
+    const edges = code(read('src', 'platform', 'edges.ts'));
+    expect(edges).toMatch(/require\('react-native-edge-to-edge'\)\.SystemBars/);
+    expect(edges).toMatch(/style: systemBarStyleForSurface\(surface\)/);
+    // Android-only, and lazily: the module does not exist on iOS.
+    expect(edges).toMatch(/if \(Platform\.OS !== 'android'\) return null;/);
+  });
+
+  it('applies one SystemBars for the whole app, declared per screen', () => {
+    const app = code(read('App.tsx'));
+    expect(app).toContain('<ScreenBars scheme={scheme} />');
+    expect(app).not.toMatch(/<SystemBars\b/);
+
+    // `Screen` is the declaration site, and it is the only one.
+    const primitives = read('src', 'ui', 'primitives.tsx');
+    expect(primitives).toMatch(/useScreenBars\(dark \? 'dark' : 'light'\)/);
+    expect(primitives.match(/useScreenBars\(/g)).toHaveLength(1);
+
+    // No screen reaches for the library or for Platform.OS.
+    const offenders = walk(path.join(ROOT, 'src', 'screens')).filter(f =>
+      /react-native-edge-to-edge/.test(fs.readFileSync(f, 'utf8')),
+    );
+    expect(offenders).toEqual([]);
+  });
+
+  it('falls back to the theme before any screen has declared one', () => {
+    // Read without the react-native mock: `edges.ts` imports
+    // safe-area-context, whose native spec needs the real module registry.
+    const bars = require('../systemBars');
+    expect(bars.activeSurface('light')).toBe('light');
+    expect(bars.activeSurface('dark')).toBe('dark');
+    expect(bars.surfaceForScheme('dark')).toBe('dark');
+    expect(bars.surfaceForScheme('light')).toBe('light');
+  });
+
+  it('resolves nothing for the status bar on a screen with no override', () => {
+    // Step 9b rebuilt `FindScanScreen` as a white screen with an inset
+    // finder plate (`17 — Camera`), so the dark-plate override it used to
+    // carry would now put light glyphs on white. It must be gone, and the
+    // palette default must be the only source.
+    const app = read('App.tsx');
+    expect(app).not.toMatch(/statusBarStyle: 'light'/);
+    expect(app).not.toMatch(/#161616/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Edges: the bottom inset, once per screen                            */
+/* ------------------------------------------------------------------ */
+
+describe('bottomClearance — one number, one owner', () => {
+  const {bottomClearance} = require('../edges');
+
+  it('is the inset where there is one, and a grid step where there is not', () => {
+    expect(bottomClearance(34)).toBe(34);
+    expect(bottomClearance(0)).toBe(8);
+    expect(bottomClearance(4)).toBe(8);
+    // The floor is a parameter, so the flow bar can ask for its own.
+    expect(bottomClearance(0, 12)).toBe(12);
+  });
+
+  it('is applied exactly once by Screen, as a trailing spacer', () => {
+    const primitives = code(read('src', 'ui', 'primitives.tsx'));
+    expect(
+      primitives.match(/bottomClearance\(/g),
+    ).toHaveLength(2); // Screen's spacer and BottomBar's padding
+    expect(primitives).toMatch(
+      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+    );
+    // A list must not add its own: the tab bar is a flow sibling of the
+    // scene, so it cannot cover the last row, and a second inset would scroll
+    // 56 px of nothing.
+    // Three owners, and no screen: the tab bar, the flow bar (both in
+    // primitives) and the sheet.
+    const withInset = walk(path.join(ROOT, 'src'))
+      .filter(f => /edges\.bottomInset/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(ROOT, f))
+      .sort();
+    expect(withInset).toEqual([
+      'src/platform/sheet.tsx',
+      'src/platform/tabbar.tsx',
+      'src/ui/primitives.tsx',
+    ]);
+    // No list content container adds one of its own.
+    const listPads = walk(path.join(ROOT, 'src'))
+      .filter(f =>
+        /contentContainerStyle[\s\S]{0,200}(bottomInset|tabBarHeight)/.test(
+          fs.readFileSync(f, 'utf8'),
+        ),
+      )
+      .map(f => path.relative(ROOT, f));
+    expect(listPads).toEqual([]);
+  });
+
+  it('keeps the tab bar in flow, so it cannot overlap a list', () => {
+    // The claim "content inset above the tab bar (56 + inset)" holds because
+    // the bar occupies layout space. `position: absolute` here would make
+    // every list's last row unreachable.
+    const metrics = code(read('src', 'platform', 'tabMetrics.ts'));
+    expect(metrics).not.toMatch(/position:\s*'absolute'[\s\S]{0,120}borderTopWidth/);
+    const tabbar = code(read('src', 'platform', 'tabbar.tsx'));
+    expect(tabbar).not.toMatch(/styles\.bar,?\s*\{[\s\S]{0,40}position:\s*'absolute'/);
+    // The bar clears the home indicator itself.
+    expect(tabbar).toMatch(/height: tabBarHeight\(edges\.bottomInset\)/);
+    expect(tabbar).toMatch(/paddingBottom: edges\.bottomInset/);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* Keyboard                                                            */
+/* ------------------------------------------------------------------ */

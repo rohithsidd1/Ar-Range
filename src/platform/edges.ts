@@ -5,6 +5,8 @@ import {
   type EdgeInsets,
 } from 'react-native-safe-area-context';
 
+import {space} from '../theme/tokens';
+
 /**
  * EDGES — safe-area insets, plus the Android navigation bar.
  *
@@ -41,18 +43,42 @@ import {
  */
 export const STATUS_BAR_OWNER = 'react-native-screens';
 
+/** The colour of the surface a screen draws at the top of the window. */
+export type BarSurface = 'light' | 'dark';
+
 /**
- * Thin wrapper over `react-native-edge-to-edge`'s `SystemBars`, mapped from
- * the app's own scheme. Android 15+ draws behind the bars by default and
- * needs the glyph style kept in step with the theme; iOS ignores it.
+ * The status-bar glyph style for a surface: light glyphs over a dark plate,
+ * dark glyphs over a light one. The same names and values react-native-screens
+ * uses, so a screen's Android declaration and its iOS `statusBarStyle` are the
+ * same answer reached through two owners — `navigation.ts` reads the palette,
+ * `systemBars.tsx` reads the screen's surface, and both land here.
  */
-export const SystemBars: React.FC<{scheme: 'light' | 'dark'}> = ({scheme}) => {
+export const statusBarStyleForSurface = (
+  surface: BarSurface,
+): 'light' | 'dark' => (surface === 'dark' ? 'light' : 'dark');
+
+/**
+ * The style prop `<SystemBars>` takes, which names the *background*: a dark bar
+ * wants light glyphs and vice versa, so it is the same mapping read the other
+ * way round.
+ */
+export const systemBarStyleForSurface = (surface: BarSurface): 'light' | 'dark' =>
+  statusBarStyleForSurface(surface);
+
+/**
+ * Thin wrapper over `react-native-edge-to-edge`'s `SystemBars`, for the
+ * surface the focused screen declares (see `systemBars.tsx` — the window flag
+ * is app-wide, so the declaration is per screen and the application is
+ * single). Android 15+ draws behind the bars by default and needs the glyph
+ * style kept in step with the surface; iOS ignores it.
+ */
+export const SystemBars: React.FC<{surface: BarSurface}> = ({surface}) => {
   if (Platform.OS !== 'android') return null;
   return React.createElement(
     // Required lazily: the native module is absent in tests and on iOS.
     // eslint-disable-next-line @typescript-eslint/no-var-requires
     require('react-native-edge-to-edge').SystemBars,
-    {style: scheme === 'dark' ? 'light' : 'dark'},
+    {style: systemBarStyleForSurface(surface)},
   );
 };
 
@@ -76,3 +102,23 @@ export const useEdges = (): Edges => {
     ready: insets.bottom >= 0,
   };
 };
+
+/**
+ * The bottom clearance a screen body leaves below its last row.
+ *
+ * Applied in exactly one place per screen — `Screen`'s trailing spacer for a
+ * scrolling body, `BottomBar` for a flow's primary CTA — and never inside a
+ * list's own `contentContainerStyle`, because the tab bar is a **flow** sibling
+ * of the scene, not an overlay: it cannot cover the last row, so a list that
+ * also added its own inset would scroll 56 px of nothing. What the spacer is
+ * for is the tab bar being *hidden* on a flow screen, where the scene really
+ * does reach the window edge and the home indicator / navigation pill is
+ * underneath it.
+ *
+ * `min` is the floor: on a device with no inset at all (and on Android with
+ * gesture navigation off) the row still clears the edge by a grid step.
+ */
+export const bottomClearance = (
+  bottomInset: number,
+  min: number = space.x2,
+): number => Math.max(bottomInset, min);

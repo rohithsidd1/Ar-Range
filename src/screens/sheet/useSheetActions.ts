@@ -2,7 +2,7 @@ import {useCallback, useRef, useState} from 'react';
 import type {Go} from '../../navigation/go';
 
 import {isAlreadyDone} from '../../lib/idempotent';
-import {success as hapticSuccess} from '../../platform';
+import {error as hapticError, success as hapticSuccess} from '../../platform';
 import {useAppData} from '../../store/AppStore';
 import type {SheetActionDef} from '../../store/selectors';
 import type {Sheet} from '../../store/types';
@@ -53,9 +53,14 @@ export const useSheetActions = (
           await onDone();
           return;
         }
+        // A refused assign is a failure the user is looking at, so it buzzes
+        // as well as showing the banner inside the sheet (`23 — Assign, busy
+        // refused`).
+        hapticError();
         setNotice(err);
         return;
       }
+      hapticSuccess();
       a.say(`${number} → ${name}`);
       await onDone();
     },
@@ -77,9 +82,11 @@ export const useSheetActions = (
           await onDone();
           return;
         }
+        hapticError();
         setNotice(err);
         return;
       }
+      hapticSuccess();
       setCancelOpen(false);
       a.say(`${number} ${s.cancelSheet.toLowerCase()}`);
       await onDone();
@@ -94,9 +101,11 @@ export const useSheetActions = (
     const err = await a.unassignSheet({sheet: sheet.id});
     setBusy(false);
     if (err) {
+      hapticError();
       setNotice(err);
       return;
     }
+    hapticSuccess();
     a.say(number);
     await onDone();
   }, [number, onDone, sheet.id]);
@@ -114,9 +123,11 @@ export const useSheetActions = (
         await onDone();
         return;
       }
+      hapticError();
       setNotice(err);
       return;
     }
+    hapticSuccess();
     a.say(number);
     await onDone();
   }, [number, onDone, sheet.id]);

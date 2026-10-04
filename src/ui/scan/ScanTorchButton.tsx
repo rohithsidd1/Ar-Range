@@ -30,7 +30,7 @@ export const ScanTorchButton: React.FC<{
       accessibilityLabel={lit ? 'Torch off' : 'Torch on'}
       accessibilityState={{selected: lit}}
       android_ripple={rippleFor('pill', color.paper)}
-      style={({pressed}) => [hit, pressedStyle('icon')({pressed})]}>
+      style={state => [hit, pressedStyle('icon')(state)]}>
       <View style={disc}>
         <Icon name="flashlight" size={20} color={color.paper} />
       </View>

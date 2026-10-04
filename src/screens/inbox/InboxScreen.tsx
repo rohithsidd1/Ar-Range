@@ -19,6 +19,7 @@ import {AppHeader, ChipRow, EmptyState, Toggle} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {confirm, success as hapticSuccess} from '../../platform';
+import {scrollDefaults} from '../../platform';
 import {DeskTab} from './DeskTab';
 import {ProblemsTab} from './ProblemsTab';
 import {RecentSection} from './RecentSection';
@@ -243,6 +244,7 @@ export const InboxScreen = ({navigation, route}: Props) => {
       ) : showRecent ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"
+          {...scrollDefaults}
           contentContainerStyle={[
             styles.body,
             {paddingHorizontal: gutter, paddingBottom: space.x6},

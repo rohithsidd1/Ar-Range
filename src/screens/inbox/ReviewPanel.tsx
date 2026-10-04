@@ -181,6 +181,7 @@ export const ReviewPanel = ({
               value={pack}
               onChange={t => setPack(t.replace(/[^0-9]/g, ''))}
               keyboard="number-pad"
+              returnKey="numeric"
             />
 
             <PrimaryButton

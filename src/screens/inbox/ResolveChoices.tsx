@@ -1,6 +1,7 @@
 import React from 'react';
 import {Pressable, View} from 'react-native';
 
+import {pressedStyle} from '../../platform';
 import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
 import {Icon, type IconName} from '../../ui/Icon';
@@ -36,12 +37,14 @@ export const ChoiceRow = ({
       accessibilityRole="button"
       accessibilityLabel={word}
       accessibilityState={{disabled}}
-      style={({pressed}) => [
+      // The dim is the platform's, not a literal here: `pressedStyle` is a
+      // no-op on Android, where the ripple is the whole answer.
+      style={state => [
         row,
         on
           ? {backgroundColor: color.ink, borderColor: color.ink}
           : {backgroundColor: color.paper, borderColor: color.divider},
-        pressed && {opacity: 0.72},
+        pressedStyle('pill')(state),
       ]}>
       <Icon name={icon} size={22} color={on ? color.paper : color.ink} />
       <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>

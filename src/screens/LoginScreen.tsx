@@ -1,5 +1,5 @@
-import React, {useState} from 'react';
-import {Pressable, ScrollView, View} from 'react-native';
+import React, {useRef, useState} from 'react';
+import {Pressable, ScrollView, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../store/AppStore';
@@ -100,6 +100,9 @@ export const LoginScreen = () => {
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [busy, setBusy] = useState(false);
+  // `email -> next -> password` is the platform's own chain; `Field` takes the
+  // ref as a prop because it draws the label and the box itself.
+  const passwordRef = useRef<TextInput>(null);
 
   const canSubmit = email.trim().length > 0 && password.length > 0;
 
@@ -181,17 +184,28 @@ export const LoginScreen = () => {
             autoCapitalize="none"
             autoCorrect={false}
             keyboard="email-address"
+            returnKey="email"
+            // `next` moves to the password box, which is the whole point of
+            // the arrow on an email field — see platform/keyboard.tsx.
+            onSubmitEditing={() => passwordRef.current?.focus()}
             textContentType="emailAddress"
           />
           <Field
             label={s.password}
             value={password}
             testID="login-password"
+            inputRef={passwordRef}
             onChange={t => {
               setPassword(t);
               setError('');
             }}
             secureTextEntry={!showPassword}
+            // `go` submits the form: the last field of the only form on this
+            // screen, so the return key signs in rather than doing nothing.
+            returnKey="password"
+            onSubmitEditing={() => {
+              void submit();
+            }}
             textContentType="password"
             autoCapitalize="none"
             autoCorrect={false}

@@ -19,13 +19,18 @@ import {useGo} from '../navigation/go';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {
+  bottomClearance,
   pressedStyle,
   refreshControlProps,
+  returnKeyFor,
   rippleFor,
   scrollDefaults,
+  tapLight,
   useEdges,
+  useScreenBars,
   BottomSheet as PlatformSheet,
   type Detent,
+  type ReturnKeyKind,
 } from '../platform';
 import {
   inputTextStyle,
@@ -520,6 +525,10 @@ export const Screen: React.FC<{
   const {gutter, contentMax} = useLayout();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  // The system-bar style is declared here, by the screen, and applied in one
+  // place at the root — see `platform/systemBars.tsx`. `dark` is the one prop
+  // that says which surface the top of this window is.
+  useScreenBars(dark ? 'dark' : 'light');
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, syncBit} = liveState ?? internal;
@@ -601,7 +610,7 @@ export const Screen: React.FC<{
         </View>
       )}
       {footer}
-      <View style={{height: Math.max(edges.bottomInset, space.x2)}} />
+      <View style={{height: bottomClearance(edges.bottomInset)}} />
     </View>
   );
 };
@@ -680,6 +689,9 @@ export const SearchField: React.FC<{
         placeholderTextColor={color.n600}
         autoCapitalize="none"
         autoCorrect={false}
+        // A search box has nothing after it, so the return key applies the
+        // query and puts the keyboard away — see `platform/keyboard.tsx`.
+        {...returnKeyFor('search')}
         style={[inputTextStyle(color), styles.searchInput]}
       />
       {value ? (
@@ -731,7 +743,13 @@ export const ChipRow: React.FC<{
     return (
       <Pressable
         key={it.value}
-        onPress={() => onSelect(it.value)}
+        // Selecting a chip is a discrete change, so it ticks — the same
+        // haptic as a tab switch, and only when the value really changes, so
+        // tapping the chip that is already on does not buzz.
+        onPress={() => {
+          if (!on) tapLight();
+          onSelect(it.value);
+        }}
         hitSlop={4}
         accessibilityRole="button"
         accessibilityState={{selected: on}}
@@ -2343,7 +2361,7 @@ export const BottomBar: React.FC<{children: React.ReactNode}> = ({children}) => 
           paddingHorizontal: gutter,
           // The merged inset clears the iOS home indicator and the Android
           // navigation bar with one number.
-          paddingBottom: Math.max(edges.bottomInset, space.x3),
+          paddingBottom: bottomClearance(edges.bottomInset, space.x3),
         },
       ]}>
       {children}
@@ -2364,6 +2382,19 @@ export const Field: React.FC<
     onChange?: (t: string) => void;
     /** New API: keyboard shortcut. */
     keyboard?: TextInputProps['keyboardType'];
+    /**
+     * What the return key does — email `next`, password `go`, search
+     * `search`, numeric `done`. Resolved by `platform/keyboard.tsx`, so the
+     * mapping is in one place and a caller never spells `returnKeyType`.
+     */
+    returnKey?: ReturnKeyKind;
+    /**
+     * The input itself, for a form that chains its fields — the sign-in
+     * screen's `next` from email to password. `Field` is not a `forwardRef`
+     * component (it draws a label and a box around the input), so the ref is
+     * a named prop rather than the ref itself.
+     */
+    inputRef?: React.Ref<TextInput>;
     /** New API. */
     error?: string;
     /** New API. */
@@ -2387,6 +2418,8 @@ export const Field: React.FC<
   value,
   onChange,
   keyboard,
+  returnKey = 'text',
+  inputRef,
   error,
   helper,
   disabled,
@@ -2412,6 +2445,8 @@ export const Field: React.FC<
     value,
     onChangeText: onChange ?? onChangeText,
     keyboardType: keyboard ?? rest.keyboardType,
+    ...returnKeyFor(returnKey),
+    ref: inputRef,
     placeholderTextColor: color.n600,
     editable: disabled ? false : editable,
     accessibilityState: {disabled: !!disabled},
@@ -2474,6 +2509,8 @@ export const Field: React.FC<
           value={value}
           onChangeText={onChange ?? onChangeText}
           keyboardType={keyboard ?? rest.keyboardType}
+          {...returnKeyFor(returnKey)}
+          ref={inputRef}
           placeholderTextColor={color.n600}
           editable={disabled ? false : editable}
           accessibilityState={{disabled: !!disabled}}
@@ -2915,7 +2952,11 @@ export const Chip: React.FC<{label: string; on: boolean; onPress: () => void}> =
   const styles = useThemedStyles(makeStyles);
   return (
     <Pressable
-      onPress={onPress}
+      // A chip select ticks, like a tab switch — and only when it changes.
+      onPress={() => {
+        if (!on) tapLight();
+        onPress();
+      }}
       accessibilityRole="button"
       accessibilityState={{selected: on}}
       android_ripple={ripple(color)}

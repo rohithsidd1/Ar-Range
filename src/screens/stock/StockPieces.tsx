@@ -41,13 +41,13 @@ export const RackChips = ({
             accessibilityLabel={code}
             accessibilityState={{selected: on}}
             android_ripple={rippleFor('pill', color.divider)}
-            style={({pressed}) => [
+            style={state => [
               chip,
               {
                 backgroundColor: on ? color.ink : color.paper,
                 borderColor: on ? color.ink : color.divider,
               },
-              pressedStyle('pill')({pressed}),
+              pressedStyle('pill')(state),
             ]}>
             <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
               {code}
@@ -84,13 +84,13 @@ export const PickerChips = ({
               accessibilityLabel={p.name}
               accessibilityState={{selected: on}}
               android_ripple={rippleFor('pill', color.divider)}
-              style={({pressed}) => [
+              style={state => [
                 chip,
                 {
                   backgroundColor: on ? color.ink : color.paper,
                   borderColor: on ? color.ink : color.divider,
                 },
-                pressedStyle('pill')({pressed}),
+                pressedStyle('pill')(state),
               ]}>
               <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
                 {p.name}

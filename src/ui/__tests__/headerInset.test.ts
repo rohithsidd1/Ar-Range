@@ -52,7 +52,19 @@ const walk = (dir: string): string[] =>
     return /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
   });
 
-/** Screens that wrap their body in a `KeyboardShell`. */
+/**
+ * Screens that wrap their body in a `KeyboardShell`, plus the one component
+ * that has to wrap itself: `sheet.tsx`. Three of the app's `Field`s live
+ * inside a bottom sheet rather than a screen — the adjust-counts reason
+ * (`racks/AdjustPanel`), the sheet cancel reason (`sheet/SheetSheets`) and the
+ * approve/reject review (`inbox/ReviewPanel`) — so the sheet's own body is
+ * the shell for those, which is why Step 11 moved it inside the platform
+ * component instead of asking each caller to remember.
+ *
+ * `InboxScreen` is deliberately absent: its fields (`ResolvePanel`,
+ * `ReviewPanel`) are sheet bodies, and `RackDetailScreen` covers
+ * `AdjustPanel`. `SettingsScreen` joins in Step 11 for its godown-name row.
+ */
 const INPUT_SCREENS = new Set([
   'LoginScreen.tsx',
   'CreateRackScreen.tsx',
@@ -60,10 +72,12 @@ const INPUT_SCREENS = new Set([
   'CreateUserScreen.tsx',
   'EditRackScreen.tsx',
   'RackDetailScreen.tsx',
+  'SettingsScreen.tsx',
   'UserDetailScreen.tsx',
   'PickerLineScreen.tsx',
   'StockInScreen.tsx',
   'StockOutScreen.tsx',
+  'sheet.tsx',
 ]);
 
 describe('the top inset — applied once, in AppHeader', () => {
@@ -187,7 +201,11 @@ describe('KeyboardShell — never the top, and only where there is an input', ()
 
   it('adds no top padding of its own', () => {
     expect(code(keyboard)).not.toMatch(/paddingTop/);
-    expect(code(keyboard)).toMatch(/style=\{\[\{flex: 1\}, style\]\}/);
+    // `flexGrow`, not the `flex: 1` shorthand: the sheet's body is a child of
+    // an auto-height box, where a zero flex basis would collapse it. A screen
+    // that wants the shorthand still passes its own `flex: 1`.
+    expect(code(keyboard)).toMatch(/style=\{\[\{flexGrow: 1\}, style\]\}/);
+    expect(code(keyboard)).not.toMatch(/\{flex: 1\}, style/);
   });
 
   it('never carries a top pad of its own into a screen', () => {

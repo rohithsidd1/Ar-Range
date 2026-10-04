@@ -1,5 +1,6 @@
 import {useEffect, useRef, useState} from 'react';
 
+import {error as hapticError} from '../../platform';
 import {clockLabel} from '../../store/AppStore';
 import type {CatalogRequest, Sheet, Sku} from '../../store/types';
 import type {PillTone} from '../../theme/tokens';
@@ -100,6 +101,10 @@ export const useFlashBanner = (appRef: React.MutableRefObject<StockApp>) => {
     [],
   );
   return (title: string, text: string) => {
+    // The one funnel every failed stock write goes through — a refused open, a
+    // line that would not add, a save the server rejected — so the error
+    // haptic is written once instead of at each call site.
+    hapticError();
     appRef.current.setBanner({title, text});
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {

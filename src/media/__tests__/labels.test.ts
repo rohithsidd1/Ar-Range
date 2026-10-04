@@ -45,3 +45,68 @@ describe('labels', () => {
     );
   });
 });
+
+/**
+ * SHARE — the OS sheet, on both platforms, with a filename that is safe.
+ *
+ * `react-native-share` opens the platform's own share sheet (`UIActivityView`
+ * on iOS, the `ACTION_SEND` chooser on Android) for a `file://` URL, so there
+ * is no platform branch here and none is needed: what has to be right is the
+ * MIME type, which tells the receiving app what it is, and the filename,
+ * which goes into a cache path and into the title the chooser shows. A rack
+ * code is user-entered, so `/`, spaces and `..` are all reachable — hence
+ * `sanitizeFilename` on every name that reaches the disk.
+ */
+describe('sharing a label PDF', () => {
+  // `labels.ts` imports the module's default, which babel's interop reads off
+  // the CJS mock, so the spy is the module object itself.
+  const share = () => require('react-native-share');
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+  });
+
+  test('opens the share sheet with a PDF mime type and the written filename', async () => {
+    const {generateAndShareSingleLabel} = require('../labels');
+    await generateAndShareSingleLabel(
+      {code: 'B-12', qrToken: 'test-token', zone: 'B'},
+      'Godown 1',
+    );
+    const arg = share().open.mock.calls[0][0];
+    expect(arg.type).toBe('application/pdf');
+    expect(arg.url).toBe('file:///tmp/rack-label-B-12.pdf');
+    expect(arg.filename).toBe('rack-label-B-12.pdf');
+    // A dismissed chooser is not an error: the screen has nothing to say about
+    // a user who closes the sheet.
+    expect(arg.failOnCancel).toBe(false);
+  });
+
+  test('sanitises a rack code that would escape the cache directory', async () => {
+    const {generateAndShareSingleLabel, sanitizeFilename} = require('../labels');
+    expect(sanitizeFilename('A/../B 12')).toBe('A_.._B_12');
+    await generateAndShareSingleLabel(
+      {code: 'A/12 B', qrToken: 'test-token'},
+      'Godown 1',
+    );
+    const arg = share().open.mock.calls[0][0];
+    expect(arg.filename).toBe('rack-label-A_12_B.pdf');
+    // No slash can survive into the path, so the file stays inside the cache.
+    expect(arg.url.split('/').pop()).toBe('rack-label-A_12_B.pdf');
+  });
+
+  test('reports a cancelled sheet as cancelled, not as a failure', async () => {
+    share().open.mockResolvedValueOnce({dismissedAction: 'dismissed'});
+    const {sharePdf} = require('../labels');
+    await expect(sharePdf('/tmp/x.pdf', 'Rack label')).resolves.toBe(
+      'cancelled',
+    );
+  });
+
+  test('raises a real error when the sheet cannot open', async () => {
+    share().open.mockRejectedValueOnce(new Error('no activity'));
+    const {sharePdf} = require('../labels');
+    await expect(sharePdf('/tmp/x.pdf', 'Rack label')).rejects.toThrow(
+      'Could not share',
+    );
+  });
+});

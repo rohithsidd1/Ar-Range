@@ -1,3 +1,4 @@
+import {planGo} from '../../navigation/go';
 import {
   navigateToPushTarget,
   routeForPush,
@@ -410,5 +411,91 @@ describe('navigateToPushTarget', () => {
       params: undefined,
     });
     expect(calls).toEqual([['Stock', {screen: 'Stock', params: undefined}]]);
+  });
+});
+
+/**
+ * THE PENDING-ROUTE GATE WALKS THE SAME PATH `useGo` DOES.
+ *
+ * `PendingRouteGate` (App.tsx) is the one consumer of `routeForPush`, and it
+ * navigates with `navigateToPushTarget` rather than `useGo` — it runs before
+ * any screen is mounted, so it has a bare navigation object and no hook to
+ * call. The two therefore *can* drift: `planGo` derives the tab from
+ * `TAB_FOR`, while the target carries its own `tab` field, and a hand-written
+ * tab is exactly the kind of thing that quietly goes stale when a screen moves
+ * between stacks.
+ *
+ * So this is one test per notification kind, and it asserts the strong thing:
+ * for every kind and both shells, the call the gate makes is the call
+ * `planGo` — the function behind `useGo` — would make for that screen. If a
+ * target ever names a tab its screen does not belong to, this fails.
+ */
+describe('the pending-route gate lands where useGo would', () => {
+  const spy = () => {
+    const calls: Array<[string, object | undefined]> = [];
+    return {
+      calls,
+      navigation: {
+        navigate: (name: string, params?: object) => {
+          calls.push([name, params]);
+        },
+      },
+    };
+  };
+
+  /** Every kind the edge function can send, with the data it carries. */
+  const KINDS: Array<{kind: string; data: PushData}> = [
+    {kind: 'sheet_assigned', data: {kind: 'sheet_assigned', sheetId: 'sh1'}},
+    {kind: 'sheet_reassigned', data: {kind: 'sheet_reassigned', sheetId: 'sh1'}},
+    {kind: 'sheet_cancelled', data: {kind: 'sheet_cancelled', sheetId: 'sh1'}},
+    {kind: 'sheet_completed', data: {kind: 'sheet_completed', sheetId: 'sh1'}},
+    {kind: 'sheet_picked', data: {kind: 'sheet_picked', sheetId: 'sh1'}},
+    {kind: 'issue_resolved', data: {kind: 'issue_resolved', sheetId: 'sh1'}},
+    {kind: 'line_escalated', data: {kind: 'line_escalated', issueId: 'i1'}},
+    {kind: 'catalog_request', data: {kind: 'catalog_request', requestId: 'q1'}},
+    {kind: 'catalog_rejected', data: {kind: 'catalog_rejected', requestId: 'q1'}},
+  ];
+
+  it.each(KINDS)('staff: $kind resolves into its own tab', ({data}) => {
+    const app = makeApp(staff);
+    const target = routeForPush(app, data);
+    expect(target).not.toBeNull();
+    if (!target || target.picker) throw new Error('expected a staff target');
+
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, target);
+
+    // The tab the target names is the tab that owns the screen, and the walk
+    // is the nested one `useGo` performs.
+    expect(tabForScreen(target.screen)).toBe(target.tab);
+    const plan = planGo(target.screen, target.params);
+    expect(plan).toEqual({
+      kind: 'nested',
+      tab: target.tab,
+      screen: target.screen,
+      params: target.params,
+    });
+    expect(calls).toEqual([
+      [target.tab, {screen: target.screen, params: target.params}],
+    ]);
+  });
+
+  it.each(KINDS)('picker: $kind goes straight to a picker screen, with no tab', ({data}) => {
+    const app = makeApp(picker);
+    const target = routeForPush(app, data);
+    expect(target).not.toBeNull();
+    if (!target?.picker) throw new Error('expected a picker target');
+
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, target);
+
+    // The picker stack has no tabs, so the walk must stay direct — naming a
+    // tab here would navigate to a route the stack does not have.
+    expect(planGo(target.screen, target.params).kind).toBe('direct');
+    expect(calls).toEqual([
+      target.screen === 'PickerLine'
+        ? ['PickerLine', target.params]
+        : ['PickerHome', undefined],
+    ]);
   });
 });

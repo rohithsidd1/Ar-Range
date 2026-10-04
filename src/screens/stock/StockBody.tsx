@@ -8,7 +8,7 @@ import {Banner, ChildHeader, Stack} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {scrollDefaults} from '../../platform';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import {savedLabel, tagToneFor} from './shared';
 import {stockStrings as s} from './strings';
 
@@ -91,11 +91,8 @@ export const StockBody: React.FC<{
         refreshControl={
           onRefresh ? (
             <RefreshControl
-              refreshing={!!refreshing}
+              {...refreshControlProps(color, !!refreshing)}
               onRefresh={onRefresh}
-              tintColor={color.ink}
-              colors={[color.ink]}
-              progressBackgroundColor={color.paper}
             />
           ) : undefined
         }

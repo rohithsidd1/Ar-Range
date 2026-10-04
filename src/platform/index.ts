@@ -9,16 +9,19 @@
  *   confirm.ts     a promise-returning confirm dialog
  *   sheet.tsx      the drag-to-dismiss bottom sheet
  *   navigation.ts  screen options and transitions
+ *   back.ts        Android's hardware back: sheet, pop, Home, exit
  *   tabbar.tsx     the tab bar renderer for bottom-tabs
  *   edges.ts       safe-area insets merged with the Android navigation bar
+ *   systemBars.tsx the system-bar style, declared per screen
  *   scroll.ts      scroll and pull-to-refresh defaults
- *   keyboard.tsx   the keyboard-avoiding wrapper
+ *   keyboard.tsx   the keyboard-avoiding wrapper and the return-key kinds
  *   sheetMath.ts   the sheet's pure geometry, unit-tested
  *
  * Screens and primitives import from here and never branch on the OS
  * themselves. That is the whole point: a screen should read the same on both
  * platforms, and only one file per behaviour decides how.
  */
+export * from './back';
 export * from './confirm';
 export * from './edges';
 export * from './haptics';
@@ -28,4 +31,5 @@ export * from './press';
 export * from './scroll';
 export * from './sheet';
 export * from './sheetMath';
+export * from './systemBars';
 export {TabBar} from './tabbar';

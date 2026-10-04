@@ -240,6 +240,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                   setError('');
                 }}
                 keyboard="number-pad"
+                returnKey="numeric"
               />
             </View>
           </View>

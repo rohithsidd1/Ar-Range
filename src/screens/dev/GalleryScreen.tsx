@@ -942,13 +942,13 @@ export const GalleryScreen = ({navigation}: Props) => {
                 accessibilityRole="button"
                 accessibilityLabel={shape}
                 android_ripple={rippleFor(shape, mono.border)}
-                style={({pressed: p}) => [
+                style={state => [
                   behaviourStyles.press,
                   shape === 'pill' && behaviourStyles.pill,
                   shape === 'card' && behaviourStyles.card,
                   shape === 'row' && behaviourStyles.row,
                   shape === 'icon' && behaviourStyles.icon,
-                  pressedStyle(shape)({pressed: p}),
+                  pressedStyle(shape)(state),
                 ]}>
                 <T v="caption" align="center">
                   {shape}

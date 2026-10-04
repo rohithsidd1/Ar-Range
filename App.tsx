@@ -1,6 +1,10 @@
 import React, {useEffect, useMemo} from 'react';
 import {View} from 'react-native';
-import {NavigationContainer, useNavigation} from '@react-navigation/native';
+import {
+  createNavigationContainerRef,
+  NavigationContainer,
+  useNavigation,
+} from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
 import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
@@ -38,9 +42,10 @@ import {
 import {
   hiddenFor,
   stackScreenOptions,
-  SystemBars,
+  ScreenBars,
   TabBar,
   tabScreenOptions,
+  useRootBack,
 } from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
@@ -76,6 +81,14 @@ import {StockScreen} from './src/screens/StockScreen';
 import {GalleryScreen} from './src/screens/dev/GalleryScreen';
 
 installGlobalHandler();
+
+/**
+ * The container ref. Android's back key has to read the navigation state to
+ * know whether a press can pop, and the handler sits above both shells — so it
+ * reads the one thing both shells share, the root state. See
+ * `platform/back.ts`.
+ */
+const rootNav = createNavigationContainerRef();
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
@@ -317,15 +330,7 @@ const StockStackNav = () => {
         name="RackLabels"
         component={RackLabelsB}
       />
-      <StockStack.Screen
-        name="FindScan"
-        component={FindScanB}
-        // The scan plate is dark, so the status-bar glyphs invert.
-        options={{
-          contentStyle: {backgroundColor: '#161616'},
-          statusBarStyle: 'light',
-        }}
-      />
+      <StockStack.Screen name="FindScan" component={FindScanB} />
       <StockStack.Screen
         name="StockIn"
         component={StockInB}
@@ -375,8 +380,18 @@ function PendingRouteGate() {
 }
 
 function AppContent() {
-  const {ready: storeReady, minVersion, configNotice, refreshCloud} = useAppData();
+  const {ready: storeReady, minVersion, configNotice, refreshCloud, me} =
+    useAppData();
   const {ready: themeReady} = useTheme();
+  /*
+    Android back. One handler for whichever shell is mounted: the staff tabs
+    answer the press with "go to Home" once there is nowhere left to pop, the
+    picker's single stack answers it with exit. Everything else returns false
+    and belongs to the native stack. A bottom sheet claims the press first —
+    it is above the navigator and not part of its history — see
+    platform/back.ts.
+  */
+  useRootBack(rootNav, {shell: isPickerOnly(me) ? 'stack' : 'tabs'});
   const scan = useScanSource();
   const styles = useThemedStyles(makeStyles);
 
@@ -422,23 +437,27 @@ function ThemedShell() {
   // No <StatusBar barStyle> here on purpose. RN core's StatusBar and
   // react-native-screens demand opposite values of
   // UIViewControllerBasedStatusBarAppearance, so exactly one may drive the
-  // status bar. Screens own it via `statusBarStyle` in RootNavigator's
-  // baseOptions; SystemBars covers Android's edge-to-edge background.
+  // status bar. On iOS that is the per-screen `statusBarStyle` in
+  // RootNavigator's options; on Android the window flag is app-wide, so
+  // `ScreenBars` applies whichever surface the focused screen declared —
+  // see platform/systemBars.tsx. `scheme` is only the fallback for the moment
+  // before the first screen mounts.
   return (
     <>
-      <SystemBars scheme={scheme} />
+      <ScreenBars scheme={scheme} />
       <NavigationContainer
-      theme={{
-        dark,
-        colors: {
-          primary: color.accent,
-          background: color.ground,
-          card: color.ground,
-          text: color.ink,
-          border: color.divider,
-          notification: color.accent,
-        },
-      }}>
+        ref={rootNav}
+        theme={{
+          dark,
+          colors: {
+            primary: color.accent,
+            background: color.ground,
+            card: color.ground,
+            text: color.ink,
+            border: color.divider,
+            notification: color.accent,
+          },
+        }}>
         <AppContent />
       </NavigationContainer>
     </>

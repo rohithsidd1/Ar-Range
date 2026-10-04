@@ -210,7 +210,7 @@ export const CameraOff: React.FC = () => {
         accessibilityRole="button"
         accessibilityLabel="Open system settings"
         android_ripple={rippleFor('pill', color.paper)}
-        style={({pressed}) => [styles.permBtn, pressedStyle('pill')({pressed})]}>
+        style={state => [styles.permBtn, pressedStyle('pill')(state)]}>
         <T v="label" color="inverse" align="center">
           Open settings
         </T>

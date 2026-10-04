@@ -21,7 +21,7 @@ import {
 } from '../ui/primitives';
 import {PaneRow, RailShell, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
-import {refreshControlProps} from '../platform';
+import {refreshControlProps, scrollDefaults} from '../platform';
 import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
 import {buildAttention, buildRecent, sheetTags} from './home/data';
 import {greetingFor, homeStrings as s} from './home/strings';
@@ -250,6 +250,7 @@ export const HomeScreen = ({}: Props) => {
   const scroll = (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      {...scrollDefaults}
       refreshControl={
         <RefreshControl
           {...refreshControlProps(color)}

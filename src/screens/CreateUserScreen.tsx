@@ -107,12 +107,17 @@ export const CreateUserScreen = ({navigation}: Props) => {
               setError('');
             }}
             keyboard="email-address"
+            returnKey="email"
             autoCapitalize="none"
             autoCorrect={false}
           />
           <Field
             label={s.tempPassword}
             value={password}
+            returnKey="password"
+            onSubmitEditing={() => {
+              void save();
+            }}
             onChange={t => {
               setPassword(t);
               setError('');

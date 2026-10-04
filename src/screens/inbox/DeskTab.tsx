@@ -8,7 +8,7 @@ import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
 import {EmptyState, OfflineState, PrimaryButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
-import {scrollDefaults} from '../../platform';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import {content, DeskRow, SkeletonRows} from './shared';
 import {inboxStrings as s} from './strings';
 
@@ -73,11 +73,8 @@ export const DeskTab: React.FC<{
       }
       refreshControl={
         <RefreshControl
-          refreshing={live.busy}
+          {...refreshControlProps(color, live.busy)}
           onRefresh={live.onReload}
-          tintColor={color.ink}
-          colors={[color.ink]}
-          progressBackgroundColor={color.paper}
         />
       }
     />

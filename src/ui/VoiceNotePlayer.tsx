@@ -41,7 +41,7 @@ export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
       accessibilityRole="button"
       accessibilityLabel={voice.playing ? 'Stop voice note' : 'Play voice note'}
       android_ripple={rippleFor('pill', color.divider)}
-      style={({pressed}) => [styles.btn, pressedStyle('pill')({pressed})]}>
+      style={state => [styles.btn, pressedStyle('pill')(state)]}>
       <Icon
         name={voice.playing ? 'square' : 'play'}
         size={20}

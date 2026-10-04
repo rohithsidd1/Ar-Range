@@ -15,7 +15,7 @@ import {
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {T} from '../../ui/T';
 import {useLayout} from '../../ui/responsive';
-import {scrollDefaults} from '../../platform';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import {atTime, content, SkeletonRows} from './shared';
 import {inboxStrings as s} from './strings';
 
@@ -106,11 +106,8 @@ export const RequestsTab: React.FC<{
       }
       refreshControl={
         <RefreshControl
-          refreshing={live.busy}
+          {...refreshControlProps(color, live.busy)}
           onRefresh={live.onReload}
-          tintColor={color.ink}
-          colors={[color.ink]}
-          progressBackgroundColor={color.paper}
         />
       }
     />

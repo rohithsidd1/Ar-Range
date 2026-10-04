@@ -247,6 +247,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
                 setError('');
               }}
               secureTextEntry
+              returnKey="password"
+              onSubmitEditing={() => {
+                void reset();
+              }}
               autoCapitalize="none"
               helper={s.passwordHint}
             />

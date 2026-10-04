@@ -1,10 +1,8 @@
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
-  BackHandler,
   Dimensions,
   PanResponder,
-  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -16,9 +14,12 @@ import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {radius, space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
 import {T} from '../ui/T';
+import {registerBackHandler} from './back';
 import {useEdges} from './edges';
 import {tapLight} from './haptics';
+import {KeyboardShell} from './keyboard';
 import {pressedStyle, rippleFor} from './press';
+import {scrollDefaults} from './scroll';
 import {
   detentHeight,
   settleDetent,
@@ -42,8 +43,19 @@ import {
  *   - scrim `rgba(17,17,17,0.40)`, tap to close
  *   - the app's only shadow
  *
- * Android's hardware back closes the sheet. Content scrolls inside, and the
- * keyboard pushes the sheet up rather than covering it.
+ * BACK CLOSES THE SHEET FIRST. A sheet is not part of the navigator's
+ * history, so a hardware back press must not pop the screen behind it — the
+ * sheet goes, and a second press reaches the screen. That is `resolveBack`'s
+ * first rule, and it is why the handler lives here and not on the navigator.
+ * `registerBackHandler` is the JS side of Android's
+ * `android:enableOnBackInvokedCallback`, so the gesture animates with the
+ * platform's own predictive back on Android 13+.
+ *
+ * THE BODY IS A `KeyboardShell`. Three of the sheets carry a `Field` — the
+ * adjust-counts reason, the sheet reason, and the picker's problem note — and
+ * on iOS a sheet with no keyboard avoidance puts its input behind the
+ * keyboard. The shell moves the sheet up; it never insets it (see
+ * `keyboard.tsx`).
  */
 
 export interface BottomSheetProps {
@@ -112,15 +124,17 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target, windowHeight, contentHeight]);
 
-  // Android hardware back.
-  useEffect(() => {
-    if (!visible || Platform.OS !== 'android') return;
-    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
-      onClose();
-      return true;
-    });
-    return () => sub.remove();
-  }, [visible, onClose]);
+  // Android hardware back: the sheet closes before the screen behind it pops.
+  useEffect(
+    () =>
+      visible
+        ? registerBackHandler(() => {
+            onClose();
+            return true;
+          })
+        : undefined,
+    [visible, onClose],
+  );
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const h = e.nativeEvent.layout.height;
@@ -203,13 +217,15 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             </Pressable>
           </View>
         ) : null}
-        <ScrollView
-          onLayout={onLayout}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={styles.body}>
-          {children}
-        </ScrollView>
+        <KeyboardShell>
+          <ScrollView
+            onLayout={onLayout}
+            keyboardShouldPersistTaps="handled"
+            {...scrollDefaults}
+            contentContainerStyle={styles.body}>
+            {children}
+          </ScrollView>
+        </KeyboardShell>
       </Animated.View>
     </View>
   );

@@ -3,7 +3,7 @@ import {RefreshControl, ScrollView, View} from 'react-native';
 
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
-import {refreshControlProps} from '../../platform';
+import {refreshControlProps, scrollDefaults} from '../../platform';
 import type {Sheet} from '../../store/types';
 import {
   BottomSheet,
@@ -99,6 +99,7 @@ export const SheetsListBody: React.FC<{
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      {...scrollDefaults}
       refreshControl={
         <RefreshControl
           {...refreshControlProps(color)}

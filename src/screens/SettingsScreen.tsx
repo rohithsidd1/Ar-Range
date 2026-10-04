@@ -27,7 +27,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {confirm, scrollDefaults} from '../platform';
+import {confirm, KeyboardShell, scrollDefaults} from '../platform';
 import {useEdges} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
@@ -180,7 +180,9 @@ export const SettingsScreen = ({navigation}: Props) => {
   );
 
   return (
-    <View style={styles.root}>
+    // The godown-name row is the one input on this screen, so the shell is
+    // here for it — and the shell owns nothing else (see keyboard.tsx).
+    <KeyboardShell style={styles.root}>
       <View style={[styles.header, {paddingTop: edges.top}]}>
         <View style={styles.headerSide}>
           <RoundButton
@@ -337,6 +339,10 @@ export const SettingsScreen = ({navigation}: Props) => {
                     value={godownName}
                     onChange={setGodownName}
                     placeholder={app.godownName || s.godown}
+                    // One field on this screen, so the return key ends the
+                    // edit rather than moving anywhere.
+                    returnKey="text"
+                    onSubmitEditing={saveGodown}
                     autoCapitalize="words"
                   />
                   <View style={styles.editActions}>
@@ -443,7 +449,7 @@ export const SettingsScreen = ({navigation}: Props) => {
             )
           : null}
       </BottomSheet>
-    </View>
+    </KeyboardShell>
   );
 };
 
