@@ -187,6 +187,7 @@ export const MoveRowCard = ({
   direction,
   tone,
   rack,
+  qty,
   onPress,
 }: {
   title: string;
@@ -199,6 +200,8 @@ export const MoveRowCard = ({
    * for the item's own history rows.
    */
   rack?: string;
+  /** Signed quantity (`+50` / `−50`) for the trailing numeral. */
+  qty?: string;
   onPress: () => void;
 }) => {
   const {color} = useTheme();
@@ -220,7 +223,12 @@ export const MoveRowCard = ({
           </View>
         </View>
         <View style={styles.trail}>
-          {rack ? <RackTag code={rack} /> : null}
+          {qty ? (
+            <T v="amount" numeric numberOfLines={1}>
+              {qty}
+            </T>
+          ) : null}
+          {rack ? <RackTag code={rack} picker={false} /> : null}
           <Icon name="chevron-right" size={20} color={color.n600} />
         </View>
       </View>

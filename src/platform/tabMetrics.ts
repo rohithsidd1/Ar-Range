@@ -37,7 +37,7 @@ export const TAB_BAR_ICON = 22;
 export const TAB_BAR_DOT = 4;
 
 /** The design's own five-item ordering, as a sanity check on the renderer. */
-export const TAB_BAR_ITEMS = ['Home', 'Sheets', 'Inbox', 'Stock', 'More'];
+export const TAB_BAR_ITEMS = ['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab'];
 
 /** Total bar height for a measured bottom inset. */
 export const tabBarHeight = (bottomInset: number): number =>

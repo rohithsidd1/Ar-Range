@@ -134,7 +134,7 @@ describe('routeForPush', () => {
     const target = routeForPush(app, {kind, sheetId: 'sh1'} satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'Home',
+      tab: 'HomeTab',
       screen: 'SheetDetail',
       params: {id: 'sh1'},
     });
@@ -196,7 +196,7 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'Inbox',
+      tab: 'InboxTab',
       screen: 'Inbox',
       params: {issueId: 'i1'},
     });
@@ -223,7 +223,7 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'Inbox',
+      tab: 'InboxTab',
       screen: 'Inbox',
       params: {requestId: 'q1'},
     });
@@ -279,7 +279,7 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'Home',
+      tab: 'HomeTab',
       screen: 'Sku',
       params: {code: 'SKU1'},
     });
@@ -314,7 +314,7 @@ describe('routeForPush', () => {
     // Catalog is a Stock sub-tab now, so the fallback is the Stock root.
     expect(target).toEqual({
       picker: false,
-      tab: 'Stock',
+      tab: 'StockTab',
       screen: 'Stock',
       params: undefined,
     });
@@ -341,19 +341,19 @@ describe('routeForPush', () => {
 
 describe('tabForScreen', () => {
   it.each([
-    ['SheetDetail', 'Home'],
-    ['Sku', 'Home'],
-    ['Inbox', 'Inbox'],
-    ['CreateSku', 'Stock'],
-    ['RackQr', 'Stock'],
-    ['Settings', 'More'],
-    ['Users', 'More'],
+    ['SheetDetail', 'HomeTab'],
+    ['Sku', 'HomeTab'],
+    ['Inbox', 'InboxTab'],
+    ['CreateSku', 'StockTab'],
+    ['RackQr', 'StockTab'],
+    ['Settings', 'MoreTab'],
+    ['Users', 'MoreTab'],
   ] as const)('%s belongs to the %s tab', (screen, tab) => {
     expect(tabForScreen(screen)).toBe(tab);
   });
 
-  it('falls back to Home for an unknown screen', () => {
-    expect(tabForScreen('Mystery')).toBe('Home');
+  it('falls back to HomeTab for an unknown screen', () => {
+    expect(tabForScreen('Mystery')).toBe('HomeTab');
   });
 });
 
@@ -394,12 +394,12 @@ describe('navigateToPushTarget', () => {
     const {calls, navigation} = spy();
     navigateToPushTarget(navigation, {
       picker: false,
-      tab: 'Home',
+      tab: 'HomeTab',
       screen: 'SheetDetail',
       params: {id: 'sh1'},
     });
     expect(calls).toEqual([
-      ['Home', {screen: 'SheetDetail', params: {id: 'sh1'}}],
+      ['HomeTab', {screen: 'SheetDetail', params: {id: 'sh1'}}],
     ]);
   });
 
@@ -407,11 +407,11 @@ describe('navigateToPushTarget', () => {
     const {calls, navigation} = spy();
     navigateToPushTarget(navigation, {
       picker: false,
-      tab: 'Stock',
+      tab: 'StockTab',
       screen: 'Stock',
       params: undefined,
     });
-    expect(calls).toEqual([['Stock', {screen: 'Stock', params: undefined}]]);
+    expect(calls).toEqual([['StockTab', {screen: 'Stock', params: undefined}]]);
   });
 });
 

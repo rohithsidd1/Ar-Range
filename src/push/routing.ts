@@ -38,11 +38,11 @@ export type PushTarget =
       };
     }
   | {picker: false; tab: TabName; screen: 'Sku'; params: {code: string}}
-  | {picker: false; tab: 'Stock'; screen: 'Stock'; params: undefined};
+  | {picker: false; tab: 'StockTab'; screen: 'Stock'; params: undefined};
 
-/** The tab that owns a staff screen; falls back to Home for safety. */
+/** The tab that owns a staff screen; falls back to HomeTab for safety. */
 export const tabForScreen = (screen: string): TabName =>
-  TAB_FOR[screen] ?? 'Home';
+  TAB_FOR[screen] ?? 'HomeTab';
 
 /**
  * The navigation surface a push needs.
@@ -181,7 +181,7 @@ export const routeForPush = (
       };
     }
     // Catalog is a Stock sub-tab now, so the target is the Stock tab root.
-    return {picker: false, tab: 'Stock', screen: 'Stock', params: undefined};
+    return {picker: false, tab: 'StockTab', screen: 'Stock', params: undefined};
   }
   return null;
 };

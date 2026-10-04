@@ -91,7 +91,6 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   const chips = (
     <ChipRow
-      equal
       items={[
         {label: s.filterAll, value: 'all'},
         {label: s.filterIn, value: 'in'},
@@ -227,16 +226,24 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           </T>
         ) : null
       }
-      renderSectionHeader={({section}) => (
-        <SectionHeader row title={dayTitle(section.day)} meta={section.day} />
-      )}
+      renderSectionHeader={({section}) => {
+        const title = dayTitle(section.day);
+        return (
+          <SectionHeader
+            row
+            title={title}
+            meta={title === section.day ? undefined : section.day}
+          />
+        );
+      }}
       renderItem={({item: m}) => (
         <MoveRowCard
-          title={`${moveQtyLabel(m)} ${m.name}`}
+          title={m.name}
           caption={s.actorTime(m.actor, m.time)}
           direction={moveTypeLabel(m.type)}
           tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
           rack={m.rack}
+          qty={moveQtyLabel(m)}
           onPress={() => go('MoveDetail', {id: m.id})}
         />
       )}

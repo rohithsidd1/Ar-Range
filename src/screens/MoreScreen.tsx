@@ -6,12 +6,11 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {mono, space} from '../theme/tokens';
+import {space} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
-import {Card, Row} from '../ui/primitives';
+import {AppHeader, Card, Row} from '../ui/primitives';
 import {scrollDefaults} from '../platform/scroll';
 import {useLayout} from '../ui/responsive';
-import {T} from '../ui/T';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
 
@@ -98,9 +97,7 @@ export const MoreScreen = ({}: Props) => {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, {paddingTop: 0}]}>
-        <T v="h1">{s.title}</T>
-      </View>
+      <AppHeader title={s.title} variant="root" />
       <ScrollView
         style={styles.body}
         contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
@@ -128,14 +125,6 @@ export const MoreScreen = ({}: Props) => {
 };
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  header: {
-    backgroundColor: mono.surface,
-    paddingHorizontal: space.x5,
-    paddingTop: space.x5,
-    paddingBottom: space.x4,
-    borderBottomWidth: 1,
-    borderBottomColor: mono.border,
-  },
   body: {flex: 1},
   /** 20 px glyph in a 36 px circle, sunken. */
   icon: {

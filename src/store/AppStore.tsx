@@ -332,6 +332,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     if (sheetsInflight.current) return sheetsInflight.current;
     const gen = ++sheetsGen.current;
     const run = (async () => {
+      setCloudBusy(true);
+      setCloudError(null);
       try {
         const loaded = await loadSheets({
           godownId: s.godownId as string,
@@ -341,7 +343,10 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           skus: s.skus,
         });
         if (gen !== sheetsGen.current) return null;
-        if ('error' in loaded) return loaded.error;
+        if ('error' in loaded) {
+          setCloudError(loaded.error);
+          return loaded.error;
+        }
         announceNewNotifications(loaded.notifications);
         setSheets(loaded.sheets);
         setIssues(loaded.issues);
@@ -359,12 +364,18 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           stock: loaded.stock,
         };
         setCloudSyncedAt(Date.now());
+        setCloudError(null);
         return null;
       } catch {
         if (gen !== sheetsGen.current) return null;
-        return 'Could not reach the godown.';
+        const msg = 'Could not reach the godown.';
+        setCloudError(msg);
+        return msg;
       } finally {
-        if (gen === sheetsGen.current) sheetsInflight.current = null;
+        if (gen === sheetsGen.current) {
+          setCloudBusy(false);
+          sheetsInflight.current = null;
+        }
       }
     })();
     sheetsInflight.current = run;

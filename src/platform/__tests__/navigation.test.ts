@@ -73,7 +73,7 @@ describe('resolveBack — the precedence, as data', () => {
     // The sheet is above the navigator and is not in its history, so a press
     // that popped the screen would throw the sheet's answer away.
     expect(
-      resolveBack({sheetOpen: true, tab: 'Sheets', canGoBack: true}),
+      resolveBack({sheetOpen: true, tab: 'SheetsTab', canGoBack: true}),
     ).toBe('close-sheet');
     expect(
       resolveBack({sheetOpen: true, tab: HOME_TAB, canGoBack: false}),
@@ -81,15 +81,15 @@ describe('resolveBack — the precedence, as data', () => {
   });
 
   it('lets the platform pop whenever the stack has somewhere to go', () => {
-    expect(resolveBack({tab: 'Sheets', canGoBack: true})).toBe('default');
+    expect(resolveBack({tab: 'SheetsTab', canGoBack: true})).toBe('default');
     expect(resolveBack({tab: HOME_TAB, canGoBack: true})).toBe('default');
     // The picker shell has no tab at all.
     expect(resolveBack({canGoBack: true})).toBe('default');
   });
 
   it('goes to the Home tab at a tab root rather than walking through the app', () => {
-    expect(resolveBack({tab: 'Stock', canGoBack: false})).toBe('home-tab');
-    expect(resolveBack({tab: 'More', canGoBack: false})).toBe('home-tab');
+    expect(resolveBack({tab: 'StockTab', canGoBack: false})).toBe('home-tab');
+    expect(resolveBack({tab: 'MoreTab', canGoBack: false})).toBe('home-tab');
   });
 
   it('exits only on Home, at the root', () => {
@@ -98,7 +98,7 @@ describe('resolveBack — the precedence, as data', () => {
   });
 
   it('honours a home tab other than Home, without a branch at the call site', () => {
-    expect(resolveBack({tab: 'Sheets', homeTab: 'Sheets'})).toBe('exit');
+    expect(resolveBack({tab: 'SheetsTab', homeTab: 'SheetsTab'})).toBe('exit');
   });
 });
 
@@ -109,26 +109,26 @@ describe('backContextFrom — reading a navigation tree', () => {
   const staffTree = {
     index: 1,
     routes: [
-      {name: 'Home', state: {index: 0, routes: [{name: 'Home'}]}},
+      {name: 'HomeTab', state: {index: 0, routes: [{name: 'Home'}]}},
       {
-        name: 'Sheets',
+        name: 'SheetsTab',
         state: {index: 1, routes: [{name: 'Sheets'}, {name: 'SheetDetail'}]},
       },
-      {name: 'Inbox', state: {index: 0, routes: [{name: 'Inbox'}]}},
+      {name: 'InboxTab', state: {index: 0, routes: [{name: 'Inbox'}]}},
     ],
   };
 
   it('reads the nested stack, not the tab, for "can go back"', () => {
     expect(backContextFrom(staffTree, {shell: 'tabs'})).toEqual({
-      tab: 'Sheets',
+      tab: 'SheetsTab',
       canGoBack: true,
-      homeTab: 'Home',
+      homeTab: 'HomeTab',
     });
     // The same tree, focused on a tab whose stack is at its root: the tab's own
     // index is 1, which must NOT read as history.
     expect(
       backContextFrom({...staffTree, index: 2}, {shell: 'tabs'}),
-    ).toEqual({tab: 'Inbox', canGoBack: false, homeTab: 'Home'});
+    ).toEqual({tab: 'InboxTab', canGoBack: false, homeTab: 'HomeTab'});
   });
 
   it('answers for itself in a bare stack', () => {
@@ -137,7 +137,7 @@ describe('backContextFrom — reading a navigation tree', () => {
         {index: 1, routes: [{name: 'PickerHome'}, {name: 'PickerLine'}]},
         {shell: 'stack'},
       ),
-    ).toEqual({tab: undefined, canGoBack: true, homeTab: 'Home'});
+    ).toEqual({tab: undefined, canGoBack: true, homeTab: 'HomeTab'});
   });
 
   it('never mistakes a stack root for a tab', () => {
@@ -155,7 +155,7 @@ describe('backContextFrom — reading a navigation tree', () => {
     expect(backContextFrom(undefined, {shell: 'tabs'})).toEqual({
       tab: undefined,
       canGoBack: false,
-      homeTab: 'Home',
+      homeTab: 'HomeTab',
     });
     expect(backContextFrom({}, {shell: 'tabs'}).canGoBack).toBe(false);
   });

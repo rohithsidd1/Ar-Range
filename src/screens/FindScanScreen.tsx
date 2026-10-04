@@ -71,7 +71,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
       });
       return;
     }
-    go('Find', {q: value});
+    go('Stock', {tab: 'find', q: value});
   };
 
   const ingress = useScanIngress(accept, focused);

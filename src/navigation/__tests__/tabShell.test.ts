@@ -8,7 +8,7 @@ import {
 
 describe('the staff tab shell', () => {
   it('has the five tabs the design shows, in order', () => {
-    expect(TAB_ORDER).toEqual(['Home', 'Sheets', 'Inbox', 'Stock', 'More']);
+    expect(TAB_ORDER).toEqual(['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab']);
   });
 
   it('gives every tab a non-empty stack of its own', () => {
@@ -17,14 +17,28 @@ describe('the staff tab shell', () => {
     }
   });
 
-  it('roots every tab stack in the tab itself, so a stack is never nameless', () => {
+  it('roots every tab stack in its inner screen, so a stack is never nameless', () => {
+    const root: Record<TabName, string> = {
+      HomeTab: 'Home',
+      SheetsTab: 'Sheets',
+      InboxTab: 'Inbox',
+      StockTab: 'Stock',
+      MoreTab: 'More',
+    };
     for (const tab of TAB_ORDER) {
-      expect(TAB_STACKS[tab]).toContain(tab);
+      expect(TAB_STACKS[tab]).toContain(root[tab]);
+    }
+  });
+
+  it('never reuses an inner screen name for a tab (no nested-name collision)', () => {
+    const inner = new Set(TAB_ORDER.flatMap(t => TAB_STACKS[t]));
+    for (const tab of TAB_ORDER) {
+      expect(inner.has(tab)).toBe(false);
     }
   });
 
   it('puts Stock management under Stock, and no longer under Home', () => {
-    expect(TAB_STACKS.Stock).toEqual(
+    expect(TAB_STACKS.StockTab).toEqual(
       expect.arrayContaining([
         'Stock',
         'CreateRack',
@@ -34,8 +48,8 @@ describe('the staff tab shell', () => {
         'FindScan',
       ]),
     );
-    expect(TAB_STACKS.Home).not.toContain('CreateSku');
-    expect(TAB_STACKS.Home).not.toContain('CreateRack');
+    expect(TAB_STACKS.HomeTab).not.toContain('CreateSku');
+    expect(TAB_STACKS.HomeTab).not.toContain('CreateRack');
   });
 
   it('routes every screen in every stack to a tab that can show it', () => {
@@ -52,17 +66,17 @@ describe('TAB_FOR', () => {
   it('resolves a shared screen to the tab that owns it', () => {
     // SheetDetail is in three stacks; a cross-tab push must pick one, and
     // Home is the one that owns it.
-    expect(TAB_FOR.SheetDetail).toBe('Home');
-    expect(TAB_FOR.Sku).toBe('Home');
-    expect(TAB_FOR.Notifications).toBe('Home');
+    expect(TAB_FOR.SheetDetail).toBe('HomeTab');
+    expect(TAB_FOR.Sku).toBe('HomeTab');
+    expect(TAB_FOR.Notifications).toBe('HomeTab');
   });
 
   it('keeps management and admin screens on their own tabs', () => {
-    expect(TAB_FOR.CreateSku).toBe('Stock');
-    expect(TAB_FOR.RackQr).toBe('Stock');
-    expect(TAB_FOR.Settings).toBe('More');
-    expect(TAB_FOR.Users).toBe('More');
-    expect(TAB_FOR.CreateUser).toBe('More');
+    expect(TAB_FOR.CreateSku).toBe('StockTab');
+    expect(TAB_FOR.RackQr).toBe('StockTab');
+    expect(TAB_FOR.Settings).toBe('MoreTab');
+    expect(TAB_FOR.Users).toBe('MoreTab');
+    expect(TAB_FOR.CreateUser).toBe('MoreTab');
   });
 
   it('has no entry for the picker stack, which has no tabs', () => {
@@ -126,7 +140,7 @@ describe('tab names', () => {
   });
 
   it('are all valid TabName values', () => {
-    const valid: TabName[] = ['Home', 'Sheets', 'Inbox', 'Stock', 'More'];
+    const valid: TabName[] = ['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab'];
     for (const tab of TAB_ORDER) {
       expect(valid).toContain(tab);
     }

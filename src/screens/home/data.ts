@@ -119,9 +119,9 @@ export const buildAttention = (app: AppStore, go: Go): Attention[] => {
   return out;
 };
 
-/** The newest active sheets, as the RECENT SHEETS cards draw them. */
+/** The newest sheets of any status, as the RECENT SHEETS cards draw them. */
 export const buildRecent = (app: AppStore, max: number): Recent[] =>
-  app.activeSheets()
+  [...app.activeSheets(), ...app.recentSheets()]
     .slice()
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
     .slice(0, max)

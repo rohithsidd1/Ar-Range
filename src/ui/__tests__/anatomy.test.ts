@@ -415,7 +415,7 @@ describe('14 — TabBar', () => {
   it('shares the shell metrics: 56, 22, 4 over 2', () => {
     expect(tabStyles.bar).toBeDefined();
     expect(tabBarHeight(0)).toBe(56);
-    expect(TAB_BAR_ITEMS).toEqual(['Home', 'Sheets', 'Inbox', 'Stock', 'More']);
+    expect(TAB_BAR_ITEMS).toEqual(['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab']);
   });
 
   it('renders the board specimen from the same styles', () => {

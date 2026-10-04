@@ -217,17 +217,17 @@ function StaffTabs() {
       tabBar={props => <TabBar {...props} />}
       screenOptions={tabs}>
       <Tab.Screen
-        name="Home"
+        name="HomeTab"
         component={HomeStackNav}
         options={({route}) => ({title: 'Home', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
-        name="Sheets"
+        name="SheetsTab"
         component={SheetsStackNav}
         options={({route}) => ({title: 'Sheets', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
-        name="Inbox"
+        name="InboxTab"
         component={InboxStackNav}
         options={({route}) => ({
           title: 'Inbox',
@@ -236,12 +236,12 @@ function StaffTabs() {
         })}
       />
       <Tab.Screen
-        name="Stock"
+        name="StockTab"
         component={StockStackNav}
         options={({route}) => ({title: 'Stock', tabBarStyle: hiddenFor(route)})}
       />
       <Tab.Screen
-        name="More"
+        name="MoreTab"
         component={MoreStackNav}
         options={({route}) => ({title: 'More', tabBarStyle: hiddenFor(route)})}
       />

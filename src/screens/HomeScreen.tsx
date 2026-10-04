@@ -1,5 +1,5 @@
 import {useGo} from '../navigation/go';
-import React, {useEffect, useMemo} from 'react';
+import React, {useEffect, useMemo, useState} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -63,6 +63,15 @@ export const HomeScreen = ({}: Props) => {
     [app, me, go],
   );
   const recent = useMemo(() => (me ? buildRecent(app, 2) : []), [app, me]);
+  const [pulling, setPulling] = useState(false);
+  const onPull = async () => {
+    setPulling(true);
+    try {
+      await live.onReload();
+    } finally {
+      setPulling(false);
+    }
+  };
 
   if (!me) {
     return <Skeleton h={400} />;
@@ -236,7 +245,7 @@ export const HomeScreen = ({}: Props) => {
       title={s.title}
       sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
       actions={[
-        {icon: 'search', label: 'Search', onPress: () => go('Find', {})},
+        {icon: 'search', label: 'Search', onPress: () => go('Stock', {tab: 'find'})},
       ]}
       bell={
         app.unreadCount > 0
@@ -254,8 +263,8 @@ export const HomeScreen = ({}: Props) => {
       refreshControl={
         <RefreshControl
           {...refreshControlProps(color)}
-          refreshing={live.busy}
-          onRefresh={live.onReload}
+          refreshing={pulling}
+          onRefresh={onPull}
         />
       }
       contentContainerStyle={[

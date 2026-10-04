@@ -137,6 +137,7 @@ const makeStyles = (color: Colors) => ({
     borderRadius: 14,
     alignItems: 'center' as const,
     justifyContent: 'center' as const,
+    flexShrink: 0,
   },
   initialFree: {backgroundColor: color.tint.green},
   initialBusy: {backgroundColor: color.n200},

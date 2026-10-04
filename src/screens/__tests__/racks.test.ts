@@ -76,7 +76,8 @@ describe('Racks — `8 — List`', () => {
     expect(strings).toMatch(/search: 'Rack code'/);
     expect(strings).toMatch(/emptyTitle: 'No racks yet'/);
     expect(strings).toMatch(/emptyAction: 'Create rack'/);
-    expect(strings).toMatch(/zoneGroup: \(name: string\) => `Zone \$\{name\}`/);
+    expect(strings).toMatch(/\/\^zone\\b\/i\.test\(t\) \? t : `Zone \$\{t\}`/);
+    expect(strings).toMatch(/zoneCount: \(n: number\) => `\$\{n\} \$\{n === 1 \? 'rack' : 'racks'\}`/);
     // No middle-dot separators anywhere in the group.
     expect(strings).not.toMatch(/[a-zA-Z0-9)] · [a-zA-Z0-9(]/);
   });

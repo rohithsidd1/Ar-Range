@@ -181,7 +181,7 @@ describe('Scan — the three `17 — *` frames', () => {
   });
 
   it('routes a read back to Find, or into the form when it was opened to fill one', () => {
-    expect(scan).toMatch(/go\('Find', \{q: value\}\)/);
+    expect(scan).toMatch(/go\('Stock', \{tab: 'find', q: value\}\)/);
     expect(scan).toMatch(/params: \{barcode: value\}/);
   });
 });
@@ -196,17 +196,17 @@ describe('History — `18 — List` and its states', () => {
   });
 
   it('titles a group Today or Yesterday and dates it on the right', () => {
-    expect(history).toMatch(
-      /<SectionHeader row title=\{dayTitle\(section\.day\)\} meta=\{section\.day\} \/>/,
-    );
+    expect(history).toMatch(/const title = dayTitle\(section\.day\);/);
+    expect(history).toMatch(/meta=\{title === section\.day \? undefined : section\.day\}/);
     expect(history).toMatch(/if \(day === today\) return s\.today;/);
     expect(history).toMatch(/return day === stampOf\(y\) \? s\.yesterday : day;/);
   });
 
-  it('keeps the row as qty, name, actor, time, rack and the direction tag', () => {
-    expect(history).toMatch(/title=\{`\$\{moveQtyLabel\(m\)\} \$\{m\.name\}`\}/);
+  it('keeps the row as name, actor, time, rack, direction tag and trailing signed qty', () => {
+    expect(history).toMatch(/title=\{m\.name\}/);
     expect(history).toMatch(/caption=\{s\.actorTime\(m\.actor, m\.time\)\}/);
     expect(history).toMatch(/rack=\{m\.rack\}/);
+    expect(history).toMatch(/qty=\{moveQtyLabel\(m\)\}/);
   });
 
   it('keeps the infinite scroll, its footer and the searching caption', () => {

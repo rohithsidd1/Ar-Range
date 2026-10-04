@@ -186,10 +186,11 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             {moves.map(m => (
               <RackMoveCard
                 key={m.id}
-                title={`${moveQtyLabel(m)} ${m.name}`}
+                title={m.name}
                 caption={`${m.actor}, ${m.time}`}
                 direction={moveTypeLabel(m.type)}
                 tone={moveTone(m.type)}
+                qty={moveQtyLabel(m)}
                 onPress={() => go('MoveDetail', {id: m.id})}
               />
             ))}

@@ -4,7 +4,7 @@ describe('planGo', () => {
   it('nests a staff screen under the tab that owns it', () => {
     expect(planGo('CreateSku', {barcode: 'x'})).toEqual({
       kind: 'nested',
-      tab: 'Stock',
+      tab: 'StockTab',
       screen: 'CreateSku',
       params: {barcode: 'x'},
     });
@@ -13,14 +13,47 @@ describe('planGo', () => {
   it('nests a shared screen under its owning tab', () => {
     expect(planGo('SheetDetail', {id: 'sh1'})).toEqual({
       kind: 'nested',
-      tab: 'Home',
+      tab: 'HomeTab',
       screen: 'SheetDetail',
       params: {id: 'sh1'},
     });
   });
 
   it('omits params when the caller passed none', () => {
-    expect(planGo('Users')).toEqual({kind: 'nested', tab: 'More', screen: 'Users'});
+    expect(planGo('Users')).toEqual({kind: 'nested', tab: 'MoreTab', screen: 'Users'});
+  });
+
+  it('nests StockIn under the Home tab with its params intact', () => {
+    expect(planGo('StockIn', {})).toEqual({
+      kind: 'nested',
+      tab: 'HomeTab',
+      screen: 'StockIn',
+      params: {},
+    });
+  });
+
+  it('resolves the Find alias to the Stock root with the find tab', () => {
+    expect(planGo('Find', {q: 'soap'})).toEqual({
+      kind: 'nested',
+      tab: 'StockTab',
+      screen: 'Stock',
+      params: {q: 'soap', tab: 'find'},
+    });
+  });
+
+  it('resolves Racks/Catalog/History aliases to the Stock root', () => {
+    for (const [alias, tab] of [
+      ['Racks', 'racks'],
+      ['Catalog', 'catalog'],
+      ['History', 'history'],
+    ] as const) {
+      expect(planGo(alias)).toEqual({
+        kind: 'nested',
+        tab: 'StockTab',
+        screen: 'Stock',
+        params: {tab},
+      });
+    }
   });
 
   it('navigates a picker screen directly, since it has no tab', () => {

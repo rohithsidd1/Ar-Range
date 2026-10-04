@@ -1,5 +1,5 @@
 import {useGo} from '../navigation/go';
-import React, {useState} from 'react';
+import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -45,7 +45,7 @@ const SUB_TABS: Array<{key: StockSubTab; label: string}> = (
   ['racks', 'catalog', 'find', 'history'] as const
 ).map(key => ({key, label: s.subTabs[key]}));
 
-export const StockScreen = ({navigation}: Props) => {
+export const StockScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
   useTheme();
@@ -54,8 +54,15 @@ export const StockScreen = ({navigation}: Props) => {
   const rail = useRailNav('stock');
   const live = useLiveReload(true, 'sheets');
   // Held for the life of the app, not pushed to a param: the sub-tab should
-  // survive a tab switch but reset on a cold start.
+  // survive a tab switch but reset on a cold start. An incoming
+  // `go('Stock', {tab})` (or the `Find`/`Catalog` aliases in `planGo`)
+  // selects the sub-tab.
   const [tab, setTab] = useState<StockSubTab>('racks');
+  const paramTab = (route.params as {tab?: StockSubTab} | undefined)?.tab;
+  useEffect(() => {
+    if (paramTab && paramTab !== tab) setTab(paramTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paramTab]);
 
   const title = SUB_TABS.find(t => t.key === tab)?.label ?? s.subTabs.racks;
 
@@ -150,7 +157,13 @@ export const StockScreen = ({navigation}: Props) => {
         {tab === 'find' ? (
           <FindStockScreen
             navigation={navigation as never}
-            route={{params: undefined} as never}
+            route={
+              {
+                params: {
+                  q: (route.params as {q?: string} | undefined)?.q,
+                },
+              } as never
+            }
             embedded
           />
         ) : null}

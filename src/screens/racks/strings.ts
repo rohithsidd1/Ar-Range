@@ -13,9 +13,12 @@ export const racksStrings = {
   title: 'Racks',
   search: 'Rack code',
   /** Zone group header, `Zone A`, and the zone word on the detail header. */
-  zoneGroup: (name: string) => `Zone ${name}`,
+  zoneGroup: (name: string) => {
+    const t = name.trim();
+    return /^zone\b/i.test(t) ? t : `Zone ${t}`;
+  },
   noZone: 'No zone',
-  zoneCount: (n: number) => `${n} racks`,
+  zoneCount: (n: number) => `${n} ${n === 1 ? 'rack' : 'racks'}`,
   items: (n: number) => `${n} items`,
   itemsUnit: 'items',
   noItems: 'No items',

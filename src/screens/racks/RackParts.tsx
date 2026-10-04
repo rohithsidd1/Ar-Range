@@ -102,12 +102,15 @@ export const RackMoveCard = ({
   caption,
   direction,
   tone,
+  qty,
   onPress,
 }: {
   title: string;
   caption: string;
   direction: string;
   tone: PillTone;
+  /** Signed quantity (`+50` / `−50`) for the trailing numeral. */
+  qty?: string;
   onPress: () => void;
 }) => {
   const {color} = useTheme();
@@ -126,6 +129,11 @@ export const RackMoveCard = ({
           </View>
         </View>
         <View style={styles.trail}>
+          {qty ? (
+            <T v="amount" numeric numberOfLines={1}>
+              {qty}
+            </T>
+          ) : null}
           <Pill text={direction} tone={tone} />
           <Icon name="chevron-right" size={20} color={color.n600} />
         </View>

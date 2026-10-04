@@ -59,7 +59,20 @@ export type GoPlan =
   /** A staff screen: switch to the owning tab and push inside it. */
   | {kind: 'nested'; tab: TabName; screen: string; params?: object};
 
+/** Stock sub-tabs are not routes: they resolve to the Stock root with a tab param. */
+const STOCK_SUB_TAB: Record<string, 'racks' | 'catalog' | 'find' | 'history'> = {
+  Racks: 'racks',
+  Catalog: 'catalog',
+  Find: 'find',
+  History: 'history',
+};
+
 export const planGo = (screen: string, params?: object): GoPlan => {
+  const sub = STOCK_SUB_TAB[screen];
+  if (sub) {
+    const merged = {...((params as object | undefined) ?? {}), tab: sub};
+    return {kind: 'nested', tab: 'StockTab', screen: 'Stock', params: merged};
+  }
   const tab = TAB_FOR[screen];
   if (!tab) {
     return params === undefined

@@ -77,8 +77,14 @@ export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
   const onReload = useCallback(async () => {
     if (!enabled) return;
     tapLight();
-    const err =
-      mode === 'full' ? await refreshCloud() : await refreshSheets();
+    // Pull-to-refresh never hangs: 15 s cap, then the offline state.
+    const timeout = new Promise<string>(resolve =>
+      setTimeout(() => resolve('Could not reach the godown.'), 15000),
+    );
+    const err = await Promise.race([
+      mode === 'full' ? refreshCloud() : refreshSheets(),
+      timeout,
+    ]);
     if (err) {
       hapticError();
       say(err);

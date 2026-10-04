@@ -782,7 +782,7 @@ export const ChipRow: React.FC<{
     <ScrollView
       horizontal
       showsHorizontalScrollIndicator={false}
-      contentContainerStyle={styles.chipRow}>
+      contentContainerStyle={[styles.chipRow, {paddingRight: space.x5}]}>
       {items.map(pill)}
     </ScrollView>
   );
@@ -2464,10 +2464,11 @@ export const Field: React.FC<
               inputTextStyle(color),
               disabled && {color: color.n700},
               styles.fieldGrow,
+              styles.fieldGrowClear,
               style,
             ]}
           />
-          {trailing}
+          <View style={styles.fieldTrailing}>{trailing}</View>
         </View>
         {error ? (
           <View style={styles.fieldErrorRow}>
@@ -3487,29 +3488,43 @@ const makeStyles = (color: Colors) => {
       paddingTop: space.x3,
     },
 
-    /* Field — 48 high, 16 radius. */
-    /** `labelToValue`: 4 between a field's 13/18 label and its 48 box. Measured
+    /* Field — 52 high, 16 radius, both with and without a trailing node. */
+    /** `labelToValue`: 4 between a field's 13/18 label and its box. Measured
    *  on `2 — Sign in`, `15 — New item` and `27 — New user` — every frame with
    *  a labelled field puts the box 4 under the label. */
     fieldGap: {marginTop: space.x1},
     field: {
+      height: 52,
       borderRadius: radius.input,
       borderWidth: 1,
       borderColor: color.divider,
       backgroundColor: color.paper,
       paddingHorizontal: space.x4,
+      justifyContent: 'center' as const,
     },
     /**
-     * Input box carrying an inside trailing node (Step 6): the same 48/16
-     * box as `field`, as a row so the glyph sits on the right edge. The
-     * text entry itself flexes (`fieldGrow`) with no box of its own.
+     * Input box carrying an inside trailing node: the same 52/16 box as
+     * `field`. The trailing node is absolutely positioned on the right edge
+     * so its size can never grow the box (the sign-in eye made it 72).
+     * The text entry keeps clear with `fieldGrowClear`.
      */
     fieldBox: {
+      height: 52,
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
-      paddingRight: space.x2,
     },
     fieldGrow: {flex: 1, minWidth: 0, paddingVertical: 0},
+    /** Text clearance for the overlaid trailing node (eye width + insets). */
+    fieldGrowClear: {paddingRight: 48},
+    /** Overlay slot for the trailing node: right edge, vertically centred. */
+    fieldTrailing: {
+      position: 'absolute' as const,
+      right: space.x1,
+      top: 0,
+      bottom: 0,
+      justifyContent: 'center' as const,
+      alignItems: 'center' as const,
+    },
     fieldFocused: {borderWidth: 2, borderColor: color.ink},
     fieldError: {borderWidth: 2, borderColor: color.statusText.red},
     fieldDisabled: {backgroundColor: color.sunken, borderColor: color.divider},

@@ -45,7 +45,7 @@ export type InboxStackParamList = {
 };
 
 export type StockStackParamList = {
-  Stock: undefined;
+  Stock: {tab?: 'racks' | 'catalog' | 'find' | 'history'; q?: string} | undefined;
   RackDetail: {code: string};
   Sku: {code: string};
   MoveDetail: {id: number};
@@ -84,15 +84,15 @@ export type AuthStackParamList = {Login: undefined};
 /* Tabs                                                                */
 /* ------------------------------------------------------------------ */
 
-export const TAB_ORDER = ['Home', 'Sheets', 'Inbox', 'Stock', 'More'] as const;
+export const TAB_ORDER = ['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab'] as const;
 export type TabName = (typeof TAB_ORDER)[number];
 
 export type TabParamList = {
-  Home: NavigatorScreenParams<HomeStackParamList>;
-  Sheets: NavigatorScreenParams<SheetsStackParamList>;
-  Inbox: NavigatorScreenParams<InboxStackParamList>;
-  Stock: NavigatorScreenParams<StockStackParamList>;
-  More: NavigatorScreenParams<MoreStackParamList>;
+  HomeTab: NavigatorScreenParams<HomeStackParamList>;
+  SheetsTab: NavigatorScreenParams<SheetsStackParamList>;
+  InboxTab: NavigatorScreenParams<InboxStackParamList>;
+  StockTab: NavigatorScreenParams<StockStackParamList>;
+  MoreTab: NavigatorScreenParams<MoreStackParamList>;
 };
 
 /**
@@ -104,38 +104,38 @@ export type TabParamList = {
  * navigate must cross tabs, because it is the tab that owns the screen.
  */
 export const TAB_FOR: Record<string, TabName> = {
-  Home: 'Home',
-  SheetDetail: 'Home',
-  Notifications: 'Home',
-  StockIn: 'Home',
-  StockOut: 'Home',
-  Sku: 'Home',
-  RackDetail: 'Home',
-  MoveDetail: 'Home',
+  Home: 'HomeTab',
+  SheetDetail: 'HomeTab',
+  Notifications: 'HomeTab',
+  StockIn: 'HomeTab',
+  StockOut: 'HomeTab',
+  Sku: 'HomeTab',
+  RackDetail: 'HomeTab',
+  MoveDetail: 'HomeTab',
 
-  Sheets: 'Sheets',
+  Sheets: 'SheetsTab',
 
-  Inbox: 'Inbox',
+  Inbox: 'InboxTab',
 
-  Stock: 'Stock',
-  CreateRack: 'Stock',
-  EditRack: 'Stock',
-  CreateSku: 'Stock',
-  RackQr: 'Stock',
-  FindScan: 'Stock',
+  Stock: 'StockTab',
+  CreateRack: 'StockTab',
+  EditRack: 'StockTab',
+  CreateSku: 'StockTab',
+  RackQr: 'StockTab',
+  FindScan: 'StockTab',
 
-  More: 'More',
-  Users: 'More',
-  UserDetail: 'More',
-  CreateUser: 'More',
-  Settings: 'More',
-  RackLabels: 'More',
-  Gallery: 'More',
+  More: 'MoreTab',
+  Users: 'MoreTab',
+  UserDetail: 'MoreTab',
+  CreateUser: 'MoreTab',
+  Settings: 'MoreTab',
+  RackLabels: 'MoreTab',
+  Gallery: 'MoreTab',
 };
 
 /** The tabs a given tab can also reach without crossing. */
 export const TAB_STACKS: Record<TabName, readonly string[]> = {
-  Home: [
+  HomeTab: [
     'Home',
     'SheetDetail',
     'Notifications',
@@ -145,15 +145,15 @@ export const TAB_STACKS: Record<TabName, readonly string[]> = {
     'RackDetail',
     'MoveDetail',
   ],
-  Sheets: [
+  SheetsTab: [
     'Sheets',
     'SheetDetail',
     'StockIn',
     'StockOut',
     'Notifications',
   ],
-  Inbox: ['Inbox', 'SheetDetail', 'Sku', 'RackDetail'],
-  Stock: [
+  InboxTab: ['Inbox', 'SheetDetail', 'Sku', 'RackDetail'],
+  StockTab: [
     'Stock',
     'RackDetail',
     'Sku',
@@ -167,7 +167,7 @@ export const TAB_STACKS: Record<TabName, readonly string[]> = {
     'StockIn',
     'StockOut',
   ],
-  More: [
+  MoreTab: [
     'More',
     'Users',
     'UserDetail',
@@ -231,5 +231,5 @@ export type RootStackParamList = {
   EditRack: {code: string};
   Gallery: undefined;
   More: undefined;
-  Stock: undefined;
+  Stock: {tab?: 'racks' | 'catalog' | 'find' | 'history'; q?: string} | undefined;
 };

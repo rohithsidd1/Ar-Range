@@ -30,7 +30,7 @@ import {BackHandler, Platform} from 'react-native';
  */
 
 /** The tab back returns to. Not configurable: the design names Home. */
-export const HOME_TAB = 'Home';
+export const HOME_TAB = 'HomeTab';
 
 /**
  * What a back press should do, most specific first. `default` is the answer

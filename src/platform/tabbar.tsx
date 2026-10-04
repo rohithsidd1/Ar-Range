@@ -70,11 +70,11 @@ export type TabBarProps = {
 const badgeAlert = badgeTokens.alert;
 
 const ICON_FOR: Record<string, IconName> = {
-  Home: 'home',
-  Sheets: 'clipboard-list',
-  Inbox: 'inbox',
-  Stock: 'boxes',
-  More: 'more-horizontal',
+  HomeTab: 'home',
+  SheetsTab: 'clipboard-list',
+  InboxTab: 'inbox',
+  StockTab: 'boxes',
+  MoreTab: 'more-horizontal',
 };
 
 export const TabBar: React.FC<TabBarProps> = ({
