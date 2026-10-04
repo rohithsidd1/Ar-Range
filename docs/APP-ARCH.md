@@ -110,11 +110,11 @@ is the single source of truth: the five `*StackParamList`s, `TabParamList`,
 
 | Tab | Stack (root first) | Screens in the stack |
 |---|---|---|
-| **Home** | `Home` | `SheetDetail`, `Notifications`, `StockIn`, `StockOut`, `Sku`, `RackDetail`, `MoveDetail` |
-| **Sheets** | `Sheets` | `SheetDetail`, `StockIn`, `StockOut`, `Notifications` |
-| **Inbox** | `Inbox` | `SheetDetail`, `Sku`, `RackDetail` |
-| **Stock** | `Stock` (Racks / Catalog / Find / History sub-tabs) | `RackDetail`, `Sku`, `MoveDetail`, `CreateRack`, `EditRack`, `CreateSku`, `RackQr`, `RackLabels`, `FindScan`, `StockIn`, `StockOut` |
-| **More** | `More` | `Users`, `UserDetail`, `CreateUser`, `Settings`, `RackLabels`, `Gallery` (dev) |
+| **Home** (`HomeTab`) | `Home` | `SheetDetail`, `Notifications`, `StockIn`, `StockOut`, `Sku`, `RackDetail`, `MoveDetail` |
+| **Sheets** (`SheetsTab`) | `Sheets` | `SheetDetail`, `StockIn`, `StockOut`, `Notifications` |
+| **Inbox** (`InboxTab`) | `Inbox` | `SheetDetail`, `Sku`, `RackDetail` |
+| **Stock** (`StockTab`) | `Stock` (Racks / Catalog / Find / History sub-tabs) | `RackDetail`, `Sku`, `MoveDetail`, `CreateRack`, `EditRack`, `CreateSku`, `RackQr`, `RackLabels`, `FindScan`, `StockIn`, `StockOut` |
+| **More** (`MoreTab`) | `More` | `Users`, `UserDetail`, `CreateUser`, `Settings`, `RackLabels`, `Gallery` (dev) |
 | *(picker)* | one stack, no tabs: `PickerHome` | `PickerLine`, `PickerProblem`, `Notifications`, `Settings` |
 | *(signed out)* | one stack: `Login` | — |
 

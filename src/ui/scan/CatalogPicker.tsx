@@ -49,11 +49,12 @@ export const SkuThumb: React.FC<{
 /**
  * The catalog results behind the stock screens' search field.
  *
- * The `20 — *` and `21 — *` frames draw the field and nothing else under it:
- * with an empty query the frames show the lines list, never a catalog. So the
- * results render **only while the query has something in it** — the empty
- * state is exactly what the design draws, and the search still reaches the
- * whole catalog the moment a letter is typed.
+ * With a query the results are the filter, as always. With an empty query
+ * the full catalog lists — but only while the lines list is empty: `20 —
+ * Scanning` draws the field over the lines and no catalog, so a screen with
+ * lines keeps that frame and a screen with none offers the whole catalog to
+ * start from. When the session holds no skus at all the empty state draws
+ * instead of blank.
  */
 export const CatalogPicker: React.FC<{
   /** Catalog rows. Ignored when `lines` is given. */
@@ -63,14 +64,16 @@ export const CatalogPicker: React.FC<{
   /** Units shown trailing on a sku row. */
   right?: (sku: Sku) => number;
   emptyText?: string;
-}> = ({skus, query, onPick, right, emptyText}) => {
+  /** True while the screen's lines list is empty (no lines to show instead). */
+  linesEmpty?: boolean;
+}> = ({skus, query, onPick, right, emptyText, linesEmpty = true}) => {
   const q = query.trim();
 
   const rows = (skus || [])
     .filter(s => hit(q, s.name, s.barcode, s.code))
     .map(s => ({id: s.id, sku: s, qty: right ? right(s) : 0}));
 
-  if (!q) {
+  if (!q && !linesEmpty) {
     return null;
   }
 

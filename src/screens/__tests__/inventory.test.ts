@@ -95,8 +95,9 @@ describe('Item detail — `14 — Item detail`', () => {
     expect(sku).toMatch(/<SectionHeader row title=\{s\.onRacks\} meta=\{String\(holders\.length\)\} \/>/);
     expect(sku).toMatch(/<SectionHeader row title=\{s\.history\} \/>/);
     // `14 — Item detail` carries no rack pill on its own history rows: the
-    // title already has the rack in it.
-    expect(sku).toMatch(/title=\{s\.moveToRack\(moveQtyLabel\(m\), m\.rack\)\}/);
+    // title is the rack, and the signed qty trails as the numeral.
+    expect(sku).toMatch(/title=\{m\.rack \|\| m\.name\}/);
+    expect(sku).toMatch(/qty=\{moveQtyLabel\(m\)\}/);
     expect(sku).not.toMatch(/rack=\{m\.rack\}/);
   });
 });

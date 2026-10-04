@@ -9,8 +9,8 @@ import {useLiveReload} from '../../store/useCloudRefresh';
 import {useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
+  AppHeader,
   BottomBar,
-  ChildHeader,
   EmptyState,
   PrimaryButton,
   Stack,
@@ -85,7 +85,11 @@ export const StockInScreen = ({navigation, route}: Props) => {
   if (!app.can('create_sheet')) {
     return (
       <View style={styles.root}>
-        <ChildHeader label={s.in} onClose={() => navigation.goBack()} />
+        <AppHeader
+          variant="child"
+          title={s.in}
+          onBack={() => navigation.goBack()}
+        />
         <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
       </View>
     );
@@ -193,6 +197,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
                   accept(sku.barcode);
                 }}
                 emptyText={s.search}
+                linesEmpty={lines.length === 0}
               />
             </Stack>
           )

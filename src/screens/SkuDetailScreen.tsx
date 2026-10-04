@@ -177,10 +177,11 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
               {moves.map(m => (
                 <MoveRowCard
                   key={m.id}
-                  title={s.moveToRack(moveQtyLabel(m), m.rack)}
+                  title={m.rack || m.name}
                   caption={s.actorTime(m.actor, m.time)}
                   direction={moveTypeLabel(m.type)}
                   tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
+                  qty={moveQtyLabel(m)}
                   onPress={() => go('MoveDetail', {id: m.id})}
                 />
               ))}

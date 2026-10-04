@@ -68,7 +68,7 @@ describe('Stock In — the eight frames, in frame order', () => {
     // `20 — Scanning`: child header, then the number in an outlined pill, the
     // status tag, and `Saved 11:06`. That row is `ScanCaption`, drawn by the
     // shell both stock screens share.
-    expect(stockBody).toMatch(/<ChildHeader/);
+    expect(stockBody).toMatch(/<AppHeader\s*\n?\s*variant="child"/);
     expect(stockBody).toMatch(/<ScanCaption/);
     expect(stockBody).toMatch(/number=\{sheet\?\.number \?\? ''\}/);
     expect(stockBody).toMatch(/saved=\{[\s\S]*?savedLabel/);
@@ -97,11 +97,14 @@ describe('Stock In — the eight frames, in frame order', () => {
     expect(linesList).toMatch(/onPress=\{onPress\}/);
   });
 
-  it('shows the catalog results only once there is a query', () => {
-    // The frames draw the search field and the lines list, never a catalog —
-    // an unfiltered catalog would push the lines off the screen. Searching
-    // still reaches every sku the moment a letter is typed.
-    expect(catalogPicker).toMatch(/if \(!q\) \{\s*return null;\s*\}/);
+  it('lists the full catalog on an empty query while no lines exist yet', () => {
+    // `20 — Scanning` draws the field over the lines and no catalog, so the
+    // full list shows only while the lines list is empty — otherwise the
+    // screen below a fresh search is blank. Searching still reaches every
+    // sku the moment a letter is typed.
+    expect(catalogPicker).toMatch(/if \(!q && !linesEmpty\) \{\s*return null;\s*\}/);
+    expect(stockIn).toMatch(/linesEmpty=\{lines\.length === 0\}/);
+    expect(stockOut).toMatch(/linesEmpty=\{lines\.length === 0\}/);
     expect(stockIn).toMatch(/<CatalogPicker/);
     expect(stockOut).toMatch(/<CatalogPicker/);
   });

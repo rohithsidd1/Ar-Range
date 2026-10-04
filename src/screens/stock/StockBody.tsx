@@ -4,7 +4,7 @@ import {RefreshControl, ScrollView, View} from 'react-native';
 import type {Sheet} from '../../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
-import {Banner, ChildHeader, Stack} from '../../ui/primitives';
+import {AppHeader, Banner, Stack} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
@@ -61,29 +61,43 @@ export const StockBody: React.FC<{
 
   return (
     <View style={styles.root}>
-      <ChildHeader
-        label={direction === 'in' ? s.in : s.out}
-        onClose={onClose}
-        onMore={onMore}
+      {/*
+        The child header through `AppHeader`, never `ChildHeader` directly:
+        only `AppHeader` applies the top safe-area inset, so a bare
+        `ChildHeader` parks the title under the status-bar clock.
+      */}
+      <AppHeader
+        variant="child"
+        title={direction === 'in' ? s.in : s.out}
+        onBack={onClose}
+        actions={[{icon: 'more-horizontal', label: 'More', onPress: onMore}]}
       />
-      <ScanCaption
-        number={sheet?.number ?? ''}
-        tag={sheet && sheet.status !== 'draft' ? s.needsPicker : s.draftTag}
-        tone={sheet ? tagToneFor(sheet.status) : 'neutral'}
-        saved={
-          sheet ? savedLabel(sheet.updatedAt ?? sheet.createdAt) : undefined
-        }
-      />
-      <ScanChrome
-        hint={s.pointAtBarcode}
-        paused={paused}
-        box={plateBox}
-        pausedHint={s.paused}
-        query={query}
-        onQuery={onQuery}
-        onCode={onCode}
-        onRackLabel={onRackLabel}
-      />
+      {/*
+        The caption row and the scan block sit inside the 20 gutter, exactly
+        like the scroll body below them — `20 — Scanning` insets the DRAFT
+        tag, the plate, the Camera/Gun pills and the search field. Only the
+        header itself is full-width.
+      */}
+      <View style={[styles.chromeWrap, {paddingHorizontal: gutter}]}>
+        <ScanCaption
+          number={sheet?.number ?? ''}
+          tag={sheet && sheet.status !== 'draft' ? s.needsPicker : s.draftTag}
+          tone={sheet ? tagToneFor(sheet.status) : 'neutral'}
+          saved={
+            sheet ? savedLabel(sheet.updatedAt ?? sheet.createdAt) : undefined
+          }
+        />
+        <ScanChrome
+          hint={s.pointAtBarcode}
+          paused={paused}
+          box={plateBox}
+          pausedHint={s.paused}
+          query={query}
+          onQuery={onQuery}
+          onCode={onCode}
+          onRackLabel={onRackLabel}
+        />
+      </View>
       <ScrollView
         style={styles.body}
         keyboardShouldPersistTaps="handled"
@@ -113,6 +127,8 @@ export const StockBody: React.FC<{
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   body: {flex: 1},
+  /** Caption + scan block share the body's own gutter column. */
+  chromeWrap: {gap: space.x2},
   /** The first body row sits one card gap under the plate's last row. */
   content: {paddingTop: space.x3},
 });

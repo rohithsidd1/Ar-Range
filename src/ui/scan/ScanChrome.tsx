@@ -38,9 +38,9 @@ import {ScanTorchButton} from './ScanTorchButton';
  * under that. `box="bare"` drops the two rows and the plate shrinks to 120,
  * exactly as `20 — New barcode, FM` draws it.
  *
- * The top safe-area inset belongs to `ChildHeader`, which both stock screens
- * draw above this block — the same single-owner rule as the light screens.
- * Nothing here pads the top.
+ * The top safe-area inset belongs to the child `AppHeader`, which both stock
+ * screens draw above this block — the same single-owner rule as the light
+ * screens. Nothing here pads the top.
  *
  * The two-up is the real scan preference (`ScanSourceProvider`), so `Gun` is
  * the same preference the picker screens and `FindScanScreen` read.
@@ -78,6 +78,15 @@ export const ScanChrome: React.FC<{
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
+  /**
+   * The permission as the OS reports it, not the boolean. `hasPermission`
+   * conflates "never asked" with "refused": the first launch must ask (the
+   * old launch-time request is gone), while a refusal must show the
+   * Camera-off card with Open settings instead of asking again.
+   */
+  const [perm, setPerm] = useState<ReturnType<typeof Camera.getCameraPermissionStatus>>(
+    () => Camera.getCameraPermissionStatus(),
+  );
 
   const lastAt = useRef(0);
   const lastCode = useRef('');
@@ -113,10 +122,19 @@ export const ScanChrome: React.FC<{
   acceptRef.current = accept;
   const ingress = useScanIngress(c => acceptRef.current(c), focused && !paused);
 
+  // The launch-time permission request is gone, so this screen asks on
+  // mount when the OS has never been asked. A refusal is never re-asked —
+  // the plate shows the Camera-off card with Open settings instead.
   useEffect(() => {
-    if (!ingress.useCamera || hasPermission) return;
-    requestPermission();
-  }, [hasPermission, ingress.useCamera, requestPermission]);
+    if (Camera.getCameraPermissionStatus() !== 'not-determined') return;
+    let live = true;
+    void requestPermission().then(() => {
+      if (live) setPerm(Camera.getCameraPermissionStatus());
+    });
+    return () => {
+      live = false;
+    };
+  }, [requestPermission]);
 
   const scanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
@@ -161,6 +179,19 @@ export const ScanChrome: React.FC<{
           state={paused ? 'paused' : 'live'}
         />
         <ScanTorchButton lit={lit} onToggle={() => setLit(v => !v)} />
+        {/*
+          Device-only readout: permission, resolved source, camera device and
+          the isActive gate — the four links in "no preview", in order.
+        */}
+        {__DEV__ ? (
+          <View pointerEvents="none" style={styles.devOverlay}>
+            <T v="caption" color="inverse" numberOfLines={1}>
+              {`perm:${perm} src:${ingress.kind} dev:${device ? 'y' : 'n'} active:${
+                focused && !paused ? 'y' : 'n'
+              }`}
+            </T>
+          </View>
+        ) : null}
       </View>
       {box === 'bare' ? null : (
         <>
@@ -283,6 +314,15 @@ const makeStyles = (color: Colors) => ({
     borderColor: color.paper,
     paddingHorizontal: space.x4,
     justifyContent: 'center' as const,
+  },
+  /** Dev-only scan-state readout, top-left of the plate, never interactive. */
+  devOverlay: {
+    position: 'absolute' as const,
+    top: space.x2,
+    left: space.x3,
+    backgroundColor: color.scanField,
+    paddingHorizontal: space.x2,
+    borderRadius: 6,
   },
   /** `17 — Camera off`: the card's own 8/12 padded column. */
   offCard: {paddingVertical: space.x2, gap: space.x3, alignItems: 'center' as const},

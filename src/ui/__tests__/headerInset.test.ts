@@ -163,21 +163,28 @@ describe('the top inset — applied once, in AppHeader', () => {
     ]);
   });
 
-  it('leaves the stock screens clearing the notch through ChildHeader', () => {
+  it('leaves the stock screens clearing the notch through the child AppHeader', () => {
     // Step 8: the scan chrome stopped being a header. `20 — Scanning` draws a
     // white screen with a centred caps title, a close disc and an overflow —
     // the child header — and the camera became an inset plate under it. So the
     // chrome owns no inset at all, and the two stock screens take theirs from
-    // the header, exactly like every other light screen.
+    // the child `AppHeader` (never a bare `ChildHeader`, which defaults the
+    // inset to zero), exactly like every other light screen.
     const chrome = code(read('ui', 'scan', 'ScanChrome.tsx'));
     expect(chrome).not.toMatch(/paddingTop/);
     expect(chrome).not.toMatch(/useEdges/);
     expect(chrome).not.toMatch(/useSafeAreaInsets/);
+    // The dev overlay is information, not spacing: it must not pad either.
+    expect(chrome).not.toMatch(/devOverlay: \{[\s\S]*?paddingTop/);
     for (const screen of ['StockInScreen.tsx', 'StockOutScreen.tsx']) {
       const src = read('screens', 'stock', screen);
-      expect(src).toMatch(/<ChildHeader|<StockBody/);
+      expect(src).toMatch(/variant="child"|<StockBody/);
+      expect(src).not.toMatch(/<ChildHeader/);
       expect(src).not.toMatch(/paddingTop:\s*insets\.top/);
     }
+    const body = read('screens', 'stock', 'StockBody.tsx');
+    expect(body).toMatch(/<AppHeader[\s\S]*?variant="child"/);
+    expect(body).not.toMatch(/<ChildHeader/);
   });
 
   it('stops iOS adding the inset a second time under the header', () => {
