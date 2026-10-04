@@ -1,5 +1,4 @@
 import {planGo, type GoPlan} from '../navigation/go';
-import {TAB_FOR, type TabName} from '../navigation/types';
 import type {AppStore} from '../store/types';
 
 export interface PushData {
@@ -14,22 +13,19 @@ export interface PushData {
  * Where a push lands.
  *
  * Picker targets stay a bare screen name: the picker has one stack and no
- * tabs. Staff targets carry the **tab** as well, because a bare screen name is
- * ambiguous across five stacks — `SheetDetail` lives in Home, Sheets and
- * Inbox, and `Sku` in Home, Inbox and Stock. `TAB_FOR` resolves which one.
+ * tabs. Staff targets are root-stack screens, named directly — one stack
+ * means no name is ambiguous any more, so there is no tab to resolve.
  */
 export type PushTarget =
   | {picker: true; screen: 'PickerHome'; params: undefined}
   | {picker: true; screen: 'PickerLine'; params: {lineId: string}}
   | {
       picker: false;
-      tab: TabName;
       screen: 'SheetDetail';
       params: {id: string};
     }
   | {
       picker: false;
-      tab: TabName;
       screen: 'Inbox';
       params: {
         issueId?: string;
@@ -37,12 +33,8 @@ export type PushTarget =
         tab?: 'problems' | 'requests' | 'desk';
       };
     }
-  | {picker: false; tab: TabName; screen: 'Sku'; params: {code: string}}
-  | {picker: false; tab: 'StockTab'; screen: 'Stock'; params: undefined};
-
-/** The tab that owns a staff screen; falls back to HomeTab for safety. */
-export const tabForScreen = (screen: string): TabName =>
-  TAB_FOR[screen] ?? 'HomeTab';
+  | {picker: false; screen: 'Sku'; params: {code: string}}
+  | {picker: false; screen: 'Stock'; params: undefined};
 
 /**
  * The navigation surface a push needs.
@@ -62,9 +54,9 @@ export type PushNavigation = {navigate: unknown};
  * exact walk, so it lives here once: written inline at both sites, the two
  * copies drifted apart.
  *
- * Staff targets use the nested form `navigate(tab, {screen, params})`, which
- * switches tab and pushes in one step. React Navigation bubbles an unhandled
- * route name to the parent, so this works from a screen nested at any depth.
+ * Staff targets run through the same `planGo` resolver `useGo` uses — a tab
+ * root (Inbox, Stock) switches tabs, everything else navigates by root-screen
+ * name — so the gate, the toast and the screens cannot disagree.
  */
 export const navigateToPushTarget = (
   navigation: PushNavigation,
@@ -81,10 +73,17 @@ export const navigateToPushTarget = (
     }
     return;
   }
-  nav.navigate(target.tab, {
-    screen: target.screen,
-    params: target.params,
-  });
+  const plan =
+    target.params === undefined
+      ? planGo(target.screen)
+      : planGo(target.screen, target.params);
+  if (plan.kind === 'direct') {
+    if (plan.params === undefined) nav.navigate(plan.name);
+    else nav.navigate(plan.name, plan.params);
+    return;
+  }
+  if (plan.params === undefined) nav.navigate('Tabs', {screen: plan.tab});
+  else nav.navigate('Tabs', {screen: plan.tab, params: plan.params});
 };
 
 const SHEET_KINDS = new Set([
@@ -128,7 +127,6 @@ export const routeForPush = (
     }
     return {
       picker: false,
-      tab: tabForScreen('SheetDetail'),
       screen: 'SheetDetail',
       params: {id: data.sheetId},
     };
@@ -142,7 +140,6 @@ export const routeForPush = (
     if (!data.issueId) return null;
     return {
       picker: false,
-      tab: tabForScreen('Inbox'),
       screen: 'Inbox',
       params: {issueId: data.issueId},
     };
@@ -154,7 +151,6 @@ export const routeForPush = (
     if (!data.requestId) return null;
     return {
       picker: false,
-      tab: tabForScreen('Inbox'),
       screen: 'Inbox',
       params: {requestId: data.requestId},
     };
@@ -175,13 +171,12 @@ export const routeForPush = (
     if (sku) {
       return {
         picker: false,
-        tab: tabForScreen('Sku'),
         screen: 'Sku',
         params: {code: sku.code},
       };
     }
     // Catalog is a Stock sub-tab now, so the target is the Stock tab root.
-    return {picker: false, tab: 'StockTab', screen: 'Stock', params: undefined};
+    return {picker: false, screen: 'Stock', params: undefined};
   }
   return null;
 };
@@ -195,10 +190,6 @@ export const routeForPush = (
  * no navigation object at all — only a tap handler. So it asks for the *plan*
  * the navigation object would have executed, and `GlobalOverlays` runs it with
  * the same resolver `useGo` uses.
- *
- * One resolver for both is the point: a target's tab comes from `TAB_FOR` in
- * both paths, so a screen that moves between stacks cannot leave the toast
- * pointing at a tab that no longer owns it.
  */
 export const planForPushTarget = (
   app: Pick<
@@ -219,5 +210,7 @@ export const planForPushTarget = (
       ? planGo('PickerLine', target.params)
       : planGo('PickerHome');
   }
-  return planGo(target.screen, target.params);
+  return target.params === undefined
+    ? planGo(target.screen)
+    : planGo(target.screen, target.params);
 };

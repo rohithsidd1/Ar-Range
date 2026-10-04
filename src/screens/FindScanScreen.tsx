@@ -64,11 +64,9 @@ export const FindScanScreen = ({navigation, route}: Props) => {
     locked.current = true;
     tapLight();
     if (fillSku) {
-      navigation.navigate({
-        name: 'CreateSku',
-        params: {barcode: value},
-        merge: true,
-      });
+      // Round 4: CreateSku is a root-stack sibling, so this is one navigate
+      // like any other — the nested form (and its `merge: true`) is gone.
+      go('CreateSku', {barcode: value});
       return;
     }
     go('Stock', {tab: 'find', q: value});

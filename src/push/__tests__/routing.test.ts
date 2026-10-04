@@ -3,7 +3,6 @@ import {planForPushTarget} from '../routing';
 import {
   navigateToPushTarget,
   routeForPush,
-  tabForScreen,
   type PushData,
 } from '../routing';
 import type {AppStore, Sheet, SheetLine, User} from '../../store/types';
@@ -134,7 +133,6 @@ describe('routeForPush', () => {
     const target = routeForPush(app, {kind, sheetId: 'sh1'} satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'HomeTab',
       screen: 'SheetDetail',
       params: {id: 'sh1'},
     });
@@ -196,7 +194,6 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'InboxTab',
       screen: 'Inbox',
       params: {issueId: 'i1'},
     });
@@ -223,7 +220,6 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'InboxTab',
       screen: 'Inbox',
       params: {requestId: 'q1'},
     });
@@ -279,7 +275,6 @@ describe('routeForPush', () => {
     } satisfies PushData);
     expect(target).toEqual({
       picker: false,
-      tab: 'HomeTab',
       screen: 'Sku',
       params: {code: 'SKU1'},
     });
@@ -314,7 +309,6 @@ describe('routeForPush', () => {
     // Catalog is a Stock sub-tab now, so the fallback is the Stock root.
     expect(target).toEqual({
       picker: false,
-      tab: 'StockTab',
       screen: 'Stock',
       params: undefined,
     });
@@ -339,21 +333,14 @@ describe('routeForPush', () => {
   });
 });
 
-describe('tabForScreen', () => {
+describe('push targets resolve through the same plan useGo uses', () => {
   it.each([
-    ['SheetDetail', 'HomeTab'],
-    ['Sku', 'HomeTab'],
-    ['Inbox', 'InboxTab'],
-    ['CreateSku', 'StockTab'],
-    ['RackQr', 'StockTab'],
-    ['Settings', 'MoreTab'],
-    ['Users', 'MoreTab'],
-  ] as const)('%s belongs to the %s tab', (screen, tab) => {
-    expect(tabForScreen(screen)).toBe(tab);
-  });
-
-  it('falls back to HomeTab for an unknown screen', () => {
-    expect(tabForScreen('Mystery')).toBe('HomeTab');
+    ['SheetDetail', {id: 'sh1'}, {kind: 'direct', name: 'SheetDetail', params: {id: 'sh1'}}],
+    ['Inbox', {issueId: 'i1'}, {kind: 'tab', tab: 'InboxTab', params: {issueId: 'i1'}}],
+    ['Sku', {code: 'SKU1'}, {kind: 'direct', name: 'Sku', params: {code: 'SKU1'}}],
+    ['Stock', undefined, {kind: 'tab', tab: 'StockTab'}],
+  ] as const)('%s plans like go()', (screen, params, plan) => {
+    expect(params === undefined ? planGo(screen) : planGo(screen, params)).toEqual(plan);
   });
 });
 
@@ -390,28 +377,36 @@ describe('navigateToPushTarget', () => {
     expect(calls).toEqual([['PickerLine', {lineId: 'l1'}]]);
   });
 
-  it('staff target switches tab and nests the screen in one call', () => {
+  it('staff target navigates by root-screen name', () => {
     const {calls, navigation} = spy();
     navigateToPushTarget(navigation, {
       picker: false,
-      tab: 'HomeTab',
       screen: 'SheetDetail',
       params: {id: 'sh1'},
     });
-    expect(calls).toEqual([
-      ['HomeTab', {screen: 'SheetDetail', params: {id: 'sh1'}}],
-    ]);
+    expect(calls).toEqual([['SheetDetail', {id: 'sh1'}]]);
   });
 
-  it('a push for a screen owned by Stock lands on the Stock tab', () => {
+  it('a push for a tab root switches tabs', () => {
     const {calls, navigation} = spy();
     navigateToPushTarget(navigation, {
       picker: false,
-      tab: 'StockTab',
+      screen: 'Inbox',
+      params: {issueId: 'i1'},
+    });
+    expect(calls).toEqual([
+      ['Tabs', {screen: 'InboxTab', params: {issueId: 'i1'}}],
+    ]);
+  });
+
+  it('a push for the Stock root switches to the Stock tab', () => {
+    const {calls, navigation} = spy();
+    navigateToPushTarget(navigation, {
+      picker: false,
       screen: 'Stock',
       params: undefined,
     });
-    expect(calls).toEqual([['StockTab', {screen: 'Stock', params: undefined}]]);
+    expect(calls).toEqual([['Tabs', {screen: 'StockTab'}]]);
   });
 });
 
@@ -421,15 +416,12 @@ describe('navigateToPushTarget', () => {
  * `PendingRouteGate` (App.tsx) is the one consumer of `routeForPush`, and it
  * navigates with `navigateToPushTarget` rather than `useGo` — it runs before
  * any screen is mounted, so it has a bare navigation object and no hook to
- * call. The two therefore *can* drift: `planGo` derives the tab from
- * `TAB_FOR`, while the target carries its own `tab` field, and a hand-written
- * tab is exactly the kind of thing that quietly goes stale when a screen moves
- * between stacks.
+ * call. Both run the target through `planGo`, so the gate and the screens
+ * cannot drift.
  *
  * So this is one test per notification kind, and it asserts the strong thing:
  * for every kind and both shells, the call the gate makes is the call
- * `planGo` — the function behind `useGo` — would make for that screen. If a
- * target ever names a tab its screen does not belong to, this fails.
+ * `planGo` — the function behind `useGo` — would make for that screen.
  */
 describe('the pending-route gate lands where useGo would', () => {
   const spy = () => {
@@ -457,7 +449,20 @@ describe('the pending-route gate lands where useGo would', () => {
     {kind: 'catalog_rejected', data: {kind: 'catalog_rejected', requestId: 'q1'}},
   ];
 
-  it.each(KINDS)('staff: $kind resolves into its own tab', ({data}) => {
+  /** The navigate call `useGo` would make for a screen + params. */
+  const goCalls = (screen: string, params?: object): Array<[string, object | undefined]> => {
+    const plan = params === undefined ? planGo(screen) : planGo(screen, params);
+    if (plan.kind === 'direct') {
+      return [[plan.name, plan.params]];
+    }
+    return [
+      plan.params === undefined
+        ? ['Tabs', {screen: plan.tab}]
+        : ['Tabs', {screen: plan.tab, params: plan.params}],
+    ];
+  };
+
+  it.each(KINDS)('staff: $kind resolves like go()', ({data}) => {
     const app = makeApp(staff);
     const target = routeForPush(app, data);
     expect(target).not.toBeNull();
@@ -466,19 +471,8 @@ describe('the pending-route gate lands where useGo would', () => {
     const {calls, navigation} = spy();
     navigateToPushTarget(navigation, target);
 
-    // The tab the target names is the tab that owns the screen, and the walk
-    // is the nested one `useGo` performs.
-    expect(tabForScreen(target.screen)).toBe(target.tab);
-    const plan = planGo(target.screen, target.params);
-    expect(plan).toEqual({
-      kind: 'nested',
-      tab: target.tab,
-      screen: target.screen,
-      params: target.params,
-    });
-    expect(calls).toEqual([
-      [target.tab, {screen: target.screen, params: target.params}],
-    ]);
+    // The gate's call is the call `useGo` would make for that screen.
+    expect(calls).toEqual(goCalls(target.screen, target.params));
   });
 
   it.each(KINDS)('picker: $kind goes straight to a picker screen, with no tab', ({data}) => {
@@ -512,7 +506,7 @@ describe('the pending-route gate lands where useGo would', () => {
  */
 describe('planForPushTarget — the in-app toast\'s destination', () => {
   const app = () => makeApp(staff);
-  /** The target the same input resolves to, for the tab/screen/params triple. */
+  /** The target the same input resolves to. */
   const targetFor = (a: AppStore, kind: string, rest: object) => {
     const t = routeForPush(a, {kind, ...rest} as PushData);
     if (!t || t.picker) throw new Error('expected a staff target');
@@ -524,14 +518,12 @@ describe('planForPushTarget — the in-app toast\'s destination', () => {
     ['sheet_completed', {sheetId: 'sh1'}],
     ['line_escalated', {issueId: 'i1'}],
     ['catalog_request', {requestId: 'q1'}],
-  ] as const)('%s resolves to the tab that owns it', (kind, rest) => {
+  ] as const)('%s plans like go()', (kind, rest) => {
     const plan = planForPushTarget(app(), {kind, ...rest});
-    expect(plan).toEqual({
-      kind: 'nested',
-      tab: targetFor(app(), kind, rest).tab,
-      screen: targetFor(app(), kind, rest).screen,
-      params: targetFor(app(), kind, rest).params,
-    });
+    const target = targetFor(app(), kind, rest);
+    expect(plan).toEqual(
+      planGo(target.screen, target.params ?? undefined),
+    );
   });
 
   it('a picker gets a direct walk, never a tab', () => {
@@ -564,12 +556,7 @@ describe('planForPushTarget — the in-app toast\'s destination', () => {
       };
     })();
     navigateToPushTarget(navigation, target);
-    expect(plan?.kind).toBe('nested');
-    expect(calls).toEqual([
-      [
-        plan?.kind === 'nested' ? plan.tab : null,
-        {screen: target.screen, params: target.params},
-      ],
-    ]);
+    expect(plan?.kind).toBe('direct');
+    expect(calls).toEqual([[target.screen, target.params]]);
   });
 });

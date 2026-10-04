@@ -75,9 +75,19 @@ describe('the crash card', () => {
     expect(SRC).toMatch(/reload: sharedTr\(KEYS\.reload\)/);
     expect(SRC).toContain('label={s.home}');
     expect(SRC).toContain('label={s.reload}');
-    // `Home` resolves to the right shell's root, not a hard-coded route.
-    expect(SRC).toContain("app.isPickerOnly() ? 'PickerHome' : 'Home'");
-    expect(SRC).toMatch(/navigation\.reset\(\{index: 0/);
+    // `Home` resolves to the right shell's root, not a hard-coded route:
+    // the picker resets to its home screen, staff to the Home tab in Tabs.
+    // It resets the ROOT navigator — `useNavigation()` gives a tab root the
+    // TAB navigator, which has neither route, so a reset aimed at it was
+    // silently invalid.
+    expect(SRC).toContain("routes: [{name: 'PickerHome'}]");
+    expect(SRC).toContain("routes: [{name: 'Tabs', params: {screen: 'HomeTab'}}]");
+    expect(SRC).toMatch(/root\.reset\(\{/);
+    // …and it walks to the top of the tree before resetting, never resetting
+    // the nearest (tab) navigator directly.
+    expect(SRC).toMatch(/let root = navigation as unknown as ResettableNavigation;/);
+    expect(SRC).toMatch(/for \(\s*let parent = root\.getParent\(\);[\s\S]*?root = parent;/);
+    expect(SRC).not.toMatch(/navigation\.reset\(\{/);
   });
 
   it('agrees with the pure function it calls', () => {

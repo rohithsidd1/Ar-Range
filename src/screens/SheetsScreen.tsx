@@ -1,9 +1,9 @@
 import {useGo} from '../navigation/go';
 import React, {useCallback, useEffect, useState} from 'react';
 import {View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
-import type {RootStackParamList} from '../navigation/types';
+import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
@@ -26,7 +26,7 @@ import {
 import {SheetDetailPane} from './sheet/SheetDetailScreen';
 import {sheetsStrings as s} from './sheets/strings';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Sheets'>;
+type Props = BottomTabScreenProps<TabParamList, 'SheetsTab'>;
 
 /**
  * Staff shell — Sheets board. Matched to the `22 — *` frames in

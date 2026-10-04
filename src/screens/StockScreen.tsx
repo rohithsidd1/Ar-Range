@@ -1,9 +1,9 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useState} from 'react';
 import {View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
-import type {RootStackParamList} from '../navigation/types';
+import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
@@ -18,7 +18,7 @@ import {HistoryScreen} from './HistoryScreen';
 import {RacksScreen} from './RacksScreen';
 import {stockShellStrings as s} from './stock/strings';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Stock'>;
+type Props = BottomTabScreenProps<TabParamList, 'StockTab'>;
 
 /**
  * STOCK — the fourth tab, and the only one with sub-tabs.

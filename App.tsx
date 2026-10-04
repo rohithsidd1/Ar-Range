@@ -6,19 +6,14 @@ import {
   useNavigation,
 } from '@react-navigation/native';
 import {createNativeStackNavigator} from '@react-navigation/native-stack';
-import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
 import {createBottomTabNavigator} from '@react-navigation/bottom-tabs';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
 import {GestureHandlerRootView} from 'react-native-gesture-handler';
 
 import {
   type AuthStackParamList,
-  type HomeStackParamList,
-  type InboxStackParamList,
-  type MoreStackParamList,
   type PickerStackParamList,
-  type SheetsStackParamList,
-  type StockStackParamList,
+  type StaffRootParamList,
   type TabParamList,
 } from './src/navigation/types';
 import {installGlobalHandler} from './src/lib/report';
@@ -40,12 +35,12 @@ import {
   type Colors,
 } from './src/theme';
 import {
-  hiddenFor,
   stackScreenOptions,
   ScreenBars,
   TabBar,
   tabScreenOptions,
   useRootBack,
+  type BackRef,
 } from './src/platform';
 import {GlobalOverlays} from './src/ui/overlays';
 import {SplashGate} from './src/ui/Splash';
@@ -92,22 +87,8 @@ const rootNav = createNavigationContainerRef();
 
 const Tab = createBottomTabNavigator<TabParamList>();
 const AuthStack = createNativeStackNavigator<AuthStackParamList>();
-const HomeStack = createNativeStackNavigator<HomeStackParamList>();
-const SheetsStack = createNativeStackNavigator<SheetsStackParamList>();
-const InboxStack = createNativeStackNavigator<InboxStackParamList>();
-const StockStack = createNativeStackNavigator<StockStackParamList>();
-const MoreStack = createNativeStackNavigator<MoreStackParamList>();
+const RootStack = createNativeStackNavigator<StaffRootParamList>();
 const PickerStack = createNativeStackNavigator<PickerStackParamList>();
-
-/**
- * The options every nested stack runs with: our header, never the
- * navigator's. Memoised so a re-render does not hand the navigator a fresh
- * options object to diff.
- */
-const useStackOptions = (): NativeStackNavigationOptions => {
-  const {color} = useTheme();
-  return useMemo(() => stackScreenOptions(color), [color]);
-};
 
 const HomeB = withBoundary(HomeScreen, 'Home');
 const StockInB = withBoundary(StockInScreen, 'StockIn');
@@ -159,23 +140,12 @@ export const shellModeFor = (
  *
  *   signed out  a single Login screen
  *   picker      one stack, no tabs
- *   staff       five tabs, each with its own native stack
- *
- * The staff shell is the design's shape: five equal tabs, each stack keeping
- * its own history so moving Home → Sheets → SheetDetail leaves Home's stack
- * untouched. Flow screens hide the tab bar (`FLOW_ROUTES`), because a flow has
- * one primary CTA and the bar is only noise.
+ *   staff       tabs inside one root stack (`StaffRoot`)
  *
  * EVERY navigator in here is headerless, and it has to be said at every
  * level. `headerShown` is not inherited by a nested navigator from the
- * navigator above it: the five tab stacks were declared with no
- * `screenOptions` at all, while only the two top-level shells passed any, so
- * each tab stack fell back to the library default and drew React
- * Navigation's own header — the route name centred at 17 pt — above the
- * `AppHeader` the app draws itself. That is the `Home` above the real header
- * on the device, plus the gap under it. `useStackOptions` gives every nested
- * stack the same options, and `headerless.test.ts` fails if a `.Navigator`
- * ever loses them.
+ * navigator above it, so each of the four navigators declares its own
+ * options and `headerless.test.ts` fails if one ever loses them.
  */
 function RootNavigator() {
   const app = useAppData();
@@ -183,15 +153,12 @@ function RootNavigator() {
   // Memoised on the palette only: a store refresh must not hand the
   // navigator a fresh options object (let alone a fresh tree) to diff.
   const stack = useMemo(() => stackScreenOptions(color), [color]);
-  // The picker never sees a tab bar, so its options must not carry one.
-  const pickerStack = useMemo(() => ({...stack, tabBarStyle: undefined}), [stack]);
   // Primitive mode, memoised on the user id + role flag — NOT on the `me`
   // object, which gets a fresh identity on every 20 s poll. One stable
   // navigator per mode; never keyed on an object.
   const pickerOnly = app.me ? isPickerOnly(app.me) : false;
   const mode = useMemo(
     () => shellModeFor(app.me?.id, pickerOnly),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
     [app.me?.id, pickerOnly],
   );
 
@@ -205,7 +172,7 @@ function RootNavigator() {
 
   if (mode === 'picker') {
     return (
-      <PickerStack.Navigator screenOptions={pickerStack} initialRouteName="PickerHome">
+      <PickerStack.Navigator screenOptions={stack} initialRouteName="PickerHome">
         <PickerStack.Screen name="PickerHome" component={PickerHomeB} />
         <PickerStack.Screen name="PickerLine" component={PickerLineB} />
         <PickerStack.Screen name="PickerProblem" component={PickerProblemB} />
@@ -215,17 +182,47 @@ function RootNavigator() {
     );
   }
 
-  return <StaffTabs />;
+  return <StaffRoot />;
 }
 
 /**
- * Flow screens hide the tab bar: a flow has one primary CTA, so the bar is
- * only noise. Hiding is decided per tab from the *focused nested route*
- * (`hiddenFor`), because a `tabBarStyle` cast on a native-stack screen never
- * reaches the tab navigator — that was the Step 3 caveat, and the 11 casts
- * are gone. The custom renderer returns null for `display: 'none'`, which is
- * the half `BottomTabView` does not do for a custom `tabBar` on its own.
+ * STAFF ROOT — tabs inside one root stack (round 4).
+ *
+ * `Tabs` holds ONLY the five roots. Every other screen is registered once at
+ * the root, so a detail opened from any tab pushes above the tabs: back pops
+ * to the tab that opened it, tab state is preserved, and no screen exists in
+ * two stacks at once. The bar needs no hiding logic — a root screen covers it
+ * by structure.
  */
+function StaffRoot() {
+  const {color} = useTheme();
+  const stack = useMemo(() => stackScreenOptions(color), [color]);
+
+  return (
+    <RootStack.Navigator screenOptions={stack} initialRouteName="Tabs">
+      <RootStack.Screen name="Tabs" component={StaffTabs} />
+      <RootStack.Screen name="SheetDetail" component={SheetDetailB} />
+      <RootStack.Screen name="Notifications" component={NotificationsB} />
+      <RootStack.Screen name="StockIn" component={StockInB} />
+      <RootStack.Screen name="StockOut" component={StockOutB} />
+      <RootStack.Screen name="Sku" component={SkuB} />
+      <RootStack.Screen name="RackDetail" component={RackDetailB} />
+      <RootStack.Screen name="MoveDetail" component={MoveDetailB} />
+      <RootStack.Screen name="Users" component={UsersB} />
+      <RootStack.Screen name="UserDetail" component={UserDetailB} />
+      <RootStack.Screen name="CreateUser" component={CreateUserB} />
+      <RootStack.Screen name="Settings" component={SettingsB} />
+      <RootStack.Screen name="RackLabels" component={RackLabelsB} />
+      <RootStack.Screen name="CreateRack" component={CreateRackB} />
+      <RootStack.Screen name="EditRack" component={EditRackB} />
+      <RootStack.Screen name="CreateSku" component={CreateSkuB} />
+      <RootStack.Screen name="RackQr" component={RackQrB} />
+      <RootStack.Screen name="FindScan" component={FindScanB} />
+      <RootStack.Screen name="Gallery" component={GalleryB} />
+    </RootStack.Navigator>
+  );
+}
+
 function StaffTabs() {
   const app = useAppData();
   const {color} = useTheme();
@@ -240,156 +237,23 @@ function StaffTabs() {
   return (
     // `tabScreenOptions` already carries `headerShown: false`; the bar itself
     // is rendered by `platform/tabbar`, which is why it is a `tabBar` prop.
+    // No per-tab hiding: details live at the root above us.
     <Tab.Navigator
+      initialRouteName="HomeTab"
       tabBar={props => <TabBar {...props} />}
       screenOptions={tabs}>
-      <Tab.Screen
-        name="HomeTab"
-        component={HomeStackNav}
-        options={({route}) => ({title: 'Home', tabBarStyle: hiddenFor(route)})}
-      />
-      <Tab.Screen
-        name="SheetsTab"
-        component={SheetsStackNav}
-        options={({route}) => ({title: 'Sheets', tabBarStyle: hiddenFor(route)})}
-      />
+      <Tab.Screen name="HomeTab" component={HomeB} options={{title: 'Home'}} />
+      <Tab.Screen name="SheetsTab" component={SheetsB} options={{title: 'Sheets'}} />
       <Tab.Screen
         name="InboxTab"
-        component={InboxStackNav}
-        options={({route}) => ({
-          title: 'Inbox',
-          tabBarBadge: badge || undefined,
-          tabBarStyle: hiddenFor(route),
-        })}
+        component={InboxB}
+        options={{title: 'Inbox', tabBarBadge: badge || undefined}}
       />
-      <Tab.Screen
-        name="StockTab"
-        component={StockStackNav}
-        options={({route}) => ({title: 'Stock', tabBarStyle: hiddenFor(route)})}
-      />
-      <Tab.Screen
-        name="MoreTab"
-        component={MoreStackNav}
-        options={({route}) => ({title: 'More', tabBarStyle: hiddenFor(route)})}
-      />
+      <Tab.Screen name="StockTab" component={StockB} options={{title: 'Stock'}} />
+      <Tab.Screen name="MoreTab" component={MoreB} options={{title: 'More'}} />
     </Tab.Navigator>
   );
 }
-
-const HomeStackNav = () => {
-  const stack = useStackOptions();
-  return (
-    <HomeStack.Navigator screenOptions={stack}>
-      <HomeStack.Screen name="Home" component={HomeB} />
-      <HomeStack.Screen name="SheetDetail" component={SheetDetailB} />
-      <HomeStack.Screen name="Notifications" component={NotificationsB} />
-      <HomeStack.Screen
-        name="StockIn"
-        component={StockInB}
-      />
-      <HomeStack.Screen
-        name="StockOut"
-        component={StockOutB}
-      />
-      <HomeStack.Screen name="Sku" component={SkuB} />
-      <HomeStack.Screen name="RackDetail" component={RackDetailB} />
-      <HomeStack.Screen name="MoveDetail" component={MoveDetailB} />
-      </HomeStack.Navigator>
-  );
-};
-
-const SheetsStackNav = () => {
-  const stack = useStackOptions();
-  return (
-    <SheetsStack.Navigator screenOptions={stack}>
-      <SheetsStack.Screen name="Sheets" component={SheetsB} />
-      <SheetsStack.Screen name="SheetDetail" component={SheetDetailB} />
-      <SheetsStack.Screen
-        name="StockIn"
-        component={StockInB}
-      />
-      <SheetsStack.Screen
-        name="StockOut"
-        component={StockOutB}
-      />
-      <SheetsStack.Screen name="Notifications" component={NotificationsB} />
-      </SheetsStack.Navigator>
-  );
-};
-
-const InboxStackNav = () => {
-  const stack = useStackOptions();
-  return (
-    <InboxStack.Navigator screenOptions={stack}>
-      <InboxStack.Screen name="Inbox" component={InboxB} />
-      <InboxStack.Screen name="SheetDetail" component={SheetDetailB} />
-      <InboxStack.Screen name="Sku" component={SkuB} />
-      <InboxStack.Screen name="RackDetail" component={RackDetailB} />
-      </InboxStack.Navigator>
-  );
-};
-
-const StockStackNav = () => {
-  const stack = useStackOptions();
-  return (
-    <StockStack.Navigator screenOptions={stack}>
-      <StockStack.Screen name="Stock" component={StockB} />
-      <StockStack.Screen name="RackDetail" component={RackDetailB} />
-      <StockStack.Screen name="Sku" component={SkuB} />
-      <StockStack.Screen name="MoveDetail" component={MoveDetailB} />
-      <StockStack.Screen
-        name="CreateRack"
-        component={CreateRackB}
-      />
-      <StockStack.Screen
-        name="EditRack"
-        component={EditRackB}
-      />
-      <StockStack.Screen
-        name="CreateSku"
-        component={CreateSkuB}
-      />
-      <StockStack.Screen
-        name="RackQr"
-        component={RackQrB}
-      />
-      <StockStack.Screen
-        name="RackLabels"
-        component={RackLabelsB}
-      />
-      <StockStack.Screen name="FindScan" component={FindScanB} />
-      <StockStack.Screen
-        name="StockIn"
-        component={StockInB}
-      />
-      <StockStack.Screen
-        name="StockOut"
-        component={StockOutB}
-      />
-      </StockStack.Navigator>
-  );
-};
-
-const MoreStackNav = () => {
-  const stack = useStackOptions();
-  return (
-    <MoreStack.Navigator screenOptions={stack}>
-      <MoreStack.Screen name="More" component={MoreB} />
-      <MoreStack.Screen name="Users" component={UsersB} />
-      <MoreStack.Screen name="UserDetail" component={UserDetailB} />
-      <MoreStack.Screen
-        name="CreateUser"
-        component={CreateUserB}
-      />
-      <MoreStack.Screen name="Settings" component={SettingsB} />
-      <MoreStack.Screen
-        name="RackLabels"
-        component={RackLabelsB}
-      />
-      <MoreStack.Screen name="Gallery" component={GalleryB} />
-      </MoreStack.Navigator>
-  );
-};
 
 function PendingRouteGate() {
   const app = useAppData();
@@ -418,7 +282,9 @@ function AppContent() {
     it is above the navigator and not part of its history — see
     platform/back.ts.
   */
-  useRootBack(rootNav, {shell: isPickerOnly(me) ? 'stack' : 'tabs'});
+  // The container ref's overloaded `navigate` is wider than the two shapes
+  // the root back handler ever calls; the cast narrows it once, here.
+  useRootBack(rootNav as unknown as BackRef, {shell: isPickerOnly(me) ? 'stack' : 'tabs'});
   const scan = useScanSource();
   const styles = useThemedStyles(makeStyles);
 

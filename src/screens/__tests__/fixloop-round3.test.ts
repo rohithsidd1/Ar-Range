@@ -41,34 +41,12 @@ describe('round 3 #1 — the navigator shell is a memoised primitive', () => {
   });
 });
 
-describe('round 3 #2 — the sheet is a Modal with a held detent', () => {
-  const sheet = read('platform', 'sheet.tsx');
-  const math = read('platform', 'sheetMath.ts');
-
-  it('renders in an RN Modal above the tab bar, transparent and translucent', () => {
-    expect(sheet).toMatch(/<Modal/);
-    expect(sheet).toMatch(/transparent/);
-    expect(sheet).toMatch(/statusBarTranslucent/);
-    expect(sheet).toMatch(/onRequestClose=\{onClose\}/);
-  });
-
-  it('holds at the half detent until content measures', () => {
-    expect(sheet).toMatch(/const \[measured, setMeasured\] = useState\(false\);/);
-    expect(sheet).toMatch(/detentHeight\('half', windowHeight\)/);
-    expect(sheet).toMatch(/const target = measured \? measuredTarget : detentHeight\('half'/);
-  });
-
-  it('clamps every settled height to the 240 minimum', () => {
-    expect(math).toMatch(/export const SHEET_MIN_HEIGHT = 240;/);
-    expect(math).toMatch(/export const clampSheetHeight/);
-    expect(sheet).toMatch(/clampSheetHeight\(/);
-    expect(sheet).toMatch(/minHeight: clampSheetHeight\(/);
-  });
-
-  it('respects the bottom inset', () => {
-    expect(sheet).toMatch(/paddingBottom: Math\.max\(edges\.bottomInset, space\.x4\)/);
-  });
-});
+/**
+ * Round 3 #2 (the sheet is usable) was REPLACED by round 4 #2: the hand-rolled
+ * Modal sheet is deleted and `BottomSheet` is now TrueSheet. Those assertions
+ * live in `src/navigation/__tests__/fixloop-round4.test.ts`, which pins the
+ * native module, its sizes and its native dismiss.
+ */
 
 describe('round 3 #3 — the Camera layers inside the plate', () => {
   const primitives = read('ui', 'primitives.tsx');

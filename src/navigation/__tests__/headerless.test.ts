@@ -7,17 +7,14 @@ import path from 'path';
  * The design draws its own headers (`AppHeader`), so every navigator in the
  * app must be told `headerShown: false`. The trap is that **`headerShown` is
  * not inherited**: it is read per navigator from that navigator's own
- * `screenOptions`, and a nested stack with no `screenOptions` falls back to
- * the library default, which is `true`.
+ * `screenOptions`, and a nested navigator with no `screenOptions` falls back
+ * to the library default, which is `true`.
  *
- * That is exactly what happened on Home. Only the two top-level shells (Login
- * and the picker's stack) passed `stackScreenOptions`, so the five tab stacks
- * declared in `App.tsx` — Home, Sheets, Inbox, Stock, More — each rendered
- * React Navigation's own header: the route name centred at 17 pt, above our
- * `AppHeader`, with the content pushed down beneath it. This test walks
- * `App.tsx` and fails if any `.Navigator` ever loses its options again,
- * because the failure mode is invisible in every other test and obvious on a
- * device.
+ * Round 4 restructured the staff shell to tabs inside one root stack, so the
+ * navigators are four now — AuthStack, PickerStack, the root stack and the
+ * tab bar — and this test walks `App.tsx` and fails if any `.Navigator`
+ * ever loses its options, because the failure mode is invisible in every
+ * other test and obvious on a device.
  */
 
 const APP = path.join(__dirname, '..', '..', '..', 'App.tsx');
@@ -38,8 +35,12 @@ type Navigator = {
   open: string;
   /** The whole navigator element. */
   body: string;
-  /** Just above the opening tag: the component that renders it. */
-  head: string;
+};
+
+/** What a navigator's opening tag passes as `screenOptions`. */
+const screenOptionsValue = (open: string): string | null => {
+  const m = /screenOptions=\{([\s\S]*?)\}/.exec(open);
+  return m ? m[1].trim() : null;
 };
 
 const navigators = (): Navigator[] => {
@@ -57,31 +58,20 @@ const navigators = (): Navigator[] => {
       name,
       open,
       body: src.slice(m.index, close < 0 ? m.index + 400 : close),
-      head: src.slice(Math.max(0, m.index - 200), m.index),
     });
   }
   return out;
 };
 
-/** What a navigator's opening tag passes as `screenOptions`. */
-const screenOptionsValue = (open: string): string | null => {
-  const m = /screenOptions=\{([\s\S]*?)\}/.exec(open);
-  return m ? m[1].trim() : null;
-};
-
 const ALL = navigators();
 
 describe('every navigator is headerless', () => {
-  it('finds all eight navigators: two top-level stacks, one tab bar, five stacks', () => {
+  it('finds all four navigators: two shells, one root stack, one tab bar', () => {
     expect(ALL.map(n => n.name)).toEqual([
       'AuthStack',
       'PickerStack',
+      'RootStack',
       'Tab',
-      'HomeStack',
-      'SheetsStack',
-      'InboxStack',
-      'StockStack',
-      'MoreStack',
     ]);
   });
 
@@ -94,12 +84,13 @@ describe('every navigator is headerless', () => {
 
   it('gives every stack the shared headerless options', () => {
     const stacks = ALL.filter(n => n.name.endsWith('Stack'));
-    expect(stacks.length).toBe(7);
+    expect(stacks.map(n => n.name).sort()).toEqual(
+      ['AuthStack', 'PickerStack', 'RootStack'].sort(),
+    );
     for (const n of stacks) {
-      // `stack` (from the `useStackOptions` hook) for the five tab stacks,
-      // `stack` / `pickerStack` for the two top-level shells. All of them
-      // derive from `stackScreenOptions`, whose base sets `headerShown: false`.
-      expect(screenOptionsValue(n.open)).toMatch(/^(stack|pickerStack)$/);
+      // `stack` derives from `stackScreenOptions`, whose base sets
+      // `headerShown: false`.
+      expect(screenOptionsValue(n.open)).toBe('stack');
     }
   });
 
@@ -121,17 +112,29 @@ describe('every navigator is headerless', () => {
     expect(tab!.open).not.toContain('tabBarStyle');
   });
 
-  it('hides the bar from the Tab.Screen, never from a stack screen', () => {
-    // The Step 3 caveat: `tabBarStyle` casts on native-stack screens never
-    // reach the tab navigator, so the hiding lives in each tab's options
-    // function (`hiddenFor`, tested in tabHide.test.ts) and the renderer
-    // returns null for it (tested in tabBarMetrics.test.ts).
-    expect(src).not.toContain('flowOptions');
-    const stackScreens = src.match(/<[A-Za-z]+Stack\.Screen\b[\s\S]*?\/>/g) ?? [];
-    expect(stackScreens.length).toBeGreaterThan(0);
-    expect(stackScreens.filter(el => el.includes('tabBarStyle'))).toEqual([]);
-    const tab = ALL.filter(n => n.name === 'Tab')[0];
-    expect(tab.body).toMatch(/hiddenFor\(route\)/);
+  it('registers every detail exactly once at the root, never in a tab', () => {
+    // Round 4: the Tabs navigator holds ONLY the five roots. A detail
+    // registered under a tab would push onto a nested stack again.
+    const tab = ALL.find(n => n.name === 'Tab')!;
+    for (const screen of ['SheetDetail', 'Sku', 'RackDetail', 'StockIn', 'Users']) {
+      expect(tab.body).not.toContain(`name="${screen}"`);
+    }
+    for (const root of ['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab']) {
+      expect(tab.body).toContain(`name="${root}"`);
+    }
+    const root = ALL.find(n => n.name === 'RootStack')!;
+    expect(root.body).toContain('<RootStack.Screen name="Tabs"');
+    for (const screen of ['SheetDetail', 'Sku', 'StockIn', 'Users', 'Gallery']) {
+      expect(root.body).toContain(`name="${screen}"`);
+    }
+  });
+
+  it('hides nothing per screen: details cover the bar by structure', () => {
+    // `hiddenFor` is gone with the nested stacks; no screen carries a
+    // `tabBarStyle` cast any more.
+    expect(src).not.toContain('hiddenFor');
+    expect(src).not.toContain('tabBarStyle');
+    expect(nav).not.toMatch(/export const hiddenFor/);
   });
 });
 
@@ -140,24 +143,7 @@ describe('the shared stack options', () => {
     expect(nav).toMatch(/const base[\s\S]*?headerShown:\s*false/);
   });
 
-  it('are what the five nested stacks are given', () => {
-    // The hook exists so the five stacks cannot drift apart from each other.
-    expect(src).toMatch(
-      /const useStackOptions[\s\S]*?stackScreenOptions\(color\)/,
-    );
-    for (const n of ALL) {
-      // The tab navigator gets `tabScreenOptions`; the two top-level shells
-      // build theirs in `RootNavigator`. The five nested stacks share the hook.
-      if (n.name === 'Tab' || n.name === 'AuthStack' || n.name === 'PickerStack') {
-        continue;
-      }
-      expect(n.head).toContain('useStackOptions()');
-      expect(n.head).toContain('const stack =');
-    }
-  });
-
   it('memoise the options, so a re-render does not re-diff them', () => {
-    expect(src).toMatch(/useStackOptions[\s\S]*?useMemo\(/);
     expect(src).toMatch(/const tabs = useMemo\(\(\) => tabScreenOptions\(color\)/);
   });
 

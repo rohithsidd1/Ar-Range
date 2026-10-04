@@ -52,9 +52,9 @@ export const GlobalOverlays = () => {
                 label: toastAction.label,
                 onPress: () => {
                   const {plan} = toastAction;
-                  if (plan.kind === 'nested') {
-                    navigation.navigate(plan.tab as never, {
-                      screen: plan.screen,
+                  if (plan.kind === 'tab') {
+                    navigation.navigate('Tabs' as never, {
+                      screen: plan.tab,
                       params: plan.params,
                     } as never);
                   } else {

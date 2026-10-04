@@ -53,13 +53,15 @@ const walk = (dir: string): string[] =>
   });
 
 /**
- * Screens that wrap their body in a `KeyboardShell`, plus the one component
- * that has to wrap itself: `sheet.tsx`. Three of the app's `Field`s live
- * inside a bottom sheet rather than a screen — the adjust-counts reason
- * (`racks/AdjustPanel`), the sheet cancel reason (`sheet/SheetSheets`) and the
- * approve/reject review (`inbox/ReviewPanel`) — so the sheet's own body is
- * the shell for those, which is why Step 11 moved it inside the platform
- * component instead of asking each caller to remember.
+ * Screens that wrap their body in a `KeyboardShell`.
+ *
+ * Three of the app's `Field`s live inside a bottom sheet rather than a
+ * screen — the adjust-counts reason (`racks/AdjustPanel`), the sheet cancel
+ * reason (`sheet/SheetSheets`) and the approve/reject review
+ * (`inbox/ReviewPanel`). Round 4 moved the sheet onto TrueSheet, which is
+ * keyboard-aware natively (the module pans/resizes for the keyboard and
+ * coordinates the sheet's own scroll view), so the sheet no longer wraps
+ * itself and those panels are covered by reachability instead.
  *
  * `InboxScreen` is deliberately absent: its fields (`ResolvePanel`,
  * `ReviewPanel`) are sheet bodies, and `RackDetailScreen` covers
@@ -77,7 +79,6 @@ const INPUT_SCREENS = new Set([
   'PickerLineScreen.tsx',
   'StockInScreen.tsx',
   'StockOutScreen.tsx',
-  'sheet.tsx',
 ]);
 
 describe('the top inset — applied once, in AppHeader', () => {

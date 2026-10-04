@@ -6,7 +6,7 @@ import {BackHandler, Platform} from 'react-native';
  *
  * iOS has no hardware back: the platform's own back is the interactive edge
  * swipe, which `navigation.ts` enables on every stack
- * (`gestureEnabled` + `fullScreenGestureEnabled`), and a screen that needs to
+ * (`gestureEnabled`), and a screen that needs to
  * intercept a leave intercepts it with `beforeRemove` — which is what
  * `PickerLineScreen` does, so the iOS swipe and the Android key walk the
  * picker line's three steps back the same way.
@@ -109,11 +109,13 @@ export interface NavTree {
 /**
  * Read {@link BackContext} out of a navigator's state.
  *
- * A tab root has its own stack nested inside it, so "can go back" is the
- * *nested* stack's index; a bare stack answers for itself. The shell decides
- * whether the focused route is a tab at all — the picker's single stack must
- * not have `PickerHome` mistaken for a tab, or back would try to navigate to a
- * route it does not have.
+ * The staff shell is tabs inside one root stack: the root's focused route is
+ * either `Tabs` (read the active tab out of its nested state; the root stack
+ * has nothing to pop) or a detail screen above it (pop it). A tab index is
+ * never back history — switching tabs does not push. A bare stack answers
+ * for itself. The shell decides whether the focused route is a tab at all —
+ * the picker's single stack must not have `PickerHome` mistaken for a tab,
+ * or back would try to navigate to a route it does not have.
  */
 export const backContextFrom = (
   state: NavTree | undefined,
@@ -121,10 +123,19 @@ export const backContextFrom = (
 ): BackContext => {
   const index = state?.index ?? 0;
   const focused = state?.routes?.[index];
-  const nested = focused?.state;
+  if (shell === 'tabs' && focused?.name === 'Tabs') {
+    const nested = focused?.state;
+    const nestedIndex = nested?.index ?? 0;
+    return {
+      tab: nested?.routes?.[nestedIndex]?.name,
+      canGoBack: false,
+      homeTab,
+    };
+  }
+  // A detail above Tabs (staff) or any pushed picker screen: the stack pops.
   return {
-    tab: shell === 'tabs' ? focused?.name : undefined,
-    canGoBack: nested ? (nested.index ?? 0) > 0 : index > 0,
+    tab: undefined,
+    canGoBack: index > 0,
     homeTab,
   };
 };
@@ -132,7 +143,7 @@ export const backContextFrom = (
 /** The navigation container ref `App` owns; it is the only state reader. */
 export type BackRef = {
   getRootState: () => NavTree | undefined;
-  navigate: (name: string) => void;
+  navigate: (name: string, params?: object) => void;
 };
 
 /**
@@ -160,9 +171,9 @@ export const useRootBack = (
           sheetOpen,
         });
         if (outcome === 'home-tab') {
-          // The tab bar is the only place a bare tab name is valid; the ref is
-          // typed on the root param list, which has no tab routes in it.
-          ref.navigate(HOME_TAB);
+          // Tab roots live inside `Tabs`: switching tabs is a nested
+          // navigate, not a bare tab name (which the root stack does not own).
+          ref.navigate('Tabs', {screen: HOME_TAB});
           return true;
         }
         if (outcome === 'exit') return exitApp();

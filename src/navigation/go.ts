@@ -1,7 +1,7 @@
 import {useCallback} from 'react';
 import {useNavigation} from '@react-navigation/native';
 
-import {TAB_FOR, type RootStackParamList, type TabName} from './types';
+import {TAB_ROOT, type RootStackParamList, type TabName} from './types';
 
 /**
  * Every `navigate(screen, params)` shape the app accepts, as a tuple union.
@@ -30,20 +30,14 @@ type GoArgsNoParams = {
 type AnyGoArgs = GoArgs | GoArgsNoParams;
 
 /**
- * Navigate across the five-tab shell.
+ * Navigate in the tabs-inside-one-root-stack shell.
  *
- * Under a single stack `navigation.navigate('CreateSku')` always works. Under
- * nested stacks it does not: `CreateSku` is a route of the **Stock** stack, so
- * a call from inside the Home stack finds no match in Home, bubbles to the tab
- * navigator, finds no match there either, and is dropped with a warning. The
- * fix is to name the owning tab and nest the screen:
- *
- *     navigate('Stock', {screen: 'CreateSku', params})
- *
- * `go` derives that tab from `TAB_FOR` and performs both steps in one call.
- * Because React Navigation bubbles an unhandled name to the parent, this works
- * from a screen nested at any depth, and it is also correct for same-tab
- * targets (the tab is already active, so only the push happens).
+ * Every screen except the five tab roots is a root-stack route, so
+ * `go(screen, params)` is a plain `navigation.navigate(screen, params)` —
+ * no owning-tab lookup, no nesting, nothing to drift. The five roots are
+ * the only special case: they live inside `Tabs`, so reaching one means
+ * switching tabs — `navigate('Tabs', {screen})` — with the tab's own params
+ * (Stock's sub-tab, Sheets' filter, Inbox's selection) riding along.
  *
  * Typed as a hook so the call sites read `go('Sku', {code})`.
  */
@@ -54,10 +48,10 @@ type AnyGoArgs = GoArgs | GoArgsNoParams;
  * React testing library, and this is the part with the actual logic.
  */
 export type GoPlan =
-  /** A picker screen: navigate straight to it, no tab involved. */
+  /** A root-stack screen: navigate straight to it by name. */
   | {kind: 'direct'; name: string; params?: object}
-  /** A staff screen: switch to the owning tab and push inside it. */
-  | {kind: 'nested'; tab: TabName; screen: string; params?: object};
+  /** A tab root: switch tabs, carrying the tab's own params. */
+  | {kind: 'tab'; tab: TabName; params?: object};
 
 /** Stock sub-tabs are not routes: they resolve to the Stock root with a tab param. */
 const STOCK_SUB_TAB: Record<string, 'racks' | 'catalog' | 'find' | 'history'> = {
@@ -71,17 +65,15 @@ export const planGo = (screen: string, params?: object): GoPlan => {
   const sub = STOCK_SUB_TAB[screen];
   if (sub) {
     const merged = {...((params as object | undefined) ?? {}), tab: sub};
-    return {kind: 'nested', tab: 'StockTab', screen: 'Stock', params: merged};
+    return {kind: 'tab', tab: 'StockTab', params: merged};
   }
-  const tab = TAB_FOR[screen];
+  const tab = TAB_ROOT[screen];
   if (!tab) {
     return params === undefined
       ? {kind: 'direct', name: screen}
       : {kind: 'direct', name: screen, params};
   }
-  return params === undefined
-    ? {kind: 'nested', tab, screen}
-    : {kind: 'nested', tab, screen, params};
+  return params === undefined ? {kind: 'tab', tab} : {kind: 'tab', tab, params};
 };
 
 export const useGo = () => {
@@ -99,8 +91,8 @@ export const useGo = () => {
         );
         return;
       }
-      go(plan.tab, {
-        screen: plan.screen,
+      go('Tabs', {
+        screen: plan.tab,
         ...(plan.params === undefined ? {} : {params: plan.params}),
       });
     },

@@ -1,9 +1,9 @@
 import {useGo} from '../navigation/go';
 import React from 'react';
 import {ScrollView, View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
-import type {RootStackParamList} from '../navigation/types';
+import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
@@ -12,7 +12,7 @@ import {AppHeader, Card, Row} from '../ui/primitives';
 import {scrollDefaults} from '../platform/scroll';
 import {useLayout} from '../ui/responsive';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'More'>;
+type Props = BottomTabScreenProps<TabParamList, 'MoreTab'>;
 
 /**
  * Copy for this screen, in one map. Staff screens stay English until

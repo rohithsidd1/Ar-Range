@@ -29,7 +29,8 @@ system is `docs/DESIGN.md`.
 - `store/actions/admin.ts` — `makeAdminActions`: legacy table writes (racks, users, SKUs, templates, perms).
 - `store/useCloudRefresh.ts` — `useCloudRefresh(enabled, mode)` (focus + foreground + 20s interval) and `useLiveReload(enabled, mode)` (adds pull-to-reload + sync bit). `Screen live` keeps working; `mode="full"` only on Home.
 - `store/persist.ts` — prefs + time labels.
-- `navigation/types.ts` — `RootStackParamList`. Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels` (route name kept for compatibility; the screen is `LabelsPdfScreen`, PDF-only output via `media/labels.ts`).
+- `navigation/types.ts` — `StaffRootParamList` (what the one staff stack is built from), `TabParamList` (its five roots), `TAB_ROOT`, and `RootStackParamList` (the union every screen is typed against, which is what `useGo` derives its call shapes from). Sheet routes: `StockIn`, `StockOut`, `Sheets`, `SheetDetail`, `PickerHome`, `PickerLine`, `Inbox`, `Notifications`, `RackQr`, `RackLabels` (route name kept for compatibility; the screen is `LabelsPdfScreen`, PDF-only output via `media/labels.ts`). See "Tabs → root stack → screen" below.
+- `navigation/go.ts` — `useGo(screen, params)` over one stack: every detail is `navigate(name, params)`, the five tab roots are `navigate('Tabs', {screen, params})`. `planGo` is the pure resolver both it and `push/routing.ts` use, so a screen call, a push tap and the in-app toast cannot disagree.
 - `push/push.ts` — Android-only FCM client (`initPush`, `clearToken`); every export is a no-op returning `false` on iOS, Firebase required lazily.
 - `push/routing.ts` — `routeForPush(app, data)` + `PushTarget` union: the kind → screen table shared by the centre and push taps.
 - `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
@@ -52,7 +53,7 @@ Selectors: `can(p)` (my permission tick), `qty(rack, code)` → StockCell, `rack
 Refresh: `refreshCloud()` (full snapshot), `refreshSheets()` (cheap poll).
 Auth/admin: `login(email, password)`, `logout()` (races unregister + clearToken against a 3 s timeout, then always `signOut()` + `resetLocal()`), `setGodownName(name)`, `addRack(code, zone, note)`, `updateRack(code, zone, note)`, `archiveRack(code)`, `addUser(name, email, password, template)`, `setUserActive(userId, active)`, `resetPassword(userId, password)`, `addSku({barcode, name, code, pack})`, `updateSku({id, name, pack})`, `applyTemplate(userId, template)`, `togglePerm(userId, key)`. `UserDetail`'s permission groups are the three of `26 — User detail` — Sheets, Racks and items, Admin — with the frames' own short row labels (`invStrings.perm*`). `undo_any` is the Adjust counts row; `stock_in`, `stock_out` and `undo_own` are not offered. Step 12 deleted the store's `PERMS` sentence-label array entirely: nothing rendered it, it had drifted from the screen, and three of its keys are not even offered as ticks. `Permission` (the union) is unchanged and is the contract. An Admin's ticks are disabled (`lockedFor`) because `applyTemplate('Admin')` gives everything and nothing may take it away.
 Sheet RPCs (each: local perm check → `api.ts` → merge row → `refreshSheets()` → `null` or error string, no toasts): `createSheet`, `addSheetLine`, `removeSheetLine`, `openSheet`, `assignSheet`, `reassignSheet`, `unassignSheet`, `cancelSheet`, `confirmReceipt`, `confirmLine`, `raiseIssue`, `resolveIssue`, `requestCatalogItem`, `approveCatalogRequest`, `rejectCatalogRequest`, `setRackFill`, `rotateRackQr`, `markNotificationsRead`, `registerDeviceToken`, `unregisterDeviceToken`. `confirmLine`, `resolveIssue`, `confirmReceipt` also `refreshInventory()`; `adjustStock` (perm `undo_any`, `api.adjustStock` → prepend movement → `refreshInventory()`) likewise. `Movement.note`/`createdAt` surfaced; `moveTypeLabel` `adjust` → `ADJ`, `moveQtyLabel` signs `adjust` from before/after; `MovementDetail` shows the signed quantity in its inverted title, the Before/After card, the reason for an adjustment and the sheet card for a sheet-backed move. `cloud.loadTodayCounts(godownId)` (exact head counts per type since local midnight) feeds `todayCount`/`refreshTodayCount` used by Home stats; `cloud.loadMovementsBefore(godownId, beforeIso)` (+100) feeds `loadMoreMovements`/`hasMoreHistory`/`loadingMore` used by `HistoryScreen` `onEndReached` (footer spinner, `Searching loaded rows only · scroll for more` while filtering, `getItemLayout` kept).
-UI: `say(text)` (toast), `setBanner(b)` (banner), `setActionSheet(s)` (overlay). The toast slice also carries `toastAction: {label, plan} | null` — `5 — In-app toast` gives the pill a tappable `View`, and the plan (not a screen name) comes from `push/routing.ts`'s `planForPushTarget`, the same resolver `useGo` uses, so the toast, the push tap and the startup gate cannot disagree about where a notification lives.
+UI: `say(text)` (toast), `setBanner(b)` (banner), `setActionSheet(s)` (overlay). `setActionSheet` and every other sheet in the app render through the one `BottomSheet` primitive (`ui/primitives.tsx` → `platform/sheet.tsx`), which is the `@lodev09/react-native-true-sheet` module: sizes `['auto','large']`, the app's own 36×4 grab handle and 28 top radius, native dismiss on scrim/drag/back (`onDismiss` → `onClose`). The toast slice also carries `toastAction: {label, plan} | null` — `5 — In-app toast` gives the pill a tappable `View`, and the plan (not a screen name) comes from `push/routing.ts`'s `planForPushTarget`, the same resolver `useGo` uses, so the toast, the push tap and the startup gate cannot disagree about where a notification lives.
 
 ## Polling model
 
@@ -101,29 +102,48 @@ list. The pattern, applied to every list screen:
 - Rows are cards: `color.paper`, 1 px `divider`, 14 px padding, 12 px between
   cards, a `›` chevron on the right when the row navigates.
 
-## Tab → stack → screen
+## Tabs → root stack → screen
 
-The shell is five tabs, each owning its own native stack, so moving Home →
-Sheets → SheetDetail leaves Home's stack untouched. `src/navigation/types.ts`
-is the single source of truth: the five `*StackParamList`s, `TabParamList`,
-`TAB_FOR` (which tab a screen name belongs to) and `TAB_STACKS`.
+The shell is **tabs inside one root native stack**. `src/navigation/types.ts`
+is the single source of truth: `StaffRootParamList` (what the root navigator
+is built from), `TabParamList` (the five roots) and `TAB_ROOT` (the only
+name → tab mapping left).
 
-| Tab | Stack (root first) | Screens in the stack |
-|---|---|---|
-| **Home** (`HomeTab`) | `Home` | `SheetDetail`, `Notifications`, `StockIn`, `StockOut`, `Sku`, `RackDetail`, `MoveDetail` |
-| **Sheets** (`SheetsTab`) | `Sheets` | `SheetDetail`, `StockIn`, `StockOut`, `Notifications` |
-| **Inbox** (`InboxTab`) | `Inbox` | `SheetDetail`, `Sku`, `RackDetail` |
-| **Stock** (`StockTab`) | `Stock` (Racks / Catalog / Find / History sub-tabs) | `RackDetail`, `Sku`, `MoveDetail`, `CreateRack`, `EditRack`, `CreateSku`, `RackQr`, `RackLabels`, `FindScan`, `StockIn`, `StockOut` |
-| **More** (`MoreTab`) | `More` | `Users`, `UserDetail`, `CreateUser`, `Settings`, `RackLabels`, `Gallery` (dev) |
-| *(picker)* | one stack, no tabs: `PickerHome` | `PickerLine`, `PickerProblem`, `Notifications`, `Settings` |
-| *(signed out)* | one stack: `Login` | — |
+```
+RootStack (native)
+├── Tabs                       ← the bottom-tab navigator, nothing else
+│   ├── HomeTab   → Home
+│   ├── SheetsTab → Sheets
+│   ├── InboxTab  → Inbox
+│   ├── StockTab  → Stock  (Racks / Catalog / Find / History sub-tabs)
+│   └── MoreTab   → More
+├── SheetDetail · Notifications · StockIn · StockOut · Sku · RackDetail
+├── MoveDetail · Users · UserDetail · CreateUser · Settings · RackLabels
+└── CreateRack · EditRack · CreateSku · RackQr · FindScan · Gallery (dev)
+```
 
-A screen may live in more than one stack (`SheetDetail` is in Home, Sheets
-and Inbox). `TAB_FOR` names the tab that *owns* it, and `useGo(screen, params)`
-turns that into the nested walk `navigate(tab, {screen, params})` — which is
-why a call site never has to know which tab it is currently in. Flow screens
-(`FLOW_ROUTES`) hide the tab bar; `platform/navigation.ts`'s `hiddenFor` reads
-the focused nested route and `platform/tabbar.tsx` returns `null` for it.
+Picker and signed-out keep their own single stacks (`PickerHome` …, `Login`).
+
+Every screen except the five roots is registered **once**, at the root, so
+`useGo(screen, params)` is a plain `navigation.navigate(screen, params)`. The
+five roots are the only special case: `useGo` switches tab with
+`navigate('Tabs', {screen, params})`, which is a nested navigate and therefore
+leaves the root stack — and every tab's own state — untouched. There is no
+`TAB_FOR`/`TAB_STACKS` table any more: nothing owns a screen but the stack.
+
+Two consequences worth stating, because both were bugs:
+
+- **Back is always the previous screen.** A detail opened from any tab pushes
+  above `Tabs`, so popping returns to the tab that opened it. At a tab root
+  there is nothing to pop (a tab index is not history), so
+  `platform/back.ts` switches tab or exits.
+- **The tab bar needs no hiding logic.** A root screen covers it by
+  structure, so `platform/navigation.ts`'s `hiddenFor` and the tab navigator's
+  per-tab `tabBarStyle` are gone; `platform/tabbar.tsx` no longer returns
+  `null` for a `display: 'none'`.
+
+Tab roots are typed `BottomTabScreenProps<TabParamList, 'HomeTab'>` (etc.);
+everything else is `NativeStackScreenProps<RootStackParamList, …>`.
 
 ## The three rules a screen may not break
 
@@ -134,7 +154,8 @@ the focused nested route and `platform/tabbar.tsx` returns `null` for it.
 2. **Screens never branch on `Platform.OS`.** `src/platform` is the only
    place the OS is allowed to matter — one module per behaviour, each with a
    tiny API (`press`, `haptics`, `confirm`, `sheet`, `navigation`, `back`,
-   `tabbar`, `edges`, `systemBars`, `scroll`, `keyboard`, `sheetMath`). A
+   `tabbar`, `edges`, `systemBars`, `scroll`, `keyboard`, `sheet`,
+   `sheetSizes`). A
    screen that needs a different press, a back key, an inset or a system-bar
    style asks the adapter. `grep -rn "Platform.OS" src/screens src/ui` is 0,
    asserted by `src/platform/__tests__/nativeConfig.test.ts`; the only three

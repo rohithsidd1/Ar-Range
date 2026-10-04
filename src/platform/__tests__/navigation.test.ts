@@ -108,30 +108,59 @@ describe('resolveBack — the precedence, as data', () => {
 describe('backContextFrom — reading a navigation tree', () => {
   const {backContextFrom} = require('../back');
 
-  /** The staff shell with the Sheets tab focused and one screen pushed. */
-  const staffTree = {
-    index: 1,
+  /** The staff shell: Tabs at the root with the Sheets tab focused. */
+  const tabsTree = (tabIndex: number, extra?: object) => ({
+    index: 0,
     routes: [
-      {name: 'HomeTab', state: {index: 0, routes: [{name: 'Home'}]}},
       {
-        name: 'SheetsTab',
-        state: {index: 1, routes: [{name: 'Sheets'}, {name: 'SheetDetail'}]},
+        name: 'Tabs',
+        state: {
+          index: tabIndex,
+          routes: [{name: 'HomeTab'}, {name: 'SheetsTab'}, {name: 'InboxTab'}],
+        },
       },
-      {name: 'InboxTab', state: {index: 0, routes: [{name: 'Inbox'}]}},
+      ...(extra ? [extra] : []),
     ],
-  };
+  });
 
-  it('reads the nested stack, not the tab, for "can go back"', () => {
-    expect(backContextFrom(staffTree, {shell: 'tabs'})).toEqual({
+  it('reads the active tab out of Tabs, with nothing to pop', () => {
+    // Round 4: tabs hold no history, so the root index at Tabs means the
+    // stack cannot pop — back switches tab or exits.
+    expect(backContextFrom(tabsTree(1), {shell: 'tabs'})).toEqual({
       tab: 'SheetsTab',
+      canGoBack: false,
+      homeTab: 'HomeTab',
+    });
+    expect(backContextFrom(tabsTree(0), {shell: 'tabs'})).toEqual({
+      tab: 'HomeTab',
+      canGoBack: false,
+      homeTab: 'HomeTab',
+    });
+  });
+
+  it('pops a detail pushed above Tabs, whatever the tab is', () => {
+    const tree = {
+      index: 1,
+      routes: [
+        {
+          name: 'Tabs',
+          state: {index: 1, routes: [{name: 'HomeTab'}, {name: 'SheetsTab'}]},
+        },
+        {name: 'SheetDetail'},
+      ],
+    };
+    expect(backContextFrom(tree, {shell: 'tabs'})).toEqual({
+      tab: undefined,
       canGoBack: true,
       homeTab: 'HomeTab',
     });
-    // The same tree, focused on a tab whose stack is at its root: the tab's own
-    // index is 1, which must NOT read as history.
-    expect(
-      backContextFrom({...staffTree, index: 2}, {shell: 'tabs'}),
-    ).toEqual({tab: 'InboxTab', canGoBack: false, homeTab: 'HomeTab'});
+  });
+
+  it('never mistakes a tab index for back history', () => {
+    // The tab navigator's own index names the active tab; it is not a stack.
+    const ctx = backContextFrom(tabsTree(2), {shell: 'tabs'});
+    expect(ctx.canGoBack).toBe(false);
+    expect(require('../back').resolveBack(ctx)).toBe('home-tab');
   });
 
   it('answers for itself in a bare stack', () => {
@@ -203,11 +232,19 @@ describe('registerBackHandler — Android only, and it unsubscribes', () => {
 describe('the sheet closes on back, and the screen behind it survives', () => {
   const sheet = code(read('src', 'platform', 'sheet.tsx'));
 
-  it('claims the press only while it is visible', () => {
-    expect(sheet).toMatch(/visible\s*\?\s*registerBackHandler/);
-    expect(sheet).toMatch(/registerBackHandler\(\(\) => \{\s*onClose\(\);\s*return true;/);
-    // And it must not reach for the hardware handler itself any more: the
-    // adapter is the only file allowed to know the event name.
+  it('lets the native sheet consume the press while presented', () => {
+    // Round 4: TrueSheet owns scrim / drag / back dismissal (`dismissible`)
+    // and reports through `onDismiss`, so the JS side registers no handler
+    // of its own — one owner, no double dismiss.
+    expect(sheet).toMatch(/dismissible/);
+    // `onDismiss` is the local wrapper: it clears the ready flag and reports a
+    // NATIVE dismissal as `onClose`, while recognising (and swallowing) the
+    // echo of a declarative `visible: false` so one tap cannot close twice.
+    // Both halves are executed in `platform/__tests__/sheet.test.tsx`.
+    expect(sheet).toMatch(/onDismiss=\{onDismiss\}/);
+    expect(sheet).toMatch(/const onDismiss = useCallback/);
+    expect(sheet).toMatch(/if \(closingRef\.current\) \{[\s\S]*?return;[\s\S]*?onClose\(\);/);
+    expect(sheet).not.toMatch(/registerBackHandler/);
     expect(sheet).not.toMatch(/BackHandler\.addEventListener/);
     expect(sheet).not.toMatch(/import \{[^}]*\bBackHandler\b/);
   });
@@ -241,7 +278,7 @@ describe('the sheet closes on back, and the screen behind it survives', () => {
   it('mounts one root back handler, in the shell that is showing', () => {
     const app = code(read('App.tsx'));
     expect(app).toMatch(
-      /useRootBack\(rootNav, \{shell: isPickerOnly\(me\) \? 'stack' : 'tabs'\}\);/,
+      /useRootBack\(rootNav as unknown as BackRef, \{shell: isPickerOnly\(me\) \? 'stack' : 'tabs'\}\);/,
     );
     // The ref is what lets one handler serve both shells.
     expect(app).toMatch(/createNavigationContainerRef\(\)/);

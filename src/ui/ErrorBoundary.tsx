@@ -113,10 +113,37 @@ const BoundaryFallback: React.FC<{
     minute: '2-digit',
   });
 
-  const goHome = () => {
+  /** The slice `goHome` needs from a navigator, root or otherwise. */
+type ResettableNavigation = {
+  reset: (state: never) => void;
+  getParent: () => ResettableNavigation | undefined;
+};
+
+const goHome = () => {
     onClear();
-    const name = app.isPickerOnly() ? 'PickerHome' : 'Home';
-    navigation.reset({index: 0, routes: [{name}]});
+    // The ROOT navigator, not this screen's. `useNavigation()` returns the
+    // NEAREST navigator, which for a tab root is the tab navigator — and it
+    // has no `Tabs` (or, under the old stack-per-tab shell, no `Home`) route,
+    // so a reset aimed at it is silently invalid and GO HOME did nothing.
+    // Walking to the top of the tree makes the reset mean the same thing from
+    // a tab root, a root detail and the picker.
+    let root = navigation as unknown as ResettableNavigation;
+    for (
+      let parent = root.getParent();
+      parent;
+      parent = root.getParent()
+    ) {
+      root = parent;
+    }
+    if (app.isPickerOnly()) {
+      root.reset({index: 0, routes: [{name: 'PickerHome'}]} as never);
+      return;
+    }
+    // Tabs inside one root stack: home is the Home tab inside Tabs.
+    root.reset({
+      index: 0,
+      routes: [{name: 'Tabs', params: {screen: 'HomeTab'}}],
+    } as never);
   };
 
   const reloadData = () => {

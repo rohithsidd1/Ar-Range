@@ -157,11 +157,13 @@ describe('returnKeyFor — the key each kind of field deserves', () => {
 describe('KeyboardShell — on every screen with a field, and nowhere else', () => {
   it('wraps the body of every screen that owns a TextInput', () => {
     // `headerInset.test.ts` pins the other half (no top pad). This is the
-    // coverage half, and it is why the sheet itself was wrapped in Step 11:
-    // three of the app's fields live in a sheet body, not a screen.
+    // coverage half. Round 4 moved the sheet onto TrueSheet, which is
+    // keyboard-aware natively and coordinates the sheet's own scroll view
+    // (`scrollRef`), so the platform sheet no longer wraps itself.
     expect(read('src', 'platform', 'sheet.tsx')).toMatch(
-      /<KeyboardShell>\s*<ScrollView/,
+      /from '@lodev09\/react-native-true-sheet'/,
     );
+    expect(read('src', 'platform', 'sheet.tsx')).toMatch(/scrollRef=\{scrollRef\}/);
     const wrapped = walk(path.join(ROOT, 'src')).filter(f =>
       /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(fs.readFileSync(f, 'utf8')),
     );
@@ -178,7 +180,6 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
       'StockInScreen.tsx',
       'StockOutScreen.tsx',
       'UserDetailScreen.tsx',
-      'sheet.tsx',
     ]);
   });
 

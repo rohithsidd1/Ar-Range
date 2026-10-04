@@ -139,9 +139,13 @@ describe('bottomClearance — one number, one owner', () => {
       'src/ui/primitives.tsx',
     ]);
     // No list content container reaches for the raw inset or the bar height
-    // directly; tab-visible bodies use the helper (stripped before matching).
+    // directly; tab-visible bodies use the helper (stripped before matching),
+    // and the platform sheet pads its own native container (it is already in
+    // the owner list above — screens never do this).
     const listPads = walk(path.join(ROOT, 'src'))
       .filter(f => {
+        const rel = path.relative(ROOT, f);
+        if (rel === path.join('src', 'platform', 'sheet.tsx')) return false;
         const src = fs
           .readFileSync(f, 'utf8')
           .replace(/tabListClearance\(edges\.bottomInset\)/g, '');

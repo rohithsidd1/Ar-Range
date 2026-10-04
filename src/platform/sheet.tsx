@@ -1,64 +1,44 @@
-import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
-import {
-  Animated,
-  Dimensions,
-  Modal,
-  PanResponder,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  View,
-  type LayoutChangeEvent,
-} from 'react-native';
+import React, {useCallback, useEffect, useRef} from 'react';
+import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
+import {TrueSheet} from '@lodev09/react-native-true-sheet';
 
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {radius, space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
 import {T} from '../ui/T';
-import {registerBackHandler} from './back';
 import {useEdges} from './edges';
-import {tapLight} from './haptics';
-import {KeyboardShell} from './keyboard';
 import {pressedStyle, rippleFor} from './press';
 import {scrollDefaults} from './scroll';
-import {
-  clampSheetHeight,
-  detentHeight,
-  settleDetent,
-  shouldDismiss,
-  translateFor,
-  type Detent,
-} from './sheetMath';
+import {SHEET_SIZES, sheetSizeIndex, type Detent} from './sheetSizes';
 
 /**
- * BOTTOM SHEET — drag-to-dismiss, on the platform's own primitives.
+ * BOTTOM SHEET — on the TrueSheet native module.
  *
- * `Animated` + `PanResponder` rather than a gesture library, because the
- * design's sheet is a single pan on the body with a spring settle, and that
- * is about 60 lines of `Animated.spring`. The spring is the design's 220 ms
- * `cubic-bezier(.2,.8,.2,1)`, approximated with a stiff spring so it lands
- * without overshoot on the short travel the design uses.
+ * The hand-rolled `Animated` + `PanResponder` sheet never rendered usable on
+ * the device (sliver or blank scrim: it measured its detent before children
+ * laid out and sat inline under the tab bar). The native sheet owns
+ * measurement, the scrim, the drag and the keyboard instead: content-fitted
+ * `auto` and full `large` sizes, the Material sheet on Android.
  *
  * Anatomy, measured from `04-shared.html` and the Components board:
  *   - grab handle 36 x 4, 8 from the top
  *   - 28 top radius
- *   - scrim `rgba(17,17,17,0.40)`, tap to close
- *   - the app's only shadow
+ *   - scrim tap to close
+ *
+ * THE PROPS ARE UNCHANGED, so no screen changes: `visible` presents and
+ * dismisses the native sheet, `onClose` fires on scrim / drag / back
+ * dismiss, `detents` picks the opening size (confirm/choice sheets open
+ * `auto`, form sheets — anything ending at `full` — open `large`), and both
+ * sizes stay draggable once open.
  *
  * BACK CLOSES THE SHEET FIRST. A sheet is not part of the navigator's
- * history, so a hardware back press must not pop the screen behind it — the
- * sheet goes, and a second press reaches the screen. That is `resolveBack`'s
- * first rule, and it is why the handler lives here and not on the navigator.
- * `registerBackHandler` is the JS side of Android's
- * `android:enableOnBackInvokedCallback`, so the gesture animates with the
- * platform's own predictive back on Android 13+.
- *
- * THE BODY IS A `KeyboardShell`. Three of the sheets carry a `Field` — the
- * adjust-counts reason, the sheet reason, and the picker's problem note — and
- * on iOS a sheet with no keyboard avoidance puts its input behind the
- * keyboard. The shell moves the sheet up; it never insets it (see
- * `keyboard.tsx`).
+ * history, so a hardware back press must not pop the screen behind it. The
+ * native sheet consumes the back press itself while presented (`dismissible`)
+ * and reports it through `onDismiss`, which is `onClose`.
  */
+
+/** Ordered shortest to tallest lives in `sheetSizes.ts`, beside its test. */
+export type {Detent};
 
 export interface BottomSheetProps {
   visible: boolean;
@@ -69,8 +49,7 @@ export interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-const SPRING = {tension: 260, friction: 26, useNativeDriver: true} as const;
-const DISMISS_SPRING = {tension: 300, friction: 32, useNativeDriver: true} as const;
+const SIZES: Array<'auto' | 'large'> = [...SHEET_SIZES];
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
   visible,
@@ -82,201 +61,117 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const edges = useEdges();
-  const [contentHeight, setContentHeight] = useState(0);
-  // Whether onLayout has reported at least once. Until async children
-  // measure, the sheet holds at the 'half' detent instead of settling on a
-  // zero content height (which presented as a sliver). Round 3 #2.
-  const [measured, setMeasured] = useState(false);
-  // Re-read on rotation so the detent fractions follow the new window.
-  const [windowHeight] = useState(() => Dimensions.get('window').height);
-  const translate = useRef(new Animated.Value(0)).current;
-  // Where the sheet is resting, in pixels from its fully-open position.
-  const restHeight = useRef(0);
-  const dragging = useRef(false);
+  const sheetRef = useRef<TrueSheet>(null);
+  const scrollRef = useRef<ScrollView>(null);
+  // `present` before the native view mounts is dropped, so an open that lands
+  // in the same commit as the mount waits for `onMount`. `mountedRef` tracks
+  // whether the native side is ready at all: it goes false on `visible: false`
+  // so a re-open always re-presents rather than assuming a stale ready state.
+  const mountedRef = useRef(false);
+  const pendingRef = useRef<number | null>(null);
+  // True while a declarative `visible: false` is animating out, so the
+  // resulting `onDismiss` is recognised as our own echo (see `onDismiss`).
+  const closingRef = useRef(false);
 
-  const measuredTarget = useMemo(
-    () =>
-      clampSheetHeight(
-        detentHeight(detents[detents.length - 1], windowHeight, contentHeight),
-      ),
-    [detents, windowHeight, contentHeight],
-  );
-  // Unmeasured: hold at 'half' so the body is presentable while children
-  // render. Measured: the content detent, clamped to the 240 minimum.
-  const target = measured ? measuredTarget : detentHeight('half', windowHeight);
+  const present = useCallback((index: number) => {
+    if (mountedRef.current) {
+      void sheetRef.current?.present(index);
+    } else {
+      pendingRef.current = index;
+    }
+  }, []);
 
-  const settleTo = useCallback(
-    (height: number, dismissing = false) => {
-      restHeight.current = height;
-      Animated.spring(translate, {
-        toValue: translateFor(height, windowHeight),
-        ...(dismissing ? DISMISS_SPRING : SPRING),
-      }).start();
-    },
-    [translate, windowHeight],
-  );
+  const onMount = useCallback(() => {
+    mountedRef.current = true;
+    if (pendingRef.current !== null) {
+      void sheetRef.current?.present(pendingRef.current);
+      pendingRef.current = null;
+    }
+  }, []);
 
-  // Open/close. Opens at the holding detent; the measured re-settle below
-  // springs to the content height once onLayout reports.
+  const onDismiss = useCallback(() => {
+    // Two ways out, and they must not both reach the caller:
+    //
+    //   native (scrim tap, drag, Android back) — the native sheet dismissed
+    //     itself, so the app has to hear about it: `onClose()`.
+    //   declarative (`visible` went false) — we already called `dismiss()` and
+    //     the caller has already closed itself. The dismissal we now hear is
+    //     the ECHO of our own call, and calling `onClose()` again would fire a
+    //     second time (a toast, a navigate) for one user action.
+    mountedRef.current = false;
+    if (closingRef.current) {
+      closingRef.current = false;
+      return;
+    }
+    onClose();
+  }, [onClose]);
+
+  // Declarative `visible`, imperative native sheet. `detents` is the
+  // caller's opening-size declaration; changing it while open must not
+  // re-present from under the user's drag.
   useEffect(() => {
     if (visible) {
-      setMeasured(false);
-      const h = detentHeight('half', windowHeight);
-      translate.setValue(translateFor(h, windowHeight));
-      restHeight.current = h;
-      Animated.spring(translate, {
-        toValue: translateFor(h, windowHeight),
-        ...SPRING,
-      }).start();
+      closingRef.current = false;
+      present(sheetSizeIndex(detents));
+    } else {
+      pendingRef.current = null;
+      mountedRef.current = false;
+      closingRef.current = true;
+      void sheetRef.current?.dismiss();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [visible]);
 
-  // Re-settle when the window or the content changes size.
-  useEffect(() => {
-    if (visible) settleTo(target);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [target, windowHeight, contentHeight]);
-
-  // Android hardware back: the sheet closes before the screen behind it pops.
-  useEffect(
-    () =>
-      visible
-        ? registerBackHandler(() => {
-            onClose();
-            return true;
-          })
-        : undefined,
-    [visible, onClose],
-  );
-
-  const onLayout = useCallback((e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height;
-    setMeasured(true);
-    setContentHeight(prev => (Math.abs(prev - h) > 1 ? h : prev));
-  }, []);
-
-  const pan = useMemo(
-    () =>
-      PanResponder.create({
-        // Only claim the gesture once it is clearly vertical, so a horizontal
-        // scroll inside the sheet is not stolen.
-        onMoveShouldSetPanResponder: (_e, g) =>
-          !dragging.current && Math.abs(g.dy) > 6 && Math.abs(g.dy) > Math.abs(g.dx),
-        onPanResponderGrant: () => {
-          dragging.current = true;
-          translate.stopAnimation();
-        },
-        onPanResponderMove: (_e, g) => {
-          const base = translateFor(restHeight.current, windowHeight);
-          // Rubber-band when dragging past the top detent.
-          const dy = g.dy < 0 ? g.dy * 0.25 : g.dy;
-          translate.setValue(Math.max(0, base + dy));
-        },
-        onPanResponderRelease: (_e, g) => {
-          dragging.current = false;
-          const dragged = windowHeight - (restHeight.current - g.dy);
-          if (shouldDismiss(dragged, windowHeight, detents, contentHeight)) {
-            tapLight();
-            onClose();
-            return;
-          }
-          const settled = settleDetent(detents, dragged, windowHeight, contentHeight);
-          settleTo(clampSheetHeight(detentHeight(settled, windowHeight, contentHeight)));
-        },
-        onPanResponderTerminate: () => {
-          dragging.current = false;
-          settleTo(restHeight.current);
-        },
-      }),
-    [translate, windowHeight, detents, contentHeight, onClose, settleTo],
-  );
-
-  if (!visible) return null;
-
-  // Full-screen Modal, above the tab bar and every screen chrome: an inline
-  // absoluteFill tree under the tab navigator could never clear it, which is
-  // why the scrim showed but the sheet stayed a sliver behind the bar.
   return (
-    <Modal
-      visible={visible}
-      transparent
-      statusBarTranslucent
-      animationType="none"
-      onRequestClose={onClose}>
-    <View style={styles.root} pointerEvents="box-none">
-      <Pressable
-        style={[styles.scrim, {backgroundColor: color.scrim}]}
-        onPress={onClose}
-        accessibilityRole="button"
-        accessibilityLabel="Close sheet"
-        android_ripple={rippleFor('card', 'transparent')}
-      />
-      <Animated.View
-        {...pan.panHandlers}
-        style={[
-          styles.sheet,
-          {
-            backgroundColor: color.paper,
-            // Never a sliver: the body holds at least the 240 minimum even
-            // before content measures.
-            minHeight: clampSheetHeight(
-              detentHeight('content', windowHeight, contentHeight),
-            ),
-            paddingBottom: Math.max(edges.bottomInset, space.x4),
-            transform: [{translateY: translate}],
-          },
-        ]}>
-        <View style={styles.handleWrap}>
-          <View style={[styles.handle, {backgroundColor: color.divider}]} />
+    <TrueSheet
+      ref={sheetRef}
+      sizes={SIZES}
+      dismissible
+      grabber={false}
+      backgroundColor={color.paper}
+      cornerRadius={radius.sheetTop}
+      scrollRef={scrollRef}
+      contentContainerStyle={[
+        styles.content,
+        {paddingBottom: Math.max(edges.bottomInset, space.x4)},
+      ]}
+      onMount={onMount}
+      onDismiss={onDismiss}>
+      <View style={styles.handleWrap}>
+        <View style={[styles.handle, {backgroundColor: color.divider}]} />
+      </View>
+      {title ? (
+        <View style={styles.head}>
+          <T v="h2" numberOfLines={2} style={styles.headTitle}>
+            {title}
+          </T>
+          <Pressable
+            onPress={onClose}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            android_ripple={rippleFor('icon', color.divider)}
+            style={s => [styles.close, pressedStyle('icon')(s)]}>
+            <Icon name="x" size={20} color={color.ink} />
+          </Pressable>
         </View>
-        {title ? (
-          <View style={styles.head}>
-            <T v="h2" numberOfLines={2} style={styles.headTitle}>
-              {title}
-            </T>
-            <Pressable
-              onPress={onClose}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Close"
-              android_ripple={rippleFor('icon', color.divider)}
-              style={s => [styles.close, pressedStyle('icon')(s)]}>
-              <Icon name="x" size={20} color={color.ink} />
-            </Pressable>
-          </View>
-        ) : null}
-        <KeyboardShell>
-          <ScrollView
-            onLayout={onLayout}
-            keyboardShouldPersistTaps="handled"
-            {...scrollDefaults}
-            contentContainerStyle={styles.body}>
-            {children}
-          </ScrollView>
-        </KeyboardShell>
-      </Animated.View>
-    </View>
-    </Modal>
+      ) : null}
+      <ScrollView
+        ref={scrollRef}
+        keyboardShouldPersistTaps="handled"
+        {...scrollDefaults}
+        contentContainerStyle={styles.body}>
+        {children}
+      </ScrollView>
+    </TrueSheet>
   );
 };
 
 const makeStyles = (color: Colors) =>
   StyleSheet.create({
-    root: {...StyleSheet.absoluteFillObject, justifyContent: 'flex-end'},
-    scrim: {...StyleSheet.absoluteFillObject},
-    sheet: {
-      borderTopLeftRadius: radius.sheetTop,
-      borderTopRightRadius: radius.sheetTop,
+    content: {
       paddingHorizontal: space.x5,
       paddingTop: space.x2,
-      maxHeight: '100%',
-      // The app's only shadow.
-      shadowColor: color.ink,
-      shadowOffset: {width: 0, height: -8},
-      shadowOpacity: 0.16,
-      shadowRadius: 32,
-      elevation: 16,
     },
     handleWrap: {
       alignItems: 'center',
@@ -301,5 +196,5 @@ const makeStyles = (color: Colors) =>
       alignItems: 'center',
       justifyContent: 'center',
     },
-    body: {paddingBottom: space.x4},
+    body: {paddingBottom: space.x4, flexGrow: 1},
   });

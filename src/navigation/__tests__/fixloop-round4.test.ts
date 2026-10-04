@@ -1,0 +1,363 @@
+import fs from 'fs';
+import path from 'path';
+
+/**
+ * FIX LOOP ROUND 4 — the two architecture rows.
+ *
+ * #1 tabs inside one root stack (App.tsx + navigation/*), #2 TrueSheet-backed
+ * bottom sheet (platform/sheet.tsx).
+ *
+ * Source-assertion style is the repo convention (see `fixloop-round3.test.ts`):
+ * `primitives.tsx` pulls in `lucide-react-native`, whose untranspiled `.mjs`
+ * jest cannot parse, so layout and wiring are pinned as source. The pure
+ * navigation plan and the sheet's size mapping are imported and run for real.
+ */
+
+const SRC = path.join(__dirname, '..', '..');
+const ROOT = path.join(__dirname, '..', '..', '..');
+
+const read = (...p: string[]): string =>
+  fs.readFileSync(path.join(SRC, ...p), 'utf8');
+
+const app = fs.readFileSync(path.join(ROOT, 'App.tsx'), 'utf8');
+
+const walk = (dir: string): string[] =>
+  fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => {
+    const p = path.join(dir, e.name);
+    if (e.isDirectory()) return e.name === '__tests__' ? [] : walk(p);
+    return /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
+  });
+
+/** The body of a named navigator element in App.tsx. */
+const navigatorBody = (name: string): string => {
+  const open = app.indexOf(`<${name}.Navigator`);
+  const close = app.indexOf(`</${name}.Navigator>`);
+  return open < 0 || close < 0 ? '' : app.slice(open, close);
+};
+
+/** Every `<X.Screen name="Y"` registered in a navigator body. */
+const screensIn = (body: string): string[] =>
+  [...body.matchAll(/<[A-Za-z]+\.Screen\s+name="([^"]+)"/g)].map(m => m[1]);
+
+/** Strip comments, so prose describing a rule cannot trip it. */
+const code = (src: string): string =>
+  src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+
+describe('round 4 #1 — tabs inside one root stack', () => {
+  const {planGo} = require('../go');
+
+  it('builds exactly one stack navigator for the staff shell', () => {
+    // Five nested stacks meant five copies of every shared screen: a detail
+    // pushed from another tab landed in the wrong history and back returned to
+    // Home. One stack removes the ambiguity.
+    const stacks = [...app.matchAll(/createNativeStackNavigator<\w+>\(\)/g)];
+    expect(stacks).toHaveLength(3); // auth, root, picker
+    expect(app).toContain('createNativeStackNavigator<StaffRootParamList>()');
+  });
+
+  it('registers the five tabs and every detail once, at the root', () => {
+    const root = screensIn(navigatorBody('RootStack'));
+    // No duplicates: one name, one registration.
+    expect(new Set(root).size).toBe(root.length);
+    expect(root[0]).toBe('Tabs');
+    for (const screen of [
+      'SheetDetail',
+      'Sku',
+      'RackDetail',
+      'MoveDetail',
+      'Notifications',
+      'Settings',
+      'Users',
+      'UserDetail',
+      'CreateUser',
+      'StockIn',
+      'StockOut',
+      'CreateRack',
+      'EditRack',
+      'CreateSku',
+      'RackQr',
+      'RackLabels',
+      'FindScan',
+      'Gallery',
+    ]) {
+      expect(root).toContain(screen);
+    }
+  });
+
+  it('holds only the five tab roots in the tab navigator', () => {
+    const tabs = screensIn(navigatorBody('Tab'));
+    expect(tabs).toEqual([
+      'HomeTab',
+      'SheetsTab',
+      'InboxTab',
+      'StockTab',
+      'MoreTab',
+    ]);
+    // Nothing else can hide under a tab now, so `hiddenFor` has nothing to do.
+    expect(app).not.toContain('hiddenFor');
+  });
+
+  it('names a tab component per tab, not a nested stack', () => {
+    // Each tab's `component` is the tab root screen itself — the five
+    // `*StackNav` wrappers are gone.
+    const body = navigatorBody('Tab');
+    expect(body).toMatch(/name="HomeTab"\s*\n?\s*component=\{HomeB\}|name="HomeTab" component=\{HomeB\}/);
+    expect(body).toMatch(/name="SheetsTab"\s*\n?\s*component=\{SheetsB\}|name="SheetsTab" component=\{SheetsB\}/);
+    expect(body).toMatch(/name="InboxTab"\s*\n\s*component=\{InboxB\}/);
+    expect(body).toMatch(/name="StockTab" component=\{StockB\}/);
+    expect(body).toMatch(/name="MoreTab" component=\{MoreB\}/);
+    expect(body).not.toMatch(/StackNav/);
+  });
+
+  it('leaves the picker shell untouched: one stack, no tabs', () => {
+    const picker = screensIn(navigatorBody('PickerStack'));
+    expect(picker).toEqual([
+      'PickerHome',
+      'PickerLine',
+      'PickerProblem',
+      'Notifications',
+      'Settings',
+    ]);
+  });
+
+  it('deletes the tab-ownership tables that drove the nesting', () => {
+    const types = read('navigation', 'types.ts');
+    expect(types).not.toMatch(/TAB_FOR/);
+    expect(types).not.toMatch(/TAB_STACKS/);
+    expect(types).not.toMatch(/FLOW_ROUTES/);
+    expect(types).not.toMatch(/HomeStackParamList|StockStackParamList/);
+    // The five roots are the only name → tab mapping left.
+    expect(types).toMatch(/TAB_ROOT/);
+    expect(read('navigation', 'go.ts')).not.toMatch(/TAB_FOR|TAB_STACKS/);
+    expect(read('push', 'routing.ts')).not.toMatch(/TAB_FOR|tabForScreen/);
+    expect(read('platform', 'navigation.ts')).not.toMatch(/hiddenFor/);
+  });
+
+  it('navigates every detail by name — no owning-tab lookup', () => {
+    // The defect in one line: `go` used to nest under `TAB_FOR`'s tab.
+    for (const [screen, params] of [
+      ['SheetDetail', {id: 'sh1'}],
+      ['Sku', {code: 'SKU1'}],
+      ['RackDetail', {code: 'A-01'}],
+      ['Users', undefined],
+      ['Settings', undefined],
+      ['CreateSku', {barcode: 'x'}],
+    ] as const) {
+      expect(params === undefined ? planGo(screen) : planGo(screen, params)).toEqual(
+        params === undefined
+          ? {kind: 'direct', name: screen}
+          : {kind: 'direct', name: screen, params},
+      );
+    }
+  });
+
+  it('switches tabs only for the five roots', () => {
+    expect(planGo('Sheets', {filter: 'in'})).toEqual({
+      kind: 'tab',
+      tab: 'SheetsTab',
+      params: {filter: 'in'},
+    });
+    expect(planGo('Stock', {tab: 'find'})).toEqual({
+      kind: 'tab',
+      tab: 'StockTab',
+      params: {tab: 'find'},
+    });
+  });
+
+  it('returns to the tab that opened a detail, and never to Home', () => {
+    // Back is the previous screen, always: `canGoBack` is the ROOT index, and
+    // the tab index is never history. A tab root has nothing to pop, so back
+    // switches tab or exits.
+    const {backContextFrom, resolveBack} = require('../../platform/back');
+    const tabs = {index: 0, routes: [{name: 'HomeTab'}, {name: 'SheetsTab'}]};
+    const withDetail = {
+      index: 1,
+      routes: [
+        {name: 'Tabs', state: {index: 1, routes: tabs.routes}},
+        {name: 'SheetDetail'},
+      ],
+    };
+    expect(backContextFrom(withDetail, {shell: 'tabs'})).toEqual({
+      tab: undefined,
+      canGoBack: true,
+      homeTab: 'HomeTab',
+    });
+    // At the Sheets tab root: no pop, and not Home, so back switches tab.
+    const atSheets = backContextFrom(
+      {index: 0, routes: [{name: 'Tabs', state: {index: 1, routes: tabs.routes}}]},
+      {shell: 'tabs'},
+    );
+    expect(atSheets.tab).toBe('SheetsTab');
+    expect(resolveBack(atSheets)).toBe('home-tab');
+    // Home itself exits rather than switching.
+    expect(
+      resolveBack(backContextFrom(withDetail, {shell: 'tabs', homeTab: 'SheetsTab'})),
+    ).toBe('default');
+  });
+
+  it('keeps tab state: switching tabs never touches the root stack', () => {
+    // `useRootBack` navigates `Tabs` with a nested screen, so a tab switch is
+    // a nested navigate rather than a push — which is what preserves each
+    // tab's own state.
+    const back = read('platform', 'back.ts');
+    expect(back).toMatch(/ref\.navigate\('Tabs', \{screen: HOME_TAB\}\)/);
+    expect(read('ui', 'overlays.tsx')).toMatch(
+      /navigation\.navigate\('Tabs' as never, \{\s*\n\s*screen: plan\.tab/,
+    );
+  });
+
+  it('resets a crash back to the Home tab inside Tabs', () => {
+    // `Home` is a tab now, not a root route: a reset naming it would land on
+    // no screen at all.
+    const crash = read('ui', 'ErrorBoundary.tsx');
+    expect(crash).toMatch(
+      /routes: \[\{name: 'Tabs', params: \{screen: 'HomeTab'\}\}\]/,
+    );
+  });
+
+  it('push targets are root screens again', () => {
+    const routing = read('push', 'routing.ts');
+    expect(routing).not.toMatch(/tab: TabName/);
+    expect(routing).not.toMatch(/target\.tab/);
+    expect(routing).toMatch(/screen: 'SheetDetail'/);
+    expect(routing).toMatch(/screen: 'Sku'/);
+    expect(routing).toMatch(/screen: 'Inbox'/);
+  });
+
+  it('types the tab screens against the tab param list', () => {
+    // A tab root receives `BottomTabScreenProps<TabParamList, …>`; typed
+    // against the root list the navigator would not accept them.
+    for (const [file, name] of [
+      ['HomeScreen.tsx', 'HomeTab'],
+      ['SheetsScreen.tsx', 'SheetsTab'],
+      ['MoreScreen.tsx', 'MoreTab'],
+    ] as const) {
+      const src = read('screens', file);
+      expect(src).toMatch(
+        new RegExp(`BottomTabScreenProps<TabParamList, '${name}'>`),
+      );
+    }
+    for (const file of ['StockScreen.tsx', 'inbox/InboxScreen.tsx'] as const) {
+      expect(read('screens', file)).toMatch(/BottomTabScreenProps<TabParamList, '(StockTab|InboxTab)'>/);
+    }
+  });
+});
+
+describe('round 4 #2 — the sheet is TrueSheet', () => {
+  const sheet = read('platform', 'sheet.tsx');
+  // The size mapping is pure and lives in its own module, so it RUNS here.
+  // `sheet.tsx` itself cannot be imported — theme pulls AsyncStorage and
+  // `ui/Icon` pulls lucide-react-native's untranspiled `.mjs`, neither of which
+  // jest can load — so the component is pinned as source below.
+  const {SHEET_SIZES, sheetSizeIndex} = require('../../platform/sheetSizes');
+
+  it('renders TrueSheet with the auto + large sizes', () => {
+    expect(sheet).toMatch(/from '@lodev09\/react-native-true-sheet'/);
+    expect(sheet).toMatch(/<TrueSheet/);
+    expect(sheet).toMatch(/sizes=\{SIZES\}/);
+    expect([...SHEET_SIZES]).toEqual(['auto', 'large']);
+    expect(
+      sheet,
+    ).toMatch(/const SIZES: Array<'auto' \| 'large'> = \[\.\.\.SHEET_SIZES\];/);
+    expect(
+      packageJson().dependencies['@lodev09/react-native-true-sheet'],
+    ).toBeTruthy();
+  });
+
+  it('opens choice sheets auto and form sheets large', () => {
+    expect(sheetSizeIndex(['content'])).toBe(0);
+    expect(sheetSizeIndex(['content', 'half'])).toBe(0);
+    expect(sheetSizeIndex(['content', 'half', 'full'])).toBe(1);
+    // An empty detent list must not read as a form sheet.
+    expect(sheetSizeIndex([])).toBe(0);
+    // The gallery's three-detent specimen is the only 'full' caller.
+    const callers = walk(SRC)
+      .filter(f => /detents=/.test(fs.readFileSync(f, 'utf8')))
+      .map(f => path.relative(SRC, f))
+      .sort();
+    // The gallery specimen is the only caller that opens full; every product
+    // sheet is a confirm or a choice and opens `auto`.
+    expect(callers).toEqual([
+      'screens/dev/gallery/GalleryScreen.tsx',
+      'ui/primitives.tsx',
+    ]);
+  });
+
+  it('dismisses on scrim, drag and back — natively', () => {
+    expect(sheet).toMatch(/dismissible/);
+    expect(sheet).toMatch(/onDismiss=\{onDismiss\}/);
+    // The native dismissal clears the ready flag before reporting, so the
+    // next open re-presents instead of talking to a dismissed sheet.
+    expect(sheet).toMatch(
+      /const onDismiss = useCallback\(\(\) => \{[\s\S]*?mountedRef\.current = false;[\s\S]*?onClose\(\);/,
+    );
+    // The hand-rolled pan and the JS back handler are both gone: the native
+    // sheet owns scrim, drag and back. (Prose may name them; code must not.)
+    expect(code(sheet)).not.toMatch(/PanResponder|registerBackHandler/);
+    expect(code(sheet)).not.toMatch(/<Animated/);
+  });
+
+  it('is keyboard aware and scrolls through the native scroll ref', () => {
+    expect(sheet).toMatch(/keyboardShouldPersistTaps="handled"/);
+    expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
+  });
+
+  it('keeps the app\'s own handle, radius and bottom inset', () => {
+    expect(sheet).toMatch(/width: 36, height: 4/);
+    expect(sheet).toMatch(/cornerRadius=\{radius\.sheetTop\}/);
+    expect(sheet).toMatch(/paddingBottom: Math\.max\(edges\.bottomInset, space\.x4\)/);
+  });
+
+  it('keeps the primitive API, so no screen changed', () => {
+    // Every prop `primitives.tsx`'s BottomSheet passes is still accepted, and
+    // no call site had to be edited: the platform sheet kept the same five.
+    expect(sheet).toMatch(/visible: boolean;/);
+    expect(sheet).toMatch(/onClose: \(\) => void;/);
+    expect(sheet).toMatch(/title\?: string;/);
+    expect(sheet).toMatch(/children: React\.ReactNode;/);
+    expect(sheet).toMatch(/detents\?: Detent\[\];/);
+    // And `Detent` is still the three-word union the callers type against.
+    expect(read('platform', 'sheetSizes.ts')).toMatch(
+      /export type Detent = 'content' \| 'half' \| 'full';/,
+    );
+    // No screen imports anything sheet-specific beyond the primitive.
+    const screens = walk(path.join(SRC, 'screens'));
+    expect(screens.length).toBeGreaterThan(0);
+    expect(
+      screens.filter(f => /platform\/sheet|platform\/sheetSizes|true-sheet/.test(
+        fs.readFileSync(f, 'utf8'),
+      )),
+    ).toEqual([]);
+  });
+
+  it('routes every action-sheet caller through BottomSheet', () => {
+    // ActionSheet/ReasonSheet are the store's UI overlays, rendered by
+    // `GlobalOverlays` through the same primitive — no screen builds its own.
+    const overlays = read('ui', 'overlays.tsx');
+    expect(overlays).toMatch(/<BottomSheet/);
+    expect(overlays).toMatch(/actionSheet\.actions\.map/);
+    // And the primitive is a thin pass-through, so the API is one place.
+    const primitives = read('ui', 'primitives.tsx');
+    expect(primitives).toMatch(/BottomSheet as PlatformSheet/);
+    expect(primitives).toMatch(/<PlatformSheet/);
+  });
+
+  it('deletes the hand-rolled geometry it replaced', () => {
+    expect(fs.existsSync(path.join(SRC, 'platform', 'sheetMath.ts'))).toBe(false);
+    // `index.ts` names it once, in the file-map comment that records the
+    // deletion; nothing re-exports it.
+    expect(read('platform', 'index.ts')).not.toMatch(/export \* from '\.\/sheetMath'/);
+    expect(read('platform', '__tests__', 'platform.test.ts')).not.toMatch(
+      /detentHeight|settleDetent|shouldDismiss|translateFor/,
+    );
+    // The PanResponder/detent maths is gone from the component too.
+    expect(code(sheet)).not.toMatch(
+      /PanResponder|detentHeight|translateFor|<Animated/,
+    );
+  });
+});
+
+const packageJson = (): {dependencies: Record<string, string>} =>
+  JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'));

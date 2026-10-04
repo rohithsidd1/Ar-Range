@@ -15,6 +15,12 @@ import path from 'path';
 const read = (f: string): string =>
   fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
 
+/** Strip comments, so prose describing a rule cannot trip a `not` assertion. */
+const code = (src: string): string =>
+  src
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .replace(/(^|[^:])\/\/.*$/gm, '$1');
+
 const catalog = read('CatalogScreen.tsx');
 const sku = read('SkuDetailScreen.tsx');
 const createSku = read('CreateSkuScreen.tsx');
@@ -201,7 +207,10 @@ describe('Scan — the three `17 — *` frames', () => {
 
   it('routes a read back to Find, or into the form when it was opened to fill one', () => {
     expect(scan).toMatch(/go\('Stock', \{tab: 'find', q: value\}\)/);
-    expect(scan).toMatch(/params: \{barcode: value\}/);
+    // Round 4: CreateSku is a root-stack sibling, so the fill is one `go`
+    // like any other — the nested `navigate({name, params, merge})` is gone.
+    expect(scan).toMatch(/go\('CreateSku', \{barcode: value\}\)/);
+    expect(code(scan)).not.toMatch(/merge:/);
   });
 });
 

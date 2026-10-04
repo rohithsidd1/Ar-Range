@@ -1,10 +1,8 @@
 import {Platform} from 'react-native';
-import {getFocusedRouteNameFromRoute} from '@react-navigation/native';
 import type {BottomTabNavigationOptions} from '@react-navigation/bottom-tabs';
 import type {NativeStackNavigationOptions} from '@react-navigation/native-stack';
 
 import type {Colors} from '../theme';
-import {FLOW_ROUTES} from '../navigation/types';
 
 /**
  * NAVIGATION — screen options for both platforms, in one place.
@@ -60,38 +58,6 @@ export const stackScreenOptions = (c: Colors): NativeStackNavigationOptions =>
 /** For screens that own the full window — the picker line flow. */
 export const fullBleedScreenOptions = (c: Colors): NativeStackNavigationOptions =>
   base(c, true);
-
-/**
- * Flow screens: a single primary CTA, so the tab bar is hidden. List screens
- * keep it.
- *
- * Hiding the bar is a *tab navigator* concern, and it has to be decided on the
- * `Tab.Screen` — a native stack screen has no `tabBarStyle` prop, so the old
- * per-screen casts on the stack screens never reached the tab bar at all (that
- * was the Step 3 caveat: the bar stayed up over every flow screen). Each tab
- * passes `options={({route}) => ({tabBarStyle: hiddenFor(route)})}`; the
- * custom renderer in `tabbar.tsx` returns null for a `display: 'none'` style,
- * because `BottomTabView` does not apply `tabBarStyle` to a custom `tabBar`
- * itself — without that second half, `display: 'none'` would change nothing.
- */
-
-/** The tab bar style for a tab route: hidden over a flow screen, unset else. */
-export const hiddenFor = (route: {
-  key: string;
-  name: string;
-  state?: unknown;
-}):
-  | {
-      display: 'none';
-    }
-  | undefined => {
-  const focused = getFocusedRouteNameFromRoute(
-    route as Parameters<typeof getFocusedRouteNameFromRoute>[0],
-  );
-  return (FLOW_ROUTES as readonly string[]).includes(focused ?? '')
-    ? {display: 'none'}
-    : undefined;
-};
 
 /** Tab navigator options. The bar itself is rendered by `platform/tabbar`. */
 export const tabScreenOptions = (_c: Colors): BottomTabNavigationOptions => ({

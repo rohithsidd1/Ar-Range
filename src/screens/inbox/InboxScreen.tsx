@@ -1,10 +1,10 @@
 import {useGo} from '../../navigation/go';
 import React, {useState} from 'react';
 import {ScrollView, View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import {isAlreadyDone} from '../../lib/idempotent';
-import type {RootStackParamList} from '../../navigation/types';
+import type {TabParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {
@@ -32,7 +32,7 @@ import {inboxStrings as s} from './strings';
 export type {Tab};
 export {RecentSection};
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Inbox'>;
+type Props = BottomTabScreenProps<TabParamList, 'InboxTab'>;
 
 /**
  * Inbox — `24 — *` (`design/renders/step8/24-*.png`).

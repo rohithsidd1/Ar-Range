@@ -1,9 +1,9 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useMemo, useState} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
-import type {NativeStackScreenProps} from '@react-navigation/native-stack';
+import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
-import type {RootStackParamList} from '../navigation/types';
+import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
@@ -26,7 +26,7 @@ import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
 import {buildAttention, buildRecent, sheetTags} from './home/data';
 import {greetingFor, homeStrings as s} from './home/strings';
 
-type Props = NativeStackScreenProps<RootStackParamList, 'Home'>;
+type Props = BottomTabScreenProps<TabParamList, 'HomeTab'>;
 
 /**
  * Staff shell — Home. Matched to the `7 — *` frames in
