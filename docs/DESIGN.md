@@ -10,13 +10,18 @@
 > The extraction, the measured occurrence counts and the provenance of every
 > value are in `design/tokens/ar-range-tokens.json`. The frame-by-frame
 > inventory, including which design frame defines each app screen, is in
-> `design/INVENTORY.md`.
+> `design/INVENTORY.md`; which of those frames the app actually draws, and
+> what is still open, is in `docs/PARITY.md`.
 >
-> Round 5 changed the UI direction completely. The **values** in
-> `src/theme/tokens.ts` and `src/ui/primitives.tsx` from Round 2 are obsolete.
-> The **mechanics** survive unchanged: the `T` component, the `Icon` wrapper,
-> the lint bans on `fontSize:`/`fontFamily:` literals, `useLayout`, and the
-> Gallery.
+> The mechanics the design system rests on: the `T` component, the `Icon`
+> wrapper, the lint bans on `fontSize:`/`fontFamily:` literals, `useLayout`,
+> the Gallery, and `src/platform` as the only place the OS is allowed to
+> matter. There are no deprecated primitives left in the system — Step 12
+> deleted the nine v2 bridges (`Kicker`, `Hairline`, `Chip`, `SearchBar`,
+> `EmptyWarn`, `DashedNote`, `OutlineButton`, `ScanMark`, `rowHit`) and every
+> v2-only prop (`PrimaryButton tone/ink/size`, `Field height/aside`,
+> `RackPill`, `PrimaryFlags.md`, `legacyText`, `font.extraBold`), so
+> `grep -rn "@deprecated" src` is empty by construction.
 
 ---
 
@@ -219,12 +224,13 @@ defaulting to `staff`. The design's `pickerMap` is applied automatically, so a
 staff role like `ctitle` resolves to `pname` under the picker scale without the
 screen knowing. Picker screens pass `scale="picker"`.
 
-Two live `<T>` role names carry the v2 API so that no screen had to change:
-`typeScale` / `pickerScale` map `hero`, `display`, `h1`… onto the design roles.
-`hero` → `pcount`, `h1` → `root`, `label` → `child` (the caps kicker),
-`caption` → `cap`, `numeral` → `amount`, and so on; see `roleMap` in
-`src/theme/tokens.ts`. Additive design roles (`tag`, `badge`, `tab`, `btn`,
-`chip`, `amount`, `stat`) exist so primitives can name real design roles.
+`<T>` also accepts the older role names — `typeScale` / `pickerScale` map
+`hero`, `display`, `h1`… onto the design roles: `hero` → `pcount`,
+`h1` → `root`, `label` → `child` (the caps kicker), `caption` → `cap`,
+`numeral` → `amount`; see `roleMap` in `src/theme/tokens.ts`. They are an
+alias set, not a second API, and nothing new is written in them. The additive
+design roles (`tag`, `badge`, `tab`, `btn`, `chip`, `amount`, `stat`) exist so
+primitives can name real design roles.
 
 **Rules**
 
@@ -255,7 +261,8 @@ top = 0.62h − (h/2 + 0.33 × size)
 with Onest metrics `ascent 0.97, descent 0.31, cap 0.71, x 0.53`. The one
 exception is the **picker rack code**: 32 pt in a 52 pill is cap-centred,
 because 0.62 h would sit it 5 px high. `pillCentring.offset(h, size)` in
-`tokens.ts` and `RackPill` implement both.
+`tokens.ts` and `RackTag` implement both. (The v2 name `RackPill` is gone —
+Step 12 deleted the alias; `RackTag` is the board's name.)
 
 ## 3. Component anatomy
 
@@ -291,7 +298,8 @@ second line, never a middle dot.**
 
 ## 4. Primitives (`src/ui/primitives.tsx`)
 
-Props and behaviour are unchanged from v2. Only the look changed.
+One component per design element, and no aliases: a primitive that exists
+only to keep an older call site compiling is a second version of the truth.
 
 | Primitive | New look |
 |---|---|
@@ -299,7 +307,7 @@ Props and behaviour are unchanged from v2. Only the look changed.
 | `Card` | 20 radius, 1 px border, **no shadow**, 16 pad (20 picker) |
 | `Row` | 48 min, 12 icon-to-text |
 | `Pill` | status tag: 24 high, 12 caps on 0.6 tracking, **tint fill** + status text (was a solid or outlined pill) |
-| `RackPill` | **new** — outlined black pill, 28 staff / 52 picker with a 3 px ring, cap-centred on picker |
+| `RackTag` | outlined black pill, 28 staff / 52 picker with a **2 px** ring, cap-centred on picker |
 | `PrimaryButton` | solid **ink** pill, 56, white label (was accent) |
 | `SecondaryButton` | white pill, 1 px ink border, 48 |
 | `RoundButton` | **new** — 40 bordered disc, 20 glyph, 48 hit |
@@ -330,9 +338,13 @@ Added to close gaps found against the board: `Toggle` (52 × 32, green/grey),
 `RoundButton muted | onInk`, `ChildHeader`, `InvertedHeader`, `toneForTag`,
 and an optional `onScan` affordance on `SearchField`.
 
-The `TabBar` primitive is **not yet wired to a navigator** — the app still uses
-a native stack. It exists so the Gallery shows the real anatomy and the shell
-can adopt it. The design's five-tab shell is otherwise unbuilt.
+The app **is** the design's five-tab shell: `src/platform/tabbar.tsx` is the
+`tabBar` renderer for `@react-navigation/bottom-tabs` (Step 7), and
+`platform/tabMetrics.ts` holds its measured geometry because the renderer
+itself imports `lucide-react-native`, whose untranspiled `.mjs` jest cannot
+parse. Flow screens hide it through `hiddenFor(route)`, which the renderer
+honours by returning `null` — `BottomTabView` does not apply `tabBarStyle` to
+a custom `tabBar` itself.
 
 ## 5. Icons
 
@@ -381,18 +393,41 @@ module per behaviour, each with a tiny API and a header explaining the rule:
 
 | Module | API |
 |---|---|
-| `press.ts` | `pressFeedback(shape)` / `rippleFor(shape, colour)` / `pressedStyle(shape)` |
-| `haptics.ts` | `tapLight()`, `success()`, `error()`, `select()`, `setHapticsEnabled()` |
+| `press.ts` | `pressFeedback(shape, colour)` / `rippleFor(shape, colour)` / `pressedStyle(shape)` / `pressRadius` |
+| `haptics.ts` | `tapLight()`, `success()`, `error()`, `select()`, `setHapticsEnabled()`, `hapticsEnabled()` |
 | `confirm.ts` | `confirm({title, body?, ok, cancel?, destructive?}): Promise<boolean>` |
-| `sheet.tsx` | `BottomSheet` — Animated + PanResponder, 220 ms spring, drag and back-button dismiss |
-| `navigation.ts` | `stackScreenOptions`, `flowScreenOptions`, `hideTabBar`, `tabScreenOptions` |
+| `sheet.tsx` | `BottomSheet` — Animated + PanResponder, 220 ms spring, drag and back-button dismiss, `KeyboardShell` body |
+| `navigation.ts` | `stackScreenOptions`, `fullBleedScreenOptions`, `hiddenFor`, `tabScreenOptions`, `statusBarStyleFor` |
+| `back.ts` | `resolveBack()`, `backContextFrom()`, `registerBackHandler()`, `useRootBack()`, `exitApp()` |
 | `tabbar.tsx` | `TabBar` renderer for `@react-navigation/bottom-tabs` |
-| `edges.ts` | `useEdges()`, `applyEdgeToEdge()`, `SystemBars` |
-| `scroll.ts` | `scrollDefaults`, `refreshControlProps`, `androidTextMetrics` |
-| `keyboard.tsx` | `KeyboardShell`, `keyboardScrollProps` |
+| `tabMetrics.ts` | the bar's measured geometry — unit-tested, because the renderer is not parseable by jest |
+| `edges.ts` | `useEdges()`, `bottomClearance()`, `SystemBars`, `statusBarStyleForSurface()` |
+| `systemBars.tsx` | `useScreenBars(surface)`, `ScreenBars`, `activeSurface()` |
+| `scroll.ts` | `scrollDefaults`, `scrollProps`, `refreshControlProps`, `androidTextMetrics` |
+| `keyboard.tsx` | `KeyboardShell`, `keyboardScrollProps`, `returnKeyFor(kind)` |
 | `sheetMath.ts` | the sheet's pure geometry — unit-tested, no mounting |
 
 Rules that follow from it:
+
+- Every pressable goes through `pressFeedback` / `pressedStyle`. No screen
+  destructures `pressed` or writes the dim itself — `grep -rn "({pressed})"
+  src` is empty (Step 11 removed the last seven).
+- The bottom inset has one owner per surface: `bottomClearance()` in
+  `Screen`'s trailing spacer, in `BottomBar`, and nowhere else. The tab bar
+  is a **flow** sibling of the scene, not an overlay, so a list must not add
+  its own inset — a list that did would scroll 56 px of nothing. What the
+  spacer is for is the tab bar being *hidden* on a flow screen.
+- The return key is a property of the field's role, not its label:
+  `returnKeyFor('email') → next`, `'password' → go`, `'search' → search`,
+  `'numeric' → done`. Only `search` and `done` blur.
+- Android's hardware back has one meaning at a time and the order is data
+  (`resolveBack`): close the sheet, else let the stack pop, else go to the
+  Home tab, else exit. iOS has no back key; the same precedence is reached
+  there by the edge swipe plus `beforeRemove`.
+- Per-screen system bars: the **declaration** is per screen
+  (`useScreenBars(surface)`, called by `Screen` from its `dark` prop) and the
+  **application** is single (`ScreenBars` at the root), because Android's
+  edge-to-edge library drives a window flag while iOS's is per screen.
 
 - iOS presses dim to 0.72; Android gets a bounded ripple masked to the shape's
   radius, so the mask follows the outline rather than the bounding box.
@@ -419,7 +454,10 @@ Rules that follow from it:
   be a silent no-op. `<SystemBars>` is Android-only here.
 - Fonts: Onest carries no Telugu or Devanagari glyphs, so those languages set
   the whole line in Noto rather than mixing metrics. React Native cannot take
-  a CSS font stack, so `useLang()` picks the family per language.
+  a CSS font stack, so `useLang()` picks the family per language. Two families
+  ship: **Onest** (400/500/600, the whole app) and **Noto** for Telugu and
+  Devanagari. Step 12 deleted Archivo, which nothing referenced since Step 5
+  moved type onto Onest.
 
 ## 9. Proving parity
 
@@ -428,6 +466,16 @@ Reference PNGs of both system boards, at 2x, live in `design/renders/step1/`
 (generated, gitignored). `src/theme/__tests__/designParity.test.ts` asserts the
 measured values, so a refactor cannot quietly move a number back onto the 4 dp
 grid or "correct" the rack pill to the designer's 3 px.
+
+**The screen-level audit is `docs/PARITY.md`**: all 34 screens, the frames
+designed for each, the frames the app draws, and the open gaps with their
+measurements. One gap is worth repeating here because it is a *token* that the
+frames contradict: the finder plate. Measured off the renders it is 459 high
+on the staff phone frame, 239 on the picker at 360, 299 at 412 and 271 in
+landscape — while `slots.finderStaff`/`finderPlate` say 168/200. Only the
+landscape number is right. The four measurements are off the 4 dp grid, so
+they are the result of a layout rule rather than constants, and the rule is
+not recoverable from the frames alone. `docs/PARITY.md` §B has the numbers.
 
 Three places where the designer's own token board and the rendered frames
 disagree. **The frames win**; the designer's values are flagged in

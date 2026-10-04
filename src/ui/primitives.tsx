@@ -1642,18 +1642,11 @@ export const PrimaryButton: React.FC<{
   secondLine?: string;
   /** The 60-high picker pill (16/20 label). */
   picker?: boolean;
-  /** @deprecated The design has no coloured CTA — the solid ink pill is the
-   *  only primary. Retained so existing callers keep compiling. */
-  tone?: 'accent' | 'ink';
   icon?: IconName;
   disabled?: boolean;
   busy?: boolean;
   /** 88-high variant — the Home quick-action tile. */
   tall?: boolean;
-  /** @deprecated — use `tall`. */
-  ink?: boolean;
-  /** @deprecated — size is fixed. */
-  size?: 'lg' | 'md';
   /** Test hook for the screenshot flows. Never affects layout. */
   testID?: string;
   /**
@@ -1662,11 +1655,12 @@ export const PrimaryButton: React.FC<{
    * label changes on destructive — the pill is deliberately not red.
    */
   variant?: 'solid' | 'outline' | 'destructive';
-}> = ({label, onPress, secondLine, picker, tone, icon, disabled, busy, tall, size, variant, testID}) => {
+}> = ({label, onPress, secondLine, picker, icon, disabled, busy, tall, variant, testID}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  // Primary = solid ink pill, white label. There is no accent fill.
-  const outline = variant === 'outline' || tone === 'accent';
+  // Primary = solid ink pill, white label. There is no accent fill, so the
+  // only other looks are the board's own outline and destructive pills.
+  const outline = variant === 'outline';
   const destructive = variant === 'destructive';
   const height = tall
     ? buttonMetrics.tileHeight
@@ -1702,7 +1696,6 @@ export const PrimaryButton: React.FC<{
           destructive,
           tall,
           picker,
-          md: size === 'md',
           disabled: !!disabled,
           busy: !!busy,
         }),
@@ -2049,14 +2042,6 @@ export const RackTag: React.FC<{
   );
 };
 
-/**
- * @deprecated — `RackTag` is the board's name. Kept so screens compile
- * unchanged; new code uses `RackTag`.
- */
-export const RackPill: React.FC<{code: string; picker?: boolean}> = ({
-  code,
-  picker,
-}) => <RackTag code={code} picker={picker} />;
 
 /**
  * Photo frame — the item photo placeholder. 48 staff / 64 picker on the
@@ -2402,16 +2387,11 @@ export const Field: React.FC<
     /** New API: sunken background + secondary text, not editable. */
     disabled?: boolean;
     /**
-     * Node parked INSIDE the input box, flush right — the sign-in eye.
-     * Unlike `aside` (which sits beside the box), this keeps the 48-high
-     * 16-radius box intact with the glyph on its right edge, as drawn.
-     * Added in Step 6; `aside` callers are untouched.
+     * Node parked INSIDE the input box, flush right — the sign-in eye. It
+     * keeps the 48-high 16-radius box intact with the glyph on its right edge,
+     * as drawn.
      */
     trailing?: React.ReactNode;
-    /** @deprecated — layout only. Kept for Prompt 17–20 migration. */
-    height?: number;
-    /** @deprecated — use Row/Card composition instead. */
-    aside?: React.ReactNode;
   }
 > = ({
   label,
@@ -2423,8 +2403,6 @@ export const Field: React.FC<
   error,
   helper,
   disabled,
-  height = 48,
-  aside,
   trailing,
   style,
   editable,
@@ -2471,14 +2449,18 @@ export const Field: React.FC<
           style={[
             styles.field,
             styles.fieldBox,
-            {height},
             ...boxState,
             label ? styles.fieldGap : undefined,
           ]}>
           <TextInput
             {...inputProps}
             {...rest}
-            style={[inputTextStyle(color), disabled && {color: color.n700}, styles.fieldGrow, style]}
+            style={[
+              inputTextStyle(color),
+              disabled && {color: color.n700},
+              styles.fieldGrow,
+              style,
+            ]}
           />
           {trailing}
         </View>
@@ -2504,7 +2486,7 @@ export const Field: React.FC<
           {label}
         </T>
       ) : null}
-      <View style={[aside ? styles.fieldRow : undefined, label ? styles.fieldGap : undefined]}>
+      <View style={label ? styles.fieldGap : undefined}>
         <TextInput
           value={value}
           onChangeText={onChange ?? onChangeText}
@@ -2526,16 +2508,13 @@ export const Field: React.FC<
             inputTextStyle(color),
             disabled && {color: color.n700},
             styles.field,
-            {height},
             focused && !disabled && styles.fieldFocused,
             error && styles.fieldError,
             disabled && styles.fieldDisabled,
-            aside ? styles.fieldFlex : null,
             style,
           ]}
           {...rest}
         />
-        {aside}
       </View>
       {error ? (
         <View style={styles.fieldErrorRow}>
@@ -2829,26 +2808,55 @@ export const Banner: React.FC<{
   );
 };
 
-export const Toast: React.FC<{text: string | null; overlay?: boolean}> = ({
-  text,
-  overlay = true,
-}) => {
+/**
+ * The ink pill. `5 — In-app toast` and `07-flows`' second board draw it with
+ * an **action**: an alert glyph, the notification's own title, and an
+ * underlined `View` that goes to the screen the notification is about. A toast
+ * with no action is the same pill without the word, and it stays
+ * `pointerEvents="none"` so it cannot swallow a tap meant for the row behind
+ * it.
+ */
+export const Toast: React.FC<{
+  text: string | null;
+  overlay?: boolean;
+  /** Present ⇒ the pill is tappable and the word is underlined. */
+  action?: {label: string; onPress: () => void} | null;
+  /** Defaults to the check; the frame's problem toast draws an alert. */
+  glyph?: IconName;
+}> = ({text, overlay = true, action, glyph = 'check'}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   if (!text) return null;
   // The board's pill: 56 min, 16 radius, 20 glyph + 15/20 text, 12 apart.
   // On a screen it floats as an overlay; the Gallery shows the pill itself.
-  const pill = (
-    <View style={styles.toast}>
-      <Icon name="check" size={20} color={color.onInk} />
+  const body = (
+    <>
+      <Icon name={glyph} size={20} color={color.onInk} />
       <T v="mono" color="inverse" numberOfLines={1} style={styles.toastText}>
         {text}
       </T>
-    </View>
+      {action ? (
+        <T v="mono" color="inverse" numberOfLines={1} style={styles.toastAction}>
+          {action.label}
+        </T>
+      ) : null}
+    </>
+  );
+  const pill = action ? (
+    <Pressable
+      onPress={action.onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${text}. ${action.label}`}
+      android_ripple={ripple(color)}
+      style={state => [styles.toast, pressedStyle('pill')(state)]}>
+      {body}
+    </Pressable>
+  ) : (
+    <View style={styles.toast}>{body}</View>
   );
   if (!overlay) return pill;
   return (
-    <View pointerEvents="none" style={styles.toastWrap}>
+    <View pointerEvents={action ? 'box-none' : 'none'} style={styles.toastWrap}>
       {pill}
     </View>
   );
@@ -2922,149 +2930,6 @@ export const Skeleton: React.FC<{h: number; w?: number | `${number}%`}> = ({h, w
 };
 
 /* ------------------------------------------------------------------ */
-/* Deprecated wrappers — thin bridges so the app compiles unchanged.   */
-/* Prompts 17–20 delete them screen by screen; Prompt 20 removes them.*/
-/* ------------------------------------------------------------------ */
-
-/** @deprecated — use SectionHeader instead. */
-export const Kicker: React.FC<{children: string; pad?: boolean}> = ({children, pad}) => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={pad ? styles.kickerPad : undefined}>
-      <SectionHeader title={children} />
-    </View>
-  );
-};
-
-/** @deprecated — separation is by surface colour + 1px borders. */
-export const Hairline: React.FC<{thick?: boolean}> = ({thick}) => {
-  const styles = useThemedStyles(makeStyles);
-  return <View style={[styles.hair, thick && styles.hairThick]} />;
-};
-
-/** @deprecated — use ChipRow instead. */
-export const Chip: React.FC<{label: string; on: boolean; onPress: () => void}> = ({
-  label,
-  on,
-  onPress,
-}) => {
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <Pressable
-      // A chip select ticks, like a tab switch — and only when it changes.
-      onPress={() => {
-        if (!on) tapLight();
-        onPress();
-      }}
-      accessibilityRole="button"
-      accessibilityState={{selected: on}}
-      android_ripple={ripple(color)}
-      style={state => [
-        styles.chipLegacy,
-        {borderColor: on ? color.ink : color.divider},
-        on && {backgroundColor: color.ink},
-        pressedStyle('pill')(state),
-      ]}>
-      <T v="chip" color={on ? 'inverse' : 'primary'}>
-        {label}
-      </T>
-    </Pressable>
-  );
-};
-
-/** @deprecated — use SearchField instead. */
-export const SearchBar: React.FC<{
-  value: string;
-  onChangeText: (t: string) => void;
-  placeholder: string;
-  right?: React.ReactNode;
-  compact?: boolean;
-  style?: ViewStyle;
-}> = ({value, onChangeText, placeholder, right, compact, style}) => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={[styles.searchLegacy, compact && styles.searchLegacyCompact, style]}>
-      <View style={styles.searchLegacyFlex}>
-        <SearchField value={value} onChange={onChangeText} placeholder={placeholder} />
-      </View>
-      {right}
-    </View>
-  );
-};
-
-/** @deprecated — use Banner tone="warn" instead. */
-export const EmptyWarn: React.FC<{text: string}> = ({text}) => (
-  <Banner tone="warn" text={text} />
-);
-
-/** @deprecated — use Card instead. */
-export const DashedNote: React.FC<{text: string}> = ({text}) => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.dash}>
-      <T v="body" color="secondary">
-        {text}
-      </T>
-    </View>
-  );
-};
-
-/** @deprecated — use SecondaryButton instead. */
-export const OutlineButton: React.FC<{
-  label: string;
-  meta?: string;
-  onPress: () => void;
-}> = ({label, meta, onPress}) => {
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      android_ripple={ripple(color)}
-      style={state => [styles.outlineLegacy, pressedStyle('pill')(state)]}>
-      <T v="h2" numberOfLines={1}>
-        {label}
-      </T>
-      {meta ? (
-        <T v="caption" color="secondary" numberOfLines={1}>
-          {meta}
-        </T>
-      ) : null}
-    </Pressable>
-  );
-};
-
-export const ScanMark: React.FC<{size?: number; color?: string}> = ({
-  size = 18,
-  color: stroke,
-}) => {
-  const {color} = useTheme();
-  const ink = stroke || color.ink;
-  const arm = Math.round(size * 0.36);
-  const w = 1.5;
-  const corner = (top: boolean, left: boolean) =>
-    ({
-      position: 'absolute' as const,
-      width: arm,
-      height: arm,
-      borderColor: ink,
-      ...(top ? {top: 0, borderTopWidth: w} : {bottom: 0, borderBottomWidth: w}),
-      ...(left ? {left: 0, borderLeftWidth: w} : {right: 0, borderRightWidth: w}),
-    });
-  return (
-    <View style={{width: size, height: size}}>
-      <View style={corner(true, true)} />
-      <View style={corner(true, false)} />
-      <View style={corner(false, true)} />
-      <View style={corner(false, false)} />
-    </View>
-  );
-};
-
-export const rowHit: ViewStyle = {minHeight: 48};
 
 /**
  * Layout and colour only. No `fontSize`/`fontFamily` literals here — type
@@ -3622,12 +3487,6 @@ const makeStyles = (color: Colors) => {
    *  on `2 — Sign in`, `15 — New item` and `27 — New user` — every frame with
    *  a labelled field puts the box 4 under the label. */
     fieldGap: {marginTop: space.x1},
-    fieldRow: {
-      flexDirection: 'row' as const,
-      alignItems: 'stretch' as const,
-      gap: space.x2,
-    },
-    fieldFlex: {flex: 1, minWidth: 0},
     field: {
       borderRadius: radius.input,
       borderWidth: 1,
@@ -3793,6 +3652,8 @@ const makeStyles = (color: Colors) => {
       paddingRight: space.x2,
     },
     toastText: {flex: 1, minWidth: 0},
+    /** The frame underlines the action word; nothing else changes. */
+    toastAction: {textDecorationLine: 'underline' as const},
 
     /* BottomSheet — the app's only shadow. */
     sheetRoot: {

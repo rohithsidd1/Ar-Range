@@ -1,3 +1,4 @@
+import {planGo, type GoPlan} from '../navigation/go';
 import {TAB_FOR, type TabName} from '../navigation/types';
 import type {AppStore} from '../store/types';
 
@@ -183,4 +184,40 @@ export const routeForPush = (
     return {picker: false, tab: 'Stock', screen: 'Stock', params: undefined};
   }
   return null;
+};
+
+/**
+ * THE SAME TARGET, AS A PLAN.
+ *
+ * `PendingRouteGate` performs a target itself, because it runs before any
+ * screen is mounted and has a bare navigation object. The actionable in-app
+ * toast (`5 — In-app toast`) is the other consumer, and unlike the gate it has
+ * no navigation object at all — only a tap handler. So it asks for the *plan*
+ * the navigation object would have executed, and `GlobalOverlays` runs it with
+ * the same resolver `useGo` uses.
+ *
+ * One resolver for both is the point: a target's tab comes from `TAB_FOR` in
+ * both paths, so a screen that moves between stacks cannot leave the toast
+ * pointing at a tab that no longer owns it.
+ */
+export const planForPushTarget = (
+  app: Pick<
+    AppStore,
+    | 'isPickerOnly'
+    | 'sheetById'
+    | 'meId'
+    | 'requests'
+    | 'skus'
+    | 'skuByBar'
+  >,
+  data: PushData,
+): GoPlan | null => {
+  const target = routeForPush(app, data);
+  if (!target) return null;
+  if (target.picker) {
+    return target.screen === 'PickerLine'
+      ? planGo('PickerLine', target.params)
+      : planGo('PickerHome');
+  }
+  return planGo(target.screen, target.params);
 };

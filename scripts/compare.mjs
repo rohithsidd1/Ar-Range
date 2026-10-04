@@ -8,8 +8,9 @@
  *
  * Layout: design render on the left, app screenshot on the right, 16 px
  * gutter, labelled. App screenshots live beside the design renders in
- * design/renders/<step>/compare/app-<frame>.png (captured by
- * `scripts/shots.mjs`); output goes to
+ * design/renders/<step>/compare/app-<frame>.png — drop them there from a
+ * device or simulator (Step 12 removed the Maestro driver that used to
+ * capture them, so nothing in this repo writes them for you); output goes to
  * design/renders/<step>/compare/<frame>.png, and every stitched pair is
  * stacked into the contact sheet `design/renders/<step>/contact.png`.
  *

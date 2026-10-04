@@ -80,7 +80,6 @@ describe('PrimaryButton', () => {
       outline: {outline: true},
       destructive: {destructive: true},
       tall: {tall: true},
-      md: {md: true},
       disabled: {disabled: true},
       busy: {busy: true},
       everything: {
@@ -150,7 +149,6 @@ describe('every button style in the sheet', () => {
 
   it('gives every filled pill a height from buttonMetrics', () => {
     expect(sheet.primary.height).toBe(buttonMetrics.primaryHeight);
-    expect(sheet.primaryMd.height).toBe(buttonMetrics.primaryHeight);
     expect(sheet.tile.height).toBe(buttonMetrics.tileHeight);
     expect(sheet.secondary.height).toBe(buttonMetrics.secondaryHeight);
   });

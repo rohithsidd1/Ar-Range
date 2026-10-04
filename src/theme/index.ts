@@ -28,7 +28,6 @@ import {
   scrim as scrimToken,
   status as statusTokens,
   type Scale,
-  type TypeWeight,
   typeForScale,
 } from './tokens';
 
@@ -287,34 +286,6 @@ export const labelSmStyle = (textColor: string): TextStyle => ({
   color: textColor,
 });
 
-/**
- * Bridge for @deprecated wrappers only: pixel-identical legacy text
- * without writing fontSize/fontFamily literals in src/ui. New code
- * must use <T> instead.
- */
-export const legacyText = (
-  size: number,
-  opts?: {
-    lineHeight?: number;
-    family?: TypeWeight;
-    color?: string;
-    letterSpacing?: number;
-    uppercase?: boolean;
-  },
-): TextStyle => ({
-  fontFamily:
-    opts?.family === 'semibold'
-      ? font.semibold
-      : opts?.family === 'medium'
-        ? font.medium
-        : font.regular,
-  fontSize: size,
-  lineHeight: opts?.lineHeight,
-  letterSpacing: opts?.letterSpacing,
-  textTransform: opts?.uppercase ? ('uppercase' as const) : undefined,
-  color: opts?.color,
-});
-
 const THEME_KEY = '@arrange/theme';
 
 /**
@@ -353,17 +324,6 @@ export const font = {
   notoTeluguMedium: 'NotoSansTelugu-Medium',
   notoDevanagariRegular: 'NotoSansDevanagari-Regular',
   notoDevanagariMedium: 'NotoSansDevanagari-Medium',
-  /**
-   * @deprecated Onest ships no 800. Resolves to the heaviest weight that does
-   * exist (SemiBold, 600), which is what the design uses for `pcode`/`pcount`.
-   * Only pre-existing picker and scan files still reference this; they migrate
-   * to `font.semibold` together with `scale="picker"` in a later prompt.
-   */
-  extraBold: Platform.select({
-    ios: 'Onest-SemiBold',
-    android: 'Onest-SemiBold',
-    default: 'System',
-  }) as string,
 };
 
 export const typeFor = (scale: Scale, role: Parameters<typeof typeForScale>[1]) =>

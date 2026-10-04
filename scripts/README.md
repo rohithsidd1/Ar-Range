@@ -12,8 +12,14 @@ npm i -D playwright                  # once
 npx playwright install chromium      # once (see main README)
 npm run render -- 03-picker step5    # render + name the 33 picker frames
 npm run render -- 08-responsive step5
+npm run render -- 09-checklist step12   # a board may have no frames
 npm run compare -- step5              # stitch design | app screenshots
 ```
+
+A board with no phone frames is legal — `02-system` is four specification
+boards and `09-checklist` opens with a text checklist — so the renderer waits
+for every board's iframe to be attached and for *one* of them to have frames,
+not for one frame per board.
 
 ## `compare.mjs` — design-vs-app stitcher
 
@@ -23,6 +29,13 @@ under each `design/renders/<step>/`). Created in Step 5, reused every step:
 ```bash
 npm run compare -- step5
 ```
+
+The app side is a real device or simulator screenshot, dropped in as
+`design/renders/<step>/compare/app-<frame>.png`. Step 12 deleted the Maestro
+driver (`scripts/shots.mjs`, `scripts/flows/`) that used to capture them: it
+needed a booted simulator, an installed app and a local Supabase, so it only
+ever ran on one machine. `docs/TEST-PLAN.md` is now the manual session that
+produces those screenshots.
 
 ## `race-test.mjs` — concurrent reservation race test
 

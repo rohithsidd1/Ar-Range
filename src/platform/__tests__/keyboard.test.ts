@@ -5,6 +5,7 @@ import {
   ROOT,
   code,
   read,
+  screens,
   walk,
 } from './harness';
 
@@ -135,7 +136,7 @@ describe('returnKeyFor — the key each kind of field deserves', () => {
       'src/ui/scan/ScanChrome.tsx',
       'src/screens/SheetsScreen.tsx',
     ];
-    const offenders = walk(path.join(ROOT, 'src'))
+    const offenders = screens()
       .filter(f => /<SearchField|<SearchBar/.test(fs.readFileSync(f, 'utf8')))
       .filter(
         f =>
@@ -186,9 +187,7 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
     // input primitive, so its call sites are the complete list of places a
     // keyboard can appear; each one has to be inside a shell, either its own
     // screen's or the platform sheet's.
-    const fields = walk(path.join(ROOT, 'src')).filter(f =>
-      /<Field\b/.test(fs.readFileSync(f, 'utf8')),
-    );
+    const fields = screens().filter(f => /<Field\b/.test(fs.readFileSync(f, 'utf8')));
     expect(fields.length).toBeGreaterThan(0);
     const unwrapped = fields
       .filter(f => {
@@ -197,8 +196,6 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
         // The gallery is the specimen board, not a screen.
         return !/dev\/GalleryScreen/.test(f);
       })
-      // ReasonSheet is dead code kept for reference and is not rendered.
-      .filter(f => !/ui\/ReasonSheet\.tsx$/.test(f))
       .map(f => path.relative(ROOT, f))
       .sort();
     // What is left are panels and sub-forms: their Field is either inside a

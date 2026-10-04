@@ -38,8 +38,6 @@ export interface PrimaryFlags {
   tall?: boolean;
   /** The 60-high picker pill (16/20 label). */
   picker?: boolean;
-  /** @deprecated size is fixed; kept so old callers still compile. */
-  md?: boolean;
   disabled?: boolean;
   busy?: boolean;
 }
@@ -72,7 +70,6 @@ export const buttonStyles = (color: Colors) => ({
     borderWidth: 1,
     borderColor: color.divider,
   },
-  primaryMd: {height: buttonMetrics.primaryHeight},
   tile: {height: buttonMetrics.tileHeight, borderRadius: radius.card},
 
   /** Secondary — white pill, hairline divider border, 48 high. */
@@ -132,7 +129,6 @@ export const primaryButtonStyle = (
     {...s.primary, height: primaryHeightFor(flags)},
     (flags.outline || flags.destructive) && s.primaryOutline,
     flags.tall && s.tile,
-    flags.md && s.primaryMd,
     flags.disabled && s.btnDisabled,
     flags.busy && s.btnBusy,
   ].filter(Boolean) as ViewStyle[];

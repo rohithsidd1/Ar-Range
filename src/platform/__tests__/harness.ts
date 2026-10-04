@@ -40,6 +40,19 @@ export const appSources = (): Array<{file: string; src: string}> => {
   return files.map(f => ({file: path.relative(ROOT, f), src: fs.readFileSync(f, 'utf8')}));
 };
 
+/**
+ * `src/screens` without `dev/`.
+ *
+ * The Gallery is a specimen board for the primitives, not a screen: it holds a
+ * `Field` and a `SearchField` outside any `KeyboardShell` on purpose, because
+ * its job is to show the primitives rather than to behave like a route. Rules
+ * about what a *screen* must do are written over this list.
+ */
+export const screens = (): string[] =>
+  walk(path.join(ROOT, 'src', 'screens')).filter(
+    f => !f.includes(`${path.sep}dev${path.sep}`),
+  );
+
 /** The files a screen-side rule is written over. */
 export const uiAndScreens = (): string[] => [
   ...walk(path.join(ROOT, 'src', 'ui')),

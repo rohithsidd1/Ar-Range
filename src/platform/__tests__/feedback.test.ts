@@ -74,11 +74,12 @@ describe('haptics land on the events the checklist names', () => {
     expect(tabbar).toMatch(/select\(\);/);
     expect(tabbar).toMatch(/tapLight\(\);/);
 
-    // ChipRow and Chip tick on a real change only, so tapping the chip that is
-    // already selected does not buzz.
+    // `ChipRow` ticks on a real change only, so tapping the chip that is
+    // already selected does not buzz. (Step 12 deleted the deprecated `Chip`
+    // wrapper, so this is the only chip the app draws.)
     const primitives = read('src', 'ui', 'primitives.tsx');
     expect(primitives).toMatch(/if \(!on\) tapLight\(\);\s*onSelect\(it\.value\);/);
-    expect(primitives).toMatch(/if \(!on\) tapLight\(\);\s*onPress\(\);/);
+    expect(primitives).not.toContain('Chip: React.FC');
   });
 
   it('confirm, line done, sheet done and received all succeed', () => {
@@ -155,7 +156,7 @@ describe('scroll defaults on every list', () => {
       'src/screens/stock/OutLineEditor.tsx',
       'src/screens/inbox/ResolvePanel.tsx',
       'src/screens/inbox/ReviewPanel.tsx',
-      'src/screens/dev/GalleryScreen.tsx',
+      'src/screens/dev/gallery/GalleryScreen.tsx',
     ];
     const offenders = walk(path.join(ROOT, 'src', 'screens'))
       .filter(f => /<ScrollView|<FlatList|<SectionList/.test(fs.readFileSync(f, 'utf8')))

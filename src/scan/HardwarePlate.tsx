@@ -35,13 +35,13 @@ const makeStyles = (color: Colors) => ({
     paddingHorizontal: 24,
   },
   kicker: {
-    fontFamily: font.extraBold,
+    fontFamily: font.semibold,
     fontSize: 11,
     letterSpacing: 1.4,
   },
   title: {
     marginTop: 8,
-    fontFamily: font.extraBold,
+    fontFamily: font.semibold,
     fontSize: 28,
     letterSpacing: -0.4,
     color: color.white,

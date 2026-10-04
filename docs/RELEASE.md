@@ -55,9 +55,12 @@ generated).
   select your team.
 - **Bundle id**: `com.arrangescanner` (match `app.json` + the Xcode
   project). Change it once, now, before TestFlight.
-- **Version**: `MARKETING_VERSION 2.0`, `CURRENT_PROJECT_VERSION 3` are set
-  in `project.pbxproj` for all configs. Bump the project version on every
-  upload; the marketing version when you ship.
+- **Version**: `MARKETING_VERSION 2.1`, `CURRENT_PROJECT_VERSION 4` are set
+  in `project.pbxproj` for all configs, and Android is `versionCode 3` /
+  `versionName "2.1"`. Bump the project version on every upload; the marketing
+  version when you ship. `package.json`'s `version` is what Settings shows and
+  what `app_config.min_version` is compared against, so move all three
+  together.
 - **Push**: Firebase pods are excluded from the iOS build
   (`react-native.config.js`); in-app notifications work, APNs is deferred.
 

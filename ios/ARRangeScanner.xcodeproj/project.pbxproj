@@ -19,11 +19,8 @@
 		A11F0A010100000000000042 /* NotoSansTelugu-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A010100000000000052 /* NotoSansTelugu-Medium.ttf */; };
 		A11F0A010200000000000043 /* NotoSansDevanagari-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A010200000000000053 /* NotoSansDevanagari-Regular.ttf */; };
 		A11F0A010300000000000044 /* NotoSansDevanagari-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A010300000000000054 /* NotoSansDevanagari-Medium.ttf */; };
-		A11F0A011000000000000001 /* Archivo-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000011 /* Archivo-Regular.ttf */; };
 		A11F0A011000000000000021 /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000031 /* Onest-Regular.ttf */; };
-		A11F0A021000000000000002 /* Archivo-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000012 /* Archivo-SemiBold.ttf */; };
 		A11F0A021000000000000022 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000032 /* Onest-Medium.ttf */; };
-		A11F0A031000000000000003 /* Archivo-ExtraBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */; };
 		A11F0A031000000000000023 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000033 /* Onest-SemiBold.ttf */; };
 		A11F0A041000000000000020 /* HardwareScanner.mm in Sources */ = {isa = PBXBuildFile; fileRef = A11F0A041000000000000021 /* HardwareScanner.mm */; };
 		A3E5E2F841AD6F40E3205245 /* SceneDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 28BF0E9EF50096501D74FFF3 /* SceneDelegate.h */; };
@@ -64,9 +61,6 @@
 		A11F0A010100000000000052 /* NotoSansTelugu-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansTelugu-Medium.ttf"; path = "ARRangeScanner/Fonts/NotoSansTelugu-Medium.ttf"; sourceTree = "<group>"; };
 		A11F0A010200000000000053 /* NotoSansDevanagari-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansDevanagari-Regular.ttf"; path = "ARRangeScanner/Fonts/NotoSansDevanagari-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A010300000000000054 /* NotoSansDevanagari-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansDevanagari-Medium.ttf"; path = "ARRangeScanner/Fonts/NotoSansDevanagari-Medium.ttf"; sourceTree = "<group>"; };
-		A11F0A011000000000000011 /* Archivo-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-Regular.ttf"; path = "ARRangeScanner/Fonts/Archivo-Regular.ttf"; sourceTree = "<group>"; };
-		A11F0A011000000000000012 /* Archivo-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-SemiBold.ttf"; sourceTree = "<group>"; };
-		A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Archivo-ExtraBold.ttf"; path = "ARRangeScanner/Fonts/Archivo-ExtraBold.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000031 /* Onest-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Regular.ttf"; path = "ARRangeScanner/Fonts/Onest-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000032 /* Onest-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Medium.ttf"; path = "ARRangeScanner/Fonts/Onest-Medium.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000033 /* Onest-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Onest-SemiBold.ttf"; sourceTree = "<group>"; };
@@ -131,9 +125,6 @@
 				A11F0A010100000000000052 /* NotoSansTelugu-Medium.ttf */,
 				A11F0A010200000000000053 /* NotoSansDevanagari-Regular.ttf */,
 				A11F0A010300000000000054 /* NotoSansDevanagari-Medium.ttf */,
-				A11F0A011000000000000011 /* Archivo-Regular.ttf */,
-				A11F0A011000000000000012 /* Archivo-SemiBold.ttf */,
-				A11F0A011000000000000013 /* Archivo-ExtraBold.ttf */,
 			);
 			name = ARRangeScanner;
 			sourceTree = "<group>";
@@ -307,9 +298,6 @@
 				A11F0A010100000000000042 /* NotoSansTelugu-Medium.ttf in Resources */,
 				A11F0A010200000000000043 /* NotoSansDevanagari-Regular.ttf in Resources */,
 				A11F0A010300000000000044 /* NotoSansDevanagari-Medium.ttf in Resources */,
-				A11F0A011000000000000001 /* Archivo-Regular.ttf in Resources */,
-				A11F0A021000000000000002 /* Archivo-SemiBold.ttf in Resources */,
-				A11F0A031000000000000003 /* Archivo-ExtraBold.ttf in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -535,7 +523,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = RQXXP8S4ZJ;
 				ENABLE_BITCODE = NO;
 				INFOPLIST_FILE = ARRangeScanner/Info.plist;
@@ -544,7 +532,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",
@@ -565,7 +553,7 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 3;
+				CURRENT_PROJECT_VERSION = 4;
 				DEVELOPMENT_TEAM = RQXXP8S4ZJ;
 				INFOPLIST_FILE = ARRangeScanner/Info.plist;
 				IPHONEOS_DEPLOYMENT_TARGET = 15.5;
@@ -573,7 +561,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 2.0;
+				MARKETING_VERSION = 2.1;
 				OTHER_LDFLAGS = (
 					"$(inherited)",
 					"-ObjC",

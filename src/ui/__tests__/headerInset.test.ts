@@ -45,8 +45,8 @@ const walk = (dir: string): string[] =>
   fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => {
     const p = path.join(dir, e.name);
     if (e.isDirectory()) {
-      // tests never render, and the board is a specimen, not a screen
-      if (e.name === '__tests__' || e.name === 'dev') return [];
+      // tests never render; the Gallery is walked by its own probe test below
+      if (e.name === '__tests__') return [];
       return walk(p);
     }
     return /\.(ts|tsx)$/.test(e.name) && !/\.test\./.test(e.name) ? [p] : [];
@@ -243,23 +243,27 @@ describe('KeyboardShell — never the top, and only where there is an input', ()
 });
 
 describe('the Gallery proves the inset by measuring it', () => {
-  const gallery = read('screens', 'dev', 'GalleryScreen.tsx');
+  // The board was split by group in Step 12: the probe moved to
+  // `gallery/insetProbe.ts` and the screen that mounts it is
+  // `gallery/GalleryScreen.tsx`.
+  const gallery = read('screens', 'dev', 'gallery', 'GalleryScreen.tsx');
+  const probe = read('screens', 'dev', 'gallery', 'insetProbe.ts');
 
   it('pins an AppHeader to the top of the window and measures its title', () => {
     expect(gallery).toContain('useHeaderInsetProbe');
-    expect(gallery).toMatch(/measureInWindow\(/);
+    expect(probe).toMatch(/measureInWindow\(/);
     expect(gallery).toMatch(/titleRef=\{inset\.titleRef\}/);
   });
 
   it('reports the measurement next to the expected inset', () => {
-    expect(gallery).toContain('title y');
-    expect(gallery).toContain('top inset');
-    expect(gallery).toContain('inset applied exactly once');
+    expect(read('screens', 'dev', 'gallery', 'groups', 'headers.tsx')).toContain(
+      'inset applied exactly once',
+    );
   });
 
   it('keeps the probe invisible but measurable', () => {
     // opacity, never display:none — an un-laid-out view cannot be measured.
-    expect(gallery).toMatch(/probe: \{[\s\S]*?opacity: 0/);
-    expect(gallery).not.toMatch(/probe: \{[\s\S]*?display: 'none'/);
+    expect(probe).toMatch(/probe: \{[\s\S]*?opacity: 0/);
+    expect(probe).not.toMatch(/probe: \{[\s\S]*?display: 'none'/);
   });
 });

@@ -1,6 +1,0 @@
-# Retry helper: re-taps the Stock tab. Run conditionally when the first tap
-# was lost to post-login load (see scripts/README.md).
-appId: com.arrangescanner
----
-- tapOn:
-    id: tab-Stock

@@ -78,7 +78,7 @@ import {CreateSkuScreen} from './src/screens/CreateSkuScreen';
 import {EditRackScreen} from './src/screens/EditRackScreen';
 import {MoreScreen} from './src/screens/MoreScreen';
 import {StockScreen} from './src/screens/StockScreen';
-import {GalleryScreen} from './src/screens/dev/GalleryScreen';
+import {GalleryScreen} from './src/screens/dev/gallery/GalleryScreen';
 
 installGlobalHandler();
 

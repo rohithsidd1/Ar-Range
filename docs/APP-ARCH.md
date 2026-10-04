@@ -1,4 +1,9 @@
-# AR Range — App Architecture (after Prompt 14 Stage 7)
+# AR Range — App Architecture
+
+**After Step 12 (cleanup, parity audit, docs).** What each directory is
+responsible for, the tab → stack → screen map, and the three rules a screen
+may not break. The screen-level parity audit is `docs/PARITY.md`; the design
+system is `docs/DESIGN.md`.
 
 ## File map of `src/`
 
@@ -28,7 +33,8 @@
 - `push/routing.ts` — `routeForPush(app, data)` + `PushTarget` union: the kind → screen table shared by the centre and push taps.
 - `supabase/functions/push/` — Edge Function (`index.ts`, `deno.json`, `README.md`): webhook → FCM HTTP v1 fan-out.
 - `supabase/functions/admin-users/` — Edge Function (`index.ts`, `deno.json`, `README.md`): caller-JWT verify + `manage_users` check (service role), then `auth.admin.createUser` + `profiles` insert + `seed_permissions`, or `auth.admin.updateUserById` for resets; same shapes as the RPCs. `api.createStaff`/`api.resetStaffPassword` call it when `env.ADMIN_FUNCTIONS = true`, else the legacy RPCs (flag flip, no code change).
-- `screens/` — one file per route except the Prompt 14 Stage 2 splits (pure moves, every file ≤300 lines): `screens/inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,shared}`, `screens/sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,shared}`, `screens/stock/{StockInScreen,InLineEditor,StockOutScreen,RackPickerPanel,OutLineEditor,shared}`, `screens/picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,shared}`, `screens/racks/{RackCards,RackParts,RackForm,RackLabel,AdjustPanel,SetFillSheet,strings}` (Step 9a: the racks group, split by component), `screens/inventory/{ItemCards,UserCards,SkuPhotoBlock,strings}` (Step 9b: the catalog/item/find/scan/history/users group). The cards in `inventory/ItemCards.tsx` are shared by three screens on purpose — `SkuListCard`, `RackLocationCard` and `CountCard` are drawn identically on `13 — List`, `14 — Item detail`, `16 — Found` and `16 — Arriving`, and `MoveRowCard` on both `14` and `18`, so one component is how those frames stay identical. Other screens: Home, Stock (Racks/Catalog/Find/History sub-tabs), Racks (list only, embedded in Stock), RackDetail, RackQr, LabelsPdfScreen (route `RackLabels`), Find, FindScan, Catalog, Sku, History, MoveDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditGodown, EditRack, Login.
+- `screens/` — one file per route, split by component so every file is ≤300 lines. Groups: `inbox/{InboxScreen,ProblemsTab,RequestsTab,DeskTab,ResolvePanel,ReviewPanel,RecentSection,ResolveChoices,shared}`, `sheet/{SheetDetailScreen,SheetHeader,SheetLines,SheetIssues,SheetActions,SheetTimeline,SheetSheets,useSheetActions,shared}`, `stock/{StockInScreen,StockOutScreen,useStockIn,useStockOut,flows,InLineEditor,OutLineEditor,RackPickerPanel,StockBody,StockPieces,StockSheets,StockStates,selectors,shared}`, `picker/{PickerLineScreen,PickerBody,RackStep,CountStep,FillStep,ScanHandlers,ConfirmHandler,PickerProblemScreen,PickerSettingsScreen,PickerMessagesScreen,strings,shared}` (the picker's `PickerHomeEmpty` states live in `screens/picker/`), `racks/{RackCards,RackParts,RackForm,RackLabel,AdjustPanel,SetFillSheet,strings}`, `inventory/{ItemCards,UserCards,SkuPhotoBlock,strings}`, plus `home/` and `sheets/` (the two Step 10 splits). Single-file screens: Home, Stock (the Racks/Catalog/Find/History sub-tabs), Racks (the list, embedded in Stock), RackDetail, RackQr, LabelsPdfScreen (route `RackLabels`), FindStock, FindScan, Catalog, SkuDetail, History, MovementDetail, Settings, Users, UserDetail, CreateRack, CreateUser, CreateSku, EditRack, Login. The cards in `inventory/ItemCards.tsx` are shared by three screens on purpose — `SkuListCard`, `RackLocationCard` and `CountCard` are drawn identically on `13 — List`, `14 — Item detail`, `16 — Found` and `16 — Arriving`, and `MoveRowCard` on both `14` and `18`, so one component is how those frames stay identical.
+- `screens/dev/gallery/` — the dev-only mirror of the design's **Components and states** board (`02-system.html`), split by group in Step 12 because the single file had reached 1,627 lines: `GalleryScreen.tsx` (the shell and the inset probe), `board.tsx` (`Group` / `Spec` / the token tables), `state.ts`, `support.tsx`, `insetProbe.ts`, and `groups/{foundation,controls,headers,content,media,behaviour,type}.tsx`. It is a specimen, not a screen: only the dev `Gallery` route mounts it, and the screen-side rules in `src/platform/__tests__` skip `screens/dev` for exactly that reason — its `Field` and `SearchField` sit outside any `KeyboardShell` on purpose.
 - `ui/SkuPhoto.tsx` — `{sku, size, editable?}` photo with letter fallback, `+` badge, spinner overlay; pick → upload → `setSkuPhoto`.
 - `i18n/strings.ts` (`en`/`te`/`hi`, `// reviewed-by: pending`) + `i18n/useStrings.ts` (`useStrings()` reads `lang` from prefs/store, default `en`). Step 10 adds the three screens that render BEFORE the store exists — `2 — Sign in`, `3 — Update needed`, `4 — Something broke` — which cannot use a hook, so `i18n/langStore.ts` keeps the resolved language in a module cache written by `loadPrefs` and by the store's `setLang`, and `sharedTr(key)` reads it. First paint before prefs resolve is English.
 - `ui/responsive.ts` — every breakpoint fact in one place: the flat 20 gutter, the centred 640 tablet column, the 1280 two-pane split (97 rail / 420 list pane / 24 column gap), the 800 × 360 landscape shell (81 rail / 16 gap / one-row 64-high header / 272 finder plate with a 200 × 80 reticle), `fontScale` with `isLargeText`, and `isTiny` for the 320 budget. `ui/rail.tsx` draws the nav rail (`NavRail`, `RailShell`, `RailSplit`, `PaneRow`, `CardFlow`) and navigates through the same `useGo` the rest of the app uses; `ui/textScale.tsx` forces the text scale for a subtree and is used only by the Gallery's `130 %` board. Covers PickerHome, PickerLine steps, ProblemPanel, picker Settings and picker Notifications chrome; item names, rack codes, numbers and sheet numbers stay dynamic (never translated). `lang` persisted in prefs; Settings (picker and staff) has a `Language` row with three chips. Staff screens stay English.
@@ -43,9 +49,9 @@
 State: `ready`, `godownName`, `meId`, `me`, `users`, `racks`, `skus`, `stock`, `movements`, `sheets`, `issues`, `requests`, `notifications`, `pickers`, `incomingUnits` (sum of incoming), `reservedUnits` (sum of reserved), `unreadCount` (unread notifications), `banner`, `actionSheet`, `toast`, `audit`, `lastUsedRack`, `cloudBusy`, `cloudSyncedAt`, `cloudError`, `sessionExpired`, `accountDisabled` (set by `api.handleAuthError` when a live session has no/disabled profile; Login shows `This account is disabled. Ask admin.`).
 Selectors: `can(p)` (my permission tick), `qty(rack, code)` → StockCell, `rackUnits(code)` (on-hand sum), `rackSkus(code)` (count with on-hand), `totalOf(skuCode)` (on-hand sum), `racksWith(skuCode)` (on-hand > 0), `skuByCode`, `skuByBar`, `sheetById(id)`, `linesFor(sheet)`, `derived(sheet)` → total/done/remaining lines, total units, first rack, `activeSheets()`, `recentSheets()`, `myDrafts()`, `myActiveSheet()` (picker's assigned/in_progress sheet), `freePickers()`, `openIssues()`, `pendingRequests()`, `isPickerOnly()`, `availableOn(rack, sku)`, `racksHolding(sku)` (available desc), `rackFillColor(level)` (green/orange/red), `liveSummary()`, `now()`.
 Refresh: `refreshCloud()` (full snapshot), `refreshSheets()` (cheap poll).
-Auth/admin: `login(email, password)`, `logout()` (races unregister + clearToken against a 3 s timeout, then always `signOut()` + `resetLocal()`), `setGodownName(name)`, `addRack(code, zone, note)`, `updateRack(code, zone, note)`, `archiveRack(code)`, `addUser(name, email, password, template)`, `setUserActive(userId, active)`, `resetPassword(userId, password)`, `addSku({barcode, name, code, pack})`, `updateSku({id, name, pack})`, `applyTemplate(userId, template)`, `togglePerm(userId, key)`. `UserDetail`'s permission groups are the three of `26 — User detail` — Sheets, Racks and items, Admin — with the frames' own short row labels (`invStrings.perm*`), not the long sentence labels in `PERMS`. `undo_any` is the Adjust counts row; `stock_in`, `stock_out` and `undo_own` are not offered; `Permission` is unchanged. An Admin's ticks are disabled (`lockedFor`) because `applyTemplate('Admin')` gives everything and nothing may take it away.
-Sheet RPCs (each: local perm check → `api.ts` → merge row → `refreshSheets()` → `null` or error string, no toasts): `createSheet`, `addSheetLine`, `removeSheetLine`, `openSheet`, `assignSheet`, `reassignSheet`, `unassignSheet`, `cancelSheet`, `confirmReceipt`, `confirmLine`, `raiseIssue`, `resolveIssue`, `requestCatalogItem`, `approveCatalogRequest`, `rejectCatalogRequest`, `setRackFill`, `rotateRackQr`, `markNotificationsRead`, `registerDeviceToken`, `unregisterDeviceToken`. `confirmLine`, `resolveIssue`, `confirmReceipt` also `refreshInventory()`; `adjustStock` (perm `undo_any`, `api.adjustStock` → prepend movement → `refreshInventory()`) likewise. `PERMS` label for `undo_any` is `Adjust stock / fix a wrong count`. `Movement.note`/`createdAt` surfaced; `moveTypeLabel` `adjust` → `ADJ`, `moveQtyLabel` signs `adjust` from before/after; `MovementDetail` shows the signed quantity in its inverted title, the Before/After card, the reason for an adjustment and the sheet card for a sheet-backed move. `cloud.loadTodayCounts(godownId)` (exact head counts per type since local midnight) feeds `todayCount`/`refreshTodayCount` used by Home stats; `cloud.loadMovementsBefore(godownId, beforeIso)` (+100) feeds `loadMoreMovements`/`hasMoreHistory`/`loadingMore` used by `HistoryScreen` `onEndReached` (footer spinner, `Searching loaded rows only · scroll for more` while filtering, `getItemLayout` kept).
-UI: `say(text)` (toast), `setBanner(b)` (banner), `setActionSheet(s)` (overlay).
+Auth/admin: `login(email, password)`, `logout()` (races unregister + clearToken against a 3 s timeout, then always `signOut()` + `resetLocal()`), `setGodownName(name)`, `addRack(code, zone, note)`, `updateRack(code, zone, note)`, `archiveRack(code)`, `addUser(name, email, password, template)`, `setUserActive(userId, active)`, `resetPassword(userId, password)`, `addSku({barcode, name, code, pack})`, `updateSku({id, name, pack})`, `applyTemplate(userId, template)`, `togglePerm(userId, key)`. `UserDetail`'s permission groups are the three of `26 — User detail` — Sheets, Racks and items, Admin — with the frames' own short row labels (`invStrings.perm*`). `undo_any` is the Adjust counts row; `stock_in`, `stock_out` and `undo_own` are not offered. Step 12 deleted the store's `PERMS` sentence-label array entirely: nothing rendered it, it had drifted from the screen, and three of its keys are not even offered as ticks. `Permission` (the union) is unchanged and is the contract. An Admin's ticks are disabled (`lockedFor`) because `applyTemplate('Admin')` gives everything and nothing may take it away.
+Sheet RPCs (each: local perm check → `api.ts` → merge row → `refreshSheets()` → `null` or error string, no toasts): `createSheet`, `addSheetLine`, `removeSheetLine`, `openSheet`, `assignSheet`, `reassignSheet`, `unassignSheet`, `cancelSheet`, `confirmReceipt`, `confirmLine`, `raiseIssue`, `resolveIssue`, `requestCatalogItem`, `approveCatalogRequest`, `rejectCatalogRequest`, `setRackFill`, `rotateRackQr`, `markNotificationsRead`, `registerDeviceToken`, `unregisterDeviceToken`. `confirmLine`, `resolveIssue`, `confirmReceipt` also `refreshInventory()`; `adjustStock` (perm `undo_any`, `api.adjustStock` → prepend movement → `refreshInventory()`) likewise. `Movement.note`/`createdAt` surfaced; `moveTypeLabel` `adjust` → `ADJ`, `moveQtyLabel` signs `adjust` from before/after; `MovementDetail` shows the signed quantity in its inverted title, the Before/After card, the reason for an adjustment and the sheet card for a sheet-backed move. `cloud.loadTodayCounts(godownId)` (exact head counts per type since local midnight) feeds `todayCount`/`refreshTodayCount` used by Home stats; `cloud.loadMovementsBefore(godownId, beforeIso)` (+100) feeds `loadMoreMovements`/`hasMoreHistory`/`loadingMore` used by `HistoryScreen` `onEndReached` (footer spinner, `Searching loaded rows only · scroll for more` while filtering, `getItemLayout` kept).
+UI: `say(text)` (toast), `setBanner(b)` (banner), `setActionSheet(s)` (overlay). The toast slice also carries `toastAction: {label, plan} | null` — `5 — In-app toast` gives the pill a tappable `View`, and the plan (not a screen name) comes from `push/routing.ts`'s `planForPushTarget`, the same resolver `useGo` uses, so the toast, the push tap and the startup gate cannot disagree about where a notification lives.
 
 ## Polling model
 
@@ -59,7 +65,7 @@ A screen whose main content is a `FlatList`/`SectionList` calls `useLiveReload` 
 
 - `useAppData()` — all godown state, selectors, refresh, and every write action, plus the stable `say` / `setBanner` / `setActionSheet`. The memo deps exclude `toast`, `banner`, `actionSheet`, so a toast does not re-render a data consumer.
 - `useAppUi()` — `toast`, `banner`, `actionSheet` and their setters. `GlobalOverlays` and the screens/components that read or set toast/banner/actionSheet (`ProblemPanel`, `RackDetail`, `useSkuPhoto`) use this; every other call site uses `useAppData()` only.
-- `useApp()` — removed in Prompt 14 Stage 1 (no `grep -rn "useApp()" src` hits). `useLiveReload` reads `refreshCloud`, `refreshSheets`, `say`, `liveSummary`, `cloudBusy`, `cloudError`, `cloudSyncedAt` individually with specific-field memo deps (never `[app]`).
+- `useApp()` no longer exists: `useAppData()` and `useAppUi()` replaced it (`grep -rn "useApp()" src` is 0). `useLiveReload` reads `refreshCloud`, `refreshSheets`, `say`, `liveSummary`, `cloudBusy`, `cloudError`, `cloudSyncedAt` individually with specific-field memo deps (never `[app]`).
 
 `say`, `setBanner` and `setActionSheet` are `useCallback`s with empty deps. The four `make*Actions` results are memoised on `actx` (itself memoised on `refreshSheets`), so action identities are stable across renders; they read the `snap` ref for fresh data. `HomeScreen`, `SheetsScreen`, `PickerHomeScreen`, `PickerLineScreen` each carry a `__DEV__` render counter (`console.log('[<Screen>] render #n')`) to prove a toast does not re-render them. `routeForPush` takes only the data slice (`isPickerOnly`, `sheetById`, `meId`, `requests`, `skus`, `skuByBar`). `HomeScreen` grid pads an odd visible cell count with one empty cell (`emptyCell`, same width/border; see grid block).
 
@@ -94,15 +100,65 @@ list. The pattern, applied to every list screen:
 - Rows are cards: `color.paper`, 1 px `divider`, 14 px padding, 12 px between
   cards, a `›` chevron on the right when the row navigates.
 
+## Tab → stack → screen
+
+The shell is five tabs, each owning its own native stack, so moving Home →
+Sheets → SheetDetail leaves Home's stack untouched. `src/navigation/types.ts`
+is the single source of truth: the five `*StackParamList`s, `TabParamList`,
+`TAB_FOR` (which tab a screen name belongs to) and `TAB_STACKS`.
+
+| Tab | Stack (root first) | Screens in the stack |
+|---|---|---|
+| **Home** | `Home` | `SheetDetail`, `Notifications`, `StockIn`, `StockOut`, `Sku`, `RackDetail`, `MoveDetail` |
+| **Sheets** | `Sheets` | `SheetDetail`, `StockIn`, `StockOut`, `Notifications` |
+| **Inbox** | `Inbox` | `SheetDetail`, `Sku`, `RackDetail` |
+| **Stock** | `Stock` (Racks / Catalog / Find / History sub-tabs) | `RackDetail`, `Sku`, `MoveDetail`, `CreateRack`, `EditRack`, `CreateSku`, `RackQr`, `RackLabels`, `FindScan`, `StockIn`, `StockOut` |
+| **More** | `More` | `Users`, `UserDetail`, `CreateUser`, `Settings`, `RackLabels`, `Gallery` (dev) |
+| *(picker)* | one stack, no tabs: `PickerHome` | `PickerLine`, `PickerProblem`, `Notifications`, `Settings` |
+| *(signed out)* | one stack: `Login` | — |
+
+A screen may live in more than one stack (`SheetDetail` is in Home, Sheets
+and Inbox). `TAB_FOR` names the tab that *owns* it, and `useGo(screen, params)`
+turns that into the nested walk `navigate(tab, {screen, params})` — which is
+why a call site never has to know which tab it is currently in. Flow screens
+(`FLOW_ROUTES`) hide the tab bar; `platform/navigation.ts`'s `hiddenFor` reads
+the focused nested route and `platform/tabbar.tsx` returns `null` for it.
+
+## The three rules a screen may not break
+
+1. **Screens never import `supabase`.** Only `lib/api.ts`, `lib/cloud.ts`,
+   `store/AppStore.tsx` (auth + legacy table writes), `store/actions/admin.ts`
+   and `media/storage.ts` may. Every write is a store action, and every store
+   action is an RPC wrapper.
+2. **Screens never branch on `Platform.OS`.** `src/platform` is the only
+   place the OS is allowed to matter — one module per behaviour, each with a
+   tiny API (`press`, `haptics`, `confirm`, `sheet`, `navigation`, `back`,
+   `tabbar`, `edges`, `systemBars`, `scroll`, `keyboard`, `sheetMath`). A
+   screen that needs a different press, a back key, an inset or a system-bar
+   style asks the adapter. `grep -rn "Platform.OS" src/screens src/ui` is 0,
+   asserted by `src/platform/__tests__/nativeConfig.test.ts`; the only three
+   survivors in `src` are `push/push.ts` (FCM is Android-only in this build),
+   `store/AppStore.tsx` (the `platform:` column the server is told about) and
+   `media/useVoiceNote.ts` (a recorder quirk).
+3. **Screens never render raw `Text`, `fontSize:`, `fontFamily:` or a hex.**
+   `<T v="role">` for text (the ESLint override bans the `Text` import),
+   `src/theme/tokens.ts` for sizes, and the palette for colour
+   (`src/ui/__tests__/noHardcodedHex.test.ts`). The one documented exception
+   is the print palette in `RackQr`, `LabelsPdf` and `media/labels.ts`: a
+   printed label has to look the same in both themes.
+
+Screens also never render raw `SafeAreaView`: `AppHeader` owns the top inset,
+`bottomClearance()` owns the bottom, and `src/ui/__tests__/safeAreaOwner.test.tsx`
+renders the tree to prove both happen exactly once.
+
 ## Rules
 
-- Screens never import `supabase`. Only `lib/api.ts`, `lib/cloud.ts`, `store/AppStore.tsx` (auth + legacy table writes), `store/actions/admin.ts`, and `media/storage.ts` may.
 - Native permissions: iOS `NSCameraUsageDescription` (kept), `NSMicrophoneUsageDescription` (voice notes), `NSPhotoLibraryUsageDescription` (catalog photos); no location key. Android `CAMERA`, `RECORD_AUDIO`, `READ_MEDIA_IMAGES`, minSdk 24.
 - Screens never call RPCs directly. All writes go through store actions, which return `Promise<string | null>` (null = success).
 - RPC error strings are UI copy; screens show them via `say()`/`setBanner()`.
 - `stock` cells carry `onHand` (truth), `reserved` (OUT promises), `available` (onHand − reserved), `incoming` (unshelved IN lines). Never render a bare cell as a number — use `.onHand` / `.available`.
 
-## Building after Prompt 10
+## Building
 
 New native modules (camera picker, filesystem, audio, SVG/QR, view-shot, share):
 

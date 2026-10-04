@@ -1,4 +1,5 @@
 import {planGo} from '../../navigation/go';
+import {planForPushTarget} from '../routing';
 import {
   navigateToPushTarget,
   routeForPush,
@@ -496,6 +497,79 @@ describe('the pending-route gate lands where useGo would', () => {
       target.screen === 'PickerLine'
         ? ['PickerLine', target.params]
         : ['PickerHome', undefined],
+    ]);
+  });
+});
+
+/**
+ * THE TOAST'S `View` WALKS THE SAME TARGET.
+ *
+ * `5 — In-app toast` gives the in-app pill an action, and the store cannot
+ * navigate from where it raises one — so it asks for a *plan*. These are the
+ * per-kind assertions that the plan is the walk `PendingRouteGate` performs
+ * and `useGo` would perform, which is the only way "View" and the notification
+ * centre can be made to agree.
+ */
+describe('planForPushTarget — the in-app toast\'s destination', () => {
+  const app = () => makeApp(staff);
+  /** The target the same input resolves to, for the tab/screen/params triple. */
+  const targetFor = (a: AppStore, kind: string, rest: object) => {
+    const t = routeForPush(a, {kind, ...rest} as PushData);
+    if (!t || t.picker) throw new Error('expected a staff target');
+    return t;
+  };
+
+  it.each([
+    ['sheet_assigned', {sheetId: 'sh1'}],
+    ['sheet_completed', {sheetId: 'sh1'}],
+    ['line_escalated', {issueId: 'i1'}],
+    ['catalog_request', {requestId: 'q1'}],
+  ] as const)('%s resolves to the tab that owns it', (kind, rest) => {
+    const plan = planForPushTarget(app(), {kind, ...rest});
+    expect(plan).toEqual({
+      kind: 'nested',
+      tab: targetFor(app(), kind, rest).tab,
+      screen: targetFor(app(), kind, rest).screen,
+      params: targetFor(app(), kind, rest).params,
+    });
+  });
+
+  it('a picker gets a direct walk, never a tab', () => {
+    const plan = planForPushTarget(makeApp(picker), {
+      kind: 'sheet_assigned',
+      sheetId: 'sh1',
+    });
+    expect(plan).toEqual({kind: 'direct', name: 'PickerHome'});
+  });
+
+  it('an unroutable notification yields no plan, so the pill has no action', () => {
+    // A sheet kind with no sheet id is dropped by `routeForPush`; the toast
+    // must then print with no `View` rather than navigate nowhere.
+    expect(planForPushTarget(app(), {kind: 'sheet_assigned'})).toBeNull();
+    expect(planForPushTarget(app(), {kind: 'mystery'})).toBeNull();
+  });
+
+  it('the same input always produces the same walk the gate performs', () => {
+    const a = app();
+    const data = {kind: 'sheet_assigned', sheetId: 'sh1'} satisfies PushData;
+    const target = routeForPush(a, data);
+    const plan = planForPushTarget(a, data);
+    expect(target).not.toBeNull();
+    if (!target || target.picker) throw new Error('expected a staff target');
+    const {calls, navigation} = (() => {
+      const c: Array<[string, object | undefined]> = [];
+      return {
+        calls: c,
+        navigation: {navigate: (n: string, p?: object) => void c.push([n, p])},
+      };
+    })();
+    navigateToPushTarget(navigation, target);
+    expect(plan?.kind).toBe('nested');
+    expect(calls).toEqual([
+      [
+        plan?.kind === 'nested' ? plan.tab : null,
+        {screen: target.screen, params: target.params},
+      ],
     ]);
   });
 });

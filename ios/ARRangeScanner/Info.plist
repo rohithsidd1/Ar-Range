@@ -47,9 +47,6 @@
 		<string>NotoSansTelugu-Medium.ttf</string>
 		<string>NotoSansDevanagari-Regular.ttf</string>
 		<string>NotoSansDevanagari-Medium.ttf</string>
-		<string>Archivo-Regular.ttf</string>
-		<string>Archivo-SemiBold.ttf</string>
-		<string>Archivo-ExtraBold.ttf</string>
 	</array>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

@@ -27,6 +27,35 @@ npx playwright install chromium  # design frame renderer only (Step 5b+)
 cd ios && pod install && cd ..             # iOS only
 ```
 
+Node 18+. Android `minSdkVersion` is 24; iOS deployment target is 15.5, and
+every pod builds under the old architecture (`RCT_NEW_ARCH_ENABLED = 0`).
+
+### Fonts
+
+Two families ship, both registered by hand (no `react-native-asset` step is
+needed — do not run it, it would rewrite the Xcode project):
+
+- **Onest** 400 / 500 / 600 — the app's typeface. Three static instances cut
+  from the Onest variable font, in `assets/fonts/`, copied into
+  `android/app/src/main/assets/fonts/` and `ios/ARRangeScanner/Fonts/`, and
+  listed in `UIAppFonts` in `Info.plist`. SIL OFL 1.1
+  (`assets/fonts/Onest-OFL.txt`).
+- **Noto Sans** Telugu + Devanagari, 400 / 500 — because Onest carries no
+  glyphs for those scripts, so a Telugu or Hindi line is set entirely in the
+  fallback rather than mixing metrics. `src/ui/useLang.ts` picks the family
+  per language; the licence files sit beside the fonts.
+
+There is no bold: `600` is the heaviest weight, and it is what the design's
+`pcode` / `pcount` roles use. Archivo was removed in Step 12 — nothing
+referenced it.
+
+### Demo data
+
+`supabase/verify/seed_demo.sql` creates six racks, six SKUs, four users
+(`manager@` / `fm@` / `picker1@` / `picker2@demo.local`, password
+`demo1234`) and one assigned IN sheet plus one empty OUT draft. It is **not**
+rolled back — it is a test-project script.
+
 ## Design renders
 
 `design/pages/` are the Round 5 source of truth. `npm run render`
@@ -34,9 +63,17 @@ screenshots their frames at 2× into `design/renders/<step>/`
 (rendered, never committed — see `.gitignore`):
 
 ```bash
-npm run render -- 03-picker step5
+npm run render -- 03-picker step5        # a screen page
+npm run render -- 09-checklist step12    # the grid audits
+npm run render -- 07-flows step12        # the three end-to-end boards
 npm run compare -- step5   # stitch design | app screenshots side by side
 ```
+
+A board with no phone frames is legal (`02-system` is four specification
+boards, `09-checklist` opens with a text checklist), so the renderer waits for
+every board's iframe to be attached rather than for a frame per board.
+`npm run compare` wants `design/renders/<step>/compare/app-<frame>.png` for
+each frame — see `docs/TEST-PLAN.md` for the session that produces them.
 
 ## Migrations
 
@@ -72,19 +109,27 @@ Demo data (optional, not rolled back): `supabase/verify/seed_demo.sql`.
 npm run ios        # Xcode simulator or device
 npm run android    # ./gradlew assembleDebug
 npm run start      # Metro
+npm test           # 688 jest tests: tokens, selectors, platform, screens
+npm run lint       # eslint, zero errors
 ```
 
-Release builds: see `docs/RELEASE.md`.
+Release builds: see `docs/RELEASE.md`. Android push is conditional — the
+`com.google.gms.google-services` plugin is applied only when
+`android/app/google-services.json` exists, and without it the build prints
+`Push disabled: …` and runs without FCM (the in-app notification centre
+still works).
 
 ## Docs
 
 | Doc | What it is |
 |---|---|
+| `docs/DESIGN.md` | The design system: tokens, primitives, platform adapters |
 | `docs/SPEC.md` | Product spec v2 (sheets) — the contract |
-| `docs/APP-ARCH.md` | Architecture, file map, store surface |
+| `docs/APP-ARCH.md` | Architecture, file map, tab → stack → screen, store surface |
+| `docs/PARITY.md` | All 34 screens against their frames, plus the open gaps |
 | `docs/MVP.md` | Original MVP spec (superseded; §7 + §10 binding) |
 | `docs/GAPS.md` | SPEC audit — what is done, partial, missing |
-| `docs/TEST-PLAN.md` | 26-scenario device test plan |
+| `docs/TEST-PLAN.md` | The manual session: screens against frames, then 33 flows |
 | `docs/RUNBOOK.md` | Onboarding a real godown + daily ops + recovery |
 | `docs/RELEASE.md` | Keystores, signing, TestFlight |
 | `docs/PUSH-SETUP.md` | FCM / push edge function |

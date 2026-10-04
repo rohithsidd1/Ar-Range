@@ -1,4 +1,0 @@
-# Retry helper: re-taps the Settings row. See scripts/README.md.
-appId: com.arrangescanner
----
-- tapOn: Settings

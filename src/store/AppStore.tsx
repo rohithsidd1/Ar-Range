@@ -64,6 +64,8 @@ import type {
   User,
 } from './types';
 import {setCurrentLang} from '../i18n/langStore';
+import type {GoPlan} from '../navigation/go';
+import {planForPushTarget} from '../push/routing';
 import type {CountMode, Lang} from './persist';
 import {makeAdminActions} from './actions/admin';
 import {makeCatalogActions} from './actions/catalog';
@@ -75,31 +77,30 @@ export {clockLabel, todayLabel};
 export type {AppStore} from './types';
 import type {AppStore} from './types';
 
-export const PERMS: Array<[Permission, string]> = [
-  ['stock_in', 'Open Stock In, scan onto a rack'],
-  ['stock_out', 'Open Stock Out, deduct from a rack'],
-  ['find_stock', 'Search where stock is'],
-  ['view_history', 'Open History and movement detail'],
-  ['create_sku', 'Create item on unknown inward scan'],
-  ['edit_sku', 'Change name / pack qty / photo'],
-  ['create_rack', 'Add racks'],
-  ['edit_rack', 'Rename zone / note'],
-  ['archive_rack', 'Archive an empty rack'],
-  ['undo_own', 'Undo own last movement'],
-  ['undo_any', 'Adjust stock / fix a wrong count'],
-  ['manage_users', 'Create users, reset password, disable'],
-  ['manage_permissions', 'Give and take permission ticks'],
-  ['create_sheet', 'Create inward / outward sheets'],
-  ['assign_sheet', 'Assign, reassign, cancel sheets'],
-  ['pick_sheet', 'Execute sheets at the rack (picker)'],
-  ['confirm_receipt', 'Confirm outward trolley received'],
-  ['approve_catalog', 'Approve or reject item requests'],
-  ['resolve_issue', 'Resolve picker problems'],
-  ['request_catalog', 'Request a new catalog item'],
-];
+
+/**
+ * THERE IS NO PERMISSION LIST HERE ANY MORE.
+ *
+ * `PERMS` used to map all twenty keys to a long sentence ("Open Stock In, scan
+ * onto a rack"). Nothing rendered it — `26 — User detail` draws its three
+ * groups with the frames' own short verb phrases (`invStrings.perm*`), which
+ * is what a 16/22 row in a card wants — so the array was documentation that
+ * had drifted from the screen, and three of its keys (`stock_in`, `stock_out`,
+ * `undo_own`) are not even offered as ticks. The `Permission` union in
+ * `store/types.ts` is the contract; the labels live in `screens/inventory/
+ * strings.ts` next to the screen that prints them.
+ */
+/**
+ * A toast's action: the word to print and the walk to run when it is tapped.
+ * `plan` is a `GoPlan` rather than a screen name so the overlay never resolves
+ * a route itself — `planForPushTarget` and `useGo` share one resolver.
+ */
+export type ToastAction = {label: string; plan: GoPlan};
 
 type UiSlice = {
   toast: string | null;
+  /** The pill's `View`, when the toast has a destination (`5 — In-app toast`). */
+  toastAction: ToastAction | null;
   banner: Banner | null;
   actionSheet: ActionSheet | null;
   say: (t: string) => void;
@@ -132,6 +133,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [banner, setBannerState] = useState<Banner | null>(null);
   const [actionSheet, setActionSheetState] = useState<ActionSheet | null>(null);
   const [toast, setToast] = useState<string | null>(null);
+  // `5 — In-app toast` draws the pill with a tappable `View` on its right, so
+  // a toast can carry the walk to the screen it is about. The plan, not a
+  // screen name: it is produced by `planForPushTarget`, the same resolver
+  // `useGo` uses, and executed by `GlobalOverlays`.
+  const [toastAction, setToastAction] = useState<ToastAction | null>(null);
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
   const [countMode, setCountMode] = useState<CountMode>('unit');
@@ -223,10 +229,14 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   const hasSyncedOnce = useRef(false);
 
-  const sayToast = useCallback((t: string) => {
+  const sayToast = useCallback((t: string, action?: ToastAction | null) => {
     setToast(t);
+    setToastAction(action ?? null);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2600);
+    toastTimer.current = setTimeout(() => {
+      setToast(null);
+      setToastAction(null);
+    }, 2600);
   }, []);
 
   const announceNewNotifications = useCallback(
@@ -238,10 +248,36 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       if (firstSync || fresh.length === 0) return;
       tapLight();
       if (fresh.length === 1) {
+        // The one-notification case is the one with a destination: the same
+        // `routeForPush` table the push tap and the startup gate walk, so
+        // `View` cannot disagree with the notification centre about where a
+        // "Problem on IN-0042" lives.
+        const now = snap.current;
+        const me = now.users.find(u => u.id === now.meId) ?? null;
+        const plan = planForPushTarget(
+          {
+            // The same three lookups the store's public surface exposes, read
+            // off the snapshot so this callback stays independent of them.
+            isPickerOnly: () => selIsPickerOnly(me),
+            sheetById: (id: string) => now.sheets.find(s => s.id === id),
+            skuByBar: (barcode: string) => now.skus.find(s => s.barcode === barcode),
+            meId: now.meId,
+            requests: now.requests,
+            skus: now.skus,
+          },
+          {
+            kind: fresh[0].kind,
+            sheetId: fresh[0].sheetId ?? undefined,
+            lineId: fresh[0].lineId ?? undefined,
+            issueId: fresh[0].issueId ?? undefined,
+            requestId: fresh[0].requestId ?? undefined,
+          },
+        );
         sayToast(
           fresh[0].body
             ? `${fresh[0].title} · ${fresh[0].body}`
             : fresh[0].title,
+          plan ? {label: 'View', plan} : null,
         );
       } else {
         sayToast(`${fresh.length} new notifications`);
@@ -486,8 +522,12 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   const say = useCallback((t: string) => {
     setToast(t);
+    setToastAction(null);
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    toastTimer.current = setTimeout(() => setToast(null), 2600);
+    toastTimer.current = setTimeout(() => {
+      setToast(null);
+      setToastAction(null);
+    }, 2600);
   }, []);
   const setBanner = useCallback((b: Banner | null) => setBannerState(b), []);
   const setActionSheet = useCallback(
@@ -722,8 +762,16 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   );
 
   const uiValue = useMemo(
-    () => ({toast, banner, actionSheet, say, setBanner, setActionSheet}),
-    [toast, banner, actionSheet, say, setBanner, setActionSheet],
+    () => ({
+      toast,
+      toastAction,
+      banner,
+      actionSheet,
+      say,
+      setBanner,
+      setActionSheet,
+    }),
+    [toast, toastAction, banner, actionSheet, say, setBanner, setActionSheet],
   );
 
   return (

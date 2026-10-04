@@ -84,28 +84,49 @@ async function main() {
   const nb = await sections.count();
   const kids = () => pg.mainFrame().childFrames();
 
-  // The bundler mounts board pages asynchronously; poll until every
-  // board's frame carries at least one .v2-screen.
+  // The bundler mounts board pages asynchronously; poll until every board's
+  // frame is attached AND every board that has frames has finished mounting
+  // them.
+  //
+  // A board with NO .v2-screen is legitimate and must not block: `02-system`
+  // is four specification boards and `09-checklist` opens with a text
+  // checklist, neither of which draws a phone frame. Requiring one frame per
+  // board is what made those two pages unrenderable — the check timed out on a
+  // board that was never going to have a frame. So the rule is "attached", and
+  // a frame-less board simply contributes nothing below.
   const deadline = Date.now() + 60000;
   let ready = false;
   while (!ready && Date.now() < deadline) {
     ready = true;
     const ks = kids();
+    // Every board's iframe attached...
     if (ks.length < nb) {
       ready = false;
     } else {
+      // ...and at least one of them has finished mounting frames. No board is
+      // required to have frames: `02-system` is four specification boards and
+      // `09-checklist` opens with a text checklist, and neither draws a phone
+      // frame. Requiring one frame per board is what made those two pages
+      // unrenderable — the check waited for a frame that was never coming.
+      let withFrames = 0;
       for (let bi = 0; bi < nb; bi++) {
         const c = await ks[bi].locator('.v2-screen').count().catch(() => 0);
-        if (c === 0) {
-          ready = false;
-          break;
-        }
+        if (c > 0) withFrames += 1;
       }
+      if (withFrames === 0) ready = false;
     }
     if (!ready) await pg.waitForTimeout(500);
   }
   if (!ready) {
-    console.error('timed out waiting for board frames');
+    const counts = [];
+    for (let bi = 0; bi < nb; bi++) {
+      counts.push(
+        (await sections.nth(bi).locator('h2').textContent().catch(() => '?')) +
+          ': ' +
+          (await kids()[bi].locator('.v2-screen').count().catch(() => 0)),
+      );
+    }
+    console.error('timed out waiting for board frames — ' + counts.join(' | '));
     process.exit(1);
   }
 
