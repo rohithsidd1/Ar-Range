@@ -1,14 +1,12 @@
 import React from 'react';
-import {FlatList, Image, View} from 'react-native';
+import {Image, View} from 'react-native';
 
 import type {Sku} from '../../store/types';
 import {useTheme} from '../../theme';
-import {space} from '../../theme/tokens';
-import {Card, EmptyState, Numeral, Row} from '../primitives';
+import {Card, EmptyState, Numeral, Row, Stack} from '../primitives';
 import {SkuPhoto} from '../SkuPhoto';
 import {T} from '../T';
 import {hit} from '../../utils/search';
-import {scrollDefaults} from '../../platform/scroll';
 
 /**
  * Square item thumb. Kept for the surfaces that have no photo yet — a line
@@ -55,6 +53,12 @@ export const SkuThumb: React.FC<{
  * lines keeps that frame and a screen with none offers the whole catalog to
  * start from. When the session holds no skus at all the empty state draws
  * instead of blank.
+ *
+ * Plain mapped rows, never a `FlatList`: this picker renders inside the
+ * stock screens' `ScrollView` body, and a virtualised list inside a plain
+ * scroll view is a red box (`VirtualizedLists should never be nested`).
+ * One list owns the scroll — the screen's — and these rows are its content,
+ * exactly like the `LinesList` cards above them.
  */
 export const CatalogPicker: React.FC<{
   /** Catalog rows. Ignored when `lines` is given. */
@@ -77,30 +81,27 @@ export const CatalogPicker: React.FC<{
     return null;
   }
 
+  if (rows.length === 0) {
+    return (
+      <EmptyState
+        icon="boxes"
+        title="No items match"
+        body={emptyText || 'Try another name or barcode.'}
+      />
+    );
+  }
+
   return (
-    <FlatList
-      data={rows}
-      renderItem={({item}) => (
+    <Stack gap="x3">
+      {rows.map(item => (
         <SkuResultRow
+          key={item.id}
           sku={item.sku}
           qty={item.qty}
           onPress={() => onPick(item.sku)}
         />
-      )}
-      keyExtractor={r => r.id}
-      initialNumToRender={12}
-      windowSize={7}
-      {...scrollDefaults}
-      keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{gap: space.x3, paddingBottom: space.x6}}
-      ListEmptyComponent={
-        <EmptyState
-          icon="boxes"
-          title="No items match"
-          body={emptyText || 'Try another name or barcode.'}
-        />
-      }
-    />
+      ))}
+    </Stack>
   );
 };
 

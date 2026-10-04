@@ -93,7 +93,7 @@ describe('round 2 #4 — the catalog lists on an empty query', () => {
   });
 
   it('surfaces the empty state instead of blank when no skus load', () => {
-    expect(picker).toMatch(/ListEmptyComponent=\{/);
-    expect(picker).toMatch(/<EmptyState/);
+    expect(picker).toMatch(/if \(rows\.length === 0\) \{[\s\S]*?<EmptyState/);
+    expect(picker).not.toMatch(/ListEmptyComponent/);
   });
 });
