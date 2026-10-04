@@ -2151,8 +2151,13 @@ export const FinderPlate: React.FC<{
       style={[
         styles.finderPlate,
         {
-          height:
-            height ?? (staff ? slots.finderStaff : slots.finderPlate),
+          // Both scales take `finderPlate` (200) as the default. The staff
+          // scan chrome passes its own measured heights — 168 above the
+          // source pills, 120 when the plate stands alone — and the picker
+          // passes `useLayout().finder.height`, which is 240 / 300 / 272 by
+          // width. Step 12b settled this after measuring the frames: see
+          // `slots.finderPicker`.
+          height: height ?? slots.finderPlate,
         },
       ]}>
       {state === 'read' ? (

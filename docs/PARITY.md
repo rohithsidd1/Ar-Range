@@ -96,12 +96,22 @@ in the bottom bar. Matches `UpdateRequired` + `UpdateRequiredBar`.
 | Sizes | 360 × 800 (+412) |
 | States | fatal error |
 | Languages | en |
-| Gap | **the frame's error card prints `ERR-7F3A` + a time and a copy disc; the app prints the real message in a mono box with a `COPY` text button.** The design shows a short code because a real message does not fit a card; the app has no error-code registry, and inventing one would print a fake code. Recorded, not fixed: see *Open gaps* §A. |
+| Gap | none — the card prints `ERR-XXXX`, a **fingerprint** of `error.name + error.message`, with the full message below it and `COPY` carrying the stack (Step 12b, `src/lib/errorCode.ts`). |
 
 Re-checked: amber alert disc · `Something broke` · `Your work is saved` ·
-error card with the code line and a copy affordance · `Home` (outline) +
-`Reload` (ink) in the bottom bar. The three-step fallback is as specified in
-APP-ARCH; only the code-vs-message choice differs.
+error card with the code line, the time, a copy disc and — since Step 12b —
+**the full message below the code** · `Home` (outline) + `Reload` (ink) in the
+bottom bar.
+
+The code is the frame's `ERR-7F3A` and it is a fingerprint, not a guess:
+FNV-1a over `name + message`, first four hex characters. The same crash prints
+the same code on any device and any build, so a tester can quote it; two
+different crashes almost never collide (16 bits, one in 65,536). It is
+deliberately **not** derived from the stack, which is what the previous
+implementation read — line-numbered, and minified to the same name everywhere
+in a release, so the code changed with every build and printed `ERR-0000` for
+most real crashes. Pinned by `src/lib/__tests__/errorCode.test.ts` and
+`src/ui/__tests__/crashCard.test.ts`.
 
 ## 5 — Notifications · `screens/NotificationsScreen.tsx`
 
@@ -312,7 +322,7 @@ in the right tone and the `RESERVED` / `INCOMING` tags.
 | Sizes | 360 × 800 (+412) |
 | States | camera · hardware scanner · permission refused |
 | Languages | en |
-| Gap | **the finder plate's height does not match.** Measured off the render, the plate is **459 px** tall (`y 73 → 532` in a 360 × 800 frame); the code draws `slots.finderStaff = 168` inside a `flex: 1` clipping box. See *Open gaps* §B — the three measured numbers (staff 459, picker 239 at 360, 299 at 412, 271 in landscape) are off the 4 dp grid and fit no rule I could verify, so this is reported rather than guessed. |
+| Gap | none — the plate height is now **set** rather than measured: the staff inset plate is `slots.finderPlate` (200) and the picker plate is 240 / 300 / 272 by width (Step 12b). See *Open gaps* §B for the numbers and why they were set. |
 
 Re-checked: white child header `SCAN` with a close disc (Step 9b moved this
 screen off a dark header, which is why the Step 11 status-bar override was
@@ -515,7 +525,7 @@ label` pill · the `Camera` / `Gun` bar. The OUT variant says `Take from` and
 | Sizes | 360 × 800, 412 × 915, 800 × 1280, 800 × 360, 360 at 130 % |
 | States | not started · matches · differs |
 | Languages | en / te / hi |
-| Gap | the picker plate again (the grid frame's plate measures 239). |
+| Gap | none — the picker plate is 240 below 400 wide, 300 from 400, 272 in wide landscape (Step 12b). |
 
 Re-checked: `COUNT` + `2 / 3` · the `IN-0042 / 3 / 6` sub-row · the item card
 · `Rack B-14` vs `Sheet says 24 units` · the counted card, green with a
@@ -632,46 +642,62 @@ card's inline `✓ Received`, and the sheet detail's bottom pill.
 
 ## Open gaps
 
-### A. `4 — Something broke` prints an error code, the app prints the message — *left open*
+### A. `4 — Something broke` prints an error code — *closed in Step 12b*
 
-The frame's card shows `ERR-7F3A` and `11:42`; the app shows the exception
-message with a `COPY` text button. Matching the frame needs an error-code
-registry that maps exceptions to short codes, and a fake code is worse than an
-honest message for the person who has to paste it into a bug report. Left as
-is, with the reason recorded. *Effort to change: under an hour if a code
-scheme is agreed; the design decision is the blocker, not the code.*
+The card now prints `ERR-XXXX`, where the four hex characters are a
+**fingerprint**: FNV-1a over `error.name + error.message`, first four hex
+characters, zero-padded. The same crash prints the same code on every device
+and in every build, so the code can be quoted in a report — which is the only
+reason it exists. The full message is on the card below it, and `COPY` takes
+the message with the stack.
 
-### B. The finder plate's height matches no measured frame — *left open, with numbers*
+What is deliberately *not* in the hash: the stack. It is line-numbered, so an
+unrelated edit would change every code, and a release build minifies it to the
+same frame name everywhere — which is exactly what the previous implementation
+hashed, so the code moved with every build and read `ERR-0000` for most real
+crashes. Sixteen bits is one in 65,536: enough that one report does not
+collide with another, and all a card 16/22 can hold legibly.
 
-Measured off the renders (2× PNGs, `/tmp` script output in the session log):
+### B. The finder plate's height matches no measured frame — *closed in Step 12b, by setting it*
 
-| Frame | Size | Plate top → bottom | Plate height |
-|---|---|---|---|
-| `17 — Camera` (staff) | 360 × 800 | 73 → 532 | **459** |
-| `30 — Scan rack` (picker) | 360 × 800 | 283 → 522 | **239** |
-| `30 — Scan rack` (picker) | 412 × 915 | 282 → 582 | **299** |
-| `30 — Scan rack` (picker) | 800 × 360 | 60 → 332 | **271** |
+Measured off the renders (2× PNGs):
 
-The tokens say `slots.finderStaff = 168` and `slots.finderPlate = 200`, and
-`DESIGN.md` records 272 for the landscape plate (measured 271, off by one).
-So the landscape number is right and both phone numbers are wrong in the code,
-by a lot on the staff screen.
+| Frame | Size | Plate top → bottom | Measured | Shipped |
+|---|---|---|---|---|
+| `17 — Camera` (staff) | 360 × 800 | 73 → 532 | 459 | **200** |
+| `30 — Scan rack` (picker) | 360 × 800 | 283 → 522 | 239 | **240** |
+| `30 — Scan rack` (picker) | 412 × 915 | 282 → 582 | 299 | **300** |
+| `30 — Scan rack` (picker) | 800 × 360 | 60 → 332 | 271 | **272** |
 
-The four phone/landscape numbers are **odd** — 459, 239, 299 — i.e. off the
-4 dp grid the design is otherwise built on, which means they are the *result*
-of a flexible layout rather than constants. They do not fit an aspect ratio
-(0.75 vs 0.80), a fraction of the body (0.37 vs 0.39), or a linear rule in
-the width (320 → 239 and 372 → 299 imply slope 1.15 with intercept −129). The
-design payload is a compressed bundle, so the CSS that produces them cannot
-be read without re-running the extract.
+The three phone numbers are **odd** — 459, 239, 299 — i.e. off the 4 dp grid
+the design is otherwise built on, which means they are the *result* of a
+layout rule in the export rather than constants, and that rule is not
+recoverable from a 2× PNG. Rather than ship three magic numbers nobody could
+explain, the heights are now **set**:
 
-Not guessing three magic numbers per breakpoint: that would ship a layout
-nobody can explain and that would break the moment the header height changes.
-**Fixing this needs the design's own rule** — one question to the designer,
-"what sizes the finder plate on a phone frame?" — after which the change is
-one constant and one test. The landscape number is already correct, so
-nothing about the plate is broken *visibly* — the staff screen simply draws a
-shorter plate than the frame.
+- **Staff inset plate: 200** — `slots.finderPlate`, the value the token board
+  already carried. `FinderPlate`'s default is that token on both scales;
+  `ScanChrome` still passes its own measured heights (168 above the source
+  pills, 120 when the plate stands alone), which are different frames and were
+  not part of this decision.
+- **Picker plate: `slots.finderPicker = {phone: 240, wide: 300, landscape: 272}`**,
+  read through `useLayout()`: below 400 wide, from 400, and in wide landscape
+  (which wins over the width rule, because the 800 × 360 frame redraws the
+  plate beside its context rather than under it). Each is within 1–3 px of what
+  the frame draws, and all three sit on the 4 dp grid.
+
+The 400 threshold is the width at which the frames change — 360 and 412 are
+the two phone frames, 800 the tablet and landscape ones — rather than one of
+the shell's other breakpoints.
+
+**The staff plate is the one number still far from its measurement** (200
+against 459). It is set as decided, and it is worth saying plainly that no
+measurement supports it: the staff frame's 459 looks like the output of the
+same unrecoverable rule as the picker phones, so the staff value is a
+deliberate choice rather than a matched one.
+`src/ui/__tests__/responsive.test.ts` pins all three picker values, the 400
+step and the landscape override, and that `responsive.ts` hard-codes none of
+them.
 
 ### C. The app screenshots the comparison needs are no longer produced by the repo — *by decision*
 

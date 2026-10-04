@@ -547,11 +547,34 @@ export const slots = {
    * The staff finder, measured off `20 — Scanning` / `21 — Rack tiles`
    * (`design/renders/step8/`): 168 high above the source pills, 120 when the
    * plate stands alone (`20 — New barcode, FM`, `21 — Never received`), 26
-   * corner arms and a 34-high hint pill. The picker's 200/24/32 is a
-   * different board (`02-system.html`) and both ship.
+   * corner arms and a 34-high hint pill.
+   *
+   * These two are the **scan chrome's** plate, and `ScanChrome` passes them
+   * explicitly. The staff *inset* plate — the one `FindScanScreen` draws
+   * inside its gutter — is `finderPlate` (200) above, which is what Step 12b
+   * settled: see `finderPicker` for why the phone heights are set rather than
+   * measured.
    */
   finderStaff: 168,
   finderStaffBare: 120,
+  /**
+   * THE PICKER FINDER PLATE, by width.
+   *
+   * The one place in the design system where the frames' own numbers could
+   * not be recovered, so they were set (Step 12b). Measured off the renders,
+   * the plate is **239** high at 360 × 800, **299** at 412 × 915 and **271**
+   * in the 800 × 360 landscape. Those three are *odd* — off the 4 dp grid
+   * everything else in the system sits on — which means they are the result
+   * of a layout rule in the export rather than constants, and that rule is not
+   * readable from a 2× PNG. So the plate takes the nearest grid value:
+   * 240 / 300 / 272, each within 1–3 px of what the frame draws.
+   *
+   * The threshold is 400, not one of the shell's other breakpoints: it is
+   * the width at which the frames change (360 and 412 are the two phone
+   * frames, 800 the tablet and landscape ones), and a 412-wide phone is a
+   * real device size rather than a design convenience.
+   */
+  finderPicker: {phone: 240, wide: 300, landscape: 272},
   reticleCornerStaff: 26,
   hintPillStaff: 34,
   /** Toast pill: 56 min high, 16 radius (not the full pill radius). */

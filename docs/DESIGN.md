@@ -469,13 +469,18 @@ grid or "correct" the rack pill to the designer's 3 px.
 
 **The screen-level audit is `docs/PARITY.md`**: all 34 screens, the frames
 designed for each, the frames the app draws, and the open gaps with their
-measurements. One gap is worth repeating here because it is a *token* that the
-frames contradict: the finder plate. Measured off the renders it is 459 high
-on the staff phone frame, 239 on the picker at 360, 299 at 412 and 271 in
-landscape — while `slots.finderStaff`/`finderPlate` say 168/200. Only the
-landscape number is right. The four measurements are off the 4 dp grid, so
-they are the result of a layout rule rather than constants, and the rule is
-not recoverable from the frames alone. `docs/PARITY.md` §B has the numbers.
+measurements.
+
+**The one token the frames contradict is the finder plate, and it was set
+rather than measured (Step 12b).** Measured off the renders it is 459 high on
+the staff phone frame, 239 on the picker at 360, 299 at 412 and 271 in
+landscape. Those phone numbers are *odd* — off the 4 dp grid — so they are the
+output of a layout rule in the export, not constants, and the rule is not
+recoverable from a 2× PNG. So `slots.finderPlate` (200) is the staff inset
+plate and `slots.finderPicker = {phone: 240, wide: 300, landscape: 272}` is the
+picker's, read through `useLayout()`; each is within 1–3 px of its frame except
+the staff one, and the token says why. `docs/PARITY.md` §B has the table and
+the reasoning.
 
 Three places where the designer's own token board and the rendered frames
 disagree. **The frames win**; the designer's values are flagged in

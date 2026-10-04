@@ -1,5 +1,7 @@
 import {useWindowDimensions} from 'react-native';
 
+import {slots} from '../theme/tokens';
+
 /**
  * RESPONSIVE RULES — every breakpoint fact the Round 5 export states, as
  * constants, and `layoutFor()` as the one pure function that combines them.
@@ -77,7 +79,12 @@ export interface LayoutInfo {
    * The picker finder plate's own geometry, which the 800 × 360 frame redraws:
    * `30 — Scan rack, landscape` gives the plate 272 of height in a 300-high
    * body, and a 200 × 80 reticle with 26 px corner arms, where the phone frames
-   * give it 200 and a 216 × 132 reticle with 24.
+   * give it a 216 × 132 reticle with 24.
+   *
+   * The three heights come from `slots.finderPicker` — 240 below 400 wide,
+   * 300 from 400, and 272 in wide landscape. They are *set*, not measured:
+   * see that token for why, and `docs/PARITY.md` §B for the numbers the
+   * frames actually draw.
    */
   finder: {height: number; reticleWidth: number; reticleHeight: number; corner: number};
 }
@@ -130,14 +137,36 @@ export const WIDE_LANDSCAPE_MIN_WIDTH = 700;
  */
 export const LARGE_TEXT_SCALE = 1.2;
 
+/** The width at which the picker plate steps up to its 300 (`30 — Scan rack` at 412). */
+export const FINDER_WIDE_MIN_WIDTH = 400;
+
 /**
- * Picker finder plate geometry, phone then landscape. Every number is measured:
- * `30 — Scan rack` for the phone plate and `30 — Scan rack, landscape` for the
- * other column.
+ * Picker finder plate geometry: phone, phone-wide, landscape.
+ *
+ * The reticle numbers are measured off the frames (216 × 132 with 24 px
+ * corners on the phones, 200 × 80 with 26 in landscape); the plate heights are
+ * `slots.finderPicker`, which Step 12b set to the nearest grid value to what
+ * the frames draw. Nothing here hard-codes a height.
  */
 export const FINDER = {
-  phone: {height: 200, reticleWidth: 216, reticleHeight: 132, corner: 24},
-  landscape: {height: 272, reticleWidth: 200, reticleHeight: 80, corner: 26},
+  phone: {
+    height: slots.finderPicker.phone,
+    reticleWidth: 216,
+    reticleHeight: 132,
+    corner: 24,
+  },
+  wide: {
+    height: slots.finderPicker.wide,
+    reticleWidth: 216,
+    reticleHeight: 132,
+    corner: 24,
+  },
+  landscape: {
+    height: slots.finderPicker.landscape,
+    reticleWidth: 200,
+    reticleHeight: 80,
+    corner: 26,
+  },
 } as const;
 
 export function layoutFor(
@@ -179,7 +208,13 @@ export function layoutFor(
     contentMax,
     twoPaneListWidth: isTwoPane ? TWO_PANE_LIST_WIDTH : undefined,
     paneGap: isTwoPane ? PANE_GAP_TWO_PANE : PANE_GAP_LANDSCAPE,
-    finder: isWideLandscape ? FINDER.landscape : FINDER.phone,
+    // Wide landscape first: 800 × 360 is both landscape and "wide", and the
+    // landscape frames redraw the plate beside its context rather than under it.
+    finder: isWideLandscape
+      ? FINDER.landscape
+      : width >= FINDER_WIDE_MIN_WIDTH
+        ? FINDER.wide
+        : FINDER.phone,
   };
 }
 

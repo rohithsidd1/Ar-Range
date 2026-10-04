@@ -5,6 +5,7 @@ import {useNavigation} from '@react-navigation/native';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
+import {errorFingerprint} from '../lib/errorCode';
 import {reportError} from '../lib/report';
 import {tapLight} from '../platform';
 import {useAppData} from '../store/AppStore';
@@ -102,17 +103,10 @@ const BoundaryFallback: React.FC<{
     setCopied(true);
   };
 
-  /** Short, stable, copyable: first four hex groups of the stack, or the head. */
-  const code = (() => {
-    const frames = (error.stack ?? '').split('\n').slice(1, 5);
-    const hash = frames
-      .map(f => (f.match(/at\s+(\S+)/)?.[1] ?? '').split('.').pop() ?? '')
-      .join('')
-      .replace(/[^a-z0-9]/gi, '')
-      .slice(0, 4)
-      .toUpperCase();
-    return hash.length === 4 ? `ERR-${hash}` : 'ERR-0000';
-  })();
+  // `ERR-XXXX`, a fingerprint of the error's name and message: the same
+  // crash always prints the same code, so it can be quoted. The message stays
+  // on the card underneath it, and COPY takes the stack.
+  const code = errorFingerprint(error);
 
   const clock = new Date(errorAt).toLocaleTimeString('en-GB', {
     hour: '2-digit',
@@ -149,6 +143,12 @@ const BoundaryFallback: React.FC<{
           <T v="amount">{code}</T>
           <T v="caption" color="secondary" numberOfLines={1}>
             {clock}
+          </T>
+          {/* The full message, below the code: the code identifies the crash,
+              this says what it was. Not truncated — a bug report needs the
+              whole sentence, and `COPY` carries the stack with it. */}
+          <T v="mono" color="secondary" style={styles.cardMessage}>
+            {error.message}
           </T>
         </View>
         <RoundButton
@@ -213,7 +213,9 @@ const makeStyles = (color: Colors) => ({
     backgroundColor: color.paper,
     padding: space.x4,
   },
-  cardText: {flex: 1, minWidth: 0},
+  cardText: {flex: 1, minWidth: 0, gap: space.x1},
+  /** 8 above the message: `labelToValue`, the gap under a field's label. */
+  cardMessage: {marginTop: space.x2},
   actions: {flexDirection: 'row' as const, gap: space.x3},
   action: {flex: 1},
 });

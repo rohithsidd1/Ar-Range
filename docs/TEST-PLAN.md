@@ -68,7 +68,7 @@ open the screen and compare it with the PNG in `design/renders/`.
 | 2 | Sign in | `Login` | `step6/02-sign-in.png` | brand row · label→box gap 4 · focus ring 2 px ink · eye inside the password box · 56 ink pill · footer |
 | 2b | Sign in states | `Login` | `02-wrong-password` · `02-session-ended` · `02-account-off` · `02-no-internet` · `02-signing-in` | red ring + inline message · the three banners · the busy pill |
 | 3 | Update needed | — | `step6/03-update-needed.png` | disc + `refresh-cw` · `from → to` · the notice card · one `Reload` pill |
-| 4 | Something broke | — | `step6/04-something-broke.png` | amber disc · `Your work is saved` · error card · `Home` + `Reload`. The frame prints an error code and the app prints the message — see `docs/PARITY.md` §A |
+| 4 | Something broke | — | `step6/04-something-broke.png` | amber disc · `Your work is saved` · the error card with `ERR-XXXX`, the time, **the full message below the code**, and the copy disc · `Home` + `Reload` |
 | 5 | Notifications | `Notifications` | `step6/05-list.png`, `05-empty`, `05-loading`, `05-no-internet` | row anatomy (title, body, time, unread dot) · `Mark all read` in the toolbar |
 | 5b | In-app toast | any | `step6/05-in-app-toast.png` | ink pill, alert glyph, the notification's title, **underlined `View` that navigates** |
 | 6 | Settings | `Settings` | `step6/06-settings.png` | profile card with the role tag · three row cards · green `Toggle` · green `ON` tag |
@@ -82,7 +82,7 @@ open the screen and compare it with the PNG in `design/renders/`.
 | 14 | Item detail | `Sku` | `step9/14-item-detail.png` | ink header · code + `PER BOX` tags · summary card · `On racks` rows · `History` row |
 | 15 | New item | `CreateSku` | `step9/15-new-item.png`, `15-request-item` | the form · the photo block · the FM's `Request item` instead of `Create` |
 | 16 | Find | `Stock → Find` | `step9/16-start.png`, `16-found`, `16-not-in-catalog`, `16-on-no-rack`, `16-arriving` | search + scan · summary card · `On racks` rows · `arriving on IN-…` |
-| 17 | Scan | `FindScan` | `step9/17-camera.png`, `17-gun`, `17-camera-off` | white child header · the inset dark plate, torch disc, reticle, hint pill · `Camera` / `Gun`. **The plate height is a known gap** (`PARITY.md` §B): the frame measures 459, the app draws 168 |
+| 17 | Scan | `FindScan` | `step9/17-camera.png`, `17-gun`, `17-camera-off` | white child header · the inset dark plate, torch disc, reticle, hint pill · `Camera` / `Gun`. The plate is 200 (`slots.finderPlate`) — the frame measures 459, which is why the height is *set* rather than measured (`PARITY.md` §B) |
 | 18 | History | `Stock → History` | `step9/18-list.png`, `18-empty`, `18-loading`, `18-no-internet` | filter chips `All / In / Out / Adjust` · day sections · signed rows with the rack tag |
 | 19 | Movement detail | `MoveDetail` | `step9/19-adjust.png`, `19-stock-in` | ink header with the signed title · `Before → After` card · the sheet card |
 | 20 | Stock In | `StockIn` | `step8/20-draft-found.png`, `20-scanning`, `20-line-editor`, `20-merged-line`, `20-new-barcode-fm`, `20-requested`, `20-new-barcode-manager`, `20-done-assign` | number + `DRAFT` + `Saved` row · plate · lines with gauges · the editor sheet · the assign block with free-picker chips |
@@ -193,6 +193,6 @@ symptom, and whether it was fixed or filed in `docs/PARITY.md`.
 
 | Date | Frame | Symptom | Outcome |
 |---|---|---|---|
-| Step 12 | `5 — In-app toast` | the pill had no `View` action | **fixed** — `Toast` gained an action + glyph, the store hands over a `GoPlan` (`planForPushTarget`), `GlobalOverlays` performs it |
-| Step 12 | `17 — Camera`, `30 — Scan rack` | the finder plate's height matches no measured frame | **open** — `docs/PARITY.md` §B, needs the design's own rule |
-| Step 12 | `4 — Something broke` | the frame prints an error code, the app prints the message | **open** — `docs/PARITY.md` §A, needs a code scheme decision |
+| Step 12 | `5 — In-app toast` | the pill had no `View` action | **fixed** in Step 12 |
+| Step 12 | `17 — Camera`, `30 — Scan rack` | the finder plate's height matched no measured frame | **fixed** in Step 12b — the heights are set (`slots.finderPicker`), the note in `docs/PARITY.md` §B records why |
+| Step 12 | `4 — Something broke` | the frame prints an error code, the app printed the message | **fixed** in Step 12b — `ERR-XXXX`, a fingerprint of `name + message`, with the message kept below it |

@@ -17,7 +17,7 @@ import {
   layoutFor,
   statsWrap,
 } from '../responsive';
-import {maxFontScale} from '../../theme/tokens';
+import {maxFontScale, slots} from '../../theme/tokens';
 
 /**
  * STEP 10 — THE RESPONSIVE BRANCHES.
@@ -48,13 +48,22 @@ describe('the phone widths — unchanged by this step', () => {
     }
   });
 
-  it('gives 412 the same layout as 360, because the frames do', () => {
+  it('gives 412 the same layout as 360, except the finder plate', () => {
     // The 412 × 915 board is the same screens at a larger width, not a
-    // different layout: same gutter, same column, no rail. Only the window
-    // itself differs, and nothing branches on that.
+    // different layout: same gutter, same column, no rail. The one thing
+    // that does differ is the picker plate, which the frames draw taller at
+    // 412 (299 measured) than at 360 (239) — `slots.finderPicker` steps up
+    // to 300 at 400 wide. Everything else still matches.
     const a = layoutFor(412, 915);
     const b = layoutFor(360, 800);
-    expect({...a, width: 0, height: 0}).toEqual({...b, width: 0, height: 0});
+    expect(a.finder).toEqual(FINDER.wide);
+    expect(b.finder).toEqual(FINDER.phone);
+    expect({...a, width: 0, height: 0, finder: null}).toEqual({
+      ...b,
+      width: 0,
+      height: 0,
+      finder: null,
+    });
   });
 
   it('caps the text at the documented 1.3 ceiling', () => {
@@ -88,9 +97,11 @@ describe('isTablet — the 800 × 1280 frames', () => {
     expect(tablet.twoPaneListWidth).toBeUndefined();
   });
 
-  it('leaves the phone finder plate alone', () => {
-    expect(tablet.finder).toEqual(FINDER.phone);
-    expect(tablet.finder.height).toBe(200);
+  it('gives the tablet-portrait picker the wide plate', () => {
+    // 800 is past the 400 threshold, and 800 × 1280 is portrait so it is not
+    // the landscape arrangement.
+    expect(tablet.finder).toEqual(FINDER.wide);
+    expect(tablet.finder.height).toBe(slots.finderPicker.wide);
   });
 
   it('renders the column style as a centred max width, and nothing at 412', () => {
@@ -141,9 +152,12 @@ describe('isTwoPane — the 1280 × 800 frames', () => {
     expect(contentColumnStyle(pane.contentMax)).toBeUndefined();
   });
 
-  it('has no finder-plate override, because the picker never reaches 1280', () => {
-    expect(pane.finder).toEqual(FINDER.phone);
-    expect(pane.finder.height).toBe(200);
+  it('gives 1280 the wide plate, not the landscape one', () => {
+    // Two panes wins over wide landscape, so the plate is the wide phone
+    // arrangement even though the window is landscape — which is what
+    // `isWideLandscape` being false means.
+    expect(pane.finder).toEqual(FINDER.wide);
+    expect(pane.finder.height).toBe(slots.finderPicker.wide);
   });
 });
 
@@ -165,7 +179,9 @@ describe('isWideLandscape — the 800 × 360 frames', () => {
     expect(pane.isWideLandscape).toBe(false);
     expect(pane.railWidth).toBe(RAIL_TWO_PANE);
     expect(pane.paneGap).toBe(PANE_GAP_TWO_PANE);
-    expect(pane.finder).toEqual(FINDER.phone);
+    // 1280 is past the 400 threshold, so the plate is the wide phone one —
+    // not the landscape one, which is what `isWideLandscape: false` means.
+    expect(pane.finder).toEqual(FINDER.wide);
   });
 
   it('draws the 81-wide rail with 72-wide items and a 16 column gap', () => {
