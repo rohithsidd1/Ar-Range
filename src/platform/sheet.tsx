@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   Animated,
   Dimensions,
+  Modal,
   PanResponder,
   Pressable,
   ScrollView,
@@ -21,6 +22,7 @@ import {KeyboardShell} from './keyboard';
 import {pressedStyle, rippleFor} from './press';
 import {scrollDefaults} from './scroll';
 import {
+  clampSheetHeight,
   detentHeight,
   settleDetent,
   shouldDismiss,
@@ -81,6 +83,10 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const styles = useThemedStyles(makeStyles);
   const edges = useEdges();
   const [contentHeight, setContentHeight] = useState(0);
+  // Whether onLayout has reported at least once. Until async children
+  // measure, the sheet holds at the 'half' detent instead of settling on a
+  // zero content height (which presented as a sliver). Round 3 #2.
+  const [measured, setMeasured] = useState(false);
   // Re-read on rotation so the detent fractions follow the new window.
   const [windowHeight] = useState(() => Dimensions.get('window').height);
   const translate = useRef(new Animated.Value(0)).current;
@@ -88,10 +94,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const restHeight = useRef(0);
   const dragging = useRef(false);
 
-  const target = useMemo(
-    () => detentHeight(detents[detents.length - 1], windowHeight, contentHeight),
+  const measuredTarget = useMemo(
+    () =>
+      clampSheetHeight(
+        detentHeight(detents[detents.length - 1], windowHeight, contentHeight),
+      ),
     [detents, windowHeight, contentHeight],
   );
+  // Unmeasured: hold at 'half' so the body is presentable while children
+  // render. Measured: the content detent, clamped to the 240 minimum.
+  const target = measured ? measuredTarget : detentHeight('half', windowHeight);
 
   const settleTo = useCallback(
     (height: number, dismissing = false) => {
@@ -104,14 +116,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     [translate, windowHeight],
   );
 
-  // Open/close.
+  // Open/close. Opens at the holding detent; the measured re-settle below
+  // springs to the content height once onLayout reports.
   useEffect(() => {
     if (visible) {
-      const h = detentHeight(detents[0], windowHeight, contentHeight);
+      setMeasured(false);
+      const h = detentHeight('half', windowHeight);
       translate.setValue(translateFor(h, windowHeight));
       restHeight.current = h;
       Animated.spring(translate, {
-        toValue: translateFor(target, windowHeight),
+        toValue: translateFor(h, windowHeight),
         ...SPRING,
       }).start();
     }
@@ -138,6 +152,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   const onLayout = useCallback((e: LayoutChangeEvent) => {
     const h = e.nativeEvent.layout.height;
+    setMeasured(true);
     setContentHeight(prev => (Math.abs(prev - h) > 1 ? h : prev));
   }, []);
 
@@ -167,7 +182,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             return;
           }
           const settled = settleDetent(detents, dragged, windowHeight, contentHeight);
-          settleTo(detentHeight(settled, windowHeight, contentHeight));
+          settleTo(clampSheetHeight(detentHeight(settled, windowHeight, contentHeight)));
         },
         onPanResponderTerminate: () => {
           dragging.current = false;
@@ -179,7 +194,16 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
 
   if (!visible) return null;
 
+  // Full-screen Modal, above the tab bar and every screen chrome: an inline
+  // absoluteFill tree under the tab navigator could never clear it, which is
+  // why the scrim showed but the sheet stayed a sliver behind the bar.
   return (
+    <Modal
+      visible={visible}
+      transparent
+      statusBarTranslucent
+      animationType="none"
+      onRequestClose={onClose}>
     <View style={styles.root} pointerEvents="box-none">
       <Pressable
         style={[styles.scrim, {backgroundColor: color.scrim}]}
@@ -194,6 +218,11 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
           styles.sheet,
           {
             backgroundColor: color.paper,
+            // Never a sliver: the body holds at least the 240 minimum even
+            // before content measures.
+            minHeight: clampSheetHeight(
+              detentHeight('content', windowHeight, contentHeight),
+            ),
             paddingBottom: Math.max(edges.bottomInset, space.x4),
             transform: [{translateY: translate}],
           },
@@ -228,6 +257,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         </KeyboardShell>
       </Animated.View>
     </View>
+    </Modal>
   );
 };
 

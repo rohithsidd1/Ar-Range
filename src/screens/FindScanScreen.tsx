@@ -115,17 +115,20 @@ export const FindScanScreen = ({navigation, route}: Props) => {
             screen has, which is why this is a flex box and not a fixed one.
           */
           <View style={styles.plateBox}>
-            <Camera
-              style={StyleSheet.absoluteFill}
-              device={device}
-              isActive={focused}
-              codeScanner={scanner}
-            />
             <FinderPlate
               size="staff"
+              fill
               hint={s.scanHint}
               hintIcon="scan-line"
               state="live"
+              camera={
+                <Camera
+                  style={StyleSheet.absoluteFill}
+                  device={device}
+                  isActive={focused}
+                  codeScanner={scanner}
+                />
+              }
             />
           </View>
         ) : (
@@ -159,5 +162,10 @@ const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   /** The plate area: the gutter's padding, so the plate is 320 at 360 wide. */
   body: {flex: 1, paddingHorizontal: space.x5, paddingBottom: space.x3},
-  plateBox: {flex: 1, borderRadius: layout.cardGap * 2, overflow: 'hidden' as const},
+  plateBox: {
+    flex: 1,
+    borderRadius: layout.cardGap * 2,
+    overflow: 'hidden' as const,
+    backgroundColor: color.scanField,
+  },
 });

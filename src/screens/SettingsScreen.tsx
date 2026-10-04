@@ -14,20 +14,20 @@ import type {ThemePref} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
 import {
+  AppHeader,
   Banner,
   BottomSheet,
   Card,
   Field,
   Pill,
   PrimaryButton,
-  RoundButton,
   Row,
   TextButton,
   Toggle,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {confirm, KeyboardShell, scrollDefaults} from '../platform';
+import {confirm, KeyboardShell, scrollDefaults, tabListClearance} from '../platform';
 import {useEdges} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
@@ -49,7 +49,7 @@ export const settingsStrings = {
   scanGun: 'Gun',
   gunCapture: 'Gun capture',
   camera: 'Camera',
-  on: 'ON',
+  allowed: 'Allowed',
   off: 'OFF',
   display: 'Display',
   theme: 'Theme',
@@ -183,27 +183,21 @@ export const SettingsScreen = ({navigation}: Props) => {
     // The godown-name row is the one input on this screen, so the shell is
     // here for it — and the shell owns nothing else (see keyboard.tsx).
     <KeyboardShell style={styles.root}>
-      <View style={[styles.header, {paddingTop: edges.top}]}>
-        <View style={styles.headerSide}>
-          <RoundButton
-            icon="chevron-left"
-            onPress={() => navigation.goBack()}
-            label={s.back}
-          />
-        </View>
-        <View style={styles.headerTitle}>
-          <T v="label" align="center" numberOfLines={1}>
-            {s.title}
-          </T>
-        </View>
-        <View style={styles.headerSideRight}>
-          <View style={styles.headerSpacer} />
-        </View>
-      </View>
+      {/* Round 3 #6: via AppHeader, which owns the top inset once — the old
+          hand-rolled caps header bypassed it. */}
+      <AppHeader
+        variant="child"
+        title={s.title}
+        onBack={() => navigation.goBack()}
+        closeIcon="chevron-left"
+      />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         {...scrollDefaults}
-        contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}>
+        contentContainerStyle={{
+          paddingHorizontal: gutter,
+          paddingBottom: tabListClearance(edges.bottomInset),
+        }}>
         <Card>
           <View style={styles.profile}>
             <View style={styles.avatar}>
@@ -284,12 +278,16 @@ export const SettingsScreen = ({navigation}: Props) => {
                   </View>
                 }
                 title={s.camera}
+                // Round 3 #14: a status tag, not a toggle — and the row opens
+                // system Settings, where the permission actually lives.
+                sub={scan.useCamera ? s.allowed : s.cameraOff}
                 trailing={
                   <Pill
-                    text={scan.useCamera ? s.on : s.off}
+                    text={scan.useCamera ? s.allowed : s.off}
                     tone={scan.useCamera ? 'ok' : 'neutral'}
                   />
                 }
+                onPress={() => void Linking.openSettings()}
               />
             </Card>
           </>
@@ -455,25 +453,6 @@ export const SettingsScreen = ({navigation}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  // Centred caps header, no hairline: 48 sides, 20 outer, 12 below.
-  header: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingHorizontal: space.x5,
-    paddingBottom: space.x3,
-  },
-  headerSide: {
-    width: 48,
-    flexDirection: 'row' as const,
-    justifyContent: 'flex-start' as const,
-  },
-  headerTitle: {flex: 1, minWidth: 0, alignItems: 'center' as const},
-  headerSideRight: {
-    width: 48,
-    flexDirection: 'row' as const,
-    justifyContent: 'flex-end' as const,
-  },
-  headerSpacer: {width: 48, height: 48},
   // Profile card body: 48 initial disc, text, role tag.
   profile: {
     flexDirection: 'row' as const,

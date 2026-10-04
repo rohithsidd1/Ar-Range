@@ -116,7 +116,6 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         query={query}
         onQuery={setQuery}
         onClose={close}
-        onMore={clearNeverReceived}
         onCode={accept}
         onRackLabel={() => app.say(s.rackLabelOut)}
         banner={ui.banner ? ui.banner.text : null}

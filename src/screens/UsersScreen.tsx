@@ -8,7 +8,7 @@ import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL, type User} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {layout, space} from '../theme/tokens';
+import {layout} from '../theme/tokens';
 import {
   AppHeader,
   ChipRow,
@@ -18,7 +18,7 @@ import {
   SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {refreshControlProps, scrollDefaults} from '../platform';
+import {refreshControlProps, scrollDefaults, tabListClearance, useEdges} from '../platform';
 import {hit} from '../utils/search';
 import {RackSkeletonCard} from './racks/RackCards';
 import {UserRowCard, userBusy} from './inventory/UserCards';
@@ -70,6 +70,7 @@ export const UsersScreen = ({navigation}: Props) => {
   const live = useLiveReload(true, 'sheets');
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<Group>('all');
+  const edges = useEdges();
   const allowed = app.can('manage_users');
 
   const rows = useMemo(
@@ -86,12 +87,16 @@ export const UsersScreen = ({navigation}: Props) => {
 
   const sections = useMemo<Section[]>(
     () =>
-      GROUPS.filter(g => g.key !== 'all').flatMap(g => {
-        const data = rows.filter(u => inGroup(u, g.key));
-        if (data.length === 0) return [];
-        return [{title: g.label, meta: String(data.length), data}];
-      }),
-    [rows],
+      // The selected role chip filters (round 3 #10): 'all' keeps every
+      // group with rows, any other chip shows only that group.
+      GROUPS.filter(g => g.key !== 'all' && (group === 'all' || g.key === group)).flatMap(
+        g => {
+          const data = rows.filter(u => inGroup(u, g.key));
+          if (data.length === 0) return [];
+          return [{title: g.label, meta: String(data.length), data}];
+        },
+      ),
+    [rows, group],
   );
 
   const header = (
@@ -162,7 +167,7 @@ export const UsersScreen = ({navigation}: Props) => {
           stickySectionHeadersEnabled={false}
           contentContainerStyle={[
             styles.list,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
+            {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
           ]}
           ListHeaderComponent={
             <View style={[styles.head, styles.listHead]}>
@@ -201,6 +206,21 @@ export const UsersScreen = ({navigation}: Props) => {
     );
   }
 
+  // A role chip can filter out every row (round 3 #10): the board is empty
+  // for that chip, not blank.
+  if (sections.length === 0) {
+    return (
+      <View style={styles.root}>
+        {header}
+        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+          {search}
+          {chips}
+        </View>
+        <EmptyState icon="user-x" title={s.noMatchTitle} />
+      </View>
+    );
+  }
+
   return (
     <SectionList<User>
       style={styles.root}
@@ -212,7 +232,7 @@ export const UsersScreen = ({navigation}: Props) => {
       stickySectionHeadersEnabled={false}
       contentContainerStyle={[
         styles.list,
-        {paddingHorizontal: gutter, paddingBottom: space.x6},
+        {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
       ]}
       ListHeaderComponent={
         <View style={[styles.head, styles.listHead]}>

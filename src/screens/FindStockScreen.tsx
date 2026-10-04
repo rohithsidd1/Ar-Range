@@ -155,16 +155,39 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     />
   );
 
-  const search = (
-    <SearchField
-      value={query}
-      onChange={setQuery}
-      placeholder={s.findSearch}
-      onScan={() => go('FindScan', {})}
-    />
+  const search = useMemo(
+    () => (
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        placeholder={s.findSearch}
+        onScan={() => go('FindScan', {})}
+      />
+    ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [query],
   );
 
   const head = <View style={styles.head}>{search}</View>;
+
+  /**
+   * Round 3 #8: an empty query shows the catalog (the same SkuListCard rows
+   * Stock In draws), not an empty prompt — the Start empty state appears
+   * only when the catalog itself is empty.
+   */
+  const catalog = useMemo(() => {
+    const rows = [...app.skus].sort((a, b) => a.name.localeCompare(b.name));
+    return rows.map(sk => {
+      let onHand = 0;
+      let incoming = 0;
+      app.racks.forEach(r => {
+        const c = app.stock[r.code]?.[sk.code];
+        onHand += c?.onHand || 0;
+        incoming += c?.incoming || 0;
+      });
+      return {sku: sk, onHand, incoming};
+    });
+  }, [app.skus, app.racks, app.stock]);
 
   const emptyBody = (state: {
     icon: 'alert-triangle' | 'search' | 'circle-x';
@@ -208,23 +231,42 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     );
   }
 
-  // `16 — Start`: nothing typed, so the screen offers the scanner instead of
-  // an empty list.
-  if (!q) {
-    return emptyBody({
-      icon: 'search',
-      title: s.findStartTitle,
-      action: {label: s.searchScan, onPress: () => go('FindScan', {})},
-    });
-  }
+  // `16 — Start`: nothing typed. The catalog lists every item (round 3
+  // #8); the Start prompt — with its `Scan box` pill — shows only when the
+  // catalog itself is empty.
+  const startBody =
+    catalog.length === 0 ? (
+      <EmptyState
+        icon="search"
+        title={s.findStartTitle}
+        action={{label: s.searchScan, onPress: () => go('FindScan', {})}}
+      />
+    ) : (
+      <View style={styles.group}>
+        <SectionHeader row title={s.catalog} meta={String(catalog.length)} />
+        <View style={styles.stack}>
+          {catalog.map(({sku, onHand, incoming}) => (
+            <SkuListCard
+              key={sku.code}
+              name={sku.name}
+              barcode={sku.barcode}
+              onHand={onHand}
+              incoming={incoming}
+              leading={sku.imagePath ? <SkuPhoto sku={sku} size={48} /> : undefined}
+              onPress={() => setQuery(sku.barcode)}
+            />
+          ))}
+        </View>
+      </View>
+    );
 
   // `16 — Not in catalog`: a barcode or a name nothing in the store answers to.
-  if (!found) {
-    return emptyBody({
-      icon: 'circle-x',
-      iconTone: 'bad',
-      title: s.notInCatalogTitle,
-      action:
+  const notFoundBody = (
+    <EmptyState
+      icon="circle-x"
+      iconTone="bad"
+      title={s.notInCatalogTitle}
+      action={
         app.can('request_catalog') || app.can('create_sku')
           ? {
               label: s.requestItem,
@@ -232,14 +274,22 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
                 go('CreateSku', {mode: 'request', barcode: query.trim()}),
               outline: true,
             }
-          : undefined,
-    });
-  }
+          : undefined
+      }
+    />
+  );
 
   const onHand = totals?.onHand ?? 0;
   const incoming = totals?.incoming ?? 0;
   const onNoRack = onHand === 0 && incoming === 0;
 
+  /*
+   * ONE layout for every query state (round 3 #7): the header and the search
+   * field stay mounted at the same position whether the query is empty, has
+   * no match, or matches. The old code returned a different tree per state
+   * (`emptyBody` vs the result ScrollView), so the first keystroke unmounted
+   * the TextInput and dismissed the keyboard after one character.
+   */
   return (
     <View style={styles.root}>
       {header}
@@ -258,71 +308,79 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
           />
         }>
         {head}
-        {/*
-          `16 — On no rack` and `16 — Arriving` open with the item card;
-          `16 — Found` opens with the count card, because the On racks section
-          below it already answers "how much".
-        */}
-        {locs.length === 0 ? (
-          <SkuListCard
-            name={found.name}
-            barcode={found.barcode}
-            onHand={onHand}
-            incoming={incoming}
-            leading={<SkuPhoto sku={found} size={48} />}
-            onPress={() => go('Sku', {code: found.code})}
-          />
+        {!q ? (
+          startBody
+        ) : !found ? (
+          notFoundBody
         ) : (
-          <CountCard
-            columns={[
-              {label: s.onHandLabel, value: onHand, tone: onHand > 0 ? 'ok' : 'bad'},
-              {label: s.availableLabel, value: totals?.available ?? 0, tone: 'ok'},
-              {label: s.incomingLabel, value: incoming},
-            ]}
-          />
+          <>
+            {/*
+              `16 — On no rack` and `16 — Arriving` open with the item card;
+              `16 — Found` opens with the count card, because the On racks section
+              below it already answers "how much".
+            */}
+            {locs.length === 0 ? (
+              <SkuListCard
+                name={found.name}
+                barcode={found.barcode}
+                onHand={onHand}
+                incoming={incoming}
+                leading={found.imagePath ? <SkuPhoto sku={found} size={48} /> : undefined}
+                onPress={() => go('Sku', {code: found.code})}
+              />
+            ) : (
+              <CountCard
+                columns={[
+                  {label: s.onHandLabel, value: onHand, tone: onHand > 0 ? 'ok' : 'bad'},
+                  {label: s.availableLabel, value: totals?.available ?? 0, tone: 'ok'},
+                  {label: s.incomingLabel, value: incoming},
+                ]}
+              />
+            )}
+
+            {onNoRack && found ? (
+              <View style={styles.bare}>
+                <EmptyState
+                  icon="warehouse"
+                  title={s.onNoRackTitle}
+                  body={`${onHand.toLocaleString('en-IN')} ${s.units}`}
+                />
+              </View>
+            ) : null}
+
+            {locs.length > 0 ? (
+              <View style={styles.group}>
+                <SectionHeader row title={s.onRacks} meta={String(locs.length)} />
+                <View style={styles.stack}>
+                  {locs.map(l => (
+                    <RackLocationCard
+                      key={l.code}
+                      line={l}
+                      onPress={() => go('RackDetail', {code: l.code})}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+
+            {arriving.length > 0 ? (
+              <View style={styles.group}>
+                <SectionHeader row title={s.arriving} meta={String(arriving.length)} />
+                <View style={styles.stack}>
+                  {arriving.map(a => (
+                    <ArrivingCard
+                      key={a.id}
+                      number={a.number}
+                      caption={`${a.actor}, ${a.units.toLocaleString('en-IN')} ${s.units}`}
+                      rack={a.rack}
+                      onPress={() => go('SheetDetail', {id: a.id})}
+                    />
+                  ))}
+                </View>
+              </View>
+            ) : null}
+          </>
         )}
-
-        {onNoRack ? (
-          <View style={styles.bare}>
-            <EmptyState
-              icon="warehouse"
-              title={s.onNoRackTitle}
-              body={`${onHand.toLocaleString('en-IN')} ${s.units}`}
-            />
-          </View>
-        ) : null}
-
-        {locs.length > 0 ? (
-          <View style={styles.group}>
-            <SectionHeader row title={s.onRacks} meta={String(locs.length)} />
-            <View style={styles.stack}>
-              {locs.map(l => (
-                <RackLocationCard
-                  key={l.code}
-                  line={l}
-                  onPress={() => go('RackDetail', {code: l.code})}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
-
-        {arriving.length > 0 ? (
-          <View style={styles.group}>
-            <SectionHeader row title={s.arriving} meta={String(arriving.length)} />
-            <View style={styles.stack}>
-              {arriving.map(a => (
-                <ArrivingCard
-                  key={a.id}
-                  number={a.number}
-                  caption={`${a.actor}, ${a.units.toLocaleString('en-IN')} ${s.units}`}
-                  rack={a.rack}
-                  onPress={() => go('SheetDetail', {id: a.id})}
-                />
-              ))}
-            </View>
-          </View>
-        ) : null}
       </ScrollView>
     </View>
   );

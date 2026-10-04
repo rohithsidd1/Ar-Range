@@ -177,9 +177,13 @@ export const RackLocationCard = ({
 };
 
 /**
- * One history row of `18 — List`: the signed quantity and the item, the actor
- * and the time under it, the direction tag below, and the rack code with the
- * chevron on the right.
+ * One history row of `18 — List`.
+ *
+ * Round 3 #13 anatomy: the title takes the full width (two lines allowed),
+ * the meta line carries "actor, time" with the rack as a small RackTag, the
+ * type Pill keeps its own tag row, and the trailing is the signed numeral
+ * plus its unit only — the rack pill no longer crowds the right edge, so
+ * nothing clips and titles no longer truncate at ~14 chars.
  */
 export const MoveRowCard = ({
   title,
@@ -195,7 +199,7 @@ export const MoveRowCard = ({
   direction: string;
   tone: PillTone;
   /**
-   * `18 — List` trails the direction tag with the rack code pill; `14 — Item
+   * `18 — List` shows the rack in the meta line; `14 — Item
    * detail` has no rack there because the title already carries it. Omit it
    * for the item's own history rows.
    */
@@ -210,13 +214,14 @@ export const MoveRowCard = ({
     <Card onPress={onPress} chevron={false}>
       <View style={styles.row}>
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
+          <T v="h3" numberOfLines={2}>
             {title}
           </T>
-          <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+          <View style={styles.metaRow}>
+            <T v="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
               {caption}
             </T>
+            {rack ? <RackTag code={rack} picker={false} /> : null}
           </View>
           <View style={styles.tagRow}>
             <Pill text={direction} tone={tone} />
@@ -224,11 +229,15 @@ export const MoveRowCard = ({
         </View>
         <View style={styles.trail}>
           {qty ? (
-            <T v="amount" numeric numberOfLines={1}>
-              {qty}
-            </T>
+            <View style={styles.valueUnit}>
+              <T v="amount" numeric numberOfLines={1}>
+                {qty}
+              </T>
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {s.units}
+              </T>
+            </View>
           ) : null}
-          {rack ? <RackTag code={rack} picker={false} /> : null}
           <Icon name="chevron-right" size={20} color={color.n600} />
         </View>
       </View>
@@ -311,6 +320,18 @@ const makeStyles = (_color: Colors) => ({
   main: {flex: 1, minWidth: 0},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
   captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  /**
+   * History meta line (round 3 #13): "actor, time" with the rack tag inline.
+   * The caption flexes; the tag keeps its size, so the Pill never crowds
+   * the trailing numeral.
+   */
+  metaRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    minHeight: slots.statLabel,
+  },
+  metaText: {flex: 1, minWidth: 0},
   tagRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

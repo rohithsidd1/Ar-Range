@@ -2124,7 +2124,23 @@ export const FinderPlate: React.FC<{
   height?: number;
   /** Glyph in the hint pill — the staff frames give every hint one. */
   hintIcon?: IconName;
-}> = ({hint, state = 'live', size = 'picker', height, hintIcon}) => {
+  /**
+   * Live camera layer. Rendered absoluteFill FIRST — above the plate
+   * background, below the reticle/hint — inside this container, which owns
+   * the explicit height, radius and clipping. Siblings rendered before the
+   * plate (under its opaque background) showed a black preview. The plate
+   * background is drawn only when no camera layer is given. Round 3 #3.
+   */
+  camera?: React.ReactNode;
+  /** Escape hatch: let the plate fill a flex parent (FindScan's tall box). */
+  style?: StyleProp<ViewStyle>;
+  /**
+   * Fill the parent instead of taking the fixed plate height. The parent
+   * then owns the explicit (flex) height; radius + clip still come from
+   * the plate. Round 3 #3.
+   */
+  fill?: boolean;
+}> = ({hint, state = 'live', size = 'picker', height, hintIcon, camera, style, fill}) => {
   const styles = useThemedStyles(makeStyles);
   const staff = size === 'staff';
   const c = staff ? slots.reticleCornerStaff : slots.reticleCorner;
@@ -2148,6 +2164,7 @@ export const FinderPlate: React.FC<{
   });
   return (
     <View
+      testID="finder-plate"
       style={[
         styles.finderPlate,
         {
@@ -2158,8 +2175,14 @@ export const FinderPlate: React.FC<{
           // width. Step 12b settled this after measuring the frames: see
           // `slots.finderPicker`.
           height: height ?? slots.finderPlate,
+          // No opaque scrim over a live preview: the camera covers the
+          // plate, the plate colour shows only without one.
+          ...(camera ? {backgroundColor: 'transparent'} : null),
+          ...(fill ? {height: undefined, flex: 1} : null),
         },
+        style,
       ]}>
+      {camera ? <View style={styles.finderCamera} pointerEvents="none">{camera}</View> : null}
       {state === 'read' ? (
         <SuccessPlate />
       ) : (
@@ -3343,6 +3366,14 @@ const makeStyles = (color: Colors) => {
       overflow: 'hidden' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
+    },
+    /**
+     * Live camera layer: fills the plate above its background, below the
+     * reticle/hint overlays. The plate owns the height/radius/clip, so the
+     * Camera needs no size of its own. Round 3 #3.
+     */
+    finderCamera: {
+      ...StyleSheet.absoluteFillObject,
     },
     /** 200 x 80 reticle, centred on the plate. */
     reticle: {

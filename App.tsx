@@ -139,6 +139,22 @@ const MoreB = withBoundary(MoreScreen, 'More');
 const StockB = withBoundary(StockScreen, 'Stock');
 
 /**
+ * The navigator shell, derived as a PRIMITIVE from the store.
+ *
+ * `me` gets a fresh object identity on every 20 s poll (`loadGodown` maps new
+ * row objects), so branching on the object — or keying a navigator on it —
+ * remounts the whole tree and resets navigation state (back lands on Home).
+ * This selector reduces the store to 'login' | 'picker' | 'staff', memoised
+ * on `me?.id` plus the picker flag, so a refresh with the same user returns
+ * the same string and the navigator element identity never changes.
+ */
+export type ShellMode = 'login' | 'picker' | 'staff';
+export const shellModeFor = (
+  meId: string | null | undefined,
+  pickerOnly: boolean,
+): ShellMode => (!meId ? 'login' : pickerOnly ? 'picker' : 'staff');
+
+/**
  * ROOT NAVIGATOR — three shells, chosen by who is signed in.
  *
  *   signed out  a single Login screen
@@ -164,11 +180,22 @@ const StockB = withBoundary(StockScreen, 'Stock');
 function RootNavigator() {
   const app = useAppData();
   const {color} = useTheme();
-  const stack = stackScreenOptions(color);
+  // Memoised on the palette only: a store refresh must not hand the
+  // navigator a fresh options object (let alone a fresh tree) to diff.
+  const stack = useMemo(() => stackScreenOptions(color), [color]);
   // The picker never sees a tab bar, so its options must not carry one.
-  const pickerStack = {...stack, tabBarStyle: undefined};
+  const pickerStack = useMemo(() => ({...stack, tabBarStyle: undefined}), [stack]);
+  // Primitive mode, memoised on the user id + role flag — NOT on the `me`
+  // object, which gets a fresh identity on every 20 s poll. One stable
+  // navigator per mode; never keyed on an object.
+  const pickerOnly = app.me ? isPickerOnly(app.me) : false;
+  const mode = useMemo(
+    () => shellModeFor(app.me?.id, pickerOnly),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [app.me?.id, pickerOnly],
+  );
 
-  if (!app.me) {
+  if (mode === 'login') {
     return (
       <AuthStack.Navigator screenOptions={stack} initialRouteName="Login">
         <AuthStack.Screen name="Login" component={LoginScreen} />
@@ -176,7 +203,7 @@ function RootNavigator() {
     );
   }
 
-  if (isPickerOnly(app.me)) {
+  if (mode === 'picker') {
     return (
       <PickerStack.Navigator screenOptions={pickerStack} initialRouteName="PickerHome">
         <PickerStack.Screen name="PickerHome" component={PickerHomeB} />

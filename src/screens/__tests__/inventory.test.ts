@@ -133,19 +133,37 @@ describe('Create / edit / request item — `15 — *`', () => {
 
 describe('Find — the five `16 — *` frames', () => {
   it('draws one empty state per frame, off the query and the stock', () => {
-    // `16 — Start`: nothing typed.
-    expect(find).toMatch(/title: s\.findStartTitle/);
+    // `16 — Start`: nothing typed. Round 3 #8: the catalog lists every
+    // item; the Start prompt (with its `Scan box` pill) shows only when the
+    // catalog itself is empty.
+    expect(find).toMatch(/catalog\.length === 0 \? \(\s*\n\s*<EmptyState/);
+    expect(find).toMatch(/title=\{s\.findStartTitle\}/);
     expect(find).toMatch(/label: s\.searchScan, onPress: \(\) => go\('FindScan', \{\}\)/);
+    // Empty query otherwise lists the catalog in Stock In rows.
+    expect(find).toMatch(/\{!q \? \(\s*\n\s*startBody/);
+    expect(find).toMatch(/onPress=\{\(\) => setQuery\(sku\.barcode\)\}/);
     // `16 — Not in catalog`: typed, no match — and its glyph is RED, which is
     // the one ink glyph in the group that is not ink.
-    expect(find).toMatch(/icon: 'circle-x',\s*\n\s*iconTone: 'bad',/);
-    expect(find).toMatch(/title: s\.notInCatalogTitle/);
+    expect(find).toMatch(/icon="circle-x"/);
+    expect(find).toMatch(/iconTone="bad"/);
+    expect(find).toMatch(/title=\{s\.notInCatalogTitle\}/);
     // `16 — On no rack`: matched, nothing on hand and nothing incoming.
     expect(find).toMatch(/const onNoRack = onHand === 0 && incoming === 0;/);
     expect(find).toMatch(/title=\{s\.onNoRackTitle\}/);
     // `16 — Arriving`: open inward sheets still carrying a pending line.
     expect(find).toMatch(/l\.skuCode === found\.code && l\.status === 'pending'/);
     expect(find).toMatch(/<SectionHeader row title=\{s\.arriving\} meta=\{String\(arriving\.length\)\} \/>/);
+  });
+
+  it('keeps one mounted search field across query states', () => {
+    // Round 3 #7: the old code returned a different tree per state
+    // (emptyBody vs the result ScrollView), so the first keystroke unmounted
+    // the TextInput and dismissed the keyboard. One ScrollView, header and
+    // search always mounted, body switches inline.
+    expect(find).toMatch(/ONE layout for every query state/);
+    expect(find).toMatch(/\{head\}\s*\n\s*\{!q \? \(/);
+    expect(find).toMatch(/const search = useMemo\(/);
+    expect(find).toMatch(/<SearchField\s*\n\s*value=\{query\}/);
   });
 
   it('opens the count card only when the item is on a rack', () => {

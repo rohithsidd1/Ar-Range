@@ -19,6 +19,17 @@ export const DETENT_FRACTION: Record<Detent, number> = {
 export const DISMISS_FRACTION = 0.3;
 
 /**
+ * Minimum sheet height in px. A sheet whose content has not measured yet
+ * (async children) — or measures tiny — must still present a tappable body,
+ * not a 10 % sliver. Round 3 #2.
+ */
+export const SHEET_MIN_HEIGHT = 240;
+
+/** Clamp a settled sheet height to the minimum presentable body. */
+export const clampSheetHeight = (height: number): number =>
+  Math.max(height, SHEET_MIN_HEIGHT);
+
+/**
  * The height of a detent, given the window height.
  *
  * `content` is a minimum: a sheet whose content is taller than its detent

@@ -64,7 +64,10 @@ describe('round 2 #3 — the camera chain asks, resolves and reports', () => {
   });
 
   it('keeps the denied state on the Camera-off card with Open settings', () => {
-    expect(chrome).toMatch(/\{device && hasPermission \? \(/);
+    // Round 3 #3: the Camera is FinderPlate's first layer (above the plate
+    // background, below reticle/hint) — never a preceding sibling under the
+    // plate's opaque body, which rendered black.
+    expect(chrome).toMatch(/camera=\{\s*\n\s*device && hasPermission \? \(/);
     expect(chrome).toMatch(/<CameraOff \/>/);
     expect(chrome).toMatch(/Linking\.openSettings\(\)/);
   });

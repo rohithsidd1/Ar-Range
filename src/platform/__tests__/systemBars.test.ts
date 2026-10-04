@@ -112,29 +112,49 @@ describe('bottomClearance — one number, one owner', () => {
     expect(primitives).toMatch(
       /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
     );
-    // A list must not add its own: the tab bar is a flow sibling of the
-    // scene, so it cannot cover the last row, and a second inset would scroll
-    // 56 px of nothing.
+    // A list must not add its own *tab-bar-sized* inset by hand: the tab bar
+    // is a flow sibling of the scene, so it cannot cover the last row, and
+    // a second inset would scroll 56 px of nothing. Round 3 #4 keeps this
+    // rule but routes the one legitimate clearance — tab-visible scroll
+    // bodies — through `tabListClearance` in `edges.ts`, so it is greppable
+    // in exactly one place. (The flex: 1 chain is the load-bearing half of
+    // that fix: an unbounded ScrollView overflows the scene and its last
+    // rows render under the bar with no way to reach them.)
     // Three owners, and no screen: the tab bar, the flow bar (both in
     // primitives) and the sheet.
     const withInset = walk(path.join(ROOT, 'src'))
       .filter(f => /edges\.bottomInset/.test(fs.readFileSync(f, 'utf8')))
       .map(f => path.relative(ROOT, f))
       .sort();
+    // Round 3 #4 adds the four tab-visible scroll bodies, which read the
+    // inset only through `tabListClearance` (asserted above to be the sole
+    // helper) — everything else is unchanged.
     expect(withInset).toEqual([
       'src/platform/sheet.tsx',
       'src/platform/tabbar.tsx',
+      'src/screens/RackDetailScreen.tsx',
+      'src/screens/SettingsScreen.tsx',
+      'src/screens/UsersScreen.tsx',
+      'src/screens/sheet/SheetDetailScreen.tsx',
       'src/ui/primitives.tsx',
     ]);
-    // No list content container adds one of its own.
+    // No list content container reaches for the raw inset or the bar height
+    // directly; tab-visible bodies use the helper (stripped before matching).
     const listPads = walk(path.join(ROOT, 'src'))
-      .filter(f =>
-        /contentContainerStyle[\s\S]{0,200}(bottomInset|tabBarHeight)/.test(
-          fs.readFileSync(f, 'utf8'),
-        ),
-      )
+      .filter(f => {
+        const src = fs
+          .readFileSync(f, 'utf8')
+          .replace(/tabListClearance\(edges\.bottomInset\)/g, '');
+        return /contentContainerStyle[\s\S]{0,200}(bottomInset|tabBarHeight)/.test(
+          src,
+        );
+      })
       .map(f => path.relative(ROOT, f));
     expect(listPads).toEqual([]);
+    // ...and the helper itself clears the bar plus the inset.
+    const edges = code(read('src', 'platform', 'edges.ts'));
+    expect(edges).toMatch(/export const tabListClearance/);
+    expect(edges).toMatch(/Math\.max\(space\.x6, tabBarHeight\(bottomInset\)\)/);
   });
 
   it('keeps the tab bar in flow, so it cannot overlap a list', () => {

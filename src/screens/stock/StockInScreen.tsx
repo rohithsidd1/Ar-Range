@@ -145,7 +145,6 @@ export const StockInScreen = ({navigation, route}: Props) => {
         query={query}
         onQuery={setQuery}
         onClose={close}
-        onMore={clearRefusal}
         onCode={accept}
         onRackLabel={() => app.say(s.rackLabelIn)}
         banner={ui.banner ? ui.banner.text : null}

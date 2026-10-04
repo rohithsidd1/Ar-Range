@@ -159,24 +159,37 @@ export const ScanChrome: React.FC<{
 
   return (
     <View style={styles.root}>
-      <View style={styles.plateBox}>
-        {device && hasPermission ? (
-          <Camera
-            style={StyleSheet.absoluteFill}
-            device={device}
-            isActive={focused && !paused}
-            torch={lit ? 'on' : 'off'}
-            codeScanner={scanner}
-          />
-        ) : (
-          <CameraOff />
-        )}
+      <View
+        style={[
+          styles.plateBox,
+          {
+            // The plate owns the geometry: explicit height, radius + clip,
+            // dark plate colour. The Camera fills it as FinderPlate's first
+            // layer (above this background, below reticle/hint) — never as
+            // a preceding sibling under the plate's opaque body. Round 3 #3.
+            height: box === 'bare' ? slots.finderStaffBare : slots.finderStaff,
+            backgroundColor: color.scanField,
+          },
+        ]}>
         <FinderPlate
           size="staff"
           height={box === 'bare' ? slots.finderStaffBare : slots.finderStaff}
           hint={paused ? pausedHint ?? 'Paused' : hint}
           hintIcon={paused ? 'pause' : 'scan-line'}
           state={paused ? 'paused' : 'live'}
+          camera={
+            device && hasPermission ? (
+              <Camera
+                style={StyleSheet.absoluteFill}
+                device={device}
+                isActive={focused && !paused}
+                torch={lit ? 'on' : 'off'}
+                codeScanner={scanner}
+              />
+            ) : (
+              <CameraOff />
+            )
+          }
         />
         <ScanTorchButton lit={lit} onToggle={() => setLit(v => !v)} />
         {/*

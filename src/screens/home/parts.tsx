@@ -153,11 +153,23 @@ export const RecentSheetCard = ({
   const styles = useThemedStyles(makeStyles);
   return (
     <Card gapless onPress={go}>
-      <View style={styles.row}>
+      <View style={styles.recentRow}>
         <View style={styles.rowText}>
-          <T v="h3" numberOfLines={1}>
-            {number}
-          </T>
+          {/* Round 3 #12: the numeral sits on the title line, not stacked
+              on a row of its own. */}
+          <View style={styles.titleLine}>
+            <T v="h3" numberOfLines={1} style={styles.title}>
+              {number}
+            </T>
+            <View style={styles.valueUnit}>
+              <T v="amount" numeric numberOfLines={1}>
+                {units}
+              </T>
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {s.units}
+              </T>
+            </View>
+          </View>
           <T v="caption" color="secondary" numberOfLines={1}>
             {caption}
           </T>
@@ -166,14 +178,6 @@ export const RecentSheetCard = ({
               <Pill key={t.text} text={t.text} tone={t.tone} />
             ))}
           </Stack>
-        </View>
-        <View style={styles.rowSide}>
-          <T v="amount" numeric>
-            {units}
-          </T>
-          <T v="caption" color="secondary">
-            {s.units}
-          </T>
         </View>
       </View>
     </Card>
@@ -209,5 +213,18 @@ const makeStyles = (color: Colors) => ({
     gap: space.x2,
     flexShrink: 0,
   },
+  /**
+   * Recent sheet row (round 3 #12): no outer padding — the Card owns the
+   * inset — with the numeral on the title line instead of stacked.
+   */
+  recentRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  /** Sheet number and numeral share the title line (round 3 #12). */
+  titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
+  title: {flex: 1, minWidth: 0},
+  valueUnit: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 6},
   tagRow: {paddingTop: space.x1, flexWrap: 'wrap' as const},
 });

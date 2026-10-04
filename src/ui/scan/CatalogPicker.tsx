@@ -2,8 +2,9 @@ import React from 'react';
 import {Image, View} from 'react-native';
 
 import type {Sku} from '../../store/types';
-import {useTheme} from '../../theme';
-import {Card, EmptyState, Numeral, Row, Stack} from '../primitives';
+import {useTheme, useThemedStyles} from '../../theme';
+import {space} from '../../theme/tokens';
+import {Card, EmptyState, Numeral, PhotoFrame, Stack} from '../primitives';
 import {SkuPhoto} from '../SkuPhoto';
 import {T} from '../T';
 import {hit} from '../../utils/search';
@@ -105,18 +106,45 @@ export const CatalogPicker: React.FC<{
   );
 };
 
-/** One catalog result: photo, name over barcode, units and the chevron. */
+/**
+ * One catalog result: photo, name over barcode, units and the chevron.
+ *
+ * Round 3 #12: a single padding layer — the row lays out inline in the
+ * Card instead of nesting a padded `Row` inside a padded `Card` (which
+ * stacked 16 + 16 horizontal and 16 + 12 vertical). The numeral sits on the
+ * title line; the placeholder is the 48 package frame, not a letter square.
+ */
 const SkuResultRow: React.FC<{sku: Sku; qty: number; onPress: () => void}> = ({
   sku,
   qty,
   onPress,
-}) => (
-  <Card gapless onPress={onPress}>
-    <Row
-      leading={<SkuPhoto sku={sku} size={48} />}
-      title={sku.name}
-      sub={sku.barcode}
-      trailing={<Numeral value={qty} unit="units" />}
-    />
-  </Card>
-);
+}) => {
+  const styles = useThemedStyles(makeRowStyles);
+  return (
+    <Card gapless onPress={onPress}>
+      <View style={styles.row}>
+        {sku.imagePath ? <SkuPhoto sku={sku} size={48} /> : <PhotoFrame size={48} />}
+        <View style={styles.text}>
+          <View style={styles.titleLine}>
+            <T v="h3" numberOfLines={1} style={styles.title}>
+              {sku.name}
+            </T>
+            <Numeral value={qty} unit="units" />
+          </View>
+          <T v="caption" color="secondary" numberOfLines={1}>
+            {sku.barcode}
+          </T>
+        </View>
+      </View>
+    </Card>
+  );
+};
+
+const makeRowStyles = () => ({
+  /** One 12-gapped row, no outer padding — the Card owns the inset. */
+  row: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  text: {flex: 1, minWidth: 0},
+  /** Name and numeral share the title line; the barcode sits under it. */
+  titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
+  title: {flex: 1, minWidth: 0},
+});

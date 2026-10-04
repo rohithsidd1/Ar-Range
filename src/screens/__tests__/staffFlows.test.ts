@@ -131,7 +131,10 @@ describe('Sheet detail — the status table drives the bar', () => {
   });
 
   it('draws the header as one inverted block, not an identity card', () => {
-    expect(detail).toMatch(/<InvertedHeader/);
+    // Round 3 #6: through AppHeader, which owns the top inset once — a bare
+    // InvertedHeader defaulted the inset to 0 and submerged under the bar.
+    expect(detail).toMatch(/<AppHeader\s*\n\s*variant="inverted"/);
+    expect(detail).not.toMatch(/<InvertedHeader/);
     expect(code(detail)).not.toMatch(/<SheetHeader/);
     // The frames have no Lines / Done / Units stat row on this screen.
     expect(code(detail)).not.toMatch(/label="Lines"[\s\S]{0,40}Stat/);

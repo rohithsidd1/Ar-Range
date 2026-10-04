@@ -50,6 +50,11 @@ export const stockStrings = {
     `${n} ${n === 1 ? 'line' : 'lines'}, ${units.toLocaleString('en-IN')} units`,
   continue: (number: string) => `Continue ${number}`,
   startNew: 'Start new',
+  /** Overflow (⋯) menu. Round 3 #11. */
+  overflowTitle: 'Options',
+  switchToGun: 'Switch to gun',
+  switchToCamera: 'Switch to camera',
+  cancelDraft: 'Cancel draft',
   /** Close sheet. */
   closeTitle: (number: string) => `Close ${number}`,
   reserved: 'Reserved',

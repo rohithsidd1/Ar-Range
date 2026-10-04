@@ -21,7 +21,7 @@ import {
  */
 
 describe('iOS navigation — the edge swipe is on every stack', () => {
-  it('enables both the swipe and its full-screen variant', async () => {
+  it('enables the edge swipe but not its full-screen variant', async () => {
     const {stackScreenOptions, fullBleedScreenOptions} = await loadFor(
       'ios',
       'navigation',
@@ -29,7 +29,10 @@ describe('iOS navigation — the edge swipe is on every stack', () => {
     const palette = {ink: '#111111', ground: '#FFFFFF'} as never;
     for (const options of [stackScreenOptions(palette), fullBleedScreenOptions(palette)]) {
       expect(options.gestureEnabled).toBe(true);
-      expect(options.fullScreenGestureEnabled).toBe(true);
+      // Round 3 #5: the full-screen gesture fires on the horizontal
+      // component of a vertical scroll and pops the screen mid-scroll —
+      // edge swipe only.
+      expect(options.fullScreenGestureEnabled).toBe(false);
       // iOS keeps UIKit's own push animation; the app only overrides screens
       // that own the whole window.
       expect(options.animation).toBe('default');

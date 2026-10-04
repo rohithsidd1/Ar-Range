@@ -199,7 +199,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
             barcode={item.barcode}
             onHand={app.totalOf(item.code)}
             incoming={incomingOf(item.code)}
-            leading={<SkuPhoto sku={item} size={48} />}
+            leading={item.imagePath ? <SkuPhoto sku={item} size={48} /> : undefined}
             onPress={() => go('Sku', {code: item.code})}
           />
         )}

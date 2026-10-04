@@ -39,10 +39,11 @@ const isLight = (hex: string): boolean => {
 const base = (c: Colors, statusBarHidden: boolean): NativeStackNavigationOptions => ({
   // We draw the header; the navigator must not.
   headerShown: false,
-  // iOS keeps the interactive back swipe, including the full-screen variant
-  // used on the root screen. Android has no equivalent gesture.
+  // iOS keeps the edge back swipe; the full-screen variant also fires on
+  // the horizontal component of a vertical scroll and pops the screen
+  // mid-scroll, so it stays off (edge swipe only).
   gestureEnabled: Platform.OS === 'ios',
-  fullScreenGestureEnabled: Platform.OS === 'ios',
+  fullScreenGestureEnabled: false,
   animation: Platform.OS === 'ios' ? 'default' : 'slide_from_right',
   animationDuration: Platform.OS === 'ios' ? 320 : 260,
   statusBarHidden,

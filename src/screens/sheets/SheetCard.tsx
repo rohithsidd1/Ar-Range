@@ -41,9 +41,21 @@ export const SheetListCard = ({
     <Card gapless onPress={go}>
       <View style={styles.row}>
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
-            {number}
-          </T>
+          {/* Round 3 #12: the numeral sits on the title line, not stacked
+              on a row of its own. */}
+          <View style={styles.titleLine}>
+            <T v="h3" numberOfLines={1} style={styles.title}>
+              {number}
+            </T>
+            <View style={styles.units}>
+              <T v="amount" numeric numberOfLines={1}>
+                {units.toLocaleString('en-IN')}
+              </T>
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {s.units}
+              </T>
+            </View>
+          </View>
           <T v="caption" color="secondary" numberOfLines={1}>
             {caption}
           </T>
@@ -56,17 +68,7 @@ export const SheetListCard = ({
             ]}
           />
         </View>
-        <View style={styles.side}>
-          <View style={styles.units}>
-            <T v="amount" numeric>
-              {units.toLocaleString('en-IN')}
-            </T>
-            <T v="caption" color="secondary">
-              {s.units}
-            </T>
-          </View>
-          <Icon name="chevron-right" size={20} color={color.n600} />
-        </View>
+        <Icon name="chevron-right" size={20} color={color.n600} />
       </View>
     </Card>
   );
@@ -118,6 +120,9 @@ const makeStyles = (color: Colors) => ({
     gap: space.x3,
   },
   main: {flex: 1, minWidth: 0},
+  /** Number and numeral share the title line (round 3 #12). */
+  titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
+  title: {flex: 1, minWidth: 0},
   side: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

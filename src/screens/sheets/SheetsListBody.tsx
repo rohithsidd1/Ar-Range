@@ -96,9 +96,9 @@ export const SheetsListBody: React.FC<{
       </View>
     );
   }
-  // A visible-but-uncategorised board (e.g. only cancelled sheets pass the
-  // filter) leaves `sections` empty while `state` is 'ready': show the empty
-  // state instead of a bare picker strip.
+  // Every loaded status is categorised (Done / Cancelled included, round 3
+  // #9), so empty sections here means the filter — not the board — removed
+  // everything: show the empty state instead of a bare picker strip.
   if (sections.length === 0) {
     return (
       <EmptyState icon="clipboard-list" title={empty.title} body={empty.body} />

@@ -25,6 +25,9 @@ export const sheetsStrings = {
   inProgress: 'In progress',
   desk: 'At desk',
   doneToday: 'Done today',
+  /** Terminal sections: every loaded sheet is categorised (round 3 #9). */
+  done: 'Done',
+  cancelled: 'Cancelled',
   /** The header plus button's sheet. */
   newSheet: 'New sheet',
   stockIn: 'Stock In',

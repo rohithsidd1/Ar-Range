@@ -7,14 +7,14 @@ import {useAppData} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {sheetActions} from '../../store/selectors';
 import type {Sheet, SheetEvent} from '../../store/types';
-import {refreshControlProps, scrollDefaults} from '../../platform';
+import {refreshControlProps, scrollDefaults, tabListClearance, useEdges} from '../../platform';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
+  AppHeader,
   Banner,
   Card,
   EmptyState,
-  InvertedHeader,
   Pill,
   SectionHeader,
   Stack,
@@ -55,7 +55,9 @@ const SheetNotFound = ({onBack}: {onBack: () => void}) => {
   const styles = useThemedStyles(makeStyles);
   return (
   <View style={styles.root}>
-    <InvertedHeader title={s.notFoundTitle} onBack={onBack} />
+    {/* Round 3 #6: via AppHeader, which owns the top inset once — a bare
+        InvertedHeader defaults the inset to 0 and submerges under the bar. */}
+    <AppHeader variant="inverted" title={s.notFoundTitle} onBack={onBack} />
     <EmptyState
       icon="circle-alert"
       title={s.notFoundTitle}
@@ -85,6 +87,7 @@ export const SheetDetailPane = ({
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
+  const edges = useEdges();
   const [events, setEvents] = useState<SheetEvent[] | null>(null);
   const sheetId = sheet.id;
   const live = useLiveReload(true, 'sheets');
@@ -137,19 +140,24 @@ export const SheetDetailPane = ({
 
   return (
     <View style={styles.root}>
-      <InvertedHeader
+      {/* Round 3 #6: via AppHeader, which owns the top inset once — a bare
+          InvertedHeader defaults the inset to 0 and submerges under the bar. */}
+      <AppHeader
+        variant="inverted"
         title={sheet.number}
         tags={[
           sheet.type === 'out' ? 'OUT' : 'IN',
           statusLabel(sheet.status).toUpperCase(),
         ]}
         tagTones={[sheet.type === 'out' ? 'out' : 'in', statusTone(sheet.status)]}
-        meta={meta}
+        sub={meta}
+        metaIcon="clock"
         trailing={`${d.totalUnits.toLocaleString('en-IN')} ${s.units}`}
         onBack={onBack}
-        onMore={() => go('SheetDetail', {id: sheet.id})}
+        actions={[{icon: 'info', label: 'More', onPress: () => go('SheetDetail', {id: sheet.id})}]}
       />
       <ScrollView
+        style={styles.scroll}
         keyboardShouldPersistTaps="handled"
         {...scrollDefaults}
         refreshControl={
@@ -160,7 +168,7 @@ export const SheetDetailPane = ({
         }
         contentContainerStyle={[
           styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
+          {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
         ]}>
         {notice ? <Banner tone="bad" text={notice} /> : null}
         {blocked ? <SheetBlockedBanner caption={blocked.caption ?? ''} /> : null}
@@ -250,6 +258,8 @@ export const SheetDetailPane = ({
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /** The body ScrollView fills the scene between header and tab bar. Round 3 #4. */
+  scroll: {flex: 1},
   body: {gap: space.x3, paddingTop: space.x2},
   issueRow: {
     flexDirection: 'row' as const,

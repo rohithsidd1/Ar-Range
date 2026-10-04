@@ -20,7 +20,7 @@ import {
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {KeyboardShell, scrollDefaults} from '../platform';
+import {KeyboardShell, scrollDefaults, tabListClearance, useEdges} from '../platform';
 import {SummaryCard} from './racks/RackCards';
 import {RackContentsCard, RackMoveCard, type RackLine} from './racks/RackParts';
 import {AdjustPanel, type AdjustTarget} from './racks/AdjustPanel';
@@ -50,6 +50,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
+  const edges = useEdges();
   const code = route.params.code;
   const rack = app.racks.find(r => r.code === code);
   const [fillOpen, setFillOpen] = useState(false);
@@ -127,7 +128,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           {...scrollDefaults}
           contentContainerStyle={[
             styles.body,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
+            {paddingHorizontal: gutter, paddingBottom: tabListClearance(edges.bottomInset)},
           ]}>
         <SummaryCard
           columns={[
@@ -271,6 +272,13 @@ function useRackMoves(code: string) {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /**
+   * The keyboard shell's own style: flex: 1 bounds the body ScrollView to
+   * the space between the header and the bottom bar (or tab bar). Without
+   * it the shell sizes to its content, the ScrollView never scrolls, and
+   * the last rows render under the tab bar. Round 3 #4.
+   */
+  fill: {flex: 1},
   /** The frame's body column: 12 below the header, 10 between the cards. */
   body: {paddingTop: space.x3, gap: layout.cardGap},
   gap: {gap: layout.cardGap},

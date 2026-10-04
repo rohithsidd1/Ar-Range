@@ -1,14 +1,15 @@
-import React from 'react';
+import React, {useState} from 'react';
 import {RefreshControl, ScrollView, View} from 'react-native';
 
 import type {Sheet} from '../../store/types';
+import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
-import {AppHeader, Banner, Stack} from '../../ui/primitives';
+import {AppHeader, Banner, SecondaryButton, Stack} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {refreshControlProps, scrollDefaults} from '../../platform';
+import {BottomSheet, refreshControlProps, scrollDefaults, tapLight} from '../../platform';
 import {savedLabel, tagToneFor} from './shared';
 import {stockStrings as s} from './strings';
 
@@ -30,7 +31,6 @@ export const StockBody: React.FC<{
   query: string;
   onQuery: (q: string) => void;
   onClose: () => void;
-  onMore: () => void;
   onCode: (code: string) => void;
   onRackLabel: () => void;
   banner?: string | null;
@@ -46,7 +46,6 @@ export const StockBody: React.FC<{
   query,
   onQuery,
   onClose,
-  onMore,
   onCode,
   onRackLabel,
   banner,
@@ -58,6 +57,11 @@ export const StockBody: React.FC<{
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
+  const scan = useScanSource();
+  // Round 3 #11: the ⋯ opens a menu — Keep draft, switch scan source,
+  // Cancel draft — instead of silently clearing the refusal card.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const switchLabel = scan.useCamera ? s.switchToGun : s.switchToCamera;
 
   return (
     <View style={styles.root}>
@@ -70,7 +74,7 @@ export const StockBody: React.FC<{
         variant="child"
         title={direction === 'in' ? s.in : s.out}
         onBack={onClose}
-        actions={[{icon: 'more-horizontal', label: 'More', onPress: onMore}]}
+        actions={[{icon: 'more-horizontal', label: 'More', onPress: () => setMenuOpen(true)}]}
       />
       {/*
         The caption row and the scan block sit inside the 20 gutter, exactly
@@ -120,6 +124,38 @@ export const StockBody: React.FC<{
         </Stack>
       </ScrollView>
       {bar}
+      {menuOpen ? (
+        <BottomSheet
+          visible={menuOpen}
+          title={s.overflowTitle}
+          onClose={() => setMenuOpen(false)}>
+          <Stack gap="x2">
+            <SecondaryButton
+              label={s.keepDraft}
+              onPress={() => setMenuOpen(false)}
+            />
+            <SecondaryButton
+              label={switchLabel}
+              icon={scan.useCamera ? 'bluetooth' : 'camera'}
+              onPress={() => {
+                scan.setPreference(scan.useCamera ? 'hardware' : 'camera');
+                tapLight();
+                setMenuOpen(false);
+              }}
+            />
+            {sheet ? (
+              <SecondaryButton
+                label={s.cancelDraft}
+                icon="x"
+                onPress={() => {
+                  setMenuOpen(false);
+                  onClose();
+                }}
+              />
+            ) : null}
+          </Stack>
+        </BottomSheet>
+      ) : null}
     </View>
   );
 };

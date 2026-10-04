@@ -127,6 +127,15 @@ export const SheetsScreen = ({route}: Props) => {
   const doneToday = inVisible(
     sh => sh.status === 'completed' && stamp(new Date(sh.completedAt ?? sh.updatedAt)).day === today,
   );
+  // Round 3 #9: terminal sheets are categorised, not dropped. Completed
+  // older than today lands in Done; every cancelled sheet lands in
+  // Cancelled. With all five statuses claimed, `sections` is empty only
+  // when nothing at all is loaded — the EmptyState can no longer disagree
+  // with Home's Recent over a cancelled sheet.
+  const done = inVisible(
+    sh => sh.status === 'completed' && stamp(new Date(sh.completedAt ?? sh.updatedAt)).day !== today,
+  );
+  const cancelled = inVisible(sh => sh.status === 'cancelled');
 
   const sections = [
     {title: s.drafts, rows: drafts},
@@ -134,6 +143,8 @@ export const SheetsScreen = ({route}: Props) => {
     {title: s.inProgress, rows: inProgress},
     {title: s.desk, rows: atDesk},
     {title: s.doneToday, rows: doneToday},
+    {title: s.done, rows: done},
+    {title: s.cancelled, rows: cancelled},
   ].filter(sec => sec.rows.length > 0);
 
   const pickerNames = app.pickers.map(p => ({
