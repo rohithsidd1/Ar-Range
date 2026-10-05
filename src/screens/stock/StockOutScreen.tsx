@@ -1,21 +1,20 @@
 import React, {useState} from 'react';
-import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
-import {useThemedStyles, type Colors} from '../../theme';
 import {
   AppHeader,
   BottomBar,
   EmptyState,
   PrimaryButton,
   Stack,
+  Screen,
 } from '../../ui/primitives';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
-import {KeyboardShell, tapLight} from '../../platform';
+import {tapLight} from '../../platform';
 import {OutLineEditor} from './OutLineEditor';
 import {RackPickerPanel} from './RackPickerPanel';
 import {UnknownCodeCard} from './StockStates';
@@ -44,7 +43,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'StockOut'>;
 export const StockOutScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const ui = useAppUi();
-  const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   const [query, setQuery] = useState('');
 
@@ -81,14 +79,17 @@ export const StockOutScreen = ({navigation, route}: Props) => {
 
   if (!app.can('create_sheet')) {
     return (
-      <View style={styles.root}>
-        <AppHeader
-          variant="child"
-          title={s.out}
-          onBack={() => navigation.goBack()}
-        />
+      <Screen
+        keyboard
+        header={
+          <AppHeader
+            variant="child"
+            title={s.out}
+            onBack={() => navigation.goBack()}
+          />
+        }>
         <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
-      </View>
+      </Screen>
     );
   }
 
@@ -107,7 +108,9 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   );
 
   return (
-    <KeyboardShell style={styles.root}>
+    // Round 13: `Screen` is the shell, so the 16 under the chrome's top bar is
+    // the primitive's — see StockInScreen for the same change.
+    <Screen keyboard>
       <StockBody
         direction="out"
         sheet={sheet}
@@ -215,10 +218,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
           }}
         />
       ) : null}
-    </KeyboardShell>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-});

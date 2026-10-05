@@ -14,7 +14,7 @@ import {
   type TextLayoutEventData,
   type ViewStyle,
 } from 'react-native';
-import {useGo} from '../navigation/go';
+import {useGo, useTabRoot} from '../navigation/go';
 
 import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
@@ -25,6 +25,7 @@ import {
   refreshControlProps,
   returnKeyFor,
   rippleFor,
+  scrollUnderClearance,
   scrollDefaults,
   tapLight,
   useEdges,
@@ -322,55 +323,48 @@ const RootHeader: React.FC<{
    * `padding: 20px 100px 12px` every 800 × 1280 frame declares.
    */
   const inset = contentMax ? Math.max(0, (width - contentMax) / 2) : 0;
-  // The title-to-caption gap is `styles.header`'s own 4 px column gap and the
-  // 12 px bottom padding is the header's too — so neither distance is set
-  // between the rows, which is where a line-height or a caption margin used
-  // to inflate it. The one-row arrangement overrides both with its measured
-  // values and keeps its inline 12 px gaps.
-  return (
-    <View
-      style={[
-        styles.header,
-        oneRow ? styles.headerOneRow : {paddingTop: topInset},
-        {paddingHorizontal: inset},
-      ]}>
-      <View
-        style={[
-          styles.headerRow,
-          oneRow && styles.headerRowOneRow,
-          contentColumnStyle(contentMax),
-          oneRow ? null : {paddingHorizontal: gutter},
-        ]}>
-        {onBack ? (
-          <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
-        ) : null}
-        {/* `collapsable={false}` keeps the wrapper measurable, which is what
-            the Gallery's inset probe reads; it lays out identically. */}
-        <View ref={titleRef} collapsable={false} style={styles.headerText}>
-          <T v="h1" numberOfLines={1} style={headerTextStyle(HEADER_TITLE_SIZE.staff)}>
-            {title}
-          </T>
-        </View>
-        {/*
-          In the one-row arrangement the caption and the live word sit beside
-          the title instead of under it, in that order and 12 apart.
-        */}
-        {oneRow && sub ? (
+  /**
+   * THE HEADER IS A COLUMN, NOT A ROW OF ROWS.
+   *
+   * Round 13: the title sat in a 40-high row beside the round buttons, with
+   * the caption in a second row *below* that row. So the caption cleared the
+   * bottom of a box sized by the buttons, not the bottom of the text — and the
+   * slack between a 24 pt title's baseline box and that row's edge was 6–10 px
+   * before the 4 px gap even started. That is the whole of the ~14–24 px the
+   * device measured, and no amount of tightening the line boxes could remove it,
+   * because the row's height was the wrong edge to measure from.
+   *
+   * So the title and the caption share ONE column with a 4 px gap, and the
+   * actions are a sibling of that column, aligned to its top. The column's own
+   * height — `title + 4 + caption` — is what the buttons must fit inside, and
+   * 40 fits inside 28 + 4 + 17.
+   *
+   * `oneRow` (the 800 × 360 frames) still collapses to a single row: there the
+   * caption sits BESIDE the title, measured from `8 — Racks, landscape`.
+   */
+  const captionRow =
+    !oneRow && (sub || syncState) ? (
+      <View style={styles.headerCaption}>
+        {sub ? (
           <T
             v="caption"
             color="secondary"
             numberOfLines={1}
-            style={[styles.headerInline, headerTextStyle(HEADER_CAPTION_SIZE.staff)]}>
+            style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
             {sub}
           </T>
         ) : null}
-        {oneRow && syncState ? (
+        {syncState ? (
           <Pressable
             onPress={syncState.kind === 'offline' ? syncState.onRetry : undefined}
             disabled={syncState.kind !== 'offline'}
+            hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
             accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
             accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
             style={styles.syncHit}>
+            {/* The green dot is the live word's other half: `8 — List` and
+                `22 — All` both draw `Live` with an 8 px green disc 6 to its
+                left, and the disc is what says "this is current". */}
             {syncState.kind === 'live' ? (
               <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
             ) : null}
@@ -388,75 +382,112 @@ const RootHeader: React.FC<{
             </T>
           </Pressable>
         ) : null}
-        {action ? (
-          <Pressable
-            onPress={action.onPress}
-            disabled={action.disabled}
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel={action.label}
-            android_ripple={ripple(color)}
-            style={state => [
-              styles.headerAction,
-              action.disabled && styles.disabled,
-              pressedStyle('pill')(state),
-            ]}>
-            {action.icon ? (
-              <Icon name={action.icon} size={20} color={s.text.inverse} />
-            ) : null}
-            <T v="btn" color="inverse" numberOfLines={1}>
-              {action.label}
-            </T>
-          </Pressable>
-        ) : null}
-        {shown?.map(a => (
-          <RoundButton
-            key={a.label}
-            icon={a.icon}
-            onPress={a.onPress}
-            label={a.label}
-            filled={a.filled}
-          />
-        ))}
-        {bell ? (
-          <View>
-            <RoundButton
-              icon="bell"
-              onPress={bell.onPress}
-              label={`${bell.count} unread notifications`}
-            />
-            {bell.count > 0 ? (
-              <View style={styles.bellBadge} pointerEvents="none">
-                <T v="badge" color="primary" align="center" numberOfLines={1}>
-                  {bell.count > 99 ? '99+' : String(bell.count)}
-                </T>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
       </View>
-      {/*
-        The live caption is its OWN 18-high row under the title row, not a
-        second line inside it: `8 — List` and every `13`/`16`/`18` frame put
-        the green dot and the word 40 px below the title's row, and the round
-        buttons align with the title, not with the pair.
-      */}
-      {/*
-        The caption row is its OWN 18-high row under the title row, not a
-        second line inside it: `7 — Manager` and `8 — List` both put the word
-        40 px below the title's row, and the round buttons align with the
-        title alone. When the screen carries both a caption and the live
-        state they share the row, 12 apart — `7 — Manager` reads
-        `Good morning, Priya` then the green `Live` dot.
-      */}
-      {!oneRow && (sub || syncState) ? (
-        <View style={[styles.syncRow, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
+    ) : null;
+
+  /** Title above, caption 4 px under it, in one column. */
+  const titleColumn = (
+    <View
+      style={[
+        styles.headerText,
+        oneRow ? null : styles.headerColumn,
+        contentColumnStyle(contentMax),
+      ]}>
+      {/* `collapsable={false}` keeps the wrapper measurable, which is what the
+          Gallery's inset probe reads; it lays out identically. */}
+      <View ref={titleRef} collapsable={false}>
+        <T v="h1" numberOfLines={1} style={headerTextStyle(HEADER_TITLE_SIZE.staff)}>
+          {title}
+        </T>
+      </View>
+      {captionRow}
+    </View>
+  );
+
+  /** The back chevron, then the column, then the buttons — one row. */
+  const actionsRow = (
+    <>
+      {onBack ? <RoundButton icon="chevron-left" onPress={onBack} label="Back" /> : null}
+      {action ? (
+        <Pressable
+          onPress={action.onPress}
+          disabled={action.disabled}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={action.label}
+          android_ripple={ripple(color)}
+          style={state => [
+            styles.headerAction,
+            action.disabled && styles.disabled,
+            pressedStyle('pill')(state),
+          ]}>
+          {action.icon ? (
+            <Icon name={action.icon} size={20} color={s.text.inverse} />
+          ) : null}
+          <T v="btn" color="inverse" numberOfLines={1}>
+            {action.label}
+          </T>
+        </Pressable>
+      ) : null}
+      {shown?.map(a => (
+        <RoundButton
+          key={a.label}
+          icon={a.icon}
+          onPress={a.onPress}
+          label={a.label}
+          filled={a.filled}
+        />
+      ))}
+      {bell ? (
+        <View>
+          <RoundButton
+            icon="bell"
+            onPress={bell.onPress}
+            label={`${bell.count} unread notifications`}
+          />
+          {bell.count > 0 ? (
+            <View style={styles.bellBadge} pointerEvents="none">
+              <T v="badge" color="primary" align="center" numberOfLines={1}>
+                {bell.count > 99 ? '99+' : String(bell.count)}
+              </T>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+    </>
+  );
+
+  return (
+    <View
+      style={[
+        styles.header,
+        oneRow ? styles.headerOneRow : {paddingTop: topInset},
+        {paddingHorizontal: inset},
+      ]}>
+      {oneRow ? (
+        // The 800 × 360 frames keep their measured single row: title, caption,
+        // live word, buttons, 8 px above and below, 64 tall in total.
+        <View
+          style={[
+            styles.headerRow,
+            styles.headerRowOneRow,
+            contentColumnStyle(contentMax),
+            {paddingHorizontal: gutter},
+          ]}>
+          {onBack ? (
+            <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
+          ) : null}
+          <View ref={titleRef} collapsable={false} style={styles.headerText}>
+            <T v="h1" numberOfLines={1} style={headerTextStyle(HEADER_TITLE_SIZE.staff)}>
+              {title}
+            </T>
+          </View>
           {sub ? (
             <T
               v="caption"
               color="secondary"
               numberOfLines={1}
-              style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
+              style={[styles.headerInline, headerTextStyle(HEADER_CAPTION_SIZE.staff)]}>
               {sub}
             </T>
           ) : null}
@@ -464,13 +495,9 @@ const RootHeader: React.FC<{
             <Pressable
               onPress={syncState.kind === 'offline' ? syncState.onRetry : undefined}
               disabled={syncState.kind !== 'offline'}
-              hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
               accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
               accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
               style={styles.syncHit}>
-              {/* The green dot is the live word's other half: `8 — List` and
-                  `22 — All` both draw `Live` with an 8 px green disc 6 to its
-                  left, and the disc is what says "this is current". */}
               {syncState.kind === 'live' ? (
                 <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
               ) : null}
@@ -488,8 +515,69 @@ const RootHeader: React.FC<{
               </T>
             </Pressable>
           ) : null}
+          {action ? (
+            <Pressable
+              onPress={action.onPress}
+              disabled={action.disabled}
+              hitSlop={8}
+              accessibilityRole="button"
+              accessibilityLabel={action.label}
+              android_ripple={ripple(color)}
+              style={state => [
+                styles.headerAction,
+                action.disabled && styles.disabled,
+                pressedStyle('pill')(state),
+              ]}>
+              {action.icon ? (
+                <Icon name={action.icon} size={20} color={s.text.inverse} />
+              ) : null}
+              <T v="btn" color="inverse" numberOfLines={1}>
+                {action.label}
+              </T>
+            </Pressable>
+          ) : null}
+          {shown?.map(a => (
+            <RoundButton
+              key={a.label}
+              icon={a.icon}
+              onPress={a.onPress}
+              label={a.label}
+              filled={a.filled}
+            />
+          ))}
+          {bell ? (
+            <View>
+              <RoundButton
+                icon="bell"
+                onPress={bell.onPress}
+                label={`${bell.count} unread notifications`}
+              />
+              {bell.count > 0 ? (
+                <View style={styles.bellBadge} pointerEvents="none">
+                  <T v="badge" color="primary" align="center" numberOfLines={1}>
+                    {bell.count > 99 ? '99+' : String(bell.count)}
+                  </T>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
         </View>
-      ) : null}
+      ) : (
+        // Everything else: row(alignItems: flex-start)[ column(gap: 4), actions ].
+        // `alignItems: flex-start` is what makes the buttons align to the TOP of
+        // the column rather than being centred against its full height, which is
+        // what put the slack under the title before.
+        <View
+          style={[
+            styles.headerRow,
+            styles.headerRowTop,
+            contentColumnStyle(contentMax),
+            {paddingHorizontal: gutter},
+          ]}>
+          {titleColumn}
+          {actionsRow}
+        </View>
+      )}
     </View>
   );
 };
@@ -497,6 +585,29 @@ const RootHeader: React.FC<{
 /* ------------------------------------------------------------------ */
 /* Screen (kept API; header rebuilt on AppHeader)                      */
 /* ------------------------------------------------------------------ */
+
+/**
+ * BODY TOP — the 16 px between the header hairline and the first thing the
+ * shell renders, in every mode.
+ *
+ * Round 13: this gap used to be a `paddingTop` on the scroll body's
+ * `contentContainerStyle`, and every branch of the shell that was *not* the
+ * plain scroll body lost it — a `toolbar`, a custom `body`, a list header. That
+ * is why the child-header screens still showed their first component touching
+ * the hairline (Stock In's DRAFT tag was the clearest). A branch that forgets a
+ * padding is invisible; a wrapper around the first child cannot be forgotten,
+ * because there is only one of them.
+ *
+ * `flush` stands it down where the toolbar is the first element under the
+ * header — the toolbar carries its own 16, and both applying would make 28.
+ */
+const BodyTop: React.FC<{flush?: boolean; children: React.ReactNode}> = ({
+  flush,
+  children,
+}) => {
+  const styles = useThemedStyles(makeStyles);
+  return <View style={flush ? styles.bodyTopFlush : styles.bodyTop}>{children}</View>;
+};
 
 export type LiveState = {
   onReload: () => void;
@@ -538,11 +649,29 @@ export const Screen: React.FC<{
    */
   header?: React.ReactNode;
   /**
-   * Bottom padding inside the body, under the last child. Defaults to 0: the
-   * shell's own bottom clearance (`bottomClearance`) is already there, so a
-   * screen only declares this when its frames close the body early.
+   * Bottom padding inside the body, under the last child — the scroll-under
+   * clearance. Defaults to the shell's own clearance: 16 on a tab root (the tab
+   * bar is outside the content area, so the body only needs to clear its last
+   * row), `bottomInset + 16` on a root-stack screen (nothing else is drawn
+   * there, so the home indicator has to be cleared by the content itself).
    */
   bodyBottom?: number;
+  /**
+   * Render only the body.
+   *
+   * Round 13: `StockScreen` hosts four sub-screens (Racks, Catalog, Find,
+   * History) inside its own shell. Those children are screens in their own
+   * right — pushed on the stack they draw a header and clear their own bottom —
+   * but embedded they must contribute **only** their body. Without this they
+   * nested a second `Screen`: two backgrounds, two `bottomClearance` spacers
+   * (so 34 px of dead surface above the tab bar) and two `useScreenBars` calls
+   * for one window.
+   *
+   * So `embedded` drops the root view, the background, the header, the
+   * clearance and the system-bar hook, and leaves the body exactly as the
+   * standalone screen drew it.
+   */
+  embedded?: boolean;
   /**
    * Wrap the body in `KeyboardShell` — for the screens that owns an input
    * (Settings' godown name, Create user, Create item, User detail).
@@ -589,18 +718,22 @@ export const Screen: React.FC<{
   toolbar,
   toolbar2,
   header,
-  bodyBottom = 0,
+  bodyBottom,
   keyboard,
   contentPadding,
+  embedded,
 }) => {
   const edges = useEdges();
+  const tabRoot = useTabRoot();
   const {gutter, contentMax} = useLayout();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // The system-bar style is declared here, by the screen, and applied in one
   // place at the root — see `platform/systemBars.tsx`. `dark` is the one prop
   // that says which surface the top of this window is.
-  useScreenBars(dark ? 'dark' : 'light');
+  // An embedded screen declares nothing: its host already declared the surface
+  // for this window, and two declarations would have the last one win.
+  useScreenBars(dark ? 'dark' : 'light', !embedded);
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, syncBit} = liveState ?? internal;
@@ -637,25 +770,30 @@ export const Screen: React.FC<{
         : {kind: 'live', clock: syncBit || ''}
     : undefined;
   /**
-   * The 16 px between the header hairline and the first scrolling element.
+   * THE 16 PX BETWEEN THE HEADER HAIRLINE AND THE FIRST THING.
    *
-   * It is owned here, once, for every screen — which is only true because
-   * every screen renders through this component (Round 12). `list` says the
-   * body is a virtualised list rather than a `ScrollView`, and both take the
-   * same padding.
+   * Round 13: this used to live on the scroll body's `contentContainerStyle`,
+   * which is why child-header screens still showed a first element touching
+   * the hairline — a screen with a `toolbar`, a custom `body` or a list header
+   * takes a different branch, and each of those branches was a place the 16
+   * could go missing. Stock In's DRAFT tag was the clearest case.
    *
-   * A toolbar sits directly under the header and carries the 16 itself (with
-   * 12 below it), so the body drops its own top here rather than the two
-   * stacking into 28.
+   * So the gap is not a padding on any one branch: it is a **wrapper around
+   * whatever the shell renders first**, in every mode. `BodyTop` below is that
+   * wrapper, and there is exactly one of them.
    */
   const hasToolbar = !!(toolbar || toolbar2);
-  const bodyTop = hasToolbar ? 0 : space.x4;
+  /**
+   * The scroll-under clearance, as content padding rather than a drawn spacer
+   * (see `scrollUnderClearance`). A screen's own `bodyBottom` still wins.
+   */
+  const clearance = bodyBottom ?? scrollUnderClearance(edges.bottomInset, tabRoot);
 
   /**
-   * In `list` mode the body is the screen's own `FlatList`/`SectionList`, so
-   * the padding moves onto that list's content container (see
-   * `contentPadding`). The viewport itself stays flush under the header — a
-   * padded viewport would not scroll away and would clip the list's own top.
+   * In `list` mode the body is the screen's own `FlatList`/`SectionList`. It
+   * keeps the shell's **bottom** clearance (that padding has to live on the
+   * content container to scroll with it) but takes its top from `BodyTop`
+   * above, not from here.
    */
   const listPad = contentPadding ?? {};
   const refreshControl = liveOn ? (
@@ -686,9 +824,8 @@ export const Screen: React.FC<{
                 ? [
                     props.contentContainerStyle,
                     {
-                      paddingTop: listPad.top ?? bodyTop,
                       paddingHorizontal: listPad.horizontal ?? gutter,
-                      paddingBottom: listPad.bottom ?? bodyBottom,
+                      paddingBottom: listPad.bottom ?? clearance,
                     },
                   ]
                 : props.contentContainerStyle,
@@ -699,9 +836,10 @@ export const Screen: React.FC<{
       : children;
 
   /**
-   * The body itself. `keyboard` wraps it in `KeyboardShell` for the screens
-   * that own an input; the shell adds nothing else (no padding, no inset), so
-   * the body is laid out identically either way.
+   * THE BODY — one of two things, both owned here.
+   *
+   * `keyboard` wraps it in `KeyboardShell` for the screens that own an input;
+   * the shell adds nothing else, so the body lays out identically either way.
    */
   const bodyNode = scroll && !list ? (
     <ScrollView
@@ -709,26 +847,34 @@ export const Screen: React.FC<{
       contentContainerStyle={[
         styles.bodyGrow,
         contentColumnStyle(contentMax),
-        {paddingHorizontal: gutter, paddingTop: bodyTop, paddingBottom: bodyBottom},
+        {paddingHorizontal: gutter, paddingBottom: clearance},
       ]}
       {...scrollDefaults}
       refreshControl={refreshControl}>
-      {bodyContent}
+      <BodyTop flush={hasToolbar}>{bodyContent}</BodyTop>
     </ScrollView>
   ) : (
     <View
       style={[
         styles.body,
         contentColumnStyle(contentMax),
-        // In `list` mode the list's own content container carries the padding
-        // (see `contentPadding`), so this box stays flush.
         list && contentPadding
           ? null
-          : {paddingHorizontal: gutter, paddingTop: bodyTop, paddingBottom: bodyBottom},
+          : {paddingHorizontal: gutter, paddingBottom: clearance},
       ]}>
-      {bodyContent}
+      <BodyTop flush={hasToolbar}>{bodyContent}</BodyTop>
     </View>
   );
+
+  /**
+   * The body on its own — what `embedded` renders, with no shell around it.
+   * The four sub-screens `StockScreen` hosts contribute exactly this, so an
+   * embedded screen can never add a second background, a second bottom
+   * clearance or a second system-bar declaration.
+   */
+  if (embedded) {
+    return bodyNode;
+  }
 
   return (
     <View style={[styles.screen, {backgroundColor: bg, paddingTop: 0}]}>
@@ -743,11 +889,15 @@ export const Screen: React.FC<{
             syncState={syncState}
           />
         ) : null)}
+      {/*
+        The toolbar carries its own 16 above (off the hairline) and 12 below, so
+        it is the one element that IS the first thing under the header — and
+        `BodyTop` is told to stand aside so the two cannot stack into 28.
+      */}
       {toolbar ? <Toolbar sticky={!!list}>{toolbar}</Toolbar> : null}
       {toolbar2 ? <Toolbar>{toolbar2}</Toolbar> : null}
       {keyboard ? <KeyboardShell>{bodyNode}</KeyboardShell> : bodyNode}
       {footer}
-      <View style={{height: bottomClearance(edges.bottomInset)}} />
     </View>
   );
 };
@@ -3204,6 +3354,10 @@ const makeStyles = (color: Colors) => {
     screen: {flex: 1},
     body: {flex: 1},
     bodyGrow: {flexGrow: 1},
+    /** The 16 px under the header hairline. See `BodyTop`. */
+    bodyTop: {paddingTop: space.x4},
+    /** With a toolbar, the toolbar is the first element and owns that 16. */
+    bodyTopFlush: {},
 
     /* AppHeader — white, hairline under, no shadow. */
     header: {
@@ -3236,15 +3390,33 @@ const makeStyles = (color: Colors) => {
     headerOneRow: {paddingTop: 0, paddingBottom: 0, gap: space.x3},
     headerRowOneRow: {minHeight: 48, paddingBottom: 0},
     headerInline: {flexShrink: 1},
-    /** The title sits on its own 40-high row, centred. */
+    /**
+     * The root header's row: `alignItems: flex-start`, so the round buttons sit
+     * against the TOP of the title column instead of being centred against its
+     * full height. Centring was the other half of the old gap — a 40 disc
+     * centred against `title + 4 + caption` hangs 4 px below the caption's box
+     * and stretches the row, so the caption cleared a taller box than its own.
+     */
+    headerRowTop: {alignItems: 'flex-start' as const},
+    /** The title on its own line, in the one-row arrangement only. */
     headerText: {
       flex: 1,
       minWidth: 0,
       minHeight: slots.headerRowH,
       justifyContent: 'center' as const,
     },
-    /** The caption rows under the title: 18 high, dot then word, 6 apart. */
-    syncRow: {
+    /**
+     * THE COLUMN: title, then the caption 4 px below it. This is the whole of
+     * the title-to-caption distance — no margin, no padding between them, and
+     * the line boxes are already tightened to `fontSize + 4` by
+     * `headerTextStyle`. The column's height is what the header measures.
+     */
+    headerColumn: {
+      gap: space.x1,
+      justifyContent: 'flex-start' as const,
+    },
+    /** Caption and live word share a line when a screen carries both. */
+    headerCaption: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: space.x3,

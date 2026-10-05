@@ -73,7 +73,7 @@ describe('Round 9 #2 — `26 — User detail` scrolls to the bottom', () => {
     );
     expect(primitives).toMatch(/body: \{flex: 1\}/);
     expect(primitives).toMatch(
-      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+      /scrollUnderClearance\(edges\.bottomInset, tabRoot\)/,
     );
     expect(userDetail).toMatch(/<Screen[\s\S]*?keyboard/);
     expect(userDetail).not.toMatch(/KeyboardShell|ScrollView/);

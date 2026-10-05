@@ -122,3 +122,33 @@ export const bottomClearance = (
   bottomInset: number,
   min: number = space.x2,
 ): number => Math.max(bottomInset, min);
+
+/**
+ * SCROLL-UNDER CLEARANCE — what a screen body leaves below its last row, so the
+ * content scrolls all the way to the border and the last row is still
+ * reachable.
+ *
+ * Round 13 replaced the trailing spacer `View` this used to feed. That spacer
+ * was a **sibling below the scroll view**, drawn in the surface colour, so it
+ * sat on top of the content instead of under it: the last rows disappeared
+ * behind an ~8 px white strip above the tab-bar border and could not be scrolled
+ * to. Clearance is padding on the content container — inside the scroll, so it
+ * scrolls with the content and leaves nothing drawn below.
+ *
+ * Two numbers, because there are two situations:
+ *
+ *   - a **tab root** (Home, Sheets, Inbox, Stock, More): the tab bar is drawn
+ *     outside the content area, so the body only needs to clear its own last
+ *     row by one grid step — 16.
+ *   - a **root-stack screen** (RackDetail, Sku, CreateSku…): nothing else is
+ *     drawn below, so the content must clear the home indicator / Android pill
+ *     itself — `bottomInset + 16`.
+ *
+ * A screen that declares its own `bodyBottom` still wins; this is the default.
+ */
+export const SCROLL_CLEARANCE = space.x4;
+
+export const scrollUnderClearance = (
+  bottomInset: number,
+  tabRoot: boolean,
+): number => (tabRoot ? SCROLL_CLEARANCE : bottomInset + SCROLL_CLEARANCE);

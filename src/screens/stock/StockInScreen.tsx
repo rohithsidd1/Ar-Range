@@ -14,10 +14,11 @@ import {
   EmptyState,
   PrimaryButton,
   Stack,
+  Screen,
 } from '../../ui/primitives';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
-import {KeyboardShell, tapLight} from '../../platform';
+import {tapLight} from '../../platform';
 import {InLineEditor} from './InLineEditor';
 import {PickerChips, RefusalCard} from './StockPieces';
 import {ReadyCard} from './StockStates';
@@ -84,14 +85,17 @@ export const StockInScreen = ({navigation, route}: Props) => {
 
   if (!app.can('create_sheet')) {
     return (
-      <View style={styles.root}>
-        <AppHeader
-          variant="child"
-          title={s.in}
-          onBack={() => navigation.goBack()}
-        />
+      <Screen
+        keyboard
+        header={
+          <AppHeader
+            variant="child"
+            title={s.in}
+            onBack={() => navigation.goBack()}
+          />
+        }>
         <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
-      </View>
+      </Screen>
     );
   }
 
@@ -136,7 +140,12 @@ export const StockInScreen = ({navigation, route}: Props) => {
   );
 
   return (
-    <KeyboardShell style={styles.root}>
+    // Round 13: the shell is `Screen`, so `BodyTop` puts the 16 between the
+    // chrome's own top bar and the first scan element — Stock In's DRAFT tag was
+    // the case where the first component still touched the hairline, because
+    // this screen hands the shell a custom body and every branch of the old
+    // padding missed it.
+    <Screen keyboard footer={null}>
       <StockBody
         direction="in"
         sheet={sheet}
@@ -236,7 +245,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
           onStartNew={clearOffer}
         />
       ) : null}
-    </KeyboardShell>
+    </Screen>
   );
 };
 

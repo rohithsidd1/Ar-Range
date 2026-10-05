@@ -58,7 +58,11 @@ describe('the system bars follow the surface a screen declares', () => {
 
     // `Screen` is the declaration site, and it is the only one.
     const primitives = read('src', 'ui', 'primitives.tsx');
-    expect(primitives).toMatch(/useScreenBars\(dark \? 'dark' : 'light'\)/);
+    // Round 13: still one call site, now with an `active` flag so an embedded
+    // screen declares nothing — its host already declared this window's surface.
+    expect(primitives).toMatch(
+      /useScreenBars\(dark \? 'dark' : 'light', !embedded\)/,
+    );
     expect(primitives.match(/useScreenBars\(/g)).toHaveLength(1);
 
     // No screen reaches for the library or for Platform.OS.
@@ -104,14 +108,21 @@ describe('bottomClearance — one number, one owner', () => {
     expect(bottomClearance(0, 12)).toBe(12);
   });
 
-  it('is applied exactly once by Screen, as a trailing spacer', () => {
+  it('is applied as content padding by Screen, never as a drawn spacer', () => {
+    // Round 13: the spacer was a sibling `View` under the scroll, in the surface
+    // colour, so it sat ON TOP of the last rows instead of under them — the
+    // ~8 px white strip above the tab-bar border, with the final rows unreachable
+    // behind it. Clearance is now `paddingBottom` on the content container, so
+    // it scrolls with the content and nothing is drawn below the scroll view.
     const primitives = code(read('src', 'ui', 'primitives.tsx'));
-    expect(
-      primitives.match(/bottomClearance\(/g),
-    ).toHaveLength(2); // Screen's spacer and BottomBar's padding
-    expect(primitives).toMatch(
-      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+    // One owner left: `BottomBar`'s padding. `Screen` asks the platform helper.
+    expect(primitives.match(/bottomClearance\(/g)).toHaveLength(1);
+    expect(primitives).toMatch(/scrollUnderClearance\(edges\.bottomInset, tabRoot\)/);
+    // And the spacer itself is gone, not merely moved.
+    expect(primitives).not.toMatch(
+      /<View style=\{\{height: bottomClearance/,
     );
+    expect(primitives).not.toMatch(/height: bottomClearance/);
     // A list must not add its own *tab-bar-sized* inset by hand: the tab bar
     // is a flow sibling of the scene, so it cannot cover the last row, and
     // a second inset would scroll 56 px of nothing. Round 3 #4 keeps this

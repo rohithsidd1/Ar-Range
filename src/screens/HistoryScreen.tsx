@@ -105,7 +105,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (!app.can('view_history')) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <EmptyState
           icon="alert-triangle"
           title={s.notAllowedTitle}
@@ -118,7 +118,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
   // `18 — No internet` keeps the field and the filter, then the offline card.
   if (rows.length === 0 && live.failed) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <View style={styles.head}>
           {search}
           {chips}
@@ -136,8 +136,9 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
     return (
       <Screen
         list
+        embedded={embedded}
         header={header}
-        contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+        contentPadding={{horizontal: gutter, bottom: space.x6}}>
         <SectionList
           sections={[{day: '', data: []}]}
           keyExtractor={() => 'loading'}
@@ -164,7 +165,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (rows.length === 0) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <View style={styles.head}>
           {search}
           {chips}
@@ -183,8 +184,9 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
   return (
     <Screen
       list
+      embedded={embedded}
       header={header}
-      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+      contentPadding={{horizontal: gutter, bottom: space.x6}}>
       <SectionList<Movement>
         style={styles.listFlex}
         sections={sections}

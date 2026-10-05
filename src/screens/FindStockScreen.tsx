@@ -202,7 +202,7 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     body?: string;
     action?: {label: string; onPress: () => void; outline?: boolean};
   }) => (
-    <Screen header={header}>
+    <Screen embedded={embedded} header={header}>
       <View style={styles.head}>{search}</View>
       <EmptyState
         icon={state.icon}
@@ -224,7 +224,7 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
 
   if (live.failed && !q) {
     return (
-      <Screen header={header}>
+      <Screen embedded={embedded} header={header}>
         <View style={styles.head}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
@@ -297,7 +297,7 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
   // Round 12: the shell is `Screen`, which owns the 16 under the header
   // hairline and draws the `RefreshControl`; this file's own scroll is gone.
   return (
-    <Screen live liveState={liveState} bodyBottom={space.x6} header={header}>
+    <Screen live embedded={embedded} liveState={liveState} bodyBottom={space.x6} header={header}>
       <Stack gap="x3">
         {head}
         {!q ? (

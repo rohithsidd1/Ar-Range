@@ -108,7 +108,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (!canCreate && !canRequest) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <EmptyState
           icon="alert-triangle"
           title={s.notAllowedTitle}
@@ -122,7 +122,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   // way the loading frame does.
   if (rows.length === 0 && live.failed) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <View style={styles.head}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
@@ -135,7 +135,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (rows.length === 0 && live.busy) {
     return (
-      <Screen list header={header} bodyBottom={space.x6}>
+      <Screen list embedded={embedded} header={header} bodyBottom={space.x6}>
         <View style={styles.head}>{search}</View>
         <Stack gap="x3">
           {[0, 1, 2].map(i => (
@@ -150,7 +150,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (rows.length === 0) {
     return (
-      <Screen list header={header}>
+      <Screen list embedded={embedded} header={header}>
         <View style={styles.head}>{search}</View>
         <EmptyState
           icon={q ? 'search' : 'package'}
@@ -169,8 +169,9 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   return (
     <Screen
       list
+      embedded={embedded}
       header={header}
-      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+      contentPadding={{horizontal: gutter, bottom: space.x6}}>
       <FlatList
         data={rows}
         keyExtractor={sk => sk.id}

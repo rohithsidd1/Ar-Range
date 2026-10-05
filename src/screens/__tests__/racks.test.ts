@@ -108,7 +108,9 @@ describe('Stock shell — the sub-tabs belong to the parent', () => {
     // The frame draws one header for the whole column, so the sub-screen must
     // not draw a second.
     expect(racks).not.toMatch(/AppHeader/);
-    expect(shell).toMatch(/<RacksScreen \/>/);
+    // Round 13: `embedded`, so the child contributes only its body — no second
+    // root, background, bottom clearance or system-bar declaration.
+    expect(shell).toMatch(/<RacksScreen embedded \/>/);
   });
 });
 

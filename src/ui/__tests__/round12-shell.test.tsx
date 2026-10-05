@@ -12,6 +12,7 @@ import {
 } from '../primitives';
 import {space} from '../../theme/tokens';
 import {AppHeader, Screen} from '../primitives';
+import {T} from '../T';
 
 /**
  * ROUND 12 — "spacing did not land: screens bypass the shell".
@@ -49,6 +50,10 @@ jest.mock('../../platform', () => {
     scrollDefaults: {},
     refreshControlProps: () => ({}),
     bottomClearance: (inset: number, min = 8) => Math.max(inset, min),
+    // Round 13: the shell's scroll-under clearance — 16 on a tab root,
+    // bottomInset + 16 on a root-stack screen. Stubbed as the tab-root case,
+    // which is the smaller of the two.
+    scrollUnderClearance: () => 16,
     returnKeyFor: () => ({returnKeyType: 'done', blurOnSubmit: true}),
     tapLight: () => {},
     useEdges: () => ({
@@ -100,7 +105,13 @@ jest.mock('../../store/useCloudRefresh', () => ({
   }),
 }));
 
-jest.mock('../../navigation/go', () => ({useGo: () => () => {}}));
+jest.mock('../../navigation/go', () => ({
+  useGo: () => () => {},
+  // Round 13: `Screen` reads the route to tell a tab root from a root-stack
+  // screen, so it can clear the bottom correctly. Stubbed as a root-stack
+  // screen — the conservative case, which clears the home indicator.
+  useTabRoot: () => false,
+}));
 
 jest.mock('../Icon', () => ({
   __esModule: true,
@@ -341,23 +352,34 @@ describe('round 12 #3 — the body top is 16 on every screen, toolbar or not', (
   });
 
   it('drops the body top when a toolbar carries it, so the gap is never 28', () => {
+    // Round 13: the same rule, expressed as `BodyTop`'s `flush` prop rather
+    // than as a branch on the body's padding. With a toolbar the toolbar IS the
+    // first element under the hairline and carries its own 16, so the wrapper
+    // stands aside instead of adding a second.
     const plain = render(
       <Screen title="Sheets">
-        <></>
+        <T v="body">first</T>
       </Screen>,
     );
+    expect(bodyTops(plain)).toContain(space.x4);
+
     const withToolbar = render(
-      <Screen title="Sheets" toolbar={null}>
-        <></>
+      // `toolbar` takes the CONTENT; `Screen` wraps it in `Toolbar` itself, so
+      // the 16 above / 12 below are the primitive's.
+      <Screen title="Sheets" toolbar={<T v="body">tabs</T>}>
+        <T v="body">first</T>
       </Screen>,
     );
-    // The toolbar branch resolves `hasToolbar` from the presence of the node,
-    // and `null` is not one — so the two agree, and the branch is asserted on
-    // the primitive's own rule rather than through a falsy prop.
-    expect(bodyTops(withToolbar)).toEqual(bodyTops(plain));
-    expect(PRIMITIVES).toMatch(
-      /const bodyTop = hasToolbar \? 0 : space\.x4;/,
-    );
+    // The 16 under the hairline is the toolbar's alone: `BodyTop` rendered an
+    // EMPTY style object (`bodyTopFlush`), which is the whole assertion — a
+    // second 16 here would be the wrapper and the toolbar stacking.
+    // Exactly one 16 under the hairline — the toolbar's. A second would be the
+    // wrapper and the toolbar stacking.
+    expect(bodyTops(withToolbar).filter(v => v === space.x4)).toHaveLength(1);
+    // The toolbar's own 16 is present, so the gap did not simply disappear.
+    expect(bodyTops(withToolbar)).toContain(space.x4);
+    expect(PRIMITIVES).toMatch(/<BodyTop flush=\{hasToolbar\}>/);
+    expect(PRIMITIVES).toMatch(/bodyTopFlush: \{\}/);
   });
 
   it('gives the toolbar 16 above and 12 below', () => {
@@ -375,7 +397,7 @@ describe('round 12 #3 — the body top is 16 on every screen, toolbar or not', (
     const tree = render(
       <Screen
         list
-        contentPadding={{top: space.x4, horizontal: 20, bottom: 24}}>
+        contentPadding={{horizontal: 20, bottom: 24}}>
         <ListProbe />
       </Screen>,
     );
@@ -385,15 +407,13 @@ describe('round 12 #3 — the body top is 16 on every screen, toolbar or not', (
       .contentContainerStyle;
     // The list's own (absent) padding first, so a screen that sets its own
     // keeps it and the shell's lands after it.
-    expect(pad).toEqual([
-      undefined,
-      {paddingTop: space.x4, paddingHorizontal: 20, paddingBottom: 24},
-    ]);
-    // The viewport itself carries no top padding at all.
-    const viewportPads = styleObjects(tree)
-      .map(s => s.paddingTop)
-      .filter(v => typeof v === 'number');
-    expect(viewportPads).not.toContain(space.x4);
+    //
+    // Round 13: only the bottom reaches here — it has to, because it has to
+    // scroll with the content. The top is `BodyTop`'s job, so a list branch
+    // cannot forget it.
+    expect(pad).toEqual([undefined, {paddingHorizontal: 20, paddingBottom: 24}]);
+    // And the top still lands, on the wrapper around the list itself.
+    expect(bodyTops(tree)).toContain(space.x4);
   });
 });
 

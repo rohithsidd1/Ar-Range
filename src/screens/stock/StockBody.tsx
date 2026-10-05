@@ -166,5 +166,6 @@ const makeStyles = (color: Colors) => ({
   /** Caption + scan block share the body's own gutter column. */
   chromeWrap: {gap: space.x2},
   /** The first body row sits one card gap under the plate's last row. */
-  content: {paddingTop: space.x3},
+  /** The scan rows. The top is `Screen`'s 16 — see Round 13 in StockInScreen. */
+  content: {},
 });

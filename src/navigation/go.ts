@@ -1,7 +1,12 @@
-import {useCallback} from 'react';
-import {useNavigation} from '@react-navigation/native';
+import {useCallback, useMemo} from 'react';
+import {useNavigation, useRoute} from '@react-navigation/native';
 
-import {TAB_ROOT, type RootStackParamList, type TabName} from './types';
+import {
+  TAB_ORDER,
+  TAB_ROOT,
+  type RootStackParamList,
+  type TabName,
+} from './types';
 
 /**
  * Every `navigate(screen, params)` shape the app accepts, as a tuple union.
@@ -101,3 +106,24 @@ export const useGo = () => {
 };
 
 export type Go = (...args: AnyGoArgs) => void;
+
+/**
+ * Is this screen one of the five tab roots?
+ *
+ * Round 13: the bottom clearance differs between the two kinds of screen — a tab
+ * root only has to clear its own last row, a root-stack screen has to clear the
+ * home indicator — so the shell needs to know which it is. That is a property
+ * of the route, not something a screen should declare, and reading it here
+ * keeps `@react-navigation` out of the primitives.
+ *
+ * The five roots are the only route names ending in `Tab`, and `TAB_ORDER` is
+ * the closed list of them, so the check is membership rather than a suffix
+ * guess.
+ */
+export const useTabRoot = (): boolean => {
+  const route = useRoute();
+  return useMemo(
+    () => (TAB_ORDER as readonly string[]).includes(route.name),
+    [route.name],
+  );
+};

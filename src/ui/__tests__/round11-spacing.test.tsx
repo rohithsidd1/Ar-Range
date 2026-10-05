@@ -24,6 +24,10 @@ jest.mock('../../platform', () => {
     scrollDefaults: {},
     refreshControlProps: () => ({}),
     bottomClearance: (inset: number, min = 8) => Math.max(inset, min),
+    // Round 13: the shell's scroll-under clearance — 16 on a tab root,
+    // bottomInset + 16 on a root-stack screen. Stubbed as the tab-root case,
+    // which is the smaller of the two.
+    scrollUnderClearance: () => 16,
     returnKeyFor: () => ({returnKeyType: 'done', blurOnSubmit: true}),
     tapLight: () => {},
     useEdges: () => ({
@@ -80,7 +84,13 @@ jest.mock('../../store/useCloudRefresh', () => ({
   }),
 }));
 
-jest.mock('../../navigation/go', () => ({useGo: () => () => {}}));
+jest.mock('../../navigation/go', () => ({
+  useGo: () => () => {},
+  // Round 13: `Screen` reads the route to tell a tab root from a root-stack
+  // screen, so it can clear the bottom correctly. Stubbed as a root-stack
+  // screen — the conservative case, which clears the home indicator.
+  useTabRoot: () => false,
+}));
 
 jest.mock('../Icon', () => ({
   __esModule: true,
@@ -97,6 +107,7 @@ import renderer from 'react-test-renderer';
 
 import {space} from '../../theme/tokens';
 import {AppHeader, Card, Row, Screen} from '../primitives';
+import {T} from '../T';
 
 /**
  * ROUND 11 — three spacing fixes in the primitives, so each one holds on every
@@ -193,10 +204,14 @@ describe('round 11 #1 — the header title-to-caption gap is 4', () => {
   });
 
   it('leaves no vertical margin or padding on the caption', () => {
-    // The caption lives in `syncRow`; if either it or its wrapper carried a
-    // marginTop the gap would stop being exactly 4.
-    const row = PRIMITIVES.match(/syncRow: \{[^}]*\}/)![0];
-    expect(row).not.toMatch(/marginTop|paddingTop/);
+    // Round 13: the caption lives in `headerCaption`, a child of the header's
+    // title column. Neither it nor the column may carry a vertical margin or
+    // padding, or the 4 px column gap stops being the whole distance.
+    const caption = PRIMITIVES.match(/headerCaption: \{[^}]*\}/)![0];
+    expect(caption).not.toMatch(/marginTop|paddingTop|marginBottom|paddingBottom/);
+    const column = PRIMITIVES.match(/headerColumn: \{[^}]*\}/)![0];
+    expect(column).toMatch(/gap: space\.x1/);
+    expect(column).not.toMatch(/paddingTop|marginTop|paddingBottom|marginBottom/);
   });
 
   it('puts the 12 px bottom padding on the header, not between its rows', () => {
@@ -246,34 +261,28 @@ describe('round 11 #2 — the body sits 16 below the header', () => {
     return out;
   };
 
-  it('pads the content container 16 in scroll mode', () => {
-    const tree = render(
-      <Screen title="Sheets">
-        <></>
-      </Screen>,
-    );
-    expect(contentTops(tree)).toContain(space.x4);
+  it('puts the first content element 16 down, in both modes', () => {
+    for (const props of [{}, {list: true}]) {
+      const tree = render(
+        <Screen title="Sheets" {...props}>
+          <T v="body">first</T>
+        </Screen>,
+      );
+      // Round 13: the padding is on the wrapper around the first child, so it
+      // holds whichever branch the screen takes.
+      expect(contentTops(tree)).toContain(space.x4);
+    }
   });
 
-  it('pads the content container 16 in list mode', () => {
-    const tree = render(
-      <Screen title="Sheets" list>
-        <></>
-      </Screen>,
-    );
-    expect(contentTops(tree)).toContain(space.x4);
-  });
-
-  it('is the 16 token in both branches of the primitive', () => {
-    // Round 12: the two branches now read one `bodyTop`, which drops the
-    // body's own 16 when a toolbar is present so the gap is never 28.
+  it('is one wrapper, not a per-branch padding', () => {
+    // Round 13: the 16 is `BodyTop`, a wrapper around whatever the shell renders
+    // first. It is not a padding on either branch — that is why the child-header
+    // screens, which take other branches, were still losing it.
     expect(space.x4).toBe(16);
-    expect(
-      PRIMITIVES.match(/paddingHorizontal: gutter, paddingTop: bodyTop/g),
-    ).toHaveLength(2);
-    expect(PRIMITIVES).toMatch(
-      /const bodyTop = hasToolbar \? 0 : space\.x4;/,
-    );
+    expect(PRIMITIVES).toMatch(/bodyTop: \{paddingTop: space\.x4\}/);
+    expect(PRIMITIVES.match(/<BodyTop flush=\{hasToolbar\}>/g)).toHaveLength(2);
+    // No branch carries its own top padding any more.
+    expect(PRIMITIVES).not.toMatch(/paddingTop: bodyTop/);
   });
 
   it('gives the toolbar the same 16 above and 12 below', () => {

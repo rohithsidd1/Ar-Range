@@ -182,12 +182,9 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
       /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(fs.readFileSync(f, 'utf8')),
     );
     const names = wrapped.map(f => path.basename(f)).sort();
-    expect(names).toEqual([
-      'PickerLineScreen.tsx',
-      'StockInScreen.tsx',
-      'StockOutScreen.tsx',
-      'primitives.tsx',
-    ]);
+    // Round 13: Stock In and Stock Out render through `Screen` now and ask it
+    // for the avoidance view, so only the picker line still wraps its own.
+    expect(names).toEqual(['PickerLineScreen.tsx', 'primitives.tsx']);
   });
 
   it('every screen that renders a Field is wrapped, or renders it in a sheet', () => {

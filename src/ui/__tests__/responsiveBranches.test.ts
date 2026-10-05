@@ -150,7 +150,15 @@ describe('isWideLandscape — the 800 × 360 frames', () => {
     expect(primitives).toMatch(/headerOneRow: \{paddingTop: 0, paddingBottom: 0, gap: space\.x3\}/);
     expect(primitives).toMatch(/headerRowOneRow: \{minHeight: 48, paddingBottom: 0\}/);
     // The caption and the live word move beside the title, in that order.
-    expect(primitives).toMatch(/\{oneRow && sub \? \([\s\S]*?styles\.headerInline/);
+    //
+    // Round 13: the one-row arrangement became its own branch of the header (it
+    // was already a conditional inline caption), so the assertion is on the
+    // branch rather than on an inline `oneRow &&` guard — and the stacked column
+    // with its 4 px gap applies only to the other branch.
+    expect(primitives).toMatch(/\{oneRow \? \([\s\S]*?styles\.headerRowOneRow[\s\S]*?\) : \(/);
+    expect(primitives).toMatch(/styles\.headerRowTop/);
+    expect(primitives).toMatch(/styles\.headerColumn/);
+    expect(primitives).toMatch(/headerRowOneRow: \{minHeight: 48, paddingBottom: 0\}/);
   });
 
   it('flows list cards two-up and one-up everywhere else', () => {

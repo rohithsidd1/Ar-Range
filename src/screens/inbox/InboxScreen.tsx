@@ -261,7 +261,11 @@ export const InboxScreen = ({navigation, route}: Props) => {
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   chips: {paddingVertical: space.x2},
-  body: {paddingTop: space.x3},
+  /**
+   * The recent-activity body. Its top is `Screen`'s — the 16 under the header
+   * hairline — so this style keeps only its bottom close. (Round 13.)
+   */
+  body: {},
   /** 32 high: the label and the 52 x 32 switch the frames draw. */
   switchRow: {
     flexDirection: 'row' as const,

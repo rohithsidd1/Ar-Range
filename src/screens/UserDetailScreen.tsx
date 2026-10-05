@@ -271,8 +271,6 @@ const makeStyles = (color: Colors) => ({
    *  clear of the home indicator (`paddingBottom` >= inset + 24). */
   shell: {flex: 1},
   scroll: {flex: 1},
-  /** 16 between the header hairline and the first card (the Screen token). */
-  content: {paddingTop: space.x4},
   /** The account tag, then each group under its own 14-high title. */
   tagRow: {paddingBottom: space.x2},
   group: {gap: layout.cardGap, paddingTop: space.x1},

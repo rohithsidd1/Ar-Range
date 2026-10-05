@@ -39,6 +39,10 @@ jest.mock('../../platform', () => {
     scrollDefaults: {},
     refreshControlProps: () => ({}),
     bottomClearance: (inset: number, min = 8) => Math.max(inset, min),
+    // Round 13: the shell's scroll-under clearance — 16 on a tab root,
+    // bottomInset + 16 on a root-stack screen. Stubbed as the tab-root case,
+    // which is the smaller of the two.
+    scrollUnderClearance: () => 16,
     returnKeyFor: () => ({returnKeyType: 'done', blurOnSubmit: true}),
     tapLight: () => {},
     useEdges: () => ({
@@ -94,6 +98,10 @@ jest.mock('../../store/AppStore', () => ({
  */
 jest.mock('../../navigation/go', () => ({
   useGo: () => () => {},
+  // Round 13: `Screen` reads the route to tell a tab root from a root-stack
+  // screen, so it can clear the bottom correctly. Stubbed as a root-stack
+  // screen — the conservative case, which clears the home indicator.
+  useTabRoot: () => false,
 }));
 
 jest.mock('../../store/useCloudRefresh', () => ({
@@ -178,6 +186,38 @@ const styleObjects = (
   return out;
 };
 
+/**
+ * Every node after the body's own subtree — i.e. the shell's siblings below the
+ * scroll view. Round 13 requires this to be empty: a drawn sibling there is the
+ * white strip that used to cover the last rows.
+ */
+const tailAfterBody = (node: unknown, out: unknown[] = []): unknown[] => {
+  if (!node || typeof node !== 'object') return out;
+  const n = node as {children?: unknown[]};
+  const kids = n.children ?? [];
+  const idx = kids.findIndex(k => {
+    const j = k as {props?: {style?: unknown}};
+    const flat = (v: unknown): void => {
+      if (!v) return;
+      if (Array.isArray(v)) return v.forEach(flat);
+      if (typeof v === 'object') {
+        const s = v as {flexGrow?: unknown};
+        if (s.flexGrow) found.push(true);
+      }
+    };
+    found.length = 0;
+    flat(j.props?.style);
+    return found.length > 0;
+  });
+  if (idx >= 0) return kids.slice(idx + 1).map(k => (k as {type?: unknown}).type);
+  for (const k of kids) {
+    const deeper = tailAfterBody(k, out);
+    if (deeper.length) return deeper;
+  }
+  return out;
+};
+const found: boolean[] = [];
+
 describe('the safe area has one owner, and it renders without a SafeAreaView', () => {
   beforeEach(() => {
     jest
@@ -256,9 +296,27 @@ describe('the safe area has one owner, and it renders without a SafeAreaView', (
         <T v="body">Home</T>
       </Screen>,
     );
-    // The trailing spacer is 34 (the stubbed inset), exactly once, and no list
-    // content container carries one of its own.
-    expect(styleObjects(tree).filter(s => s.height === 34)).toHaveLength(1);
+    // Round 13: the clearance is the body's own `paddingBottom` (so content
+    // scrolls UNDER it, right to the border) and there is no drawn spacer
+    // below the scroll view at all. A `height: 34` node anywhere in the tree
+    // would be that old spacer covering the last rows.
+    expect(styleObjects(tree).filter(s => s.height === 34)).toHaveLength(0);
+    const bottoms = styleObjects(tree)
+      .map(s => s.paddingBottom)
+      .filter(v => typeof v === 'number');
+    expect(bottoms.length).toBeGreaterThan(0);
+  });
+
+  it('draws nothing below the body at all', () => {
+    // The strip the device showed was a sibling `View` under the scroll, in the
+    // surface colour. `Screen` must end at its body (plus an explicit footer).
+    const tree = render(
+      <Screen title="Home">
+        <T v="body">Home</T>
+      </Screen>,
+    );
+    const after = tailAfterBody(tree.toJSON());
+    expect(after).toHaveLength(0);
   });
 
   it('no screen file imports SafeAreaView directly', () => {

@@ -98,12 +98,13 @@ describe('round 3 #4 — scroll bodies clear the tab bar', () => {
     // declares neither, and the guarantee is the primitive's.
     expect(rack).toMatch(/<Screen keyboard/);
     expect(rack).not.toMatch(/styles\.fill/);
+    // Round 13: the clearance is content padding now — the spacer that used to
+    // draw it was a sibling `View` covering the last rows.
     expect(rack).not.toMatch(/bottomClearance/);
     const primitives = read('ui', 'primitives.tsx');
     expect(primitives).toMatch(/body: \{flex: 1\}/);
-    expect(primitives).toMatch(
-      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
-    );
+    expect(primitives).toMatch(/scrollUnderClearance\(edges\.bottomInset, tabRoot\)/);
+    expect(primitives).not.toMatch(/height: bottomClearance/);
   });
 
   it('pads the other detail bodies with the safe inset, and no bar height', () => {
@@ -116,12 +117,14 @@ describe('round 3 #4 — scroll bodies clear the tab bar', () => {
       expect(src).not.toMatch(/tabListClearance/);
     }
     // Round 12: Settings renders through `Screen`, which clears the bottom
-    // inset itself with its trailing spacer — so the screen declares neither.
+    // inset itself — so the screen declares neither. Round 13 changed HOW the
+    // shell clears it (content padding, not a drawn spacer), but not that it
+    // does: a root-stack screen adds `bottomInset + 16`.
     const settings = read('screens', 'SettingsScreen.tsx');
     expect(settings).not.toMatch(/bottomClearance/);
     expect(settings).not.toMatch(/tabListClearance/);
     expect(read('ui', 'primitives.tsx')).toMatch(
-      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+      /scrollUnderClearance\(edges\.bottomInset, tabRoot\)/,
     );
   });
 });

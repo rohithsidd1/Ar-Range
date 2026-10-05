@@ -161,8 +161,14 @@ export const StockScreen = ({navigation, route}: Props) => {
           rendered by this screen and share its navigation object. Step 9
           rebuilds them with real props.
         */}
+        {/*
+          Round 13: all four render through `Screen`, and this shell is one too
+          — so each child must be `embedded` or they nest a second shell (a
+          second background, a second bottom clearance and a second system-bar
+          declaration for one window). See `Screen`'s `embedded` prop.
+        */}
         {tab === 'racks' ? (
-          <RacksScreen />
+          <RacksScreen embedded />
         ) : null}
         {tab === 'catalog' ? (
           <CatalogScreen navigation={navigation as never} route={{} as never} embedded />

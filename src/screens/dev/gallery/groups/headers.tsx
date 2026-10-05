@@ -97,34 +97,33 @@ export const HeaderGroups: React.FC<{inset: InsetProbe}> = ({inset}) => {
         <Spec caption="root, with the 4 px ruler drawn in">
           <Stack gap="x2">
             {/*
-              Round 12: the ruler is a real 4 px block in the flow between the
-              title and the caption, so the two can be measured against it by
-              eye. Before this the column gap was 4 but the measured text-to-text
-              distance was about 14, because the title sat on a 30-high line box
-              and the caption on 18 — that slack was the real gap. The boxes are
-              now `fontSize + 4`.
+              Round 13: the ruler is drawn INSIDE a real header, so what it is
+              compared against is the header's own gap and not a mock-up of it.
+              The specimen below is an `AppHeader` with the red 4 px rule laid
+              over the same span the header's column gap occupies — if the two
+              ever drift apart, the rule is visibly the wrong height.
+
+              This is the check that matters after Round 12: tightening the line
+              boxes was not enough, because the caption was clearing the bottom
+              of a 40-high row sized by the round buttons rather than the bottom
+              of the text. The header is now a column, and the row's buttons
+              align to its top.
             */}
-            <View style={headerStyles.gapProbe}>
-              <T v="h1" numberOfLines={1}>
-                Sheets
-              </T>
-              <View style={headerStyles.gapRuler} />
-              <T v="caption" color="secondary" numberOfLines={1}>
-                Priya, Admin
-              </T>
+            <View style={headerStyles.gapFrame}>
+              <AppHeader title="Sheets" sub="Priya, Admin" />
+              <View style={headerStyles.gapOverlay} pointerEvents="none" />
             </View>
             <T v="mono">
-              {`ruler = ${space.x1} px · title box = ${headerLineHeight(
+              {`gap = ${space.x1} px · title box = ${headerLineHeight(
                 HEADER_TITLE_SIZE.staff,
               )} · caption box = ${headerLineHeight(
                 HEADER_CAPTION_SIZE.staff,
               )}`}
             </T>
             <T v="caption" color="secondary">
-              The red block is the 4 px column gap. The title and caption boxes
-              are their font size plus 4 — the design's own `root` role is 24/30,
-              which is right everywhere else but put ~8 px of slack under this
-              title.
+              The red rule spans the header's own title-to-caption gap. The
+              boxes are each font size plus 4 — the design's `root` role is
+              24/30, right everywhere else but 6 px of slack under this title.
             </T>
           </Stack>
         </Spec>
@@ -175,11 +174,19 @@ const headerStyles = StyleSheet.create({
     gap: 8,
   },
   bodyPad: {width: 16, height: 12, backgroundColor: mono.border},
-  /** Title, the 4 px ruler, then the caption — the gap made visible. */
-  gapProbe: {alignItems: 'flex-start'},
-  gapRuler: {
-    width: '100%',
+  /** The real header, with the 4 px gap marked over it. */
+  gapFrame: {position: 'relative'},
+  /**
+   * The ruler. It sits `titleLine` down from the header's top inset and is
+   * `space.x1` tall — exactly the span the header's column gap occupies — so
+   * if the gap changes and this does not, the two no longer line up.
+   */
+  gapOverlay: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: 28 + space.x1,
     height: space.x1,
-    backgroundColor: 'rgba(198, 40, 40, 0.55)',
+    backgroundColor: 'rgba(198, 40, 40, 0.5)',
   },
 });

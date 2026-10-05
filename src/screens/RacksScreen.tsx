@@ -42,7 +42,15 @@ const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
  * list. Every other width — phone, 412, the tablet column and the 1280
  * two-pane — keeps the `SectionList` and its windowing.
  */
-export const RacksScreen = () => {
+/**
+ * RACKS — the rack board, the Stock tab's default sub-screen.
+ *
+ * `embedded` is Round 13: `StockScreen` renders this screen inside its own
+ * shell, so here it contributes only its body — no second root, background,
+ * bottom clearance or system-bar declaration. Standalone (pushed on the stack)
+ * it is a full screen with no header of its own, exactly as before.
+ */
+export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -109,7 +117,7 @@ export const RacksScreen = () => {
   const noRows = rows.length === 0;
   if (noRows && live.failed) {
     return (
-      <Screen>
+      <Screen embedded={embedded}>
         <View style={styles.search}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
@@ -122,7 +130,7 @@ export const RacksScreen = () => {
 
   if (noRows && live.busy) {
     return (
-      <Screen bodyBottom={space.x6}>
+      <Screen embedded={embedded} bodyBottom={space.x6}>
         <View style={styles.search}>{search}</View>
         <Stack gap="x3">
           {[0, 1, 2].map(i => (
@@ -135,7 +143,7 @@ export const RacksScreen = () => {
 
   if (noRows) {
     return (
-      <Screen>
+      <Screen embedded={embedded}>
         <EmptyState
           icon="boxes"
           title={q ? s.noMatchTitle : s.emptyTitle}
@@ -177,9 +185,10 @@ export const RacksScreen = () => {
   return (
     <Screen
       list
+      embedded={embedded}
       live
       liveState={liveState}
-      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+      contentPadding={{horizontal: gutter, bottom: space.x6}}>
       <SectionList<Rack>
       style={styles.listFlex}
       sections={sections}
