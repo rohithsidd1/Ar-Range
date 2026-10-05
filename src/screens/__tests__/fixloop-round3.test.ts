@@ -89,25 +89,40 @@ describe('round 3 #4 — scroll bodies clear the tab bar', () => {
     expect(edges).not.toMatch(/tabListClearance/);
   });
 
-  it('bounds the rack body: the shell style exists and is flex: 1', () => {
+  it('bounds the rack body: the shell bounds it now', () => {
     // `styles.fill` was referenced but never defined, so the shell sized
     // to its content and the last rows rendered under the bar.
-    expect(rack).toMatch(/fill: \{flex: 1\},/);
-    // Round 5 #4: the tab-bar half of this row is gone — the body sits above
-    // the tabs now, so it clears the home indicator only.
-    expect(rack).toMatch(/bottomClearance\(edges\.bottomInset, 24\)/);
+    //
+    // Round 12: the screen renders through `Screen`, whose body is `flex: 1`
+    // and whose trailing spacer clears the bottom inset — so the screen
+    // declares neither, and the guarantee is the primitive's.
+    expect(rack).toMatch(/<Screen keyboard/);
+    expect(rack).not.toMatch(/styles\.fill/);
+    expect(rack).not.toMatch(/bottomClearance/);
+    const primitives = read('ui', 'primitives.tsx');
+    expect(primitives).toMatch(/body: \{flex: 1\}/);
+    expect(primitives).toMatch(
+      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+    );
   });
 
   it('pads the other detail bodies with the safe inset, and no bar height', () => {
     for (const f of [
       ['screens', 'sheet', 'SheetDetailScreen.tsx'],
       ['screens', 'UsersScreen.tsx'],
-      ['screens', 'SettingsScreen.tsx'],
     ] as const) {
       const src = read(...f);
       expect(src).toMatch(/bottomClearance\(edges\.bottomInset, 24\)/);
       expect(src).not.toMatch(/tabListClearance/);
     }
+    // Round 12: Settings renders through `Screen`, which clears the bottom
+    // inset itself with its trailing spacer — so the screen declares neither.
+    const settings = read('screens', 'SettingsScreen.tsx');
+    expect(settings).not.toMatch(/bottomClearance/);
+    expect(settings).not.toMatch(/tabListClearance/);
+    expect(read('ui', 'primitives.tsx')).toMatch(
+      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+    );
   });
 });
 

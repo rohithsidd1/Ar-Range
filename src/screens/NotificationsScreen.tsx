@@ -1,5 +1,5 @@
 import React from 'react';
-import {Pressable, RefreshControl, ScrollView, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -20,11 +20,10 @@ import {
   AppHeader,
   EmptyState,
   OfflineState,
+  Screen,
   Skeleton,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {refreshControlProps, scrollDefaults} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
@@ -83,8 +82,18 @@ export const NotificationsScreen = ({navigation}: Props) => {
   const picker = app.isPickerOnly();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
+  /**
+   * Round 12: the shell draws the `RefreshControl`, so the reload state is
+   * handed to it rather than wrapped in a `ScrollView` here.
+   */
+  const liveState = {
+    onReload: live.onReload,
+    busy: live.busy,
+    failed: live.failed,
+    clock: live.clock,
+    syncBit: '',
+  };
   const rows = [...app.notifications].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
   );
@@ -159,65 +168,54 @@ export const NotificationsScreen = ({navigation}: Props) => {
     </View>
   );
 
+  // Round 12: the shell is `Screen`, so the 16 under the header hairline and
+  // the gutter are the primitive's. The four states below are branches of the
+  // *body*, not of the screen: they choose what the shell scrolls, and the
+  // header mounts in all of them.
+  const headerNode = (
+    <AppHeader
+      variant="child"
+      title={picker ? tr('notifications') : s.title}
+      onBack={() => navigation.goBack()}
+      closeIcon="chevron-left"
+      actions={
+        app.unreadCount > 0
+          ? [
+              {
+                icon: 'check-check',
+                label: picker ? tr('markAllRead') : s.markRead,
+                onPress: markAll,
+              },
+            ]
+          : undefined
+      }
+    />
+  );
+
   return (
-    <View style={styles.root}>
-      {/* The child header owns the top inset once: 40 back left, centred
-          caps title, 40 mark-read right (a spacer when nothing is unread,
-          as `5 — Empty` draws it). */}
-      <AppHeader
-        variant="child"
-        title={picker ? tr('notifications') : s.title}
-        onBack={() => navigation.goBack()}
-        closeIcon="chevron-left"
-        actions={
-          app.unreadCount > 0
-            ? [
-                {
-                  icon: 'check-check',
-                  label: picker ? tr('markAllRead') : s.markRead,
-                  onPress: markAll,
-                },
-              ]
-            : undefined
-        }
-      />
+    <Screen
+      live
+      liveState={liveState}
+      bodyBottom={space.x6}
+      header={headerNode}>
       {live.failed && rows.length === 0 ? (
         <OfflineState
-          synced={
-            live.syncedAt ? `${s.synced} ${live.clock}` : s.neverSynced
-          }
+          synced={live.syncedAt ? `${s.synced} ${live.clock}` : s.neverSynced}
           onRetry={live.onReload}
         />
       ) : rows.length === 0 && live.busy ? (
-        <ScrollView
-          {...scrollDefaults}
-          contentContainerStyle={[
-            styles.loading,
-            {paddingHorizontal: gutter},
-          ]}>
+        <View style={styles.loading}>
           {[0, 1, 2, 3, 4, 5].map(i => (
             <Skeleton key={i} h={60} radius={16} />
           ))}
-        </ScrollView>
+        </View>
       ) : rows.length === 0 ? (
         <EmptyState
           icon="bell"
           title={picker ? tr('nothingYet') : s.empty}
         />
       ) : (
-        <ScrollView
-          {...scrollDefaults}
-          refreshControl={
-            <RefreshControl
-              {...refreshControlProps(color)}
-              refreshing={live.busy}
-              onRefresh={live.onReload}
-            />
-          }
-          contentContainerStyle={[
-            styles.list,
-            {paddingHorizontal: gutter},
-          ]}>
+        <View style={styles.list}>
           {fresh.length > 0 ? (
             <View style={[styles.kicker, styles.kickerFirst]}>
               <T v="section" numberOfLines={1}>
@@ -234,12 +232,15 @@ export const NotificationsScreen = ({navigation}: Props) => {
               <T v="section" numberOfLines={1}>
                 {s.earlier}
               </T>
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {String(earlier.length)}
+              </T>
             </View>
           ) : null}
           {earlier.length > 0 ? card(earlier) : null}
-        </ScrollView>
+        </View>
       )}
-    </View>
+    </Screen>
   );
 };
 
@@ -312,5 +313,6 @@ const makeStyles = (color: Colors) => ({
     borderRadius: 4,
     backgroundColor: color.badgeAlert,
   },
-  loading: {gap: layout.cardGap, paddingBottom: space.x6},
+  /** The six loading blocks, 10 apart. The body's bottom pad is the shell's. */
+  loading: {gap: layout.cardGap},
 });

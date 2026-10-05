@@ -1,5 +1,5 @@
 import React, {useCallback, useMemo, useState} from 'react';
-import {InteractionManager, ScrollView, View} from 'react-native';
+import {InteractionManager, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -15,10 +15,10 @@ import {
   ChipRow,
   EmptyState,
   PrimaryButton,
+  Screen,
   SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {scrollDefaults} from '../platform';
 import {SummaryCard} from './racks/RackCards';
 import {RackLabelTile} from './racks/RackLabel';
 import {zonesOf} from './racks/RackForm';
@@ -45,7 +45,6 @@ const PER_PAGE = 6;
 export const LabelsPdfScreen = ({navigation}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const [zone, setZone] = useState('all');
   const [busy, setBusy] = useState(false);
 
@@ -86,21 +85,20 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
     }
   }, [busy, active, app]);
 
+  // Round 12: the shell is `Screen`, so the 16 under the header hairline is
+  // the primitive's rather than a literal in this file's own scroll.
   return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="child"
-        title={s.labelsTitle}
-        closeIcon="chevron-left"
-        onBack={() => navigation.goBack()}
-      />
-      <ScrollView
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
+    <Screen
+      bodyBottom={space.x6}
+      header={
+        <AppHeader
+          variant="child"
+          title={s.labelsTitle}
+          closeIcon="chevron-left"
+          onBack={() => navigation.goBack()}
+        />
+      }>
+      <Stack gap="x3">
         <ChipRow
           equal
           items={[
@@ -148,7 +146,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
             </Card>
           </>
         )}
-      </ScrollView>
+      </Stack>
       <BottomBar>
         <PrimaryButton
           label={s.savePdf}
@@ -158,7 +156,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
           disabled={active.length === 0}
         />
       </BottomBar>
-    </View>
+    </Screen>
   );
 };
 

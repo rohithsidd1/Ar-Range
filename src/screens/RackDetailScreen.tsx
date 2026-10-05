@@ -1,12 +1,12 @@
 import React, {useMemo, useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useGo} from '../navigation/go';
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
 import type {Sku} from '../store/types';
-import {useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {layout, space, type PillTone} from '../theme/tokens';
 import {
   AppHeader,
@@ -16,11 +16,11 @@ import {
   EmptyState,
   FillBar,
   PrimaryButton,
+  Screen,
   SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {bottomClearance, KeyboardShell, scrollDefaults, useEdges} from '../platform';
 import {SummaryCard} from './racks/RackCards';
 import {RackContentsCard, RackMoveCard, type RackLine} from './racks/RackParts';
 import {AdjustPanel, type AdjustTarget} from './racks/AdjustPanel';
@@ -49,8 +49,6 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
-  const edges = useEdges();
   const code = route.params.code;
   const rack = app.racks.find(r => r.code === code);
   const [fillOpen, setFillOpen] = useState(false);
@@ -95,10 +93,12 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     });
   };
 
-  return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="inverted"
+  // Round 12: the header goes in through `Screen`'s `header` slot and the body
+  // through its children, so the 16 under the header's bottom edge is the
+  // primitive's. `keyboard` because the adjust sheet's reason field lives here.
+  const headerNode = (
+    <AppHeader
+      variant="inverted"
         title={rack.code}
         tags={[rack.zone ? s.zoneGroup(rack.zone) : s.noZone]}
         tagTones={['outline']}
@@ -119,17 +119,13 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           ...(canEdit
             ? [{icon: 'pencil' as const, label: s.editRack, onPress: () => go('EditRack', {code})}]
             : []),
-        ]}
-      />
-      {/* The adjust sheet's reason field lives on this screen, so the keyboard
-          is handled here even though the body itself has no input. */}
-      <KeyboardShell style={styles.fill}>
-        <ScrollView
-          {...scrollDefaults}
-          contentContainerStyle={[
-            styles.body,
-            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
-          ]}>
+      ]}
+    />
+  );
+
+  return (
+    <Screen keyboard bodyBottom={space.x6} header={headerNode}>
+      <Stack gap="x3">
         <SummaryCard
           columns={[
             {
@@ -197,8 +193,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             ))}
           </View>
         )}
-      </ScrollView>
-      </KeyboardShell>
+      </Stack>
 
       {app.can('create_sheet') ? (
         <BottomBar>
@@ -236,7 +231,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           <AdjustPanel target={adjust} onDone={() => setAdjust(null)} />
         </BottomSheet>
       ) : null}
-    </View>
+    </Screen>
   );
 };
 
@@ -273,18 +268,7 @@ function useRackMoves(code: string) {
   );
 }
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /**
-   * The keyboard shell's own style: flex: 1 bounds the body ScrollView to
-   * the space between the header and the bottom bar (or tab bar). Without
-   * it the shell sizes to its content, the ScrollView never scrolls, and
-   * the last rows render under the tab bar. Round 3 #4.
-   */
-  fill: {flex: 1},
-  /** The frame's body column: 16 below the header (the Screen token), 10
-   *  between the cards. */
-  body: {paddingTop: space.x4, gap: layout.cardGap},
+const makeStyles = () => ({
   gap: {gap: layout.cardGap},
   /** The frame's bottom bar: two equal 56 pills, 12 apart. */
   twoUp: {flexDirection: 'row' as const, gap: space.x3},

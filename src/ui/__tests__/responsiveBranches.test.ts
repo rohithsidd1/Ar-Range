@@ -65,13 +65,15 @@ describe('isTablet — the centred 640 column', () => {
     );
   });
 
-  it('is applied by the hand-rolled shells too, not only by Screen', () => {
-    // Sheets and Racks do not use `Screen` — they draw their own header — so
-    // each has to ask for the column itself.
-    for (const src of [sheets, racks]) {
-      expect(src).toMatch(/contentColumnStyle\(contentMax\)/);
+  it('is applied by every screen through Screen alone', () => {
+    // Round 12: no screen asks for the column itself any more — Racks, Sheets
+    // and Stock all render through `Screen`, which applies it to the header
+    // row, the toolbar and the body. A screen that reaches for
+    // `contentColumnStyle` again would be re-implementing the shell.
+    for (const src of [racks, sheets, stock]) {
+      expect(src).not.toMatch(/contentColumnStyle/);
+      expect(src).toMatch(/<Screen[\s<]/);
     }
-    expect(stock).toMatch(/contentColumnStyle\(contentMax\)/);
   });
 
   it('leaves the two-pane and landscape bodies alone', () => {
@@ -85,8 +87,14 @@ describe('isTablet — the centred 640 column', () => {
 
 describe('isTwoPane — the rail and the panes', () => {
   it('mounts the rail through RailShell, and only behind showRail', () => {
-    expect(home).toMatch(/const panePadding = showRail \?/);
-    expect(home).toMatch(/\{showRail \? \(\s*<RailShell \{\.\.\.rail\}>/);
+    // Round 12: Home's shell is a `Screen`, and the rail wraps that shell the
+    // same way the other two do (`showRail ? <RailShell>{shell}</RailShell>`).
+    expect(home).toMatch(
+      /return showRail \? <RailShell \{\.\.\.rail\}>\{shell\}<\/RailShell> : shell;/,
+    );
+    // The panes' own 24/two-pane side padding is now the shell's gutter, so
+    // the per-screen `panePadding` literal is gone.
+    expect(home).not.toMatch(/const panePadding = showRail \?/);
     expect(sheets).toMatch(/\{showRail \? <RailShell \{\.\.\.rail\}>\{board\}<\/RailShell> : board\}/);
     expect(stock).toMatch(/return showRail \? <RailShell \{\.\.\.rail\}>\{shell\}<\/RailShell> : shell;/);
   });

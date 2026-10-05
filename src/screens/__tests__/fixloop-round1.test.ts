@@ -32,9 +32,19 @@ const sheetCard = read('sheets/SheetCard.tsx');
 
 describe('round 1 #4 — Home pull-to-refresh cannot stick', () => {
   it('clears its own pulling flag in a finally', () => {
-    expect(home).toMatch(/const \[pulling, setPulling\] = useState\(false\)/);
-    expect(home).toMatch(/finally \{\s*\n?\s*setPulling\(false\);/);
-    expect(home).toMatch(/refreshing=\{pulling\}/);
+    // Round 12 moved the flag into `Screen`, which is the only place a
+    // `RefreshControl` is drawn now — so the guarantee is asserted where the
+    // flag lives, and Home is asserted to hand its state over.
+    const primitives = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'ui', 'primitives.tsx'),
+      'utf8',
+    );
+    expect(primitives).toMatch(/const \[pulling, setPulling\] = useState\(false\)/);
+    expect(primitives).toMatch(/finally \{\s*\n?\s*setPulling\(false\);/);
+    expect(primitives).toMatch(/refreshing=\{pulling\}/);
+    // And Home no longer keeps a second copy of the same bug.
+    expect(home).toMatch(/liveState=\{liveState\}/);
+    expect(home).not.toMatch(/refreshing=\{pulling\}/);
   });
 });
 

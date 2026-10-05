@@ -30,9 +30,15 @@ const reachableFromWrappedScreens = (): Set<string> => {
   const screensDir = path.join(ROOT, 'src', 'screens');
   const all = walk(screensDir);
   const byPath = new Map(all.map(f => [f, fs.readFileSync(f, 'utf8')]));
-  const roots = all.filter(f =>
-    /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(byPath.get(f) ?? ''),
-  );
+  // A screen is keyboard-wrapped if it wraps the view itself OR asks the shell
+  // for one (Round 12: `<Screen keyboard>`), so both count as roots here.
+  const roots = all.filter(f => {
+    const src = byPath.get(f) ?? '';
+    return (
+      /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(src) ||
+      /<Screen\b[^>]*\bkeyboard\b[^>]*>/.test(src)
+    );
+  });
   const seen = new Set<string>();
   const queue = [...roots];
   while (queue.length) {
@@ -128,13 +134,16 @@ describe('returnKeyFor — the key each kind of field deserves', () => {
     // row dismiss the keyboard and navigate in one press. Without it the first
     // tap only closes the keyboard.
     //
-    // Three files carry a search field and no list of their own: the primitive
-    // that draws the input, the scan chrome, and the sheets screen whose list
-    // lives in `SheetsListBody` (asserted below).
+    // Four files carry a search field and no list of their own: the primitive
+    // that draws the input, the scan chrome, the sheets screen whose list
+    // lives in `SheetsListBody` (asserted below), and FindStock — which since
+    // Round 12 gets `keyboardShouldPersistTaps` from the `Screen` shell it now
+    // renders through, exactly like every other screen with a search field.
     const NOT_A_LIST = [
       'src/ui/primitives.tsx',
       'src/ui/scan/ScanChrome.tsx',
       'src/screens/SheetsScreen.tsx',
+      'src/screens/FindStockScreen.tsx',
     ];
     const offenders = screens()
       .filter(f => /<SearchField|<SearchBar/.test(fs.readFileSync(f, 'utf8')))
@@ -164,22 +173,20 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
       /from '@lodev09\/react-native-true-sheet'/,
     );
     expect(read('src', 'platform', 'sheet.tsx')).toMatch(/scrollRef=\{scrollRef\}/);
+    // Round 12: `Screen` draws the avoidance view for a screen that asks for
+    // it (`<Screen keyboard>`), so the list of owners is the files that wrap
+    // `KeyboardShell` themselves PLUS the primitive. Settings moved into the
+    // second group — its body is the shell's scroll now, so it no longer wraps
+    // one of its own.
     const wrapped = walk(path.join(ROOT, 'src')).filter(f =>
       /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(fs.readFileSync(f, 'utf8')),
     );
     const names = wrapped.map(f => path.basename(f)).sort();
     expect(names).toEqual([
-      'CreateRackScreen.tsx',
-      'CreateSkuScreen.tsx',
-      'CreateUserScreen.tsx',
-      'EditRackScreen.tsx',
-      'LoginScreen.tsx',
       'PickerLineScreen.tsx',
-      'RackDetailScreen.tsx',
-      'SettingsScreen.tsx',
       'StockInScreen.tsx',
       'StockOutScreen.tsx',
-      'UserDetailScreen.tsx',
+      'primitives.tsx',
     ]);
   });
 
@@ -193,7 +200,10 @@ describe('KeyboardShell — on every screen with a field, and nowhere else', () 
     const unwrapped = fields
       .filter(f => {
         const src = fs.readFileSync(f, 'utf8');
+        // Either the screen wraps the avoidance view or the shell does, at the
+        // screen's request (Round 12).
         if (/KeyboardShell/.test(src)) return false;
+        if (/<Screen\b[^>]*\bkeyboard\b[^>]*>/.test(src)) return false;
         // The gallery is the specimen board, not a screen.
         return !/dev\/GalleryScreen/.test(f);
       })

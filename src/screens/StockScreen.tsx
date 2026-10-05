@@ -6,12 +6,11 @@ import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {useThemedStyles} from '../theme';
 import type {IconName} from '../ui/Icon';
-import {AppHeader, ChipRow} from '../ui/primitives';
+import {AppHeader, ChipRow, Screen} from '../ui/primitives';
 import {RailShell, useRailNav} from '../ui/rail';
-import {contentColumnStyle, useLayout} from '../ui/responsive';
+import {useLayout} from '../ui/responsive';
 import {CatalogScreen} from './CatalogScreen';
 import {FindStockScreen} from './FindStockScreen';
 import {HistoryScreen} from './HistoryScreen';
@@ -48,11 +47,18 @@ const SUB_TABS: Array<{key: StockSubTab; label: string}> = (
 export const StockScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
-  useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, contentMax, showRail} = useLayout();
+  const {showRail} = useLayout();
   const rail = useRailNav('stock');
   const live = useLiveReload(true, 'sheets');
+  /** Round 12: the shell draws the `RefreshControl`; this hands over its state. */
+  const liveState = {
+    onReload: live.onReload,
+    busy: live.busy,
+    failed: live.failed,
+    clock: live.clock,
+    syncBit: live.syncBit,
+  };
   // Held for the life of the app, not pushed to a param: the sub-tab should
   // survive a tab switch but reset on a cold start. An incoming
   // `go('Stock', {tab})` (or the `Find`/`Catalog` aliases in `planGo`)
@@ -122,25 +128,32 @@ export const StockScreen = ({navigation, route}: Props) => {
     // `18 — List` also draws an empty group: History has no header action.
   }
 
+  // Round 12: the shell is `Screen`. The sub-tab row becomes its **toolbar**, so
+  // the 16 above and 12 below the pills are the primitive's — which is what puts
+  // the first body element where `13 — List` puts its search field.
+  const subTabs = (
+    <ChipRow
+      equal
+      items={SUB_TABS.map(t => ({label: t.label, value: t.key}))}
+      selected={tab}
+      onSelect={v => setTab(v as StockSubTab)}
+    />
+  );
+
   const shell = (
-    <View style={styles.root}>
-      <AppHeader title={title} syncState={syncState} actions={actions} />
-      {/*
-        The sub-tab row: a 40-high pill row flush under the header with 12
-        below it, so the first body element starts at 142 — which is exactly
-        where `13 — List` puts its search field. The frame draws each pill in a
-        48-high hit box overhung by 4; that overhang is hit area, so
-        `chipGroup` carries no vertical padding and the pills ARE the row.
-      */}
-      <View
-        style={[styles.subTabs, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
-        <ChipRow
-          equal
-          items={SUB_TABS.map(t => ({label: t.label, value: t.key}))}
-          selected={tab}
-          onSelect={v => setTab(v as StockSubTab)}
+    <Screen
+      header={
+        <AppHeader
+          title={title}
+          sub={live.syncBit || undefined}
+          syncState={syncState}
+          actions={actions}
         />
-      </View>
+      }
+      toolbar={subTabs}
+      live
+      liveState={liveState}
+      scroll={false}>
       <View style={styles.body}>
         {/*
           Each sub-screen still types `navigation` as its own stack route, so
@@ -171,7 +184,7 @@ export const StockScreen = ({navigation, route}: Props) => {
           <HistoryScreen navigation={navigation as never} route={{} as never} embedded />
         ) : null}
       </View>
-    </View>
+    </Screen>
   );
 
   /**
@@ -182,15 +195,7 @@ export const StockScreen = ({navigation, route}: Props) => {
   return showRail ? <RailShell {...rail}>{shell}</RailShell> : shell;
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /**
-   * The sub-tab row sits on white, flush under the header, with 12 below it.
-   * The pills are 40 high and carry no vertical padding of their own, so the
-   * first body element of every sub-screen starts 142 down — which is exactly
-   * where `13 — List`, `16 — Start` and `18 — List` put their search fields.
-   */
-  subTabs: {backgroundColor: color.paper, paddingBottom: space.x3},
+const makeStyles = () => ({
   body: {flex: 1},
 });
 

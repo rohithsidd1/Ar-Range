@@ -1,16 +1,21 @@
 import {useGo} from '../navigation/go';
 import React, {useMemo} from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
-import {useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
-import {AppHeader, Card, EmptyState, SectionHeader} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
+import {
+  AppHeader,
+  Card,
+  EmptyState,
+  Screen,
+  SectionHeader,
+  Stack,
+} from '../ui/primitives';
 import {T} from '../ui/T';
-import {scrollDefaults} from '../platform';
 import {CountCard, MoveRowCard, RackLocationCard, type RackLine} from './inventory/ItemCards';
 import {invStrings as s} from './inventory/strings';
 
@@ -33,7 +38,6 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const sku = app.skuByCode(route.params.code);
 
   const holders: RackLine[] = useMemo(() => {
@@ -78,24 +82,26 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 
   if (!sku) {
     return (
-      <View style={styles.root}>
-        <AppHeader title={s.catalog} onBack={() => navigation.goBack()} />
+      <Screen header={<AppHeader title={s.catalog} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
           title={s.itemGoneTitle}
           body={s.itemGoneBody}
         />
-      </View>
+      </Screen>
     );
   }
 
   const onHand = app.totalOf(sku.code);
   const canEdit = app.can('edit_sku');
 
-  return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="inverted"
+  // Round 12: the inverted header goes in through `Screen`'s `header` slot and
+  // the body through a `Stack` child, so the 16 between the header's bottom
+  // edge and the first card is the primitive's rather than a literal in a
+  // scroll this file used to own.
+  const headerNode = (
+    <AppHeader
+      variant="inverted"
         title={sku.name}
         onBack={() => navigation.goBack()}
         tags={[sku.code, s.perBox(sku.pack)]}
@@ -114,14 +120,12 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
               ]
             : undefined
         }
-      />
-      <ScrollView
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
+    />
+  );
+
+  return (
+    <Screen bodyBottom={space.x6} header={headerNode}>
+      <Stack gap="x3">
         {/*
           The count card's available column carries the quantity state colour,
           because a fully-reserved item and a free one must not read alike;
@@ -188,20 +192,12 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
             </View>
           )}
         </View>
-      </ScrollView>
-    </View>
+      </Stack>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /**
-   * `14 — Item detail` pads its body 16 under the header (the Screen token)
-   * and gaps its column at 10. The group titles bring their own 14
-   * (`SectionHeader row`), so the group adds none: 10 then 14 lands the title
-   * exactly where the frame draws it.
-   */
-  body: {paddingTop: space.x4, gap: layout.cardGap},
+const makeStyles = () => ({
   group: {gap: layout.cardGap},
   stack: {gap: layout.cardGap},
   /** An empty reason inside a card keeps the frame's own 40/20 padding. */

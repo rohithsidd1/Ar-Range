@@ -265,10 +265,15 @@ describe('round 11 #2 — the body sits 16 below the header', () => {
   });
 
   it('is the 16 token in both branches of the primitive', () => {
+    // Round 12: the two branches now read one `bodyTop`, which drops the
+    // body's own 16 when a toolbar is present so the gap is never 28.
     expect(space.x4).toBe(16);
     expect(
-      PRIMITIVES.match(/paddingHorizontal: gutter, paddingTop: space\.x4/g),
+      PRIMITIVES.match(/paddingHorizontal: gutter, paddingTop: bodyTop/g),
     ).toHaveLength(2);
+    expect(PRIMITIVES).toMatch(
+      /const bodyTop = hasToolbar \? 0 : space\.x4;/,
+    );
   });
 
   it('gives the toolbar the same 16 above and 12 below', () => {

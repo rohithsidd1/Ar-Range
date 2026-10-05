@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
 import React from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import type {TabParamList} from '../navigation/types';
@@ -8,9 +8,7 @@ import {useAppData} from '../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
-import {AppHeader, Card, Row} from '../ui/primitives';
-import {scrollDefaults} from '../platform/scroll';
-import {useLayout} from '../ui/responsive';
+import {AppHeader, Card, Row, Screen} from '../ui/primitives';
 
 type Props = BottomTabScreenProps<TabParamList, 'MoreTab'>;
 
@@ -47,7 +45,6 @@ export const MoreScreen = ({}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
 
   type MoreRow = {
     key: string;
@@ -96,37 +93,35 @@ export const MoreScreen = ({}: Props) => {
     },
   ] as MoreRow[]).filter(r => !r.hidden);
 
+  // Round 12: the shell is `Screen`, so the 16 under the header hairline and
+  // the gutter come from the primitive rather than from this file's own
+  // `ScrollView`, which is why the first row no longer touches the header.
   return (
-    <View style={styles.root}>
-      <AppHeader title={s.title} variant="root" />
-      <ScrollView
-        style={styles.body}
-        contentContainerStyle={{paddingHorizontal: gutter, paddingBottom: space.x6}}
-        {...scrollDefaults}>
-        <Card gapless>
-          {rows.map((r, i) => (
-            <View key={r.key}>
-              {i > 0 ? <View style={styles.hairline} /> : null}
-              <Row
-                leading={
-                  <View style={styles.icon}>
-                    <Icon name={r.icon} size={20} color={color.ink} />
-                  </View>
-                }
-                title={r.title}
-                sub={r.meta}
-                onPress={r.onPress}
-              />
-            </View>
-          ))}
-        </Card>
-      </ScrollView>
-    </View>
+    <Screen
+      title={s.title}
+      bodyBottom={space.x6}
+      header={<AppHeader title={s.title} variant="root" />}>
+      <Card gapless>
+        {rows.map((r, i) => (
+          <View key={r.key}>
+            {i > 0 ? <View style={styles.hairline} /> : null}
+            <Row
+              leading={
+                <View style={styles.icon}>
+                  <Icon name={r.icon} size={20} color={color.ink} />
+                </View>
+              }
+              title={r.title}
+              sub={r.meta}
+              onPress={r.onPress}
+            />
+          </View>
+        ))}
+      </Card>
+    </Screen>
   );
 };
 const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
   /** 20 px glyph in a 36 px circle, sunken. */
   icon: {
     width: 36,

@@ -30,11 +30,14 @@ describe('Round 9 #1 — `25 — Users` keeps its header on the populated list',
   it('mounts the AppHeader above the SectionList, in normal flow', () => {
     // The populated branch returned the bare SectionList, so the role chips
     // sat directly under the status bar. Every branch now mounts the header.
-    const hits = users.match(/\{header\}/g) ?? [];
+    //
+    // Round 12: every branch renders through `Screen`, which takes the header
+    // in its `header` slot and owns the 16 under the hairline — so the header
+    // is passed, not hand-placed above a scroll this file owns.
+    const hits = users.match(/header=\{header\}/g) ?? [];
     expect(hits.length).toBeGreaterThanOrEqual(5);
-    expect(users).toMatch(
-      /<View style=\{styles\.root\}>\s*\n\s*\{header\}\s*\n\s*<SectionList/,
-    );
+    expect(users).toMatch(/<Screen[\s\S]*?header=\{header\}[\s\S]*?<SectionList<User>/);
+    expect(users).not.toMatch(/<View style=\{styles\.root\}>/);
     // The list fills the space under the header; the header itself is never
     // inside the list and never absolute.
     expect(users).toMatch(/listFlex: \{flex: 1\}/);
@@ -61,17 +64,20 @@ describe('Round 9 #1 — `25 — Users` keeps its header on the populated list',
 
 describe('Round 9 #2 — `26 — User detail` scrolls to the bottom', () => {
   it('chains flex:1 from the root to the ScrollView, padding on the content', () => {
-    expect(userDetail).toMatch(/root: \{flex: 1, backgroundColor: color\.ground\}/);
-    expect(userDetail).toMatch(/shell: \{flex: 1\}/);
-    expect(userDetail).toMatch(/scroll: \{flex: 1\}/);
-    expect(userDetail).toMatch(/<KeyboardShell style=\{styles\.shell\}>/);
-    expect(userDetail).toMatch(/<ScrollView\s*\n\s*style=\{styles\.scroll\}/);
-    // The content carries no flex (which would pin it to the viewport) and
-    // clears the home indicator: paddingBottom >= inset + 24.
-    expect(userDetail).toMatch(
-      /paddingBottom: bottomClearance\(edges\.bottomInset, 24\)/,
+    // Round 12: the screen renders through `Screen`, whose root, body and
+    // trailing spacer carry the `flex: 1` and the bottom clearance that used
+    // to be spelled out here. The guarantee is unchanged; the owner moved.
+    const primitives = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'ui', 'primitives.tsx'),
+      'utf8',
     );
-    expect(userDetail).not.toMatch(/contentContainerStyle=\{\[\s*\n?\s*styles\.body/);
+    expect(primitives).toMatch(/body: \{flex: 1\}/);
+    expect(primitives).toMatch(
+      /<View style=\{\{height: bottomClearance\(edges\.bottomInset\)\}\} \/>/,
+    );
+    expect(userDetail).toMatch(/<Screen[\s\S]*?keyboard/);
+    expect(userDetail).not.toMatch(/KeyboardShell|ScrollView/);
+    expect(userDetail).not.toMatch(/bottomClearance/);
   });
 
   it('keeps the Save CTA in the in-flow BottomBar', () => {

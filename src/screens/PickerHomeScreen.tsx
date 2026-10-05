@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useRef, useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -27,7 +27,6 @@ import {Icon} from '../ui/Icon';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {tapLight, success as hapticSuccess} from '../platform/haptics';
-import {scrollDefaults} from '../platform/scroll';
 import {fillTemplate} from './picker/shared';
 import {WideCta, WideLineRow, WideSheetCard, type WideRow} from './picker/PickerHomeWide';
 import {FinishedCard, NoSheetBody, type Finished} from './picker/PickerHomeEmpty';
@@ -456,12 +455,14 @@ export const PickerHomeScreen = ({}: Props) => {
   );
 
   return (
+    // Round 12: `list` is gone — the body scrolls, and that scroll is the
+    // shell's now, so the 16 under the header hairline is the primitive's. The
+    // screen keeps its own `liveState` either way.
     <Screen
       title={tr('myWork')}
       sub={me.name}
       compact={false}
       live
-      list
       liveState={live}
       bell={{
         count: app.unreadCount,
@@ -481,12 +482,9 @@ export const PickerHomeScreen = ({}: Props) => {
           </BottomBar>
         ) : undefined
       }>
-      <ScrollView
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={styles.listBody}>
+      <View style={styles.listBody}>
         {isWideLandscape ? landscape : portrait}
-      </ScrollView>
+      </View>
     </Screen>
   );
 };
@@ -497,7 +495,7 @@ const makeStyles = (color: Colors) => ({
   skelCol: {gap: space.x2},
   skelColFlex: {flex: 1, minWidth: 0, gap: space.x2},
   skelRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
-  listBody: {gap: space.x4, paddingBottom: space.x4},
+  listBody: {gap: space.x4},
   twoPane: {flexDirection: 'row' as const, gap: space.x4, alignItems: 'flex-start' as const},
   pane: {flex: 1, minWidth: 0, gap: space.x4},
   section: {gap: space.x3},

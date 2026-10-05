@@ -20,6 +20,7 @@ import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {
   bottomClearance,
+  KeyboardShell,
   pressedStyle,
   refreshControlProps,
   returnKeyFor,
@@ -346,7 +347,7 @@ const RootHeader: React.FC<{
         {/* `collapsable={false}` keeps the wrapper measurable, which is what
             the Gallery's inset probe reads; it lays out identically. */}
         <View ref={titleRef} collapsable={false} style={styles.headerText}>
-          <T v="h1" numberOfLines={1}>
+          <T v="h1" numberOfLines={1} style={headerTextStyle(HEADER_TITLE_SIZE.staff)}>
             {title}
           </T>
         </View>
@@ -355,7 +356,11 @@ const RootHeader: React.FC<{
           the title instead of under it, in that order and 12 apart.
         */}
         {oneRow && sub ? (
-          <T v="caption" color="secondary" numberOfLines={1} style={styles.headerInline}>
+          <T
+            v="caption"
+            color="secondary"
+            numberOfLines={1}
+            style={[styles.headerInline, headerTextStyle(HEADER_CAPTION_SIZE.staff)]}>
             {sub}
           </T>
         ) : null}
@@ -372,7 +377,8 @@ const RootHeader: React.FC<{
             <T
               v="caption"
               color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
-              numberOfLines={1}>
+              numberOfLines={1}
+              style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
               {syncState.label ??
                 (syncState.kind === 'live'
                   ? `Live · ${syncState.clock}`
@@ -446,7 +452,11 @@ const RootHeader: React.FC<{
       {!oneRow && (sub || syncState) ? (
         <View style={[styles.syncRow, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
           {sub ? (
-            <T v="caption" color="secondary" numberOfLines={1}>
+            <T
+              v="caption"
+              color="secondary"
+              numberOfLines={1}
+              style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
               {sub}
             </T>
           ) : null}
@@ -467,7 +477,8 @@ const RootHeader: React.FC<{
               <T
                 v="caption"
                 color={syncState.kind === 'offline' ? 'accent' : 'secondary'}
-                numberOfLines={1}>
+                numberOfLines={1}
+                style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
                 {syncState.label ??
                   (syncState.kind === 'live'
                     ? `Live · ${syncState.clock}`
@@ -513,6 +524,54 @@ export const Screen: React.FC<{
   headerAction?: {label: string; onPress: () => void; disabled?: boolean};
   toolbar?: React.ReactNode;
   toolbar2?: React.ReactNode;
+  /**
+   * A complete header of the screen's own, for the cases `title` cannot
+   * express: the inverted ink block, the child kicker with its context row, or
+   * a header carrying a search field.
+   *
+   * Round 12: this exists so that **no screen renders its own shell**. Every
+   * screen used to hand-roll `<View><AppHeader/><ScrollView/></View>`, which
+   * meant `Screen`'s 16 px body padding never reached the device — the header
+   * hairline and the first tile touched, on all nineteen of them. A screen that
+   * needs a different header now passes it here and still gets the shell, the
+   * gutters and the spacing from one place.
+   */
+  header?: React.ReactNode;
+  /**
+   * Bottom padding inside the body, under the last child. Defaults to 0: the
+   * shell's own bottom clearance (`bottomClearance`) is already there, so a
+   * screen only declares this when its frames close the body early.
+   */
+  bodyBottom?: number;
+  /**
+   * Wrap the body in `KeyboardShell` — for the screens that owns an input
+   * (Settings' godown name, Create user, Create item, User detail).
+   *
+   * Round 12: these screens used to wrap their *own* `KeyboardShell` around a
+   * hand-rolled header and scroll, which is the same bypass in a different
+   * shape. Keyboard avoidance is the shell's business, so it is a prop.
+   */
+  keyboard?: boolean;
+  /**
+   * Content padding for a `list` body, i.e. a screen whose body is a
+   * `FlatList`/`SectionList`.
+   *
+   * A virtualised list cannot take the shell's padding on a wrapper: that
+   * pads the **viewport**, so the first row would sit 16 down while the list
+   * itself still starts at the hairline — and the padding would not scroll
+   * away. The padding belongs on the list's `contentContainerStyle`, so the
+   * shell hands it down: in `list` mode the single list child is cloned with
+   * this merged into its own `contentContainerStyle`.
+   *
+   * `top` is the 16 the shell owns everywhere, so a screen only supplies
+   * `horizontal` and `bottom` when it needs something else — and the values
+   * are the same tokens the non-list branch uses.
+   */
+  contentPadding?: {
+    top?: number;
+    horizontal?: number;
+    bottom?: number;
+  };
 }> = ({
   children,
   title,
@@ -529,6 +588,10 @@ export const Screen: React.FC<{
   headerAction,
   toolbar,
   toolbar2,
+  header,
+  bodyBottom = 0,
+  keyboard,
+  contentPadding,
 }) => {
   const edges = useEdges();
   const {gutter, contentMax} = useLayout();
@@ -573,55 +636,116 @@ export const Screen: React.FC<{
         ? {kind: 'offline', onRetry: onReload}
         : {kind: 'live', clock: syncBit || ''}
     : undefined;
-  // The 16 px between the header hairline and the first scrolling element
-  // is owned here, once, in both list and scroll modes. Screens never set
-  // it themselves (no local paddingTop on first children). When a toolbar
-  // is present it sits directly under the header and carries the same 16
-  // above it and 12 below (see `toolbar`).
+  /**
+   * The 16 px between the header hairline and the first scrolling element.
+   *
+   * It is owned here, once, for every screen — which is only true because
+   * every screen renders through this component (Round 12). `list` says the
+   * body is a virtualised list rather than a `ScrollView`, and both take the
+   * same padding.
+   *
+   * A toolbar sits directly under the header and carries the 16 itself (with
+   * 12 below it), so the body drops its own top here rather than the two
+   * stacking into 28.
+   */
+  const hasToolbar = !!(toolbar || toolbar2);
+  const bodyTop = hasToolbar ? 0 : space.x4;
+
+  /**
+   * In `list` mode the body is the screen's own `FlatList`/`SectionList`, so
+   * the padding moves onto that list's content container (see
+   * `contentPadding`). The viewport itself stays flush under the header — a
+   * padded viewport would not scroll away and would clip the list's own top.
+   */
+  const listPad = contentPadding ?? {};
+  const refreshControl = liveOn ? (
+    <RefreshControl
+      {...refreshControlProps(color)}
+      refreshing={pulling}
+      onRefresh={onPull}
+    />
+  ) : undefined;
+  const bodyContent =
+    list && (contentPadding || liveOn)
+      ? React.Children.map(children, child => {
+          if (!React.isValidElement(child)) return child;
+          const props = child.props as {
+            contentContainerStyle?: StyleProp<ViewStyle>;
+          };
+          return React.cloneElement(
+            child as React.ReactElement<{
+              contentContainerStyle?: StyleProp<ViewStyle>;
+            }>,
+            {
+              // The list owns the scroll, so the shell's padding goes onto its
+              // content container (a wrapper would pad the viewport, which
+              // neither scrolls away nor lets the list fill) and the shell's
+              // `RefreshControl` onto the list itself — wrapping a virtualised
+              // list in a `ScrollView` is what React Native refuses outright.
+              contentContainerStyle: contentPadding
+                ? [
+                    props.contentContainerStyle,
+                    {
+                      paddingTop: listPad.top ?? bodyTop,
+                      paddingHorizontal: listPad.horizontal ?? gutter,
+                      paddingBottom: listPad.bottom ?? bodyBottom,
+                    },
+                  ]
+                : props.contentContainerStyle,
+              ...(refreshControl ? {refreshControl} : null),
+            },
+          );
+        })
+      : children;
+
+  /**
+   * The body itself. `keyboard` wraps it in `KeyboardShell` for the screens
+   * that own an input; the shell adds nothing else (no padding, no inset), so
+   * the body is laid out identically either way.
+   */
+  const bodyNode = scroll && !list ? (
+    <ScrollView
+      style={styles.body}
+      contentContainerStyle={[
+        styles.bodyGrow,
+        contentColumnStyle(contentMax),
+        {paddingHorizontal: gutter, paddingTop: bodyTop, paddingBottom: bodyBottom},
+      ]}
+      {...scrollDefaults}
+      refreshControl={refreshControl}>
+      {bodyContent}
+    </ScrollView>
+  ) : (
+    <View
+      style={[
+        styles.body,
+        contentColumnStyle(contentMax),
+        // In `list` mode the list's own content container carries the padding
+        // (see `contentPadding`), so this box stays flush.
+        list && contentPadding
+          ? null
+          : {paddingHorizontal: gutter, paddingTop: bodyTop, paddingBottom: bodyBottom},
+      ]}>
+      {bodyContent}
+    </View>
+  );
+
   return (
     <View style={[styles.screen, {backgroundColor: bg, paddingTop: 0}]}>
-      {title ? (
-        <AppHeader
-          title={title}
-          sub={navSub || undefined}
-          onBack={onBack}
-          action={headerAction}
-          bell={autoBell && autoBell.count > 0 ? autoBell : undefined}
-          syncState={syncState}
-        />
-      ) : null}
+      {header ??
+        (title ? (
+          <AppHeader
+            title={title}
+            sub={navSub || undefined}
+            onBack={onBack}
+            action={headerAction}
+            bell={autoBell && autoBell.count > 0 ? autoBell : undefined}
+            syncState={syncState}
+          />
+        ) : null)}
       {toolbar ? <Toolbar sticky={!!list}>{toolbar}</Toolbar> : null}
       {toolbar2 ? <Toolbar>{toolbar2}</Toolbar> : null}
-      {scroll && !list ? (
-        <ScrollView
-          style={styles.body}
-          contentContainerStyle={[
-            styles.bodyGrow,
-            contentColumnStyle(contentMax),
-            {paddingHorizontal: gutter, paddingTop: space.x4},
-          ]}
-          {...scrollDefaults}
-          refreshControl={
-            liveOn ? (
-              <RefreshControl
-                {...refreshControlProps(color)}
-                refreshing={pulling}
-                onRefresh={onPull}
-              />
-            ) : undefined
-          }>
-          {children}
-        </ScrollView>
-      ) : (
-        <View
-          style={[
-            styles.body,
-            contentColumnStyle(contentMax),
-            {paddingHorizontal: gutter, paddingTop: space.x4},
-          ]}>
-          {children}
-        </View>
-      )}
+      {keyboard ? <KeyboardShell>{bodyNode}</KeyboardShell> : bodyNode}
       {footer}
       <View style={{height: bottomClearance(edges.bottomInset)}} />
     </View>
@@ -1627,7 +1751,11 @@ export const InvertedHeader: React.FC<{
         </Stack>
       </View>
       <View style={styles.invertedTitle}>
-        <T v="h1" color="inverse" numberOfLines={2}>
+        <T
+          v="h1"
+          color="inverse"
+          numberOfLines={2}
+          style={headerTextStyle(HEADER_TITLE_SIZE.picker)}>
           {title}
         </T>
       </View>
@@ -2006,6 +2134,38 @@ export const RoundButton: React.FC<{
     </Pressable>
   );
 };
+
+/**
+ * HEADER TITLE / CAPTION LINE HEIGHTS — fontSize + 4, no more.
+ *
+ * The design's own `root` role is 24/30, which is the *type* role and reads
+ * correctly everywhere else. In the header it does not: a 24 pt title on a 30
+ * line box, with a 13/18 caption underneath, puts roughly 6 px of slack above
+ * the title's cap and 2 px below the caption's — so the column's 4 px gap sat
+ * on top of ~8 px of line-height slack and the measured title-to-caption
+ * distance came out at 14 rather than 4.
+ *
+ * So the header tightens its own boxes to `size + 4` and drops Android's font
+ * padding, which is where the rest of that slack lives. The picker title takes
+ * the same rule at its own size (28 -> 32). Everything else about the roles is
+ * unchanged: size, weight, tracking, colour.
+ *
+ * A line box narrower than `fontSize + 4` clips descenders on Android, which is
+ * why the rule adds 4 rather than setting `lineHeight: 'auto'`.
+ */
+export const headerLineHeight = (fontSize: number): number => fontSize + 4;
+
+/** The header title's size per scale: staff 24, picker 28. */
+export const HEADER_TITLE_SIZE = {staff: 24, picker: 28} as const;
+
+/** The header caption's size per scale: staff 13, picker 15. */
+export const HEADER_CAPTION_SIZE = {staff: 13, picker: 15} as const;
+
+/** The style a header title/caption carries: the tightened box, no font pad. */
+const headerTextStyle = (fontSize: number) => ({
+  lineHeight: headerLineHeight(fontSize),
+  includeFontPadding: false,
+} as const);
 
 /**
  * Optical cap-centring for the picker rack code. The design's stated

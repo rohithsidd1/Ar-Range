@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useState} from 'react';
-import {Pressable, ScrollView, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useSkuPhoto} from '../media/useSkuPhoto';
@@ -17,10 +17,11 @@ import {
   EmptyState,
   Field,
   PrimaryButton,
+  Screen,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {KeyboardShell, pressedStyle, scrollDefaults, tapLight} from '../platform';
+import {pressedStyle, tapLight} from '../platform';
 import {SkuPhotoBlock} from './inventory/SkuPhotoBlock';
 import {invStrings as s} from './inventory/strings';
 
@@ -50,7 +51,6 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const isRequest = route.params?.mode === 'request';
   const editCode = isRequest ? undefined : route.params?.editCode;
   const existing = editCode ? app.skuByCode(editCode) : undefined;
@@ -88,10 +88,9 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   );
 
   const deny = (body: string) => (
-    <View style={styles.root}>
-      {header}
+    <Screen keyboard header={header}>
       <EmptyState icon="alert-triangle" title={s.notAllowedTitle} body={body} />
-    </View>
+    </Screen>
   );
 
   if (isRequest && !app.can('request_catalog') && !app.can('create_sku')) {
@@ -168,17 +167,11 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
     </Pressable>
   );
 
+  // Round 12: the shell is `Screen`. `keyboard` because this form is mostly
+  // `Field`s, and the 16 under the header hairline comes from the primitive.
   return (
-    <View style={styles.root}>
-      {header}
-      <KeyboardShell style={styles.body}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          {...scrollDefaults}
-          contentContainerStyle={[
-            styles.body,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
-          ]}>
+    <Screen keyboard bodyBottom={space.x6} header={header}>
+      <Stack gap="x4">
           {/*
             `15 — Request item` opens with a card naming who approves the
             request, and drops the photo block: a floor manager is describing
@@ -257,8 +250,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           ) : null}
 
           {error ? <Banner tone="bad" text={error} /> : null}
-        </ScrollView>
-      </KeyboardShell>
+      </Stack>
       <BottomBar>
         <PrimaryButton
           label={isRequest ? s.sendRequest : isEdit ? s.saveItem : s.createItem}
@@ -266,13 +258,11 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           busy={busy}
         />
       </BottomBar>
-    </View>
+    </Screen>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1, paddingTop: space.x4, gap: space.x4},
   /** `15 — New item`'s Code and Per box sit side by side, 12 apart. */
   pair: {flexDirection: 'row' as const, gap: space.x3},
   pairCol: {flex: 1, minWidth: 0},

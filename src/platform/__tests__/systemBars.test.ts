@@ -131,12 +131,12 @@ describe('bottomClearance — one number, one owner', () => {
     // helper) — everything else is unchanged. Round 9 adds the user detail,
     // whose content clears the home indicator via `bottomClearance(inset, 24)`
     // (stripped before the `listPads` match below, so still no raw inset).
+    // Round 12 removes SettingsScreen: its body clearance is the shell's
+    // (`Screen`'s trailing `bottomClearance` spacer), since it no longer owns
+    // its scroll. Every other owner is unchanged.
     expect(withInset).toEqual([
       'src/platform/sheet.tsx',
       'src/platform/tabbar.tsx',
-      'src/screens/RackDetailScreen.tsx',
-      'src/screens/SettingsScreen.tsx',
-      'src/screens/UserDetailScreen.tsx',
       'src/screens/UsersScreen.tsx',
       'src/screens/sheet/SheetDetailScreen.tsx',
       'src/ui/primitives.tsx',

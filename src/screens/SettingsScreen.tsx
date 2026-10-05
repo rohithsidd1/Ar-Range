@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
 import React, {useState} from 'react';
-import {Linking, Pressable, ScrollView, View} from 'react-native';
+import {Linking, Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -21,13 +21,12 @@ import {
   Pill,
   PrimaryButton,
   Row,
+  Screen,
   TextButton,
   Toggle,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {bottomClearance, confirm, KeyboardShell, scrollDefaults} from '../platform';
-import {useEdges} from '../platform';
+import {confirm} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
@@ -93,8 +92,6 @@ export const SettingsScreen = ({navigation}: Props) => {
   const scan = useScanSource();
   const {color, pref, setPref} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
-  const edges = useEdges();
   const [editing, setEditing] = useState(false);
   const [godownName, setGodownName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -178,25 +175,22 @@ export const SettingsScreen = ({navigation}: Props) => {
     </Pressable>
   );
 
+  // Round 12: the shell is `Screen`. The godown-name row is the one input here,
+  // so `keyboard` asks it for the avoidance view, and the 16 under the header
+  // hairline comes from the primitive rather than this file's own padding.
   return (
-    // The godown-name row is the one input on this screen, so the shell is
-    // here for it — and the shell owns nothing else (see keyboard.tsx).
-    <KeyboardShell style={styles.root}>
-      {/* Round 3 #6: via AppHeader, which owns the top inset once — the old
-          hand-rolled caps header bypassed it. */}
-      <AppHeader
-        variant="child"
-        title={s.title}
-        onBack={() => navigation.goBack()}
-        closeIcon="chevron-left"
-      />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        {...scrollDefaults}
-        contentContainerStyle={{
-          paddingHorizontal: gutter,
-          paddingBottom: bottomClearance(edges.bottomInset, 24),
-        }}>
+    <>
+      <Screen
+        keyboard
+        bodyBottom={space.x6}
+        header={
+          <AppHeader
+            variant="child"
+            title={s.title}
+            onBack={() => navigation.goBack()}
+            closeIcon="chevron-left"
+          />
+        }>
         <Card>
           <View style={styles.profile}>
             <View style={styles.avatar}>
@@ -415,9 +409,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         <T v="caption" color="secondary" align="center" style={styles.version}>
           {appVersion()}
         </T>
-      </ScrollView>
-
-      <BottomSheet
+        <BottomSheet
         visible={sheet !== null}
         onClose={() => setSheet(null)}
         title={
@@ -461,8 +453,9 @@ export const SettingsScreen = ({navigation}: Props) => {
               }),
             )
           : null}
-      </BottomSheet>
-    </KeyboardShell>
+        </BottomSheet>
+      </Screen>
+    </>
   );
 };
 

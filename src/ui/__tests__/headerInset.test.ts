@@ -220,13 +220,24 @@ describe('KeyboardShell — never the top, and only where there is an input', ()
     // The shell's own contribution is `flex: 1` and nothing else, so no screen
     // can inherit a top pad from it — the four defects this hotfix closed all
     // ended up as one header pushed down for no reason.
-    const users = walk(ROOT).filter(f =>
-      /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(
-        fs.readFileSync(f, 'utf8'),
-      ),
-    );
-    expect(users.length).toBe(INPUT_SCREENS.size);
-    for (const file of users) {
+    // Round 12: a screen either wraps `KeyboardShell` itself or asks the shell
+    // for one with `<Screen keyboard>` — the latter is how Settings and
+    // RackDetail do it now that their bodies are the shell's scroll. Either
+    // way, a top pad never comes from the avoidance view.
+    //
+    // The prop match is anchored to the opening tag so an incidental mention of
+    // "keyboard" in a comment cannot make a screen count as keyboard-wrapped.
+    const screens = walk(ROOT)
+      .filter(f => !f.includes(`${path.sep}ui${path.sep}`))
+      .filter(f => {
+        const src = fs.readFileSync(f, 'utf8');
+        return (
+          /KeyboardShell[\s\S]*?<\/KeyboardShell>/.test(src) ||
+          /<Screen\b[^>]*\bkeyboard\b[^>]*>/.test(src)
+        );
+      });
+    expect(screens.length).toBe(INPUT_SCREENS.size);
+    for (const file of screens) {
       const name = path.basename(file);
       expect(INPUT_SCREENS).toContain(name);
     }

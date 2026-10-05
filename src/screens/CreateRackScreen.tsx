@@ -1,15 +1,18 @@
 import React, {useMemo, useState} from 'react';
-import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import {useGo} from '../navigation/go';
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
-import {useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {space} from '../theme/tokens';
-import {AppHeader, BottomBar, PrimaryButton, Stack} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {KeyboardShell} from '../platform';
+import {
+  AppHeader,
+  BottomBar,
+  PrimaryButton,
+  Screen,
+  Stack,
+} from '../ui/primitives';
 import {NoteField, RackCodeField, ZoneField, zonesOf} from './racks/RackForm';
 import {racksStrings as s} from './racks/strings';
 
@@ -26,7 +29,6 @@ export const CreateRackScreen = ({navigation}: Props) => {
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const [code, setCode] = useState('');
   const [zone, setZone] = useState('');
   const [note, setNote] = useState('');
@@ -57,15 +59,19 @@ export const CreateRackScreen = ({navigation}: Props) => {
     go('RackQr', {code: trimmed.toUpperCase()});
   };
 
+  // Round 12: the shell is `Screen`; `keyboard` because this form is all
+  // `Field`s, and the 16 under the header hairline is the primitive's.
   return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="child"
-        title={s.newRackTitle}
-        onBack={() => navigation.goBack()}
-      />
-      <KeyboardShell style={styles.body}>
-        <Stack gap="x4" style={[styles.form, {paddingHorizontal: gutter}]}>
+    <Screen
+      keyboard
+      header={
+        <AppHeader
+          variant="child"
+          title={s.newRackTitle}
+          onBack={() => navigation.goBack()}
+        />
+      }>
+        <Stack gap="x4" style={styles.form}>
           <RackCodeField
             value={code}
             onChange={t => {
@@ -77,7 +83,6 @@ export const CreateRackScreen = ({navigation}: Props) => {
           <ZoneField value={zone} onChange={setZone} zones={zones} />
           <NoteField value={note} onChange={setNote} />
         </Stack>
-      </KeyboardShell>
       <BottomBar>
         <PrimaryButton
           label={s.createRack}
@@ -86,12 +91,11 @@ export const CreateRackScreen = ({navigation}: Props) => {
           disabled={!trimmed || !!codeError}
         />
       </BottomBar>
-    </View>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
-  form: {paddingTop: space.x2, paddingBottom: space.x6},
+const makeStyles = () => ({
+  /** The form's own bottom pad; the top is the shell's 16. */
+  form: {paddingBottom: space.x6},
 });

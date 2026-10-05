@@ -11,9 +11,9 @@ import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
 import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
-import {AppHeader, ChipRow, SearchField} from '../ui/primitives';
+import {AppHeader, ChipRow, Screen, SearchField} from '../ui/primitives';
 import {RailShell, RailSplit, useRailNav} from '../ui/rail';
-import {contentColumnStyle, useLayout} from '../ui/responsive';
+import {useLayout} from '../ui/responsive';
 import {hit} from '../utils/search';
 import {SheetListCard} from './sheets/SheetCard';
 import {
@@ -55,7 +55,7 @@ export const SheetsScreen = ({route}: Props) => {
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, contentMax, isTwoPane, showRail} = useLayout();
+  const {isTwoPane, showRail} = useLayout();
   const rail = useRailNav('sheets');
   const [chip, setChip] = useState<BoardChip>(chipForParam(route.params?.filter));
   const [q, setQ] = useState('');
@@ -205,9 +205,10 @@ export const SheetsScreen = ({route}: Props) => {
     />
   );
 
+  // Round 12: the search field and its chips are the shell's **toolbar**, so the
+  // 16 above them and the 12 below are `Screen`'s, not this file's padding.
   const filters = (
-    <View
-      style={[styles.filters, contentColumnStyle(contentMax), {paddingHorizontal: gutter}]}>
+    <View style={styles.filters}>
       <SearchField value={q} onChange={setQ} placeholder={s.search} />
       <ChipRow
         items={[
@@ -260,12 +261,13 @@ export const SheetsScreen = ({route}: Props) => {
     />
   );
 
+  // The shell is `Screen`: the header arrives in its `header` slot and the
+  // board's body is the shell's own flex column, so the header hairline and the
+  // toolbar are spaced by the primitive rather than by this file.
   const board = (
-    <View style={styles.paneRoot}>
-      {header}
-      {filters}
+    <Screen header={header} toolbar={filters} scroll={false}>
       {list}
-    </View>
+    </Screen>
   );
 
   const selected = app.sheetById(picked ?? (inProgress[0] ?? visible[0])?.id ?? '');

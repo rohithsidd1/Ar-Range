@@ -37,7 +37,15 @@ const DETAILS = [
 describe('round 5 #4 — a detail body is bounded and clears only the inset', () => {
   it.each(DETAILS)('det/%s roots at flex: 1', (p: string) => {
     // `flex: 1` on the screen root is what keeps the body inside the scene.
-    expect(read(`src/${p}`)).toMatch(/root: \{flex: 1/);
+    //
+    // Round 12: a detail that renders through `Screen` has no root of its own
+    // — the shell's root is `flex: 1` and its body is too. So the assertion is
+    // that EITHER the screen still owns a bounded root OR it goes through the
+    // shell, which is what makes the guarantee hold either way.
+    const src = read(`src/${p}`);
+    expect(
+      /root: \{flex: 1/.test(src) || /<Screen[\s<]/.test(src),
+    ).toBe(true);
   });
 
   it.each(DETAILS)(
@@ -55,19 +63,23 @@ describe('round 5 #4 — a detail body is bounded and clears only the inset', ()
     // unless the screen passes a `flex: 1` style. RackDetail referenced a
     // `styles.fill` that did not exist, which is how its last rows became
     // unreachable.
-    for (const p of [
-      'screens/UserDetailScreen.tsx',
-      'screens/RackDetailScreen.tsx',
-      'screens/SettingsScreen.tsx',
-    ]) {
+    // Round 12: Settings renders through `Screen`, whose own body carries
+    // `flex: 1` — so the screen no longer styles a `KeyboardShell`, and the
+    // primitive is where that guarantee is asserted now.
+    // Round 12: RackDetail and UserDetail both ask the shell for its avoidance
+    // view (`<Screen keyboard>`), so no detail wraps its own any more.
+    for (const p of ['screens/RackDetailScreen.tsx', 'screens/UserDetailScreen.tsx']) {
       const src = read(`src/${p}`);
-      const shell = /<KeyboardShell style=\{([^}]+)\}>/.exec(src);
-      expect(shell).not.toBeNull();
-      const [, styleRef] = shell!;
-      const styleName = /styles\.(\w+)/.exec(styleRef)?.[1];
-      expect(styleName).toBeTruthy();
-      expect(src).toMatch(new RegExp(`${styleName}: \\{flex: 1`));
+      expect(src).toMatch(/<Screen\b[^>]*\bkeyboard\b/);
+      expect(src).not.toMatch(/KeyboardShell/);
     }
+    // The primitive's body is `flex: 1` and `Screen` wraps it directly, so the
+    // avoidance view can never collapse the scroll out of reach.
+    const primitives = read('src/ui/primitives.tsx');
+    expect(primitives).toMatch(/body: \{flex: 1\}/);
+    expect(primitives).toMatch(
+      /\{keyboard \? <KeyboardShell>\{bodyNode\}<\/KeyboardShell> : bodyNode\}/,
+    );
   });
 
   it('gives SheetDetail its own flex: 1 scroll view', () => {

@@ -7,13 +7,14 @@ import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL, type User} from '../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   ChipRow,
   EmptyState,
   OfflineState,
+  Screen,
   SearchField,
   SectionHeader,
 } from '../ui/primitives';
@@ -128,22 +129,20 @@ export const UsersScreen = ({navigation}: Props) => {
 
   if (!allowed) {
     return (
-      <View style={styles.root}>
-        {header}
+      <Screen list header={header}>
         <EmptyState
           icon="alert-triangle"
           title={s.notAllowedTitle}
           body={s.notAllowedBody}
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0 && live.failed) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+      <Screen list header={header}>
+        <View style={styles.head}>
           {search}
           {chips}
         </View>
@@ -152,24 +151,22 @@ export const UsersScreen = ({navigation}: Props) => {
           onRetry={live.onReload}
           title={s.offlineTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0 && live.busy) {
     return (
-      <View style={styles.root}>
-        {header}
+      <Screen
+        list
+        header={header}
+        contentPadding={{top: space.x4, horizontal: gutter, bottom: bottomClearance(edges.bottomInset, 24)}}>
         <SectionList
           style={styles.listFlex}
           sections={[{title: '', meta: '', data: []}]}
           keyExtractor={() => 'loading'}
           {...scrollDefaults}
           stickySectionHeadersEnabled={false}
-          contentContainerStyle={[
-            styles.list,
-            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
-          ]}
           ListHeaderComponent={
             <View style={[styles.head, styles.listHead]}>
               {search}
@@ -185,15 +182,14 @@ export const UsersScreen = ({navigation}: Props) => {
             />
           }
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+      <Screen list header={header}>
+        <View style={styles.head}>
           {search}
           {chips}
         </View>
@@ -203,7 +199,7 @@ export const UsersScreen = ({navigation}: Props) => {
           title={q ? s.noMatchTitle : s.usersEmptyTitle}
           action={{label: s.addUser, onPress: () => go('CreateUser')}}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -211,14 +207,13 @@ export const UsersScreen = ({navigation}: Props) => {
   // for that chip, not blank.
   if (sections.length === 0) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+      <Screen list header={header}>
+        <View style={styles.head}>
           {search}
           {chips}
         </View>
         <EmptyState icon="user-x" title={s.noMatchTitle} />
-      </View>
+      </Screen>
     );
   }
 
@@ -226,9 +221,20 @@ export const UsersScreen = ({navigation}: Props) => {
   // inside the list: `AppHeader` applies the top inset once, and the list
   // fills the space under it. (Round 9: the populated branch returned the
   // bare `SectionList`, so the chips sat directly under the status bar.)
+  //
+  // Round 12: the shell is `Screen`, which owns the 16 under the header
+  // hairline. `contentPadding` hands that same padding to the list's content
+  // container, because a virtualised list cannot take the shell's padding on
+  // its own wrapper — it would pad the viewport rather than the content.
   return (
-    <View style={styles.root}>
-      {header}
+    <Screen
+      list
+      header={header}
+      contentPadding={{
+        top: space.x4,
+        horizontal: gutter,
+        bottom: bottomClearance(edges.bottomInset, 24),
+      }}>
       <SectionList<User>
         style={styles.listFlex}
         sections={sections}
@@ -237,10 +243,6 @@ export const UsersScreen = ({navigation}: Props) => {
         {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
         stickySectionHeadersEnabled={false}
-        contentContainerStyle={[
-          styles.list,
-          {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
-        ]}
         ListHeaderComponent={
           <View style={[styles.head, styles.listHead]}>
             {search}
@@ -271,16 +273,13 @@ export const UsersScreen = ({navigation}: Props) => {
           />
         }
       />
-    </View>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
+const makeStyles = () => ({
   /** The list fills the space under the header, in normal flow. */
   listFlex: {flex: 1},
-  /** 16 between the header hairline and the first row (the Screen token). */
-  list: {paddingTop: space.x4},
   /** The field and the chips are one 10-gapped column under the header. */
   head: {gap: layout.cardGap},
   /** As a list header it also carries the 10 that separates it from the rows. */

@@ -1,17 +1,22 @@
 import {useGo} from '../navigation/go';
 import React from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {layout, space} from '../theme/tokens';
+import {useTheme, useThemedStyles} from '../theme';
+import {space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
-import {AppHeader, Card, EmptyState, Pill} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
+import {
+  AppHeader,
+  Card,
+  EmptyState,
+  Pill,
+  Screen,
+  Stack,
+} from '../ui/primitives';
 import {T} from '../ui/T';
-import {scrollDefaults} from '../platform';
 import {CountCard} from './inventory/ItemCards';
 import {invStrings as s} from './inventory/strings';
 
@@ -39,19 +44,17 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const m = app.movements.find(x => x.id === route.params.id);
 
   if (!m) {
     return (
-      <View style={styles.root}>
-        <AppHeader title={s.history} onBack={() => navigation.goBack()} />
+      <Screen header={<AppHeader title={s.history} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
           title={s.movementGoneTitle}
           body={s.movementGoneBody}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -64,10 +67,12 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
       : null;
   const sheet = m.sheetId ? app.sheetById(m.sheetId) : undefined;
 
-  return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="inverted"
+  // Round 12: the inverted header goes in through `Screen`'s `header` slot, so
+  // the 16 under it is the primitive's and not a literal in a scroll this file
+  // used to own.
+  const headerNode = (
+    <AppHeader
+      variant="inverted"
         title={`${qty} ${m.name}`}
         onBack={() => navigation.goBack()}
         tags={[type, m.rack]}
@@ -76,13 +81,11 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
         metaIcon="user"
         trailing={`${m.after.toLocaleString('en-IN')} ${s.units}`}
       />
-      <ScrollView
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
+  );
+
+  return (
+    <Screen bodyBottom={space.x6} header={headerNode}>
+      <Stack gap="x3">
         {/*
           Before / After. The AFTER value carries the movement's own state
           colour — green for an inward, amber for an adjustment, red for an
@@ -131,8 +134,8 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
             </View>
           </Card>
         ) : null}
-      </ScrollView>
-    </View>
+      </Stack>
+    </Screen>
   );
 };
 
@@ -143,11 +146,7 @@ const sheetTag = (status: string) =>
 const sheetTone = (status: string) =>
   status === 'completed' ? ('ok' as const) : ('in' as const);
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /** `19 —*` pads its body 16 under the header (the Screen token) and gaps
-   *  at 10; there are no group titles here to bring their own 14. */
-  body: {paddingTop: space.x4, gap: layout.cardGap},
+const makeStyles = () => ({
   /** The reason card: a 13/18 label over the note itself. */
   note: {gap: space.x1},
   sheetRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},

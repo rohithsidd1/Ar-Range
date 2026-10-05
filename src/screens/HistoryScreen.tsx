@@ -7,13 +7,14 @@ import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Movement} from '../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   ChipRow,
   EmptyState,
   OfflineState,
+  Screen,
   SearchField,
   SectionHeader,
 } from '../ui/primitives';
@@ -104,23 +105,21 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (!app.can('view_history')) {
     return (
-      <View style={styles.root}>
-        {header}
+      <Screen list header={header}>
         <EmptyState
           icon="alert-triangle"
           title={s.notAllowedTitle}
           body={s.notAllowedBody}
         />
-      </View>
+      </Screen>
     );
   }
 
   // `18 — No internet` keeps the field and the filter, then the offline card.
   if (rows.length === 0 && live.failed) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+      <Screen list header={header}>
+        <View style={styles.head}>
           {search}
           {chips}
         </View>
@@ -129,23 +128,21 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           onRetry={live.onReload}
           title={s.offlineTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0 && live.busy) {
     return (
-      <View style={styles.root}>
-        {header}
+      <Screen
+        list
+        header={header}
+        contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
         <SectionList
           sections={[{day: '', data: []}]}
           keyExtractor={() => 'loading'}
           {...scrollDefaults}
           stickySectionHeadersEnabled={false}
-          contentContainerStyle={[
-            styles.list,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
-          ]}
           ListHeaderComponent={
             <View style={[styles.head, styles.listHead]}>
               {search}
@@ -161,15 +158,14 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
             />
           }
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>
+      <Screen list header={header}>
+        <View style={styles.head}>
           {search}
           {chips}
         </View>
@@ -177,24 +173,27 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           icon="history"
           title={filtering ? s.noMatchTitle : s.noMovesTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
+  // Round 12: `Screen` is the shell and hands its padding (16 under the header
+  // hairline, the gutter, the bottom) to the list's content container — a
+  // virtualised list cannot take it on a wrapper.
   return (
-    <SectionList<Movement>
-      style={styles.root}
-      sections={sections}
-      keyExtractor={m => String(m.id)}
-      initialNumToRender={8}
-      windowSize={7}
-      {...scrollDefaults}
-      keyboardShouldPersistTaps="handled"
-      stickySectionHeadersEnabled={false}
-      contentContainerStyle={[
-        styles.list,
-        {paddingHorizontal: gutter, paddingBottom: space.x6},
-      ]}
+    <Screen
+      list
+      header={header}
+      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+      <SectionList<Movement>
+        style={styles.listFlex}
+        sections={sections}
+        keyExtractor={m => String(m.id)}
+        initialNumToRender={8}
+        windowSize={7}
+        {...scrollDefaults}
+        keyboardShouldPersistTaps="handled"
+        stickySectionHeadersEnabled={false}
       onEndReached={() => {
         if (app.hasMoreHistory && !app.loadingMore) {
           void app.loadMoreMovements().then(err => {
@@ -254,7 +253,8 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           onRefresh={live.onReload}
         />
       }
-    />
+      />
+    </Screen>
   );
 };
 
@@ -278,10 +278,9 @@ const stampOf = (d: Date) =>
     ]
   }`;
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /** 16 between the header hairline and the first row (the Screen token). */
-  list: {paddingTop: space.x4},
+const makeStyles = () => ({
+  /** The list fills the space under the header, in normal flow. */
+  listFlex: {flex: 1},
   /** The field and the filter are one 10-gapped column, flush under the row. */
   head: {gap: layout.cardGap},
   /** As a list header it also carries the 10 that separates it from the rows. */

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -20,10 +20,11 @@ import {
   EmptyState,
   Field,
   PrimaryButton,
+  Screen,
   SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {KeyboardShell, bottomClearance, scrollDefaults, tapLight, useEdges} from '../platform';
+import {tapLight} from '../platform';
 import {AccountTag, PermissionCard} from './inventory/UserCards';
 import {invStrings as s} from './inventory/strings';
 
@@ -90,8 +91,6 @@ const GROUPS: Array<{
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
-  const edges = useEdges();
   const u = app.users.find(x => x.id === route.params.id);
   const [permBusy, setPermBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState(false);
@@ -102,14 +101,13 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
   if (!u) {
     return (
-      <View style={styles.root}>
-        <AppHeader title={s.users} onBack={() => navigation.goBack()} />
+      <Screen header={<AppHeader title={s.users} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
           title={s.userGoneTitle}
           body={s.userGoneBody}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -160,9 +158,14 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
     app.say(s.passwordReset);
   };
 
+  // Round 12: the inverted header goes in through `Screen`'s `header` slot and
+  // the body through its children, so the 16 under the header's bottom edge is
+  // the primitive's. `keyboard` because the reset sheet's field lives here.
   return (
-    <View style={styles.root}>
-      <AppHeader
+    <Screen
+      keyboard
+      header={
+        <AppHeader
         variant="inverted"
         title={u.name}
         onBack={() => navigation.goBack()}
@@ -185,15 +188,8 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             : undefined
         }
       />
-      <KeyboardShell style={styles.shell}>
-        <ScrollView
-          style={styles.scroll}
-          keyboardShouldPersistTaps="handled"
-          {...scrollDefaults}
-          contentContainerStyle={[
-            styles.content,
-            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
-          ]}>
+      }>
+      <Stack gap="x3">
           {/*
             `26 — User detail` gives the account state the header's second tag,
             so the tag itself is the switch: a floor manager turns a picker off
@@ -230,8 +226,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
               />
             </View>
           ))}
-        </ScrollView>
-      </KeyboardShell>
+      </Stack>
       <BottomBar>
         <PrimaryButton
           label={s.save}
@@ -265,7 +260,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
           </View>
         </BottomSheet>
       ) : null}
-    </View>
+    </Screen>
   );
 };
 

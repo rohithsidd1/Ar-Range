@@ -4,7 +4,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
-import {useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {space} from '../theme/tokens';
 import {
   AppHeader,
@@ -13,11 +13,10 @@ import {
   BottomSheet,
   EmptyState,
   PrimaryButton,
+  Screen,
   SectionHeader,
   Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {KeyboardShell} from '../platform';
 import {NoteField, RackCodeField, ZoneField, zonesOf} from './racks/RackForm';
 import {racksStrings as s} from './racks/strings';
 
@@ -40,7 +39,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditRack'>;
 export const EditRackScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const rack = app.racks.find(r => r.code === route.params.code);
   const [zone, setZone] = useState(rack?.zone || '');
   const [note, setNote] = useState(rack?.note || '');
@@ -94,10 +92,16 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   };
 
   return (
-    <View style={styles.root}>
-      <AppHeader variant="child" title={rack.code} onBack={() => navigation.goBack()} />
-      <KeyboardShell style={styles.body}>
-        <Stack gap="x4" style={[styles.form, {paddingHorizontal: gutter}]}>
+    <Screen
+      keyboard
+      header={
+        <AppHeader
+          variant="child"
+          title={rack.code}
+          onBack={() => navigation.goBack()}
+        />
+      }>
+        <Stack gap="x4" style={styles.form}>
           <RackCodeField value={rack.code} onChange={() => {}} editable={false} />
           <ZoneField
             value={zone}
@@ -127,7 +131,6 @@ export const EditRackScreen = ({navigation, route}: Props) => {
             </View>
           ) : null}
         </Stack>
-      </KeyboardShell>
       <BottomBar>
         <PrimaryButton label={s.save} onPress={() => void save()} busy={busy} />
       </BottomBar>
@@ -164,14 +167,13 @@ export const EditRackScreen = ({navigation, route}: Props) => {
           </View>
         </View>
       </BottomSheet>
-    </View>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1},
-  form: {paddingTop: space.x2, paddingBottom: space.x6},
+const makeStyles = () => ({
+  /** The form's own bottom pad; the top is the shell's 16. */
+  form: {paddingBottom: space.x6},
   /** The heading sits on the form's own 16 gap plus the frame's 8. */
   archive: {gap: space.x4},
   sheetStack: {gap: space.x4},

@@ -1,18 +1,19 @@
 import {useGo} from '../navigation/go';
 import React, {useMemo, useState} from 'react';
-import {FlatList, RefreshControl, ScrollView, View} from 'react-native';
+import {FlatList, RefreshControl, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useTheme, useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   ChipRow,
   EmptyState,
   OfflineState,
+  Screen,
   SearchField,
   Stack,
 } from '../ui/primitives';
@@ -107,14 +108,13 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (!canCreate && !canRequest) {
     return (
-      <View style={styles.root}>
-        {header}
+      <Screen list header={header}>
         <EmptyState
           icon="alert-triangle"
           title={s.notAllowedTitle}
           body={s.notAllowedBody}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -122,37 +122,27 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   // way the loading frame does.
   if (rows.length === 0 && live.failed) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+      <Screen list header={header}>
+        <View style={styles.head}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
           onRetry={live.onReload}
           title={s.offlineTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
   if (rows.length === 0 && live.busy) {
     return (
-      <View style={styles.root}>
-        {header}
-        <ScrollView
-          {...scrollDefaults}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.body,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
-          ]}>
-          <View style={styles.head}>{search}</View>
-          <Stack gap="x3">
-            {[0, 1, 2].map(i => (
-              <SkuSkeletonCard key={i} />
-            ))}
-          </Stack>
-        </ScrollView>
-      </View>
+      <Screen list header={header} bodyBottom={space.x6}>
+        <View style={styles.head}>{search}</View>
+        <Stack gap="x3">
+          {[0, 1, 2].map(i => (
+            <SkuSkeletonCard key={i} />
+          ))}
+        </Stack>
+      </Screen>
     );
   }
 
@@ -160,22 +150,27 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   if (rows.length === 0) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+      <Screen list header={header}>
+        <View style={styles.head}>{search}</View>
         <EmptyState
           icon={q ? 'search' : 'package'}
           title={q ? s.noMatchTitle : s.catalogEmptyTitle}
           body={q ? q : undefined}
           action={request ? (q ? requestOutline : request) : undefined}
         />
-      </View>
+      </Screen>
     );
   }
 
+  //
+  // Round 12: `Screen` is the shell, and it hands the 16 under the header
+  // hairline (plus the gutter and the bottom) to the list's own content
+  // container — a list cannot take that padding on a wrapper.
   return (
-    <View style={styles.root}>
-      {header}
+    <Screen
+      list
+      header={header}
+      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
       <FlatList
         data={rows}
         keyExtractor={sk => sk.id}
@@ -183,10 +178,6 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
         windowSize={7}
         {...scrollDefaults}
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}
         ListHeaderComponent={
           <View style={styles.head}>
             {search}
@@ -211,14 +202,11 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
           />
         }
       />
-    </View>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /** 16 between the header hairline and the first row (the Screen token). */
-  body: {paddingTop: space.x4},
+const makeStyles = () => ({
   /**
    * The search field and the filter row are one 10-gapped column: the frame
    * puts the field flush under the sub-tab row with the filter 10 under it

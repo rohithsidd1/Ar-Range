@@ -20,6 +20,7 @@ import {
   BottomBar,
   FinderPlate,
   GunPlate,
+  Screen,
   Segmented,
 } from '../ui/primitives';
 import {CameraOffCard} from '../ui/scan/ScanChrome';
@@ -94,14 +95,20 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   const gun = !ingress.useCamera;
   const camera = ingress.useCamera && !!hasPermission && !!device;
 
+  // Round 12: `Screen` is the root, so the 16 under the header hairline comes
+  // from the primitive. `scroll={false}` because the camera plate fills the
+  // space it is given rather than scrolling.
   return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="child"
-        title={s.scanTitle}
-        onBack={() => navigation.goBack()}
-        closeIcon="x"
-      />
+    <Screen
+      scroll={false}
+      header={
+        <AppHeader
+          variant="child"
+          title={s.scanTitle}
+          onBack={() => navigation.goBack()}
+          closeIcon="x"
+        />
+      }>
       <View style={styles.body}>
         {gun ? (
           <GunPlate title={s.gunName} listening hint={s.gunHint} />
@@ -152,14 +159,16 @@ export const FindScanScreen = ({navigation, route}: Props) => {
           }}
         />
       </BottomBar>
-    </View>
+    </Screen>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /** The plate area: the gutter's padding, so the plate is 320 at 360 wide. */
-  body: {flex: 1, paddingHorizontal: space.x5, paddingBottom: space.x3},
+  /**
+   * The plate area. The gutter is the shell's, so this box only supplies the
+   * flex and the 12 the plate clears at the bottom.
+   */
+  body: {flex: 1, paddingBottom: space.x3},
   plateBox: {
     flex: 1,
     borderRadius: layout.cardGap * 2,

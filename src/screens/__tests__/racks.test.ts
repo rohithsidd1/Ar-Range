@@ -86,7 +86,11 @@ describe('Racks — `8 — List`', () => {
 describe('Stock shell — the sub-tabs belong to the parent', () => {
   it('titles the header with the active sub-tab, not "Stock"', () => {
     expect(shell).toMatch(/const title = SUB_TABS\.find\(t => t\.key === tab\)\?\.label/);
-    expect(shell).toMatch(/<AppHeader title=\{title\} syncState=\{syncState\} actions=\{actions\} \/>/);
+    // Round 12: the header is passed into `Screen`'s `header` slot, and it
+    // carries the live caption the shell would otherwise have built.
+    expect(shell).toMatch(/<Screen[\s\S]*?header=\{[\s\S]*?<AppHeader[\s\S]*?title=\{title\}/);
+    expect(shell).toMatch(/syncState=\{syncState\}/);
+    expect(shell).toMatch(/actions=\{actions\}/);
   });
 
   it('gives Racks the printer and the filled plus the frame draws', () => {

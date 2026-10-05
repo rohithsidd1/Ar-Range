@@ -1,18 +1,19 @@
 import {useGo} from '../navigation/go';
-import React, {useEffect, useMemo, useState} from 'react';
-import {RefreshControl, ScrollView, View} from 'react-native';
+import React, {useEffect, useMemo} from 'react';
+import {View} from 'react-native';
 import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles, type Colors} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   Banner,
   EmptyState,
   OfflineState,
+  Screen,
   Skeleton,
   Stack,
   Stat,
@@ -21,7 +22,6 @@ import {
 import {T} from '../ui/T';
 import {PaneRow, RailShell, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
-import {refreshControlProps, scrollDefaults} from '../platform';
 import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
 import {buildAttention, buildRecent, sheetTags} from './home/data';
 import {greetingFor, homeStrings as s} from './home/strings';
@@ -45,9 +45,8 @@ type Props = BottomTabScreenProps<TabParamList, 'HomeTab'>;
 export const HomeScreen = ({}: Props) => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, isTwoPane, showRail} = useLayout();
+  const {isTwoPane, showRail} = useLayout();
   const rail = useRailNav('home');
   const live = useLiveReload(true, 'full');
   const me = app.me;
@@ -63,14 +62,21 @@ export const HomeScreen = ({}: Props) => {
     [app, me, go],
   );
   const recent = useMemo(() => (me ? buildRecent(app, 2) : []), [app, me]);
-  const [pulling, setPulling] = useState(false);
-  const onPull = async () => {
-    setPulling(true);
-    try {
-      await live.onReload();
-    } finally {
-      setPulling(false);
-    }
+  // `7 — Home, tablet` closes its body 24 under the last card; the 800 × 360
+  // frame closes it 16. Declared before the first return so the loading branch
+  // and the loaded one close the body the same way.
+  const paneBottom = isTwoPane ? space.x6 : showRail ? space.x4 : space.x6;
+  /**
+   * Round 12: pull-to-refresh is the shell's (`Screen` draws the
+   * `RefreshControl` and owns the pulling flag), so this file no longer keeps
+   * its own. The state it needs is handed over instead.
+   */
+  const liveState = {
+    onReload: live.onReload,
+    busy: live.busy,
+    failed: live.failed,
+    clock: live.clock,
+    syncBit: s.live,
   };
 
   if (!me) {
@@ -91,16 +97,37 @@ export const HomeScreen = ({}: Props) => {
           label: s.live,
         };
 
+  // Round 12: the header goes in through `Screen`'s `header` slot and the body
+  // through its children, so the 16 under the header hairline is the shell's
+  // and not this file's. Before this the Home tiles sat flush against the
+  // hairline, which is the defect the device showed.
+  const headerNode = (
+    <AppHeader
+      title={s.title}
+      sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
+      actions={[
+        {icon: 'search', label: 'Search', onPress: () => go('Stock', {tab: 'find'})},
+      ]}
+      // The bell is always parked beside search; the red badge only counts
+      // when there is something to count (`7 — Manager` draws it at 4).
+      bell={{count: app.unreadCount, onPress: () => go('Notifications')}}
+      syncState={syncState}
+    />
+  );
+
   if (!app.ready) {
     return (
-      <View style={styles.root}>
-        <AppHeader title={s.title} />
+      <Screen
+        live
+        liveState={liveState}
+        bodyBottom={paneBottom}
+        header={headerNode}>
         <View style={styles.loading}>
           <Skeleton h={88} />
           <Skeleton h={200} />
           <Skeleton h={96} />
         </View>
-      </View>
+      </Screen>
     );
   }
 
@@ -235,61 +262,18 @@ export const HomeScreen = ({}: Props) => {
     </>
   );
 
-  const panePadding = showRail ? (isTwoPane ? 24 : gutter) : gutter;
-  // `7 — Home, tablet` closes its body 24 under the last card; the 800 × 360
-  // frame closes it 16.
-  const paneBottom = isTwoPane ? space.x6 : showRail ? space.x4 : space.x6;
-
-  const header = (
-    <AppHeader
-      title={s.title}
-      sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
-      actions={[
-        {icon: 'search', label: 'Search', onPress: () => go('Stock', {tab: 'find'})},
-      ]}
-      // The bell is always parked beside search; the red badge only counts
-      // when there is something to count (`7 — Manager` draws it at 4).
-      bell={{count: app.unreadCount, onPress: () => go('Notifications')}}
-      syncState={syncState}
-    />
+  // The wide arrangements put the rail down the left of the whole screen, so
+  // the rail wraps the shell rather than sitting inside it.
+  const shell = (
+    <Screen
+      live
+      liveState={liveState}
+      bodyBottom={paneBottom}
+      header={headerNode}>
+      <View style={styles.body}>{body}</View>
+    </Screen>
   );
-
-  const scroll = (
-    <ScrollView
-      keyboardShouldPersistTaps="handled"
-      {...scrollDefaults}
-      refreshControl={
-        <RefreshControl
-          {...refreshControlProps(color)}
-          refreshing={pulling}
-          onRefresh={onPull}
-        />
-      }
-      contentContainerStyle={[
-        styles.body,
-        {paddingHorizontal: panePadding, paddingBottom: paneBottom},
-      ]}>
-      {body}
-    </ScrollView>
-  );
-
-  return (
-    <View style={styles.root}>
-      {showRail ? (
-        <RailShell {...rail}>
-          <View style={styles.paneRoot}>
-            {header}
-            {scroll}
-          </View>
-        </RailShell>
-      ) : (
-        <>
-          {header}
-          {scroll}
-        </>
-      )}
-    </View>
-  );
+  return showRail ? <RailShell {...rail}>{shell}</RailShell> : shell;
 };
 
 const makeStyles = (color: Colors) => ({

@@ -1,24 +1,24 @@
 import {useGo} from '../navigation/go';
 import React, {useEffect, useMemo, useState} from 'react';
-import {RefreshControl, ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Sku} from '../store/types';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   EmptyState,
   OfflineState,
+  Screen,
   SearchField,
   SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {SkuPhoto} from '../ui/SkuPhoto';
-import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {ArrivingCard, CountCard, RackLocationCard, SkuListCard} from './inventory/ItemCards';
 import {invStrings as s} from './inventory/strings';
@@ -64,10 +64,16 @@ type Arriving = {
 export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const live = useLiveReload(true, 'sheets');
+  /** Round 12: the shell draws the `RefreshControl`, so the state is handed to it. */
+  const liveState = {
+    onReload: live.onReload,
+    busy: live.busy,
+    failed: live.failed,
+    clock: live.clock,
+    syncBit: '',
+  };
   const [query, setQuery] = useState(route.params?.q || '');
 
   useEffect(() => {
@@ -196,9 +202,8 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     body?: string;
     action?: {label: string; onPress: () => void; outline?: boolean};
   }) => (
-    <View style={styles.root}>
-      {header}
-      <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+    <Screen header={header}>
+      <View style={styles.head}>{search}</View>
       <EmptyState
         icon={state.icon}
         iconTone={state.iconTone}
@@ -206,7 +211,7 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
         body={state.body}
         action={state.action}
       />
-    </View>
+    </Screen>
   );
 
   if (!app.can('find_stock')) {
@@ -219,15 +224,14 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
 
   if (live.failed && !q) {
     return (
-      <View style={styles.root}>
-        {header}
-        <View style={[styles.head, {paddingHorizontal: gutter}]}>{search}</View>
+      <Screen header={header}>
+        <View style={styles.head}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
           onRetry={live.onReload}
           title={s.offlineTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -290,23 +294,11 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
    * (`emptyBody` vs the result ScrollView), so the first keystroke unmounted
    * the TextInput and dismissed the keyboard after one character.
    */
+  // Round 12: the shell is `Screen`, which owns the 16 under the header
+  // hairline and draws the `RefreshControl`; this file's own scroll is gone.
   return (
-    <View style={styles.root}>
-      {header}
-      <ScrollView
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}
-        refreshControl={
-          <RefreshControl
-            {...refreshControlProps(color)}
-            refreshing={live.busy}
-            onRefresh={live.onReload}
-          />
-        }>
+    <Screen live liveState={liveState} bodyBottom={space.x6} header={header}>
+      <Stack gap="x3">
         {head}
         {!q ? (
           startBody
@@ -381,19 +373,12 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
             ) : null}
           </>
         )}
-      </ScrollView>
-    </View>
+      </Stack>
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /**
-   * The body is one 10-gapped column, as every `16` frame draws: the search
-   * field, then the card or count card, then the group title 14 under it and
-   * the group's cards 10 apart.
-   */
-  body: {paddingTop: space.x4, gap: layout.cardGap},
+const makeStyles = () => ({
   head: {},
   /** A group: the 15/20 title with its count, then the cards. */
   group: {gap: layout.cardGap},

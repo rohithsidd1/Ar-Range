@@ -33,18 +33,34 @@ const walk = (dir: string): string[] =>
 
 const rel = (f: string) => path.relative(ROOT, f);
 
+/**
+ * Round 12: a list may no longer be a screen's root element — every screen
+ * renders through `Screen`, and the four that own a virtualised list declare
+ * it with `list` + `contentPadding` so the shell hands the padding to the
+ * list's own content container. So the closed set is now keyed on that shape,
+ * and a bare list at the top of a screen file fails here.
+ */
+const ROOT_LIST = /<Screen\b[^>]*\blist\b/;
+
 const owners = () =>
   [path.join(ROOT, 'src', 'screens'), path.join(ROOT, 'src', 'ui')]
     .flatMap(walk)
     .filter(f => LIST_JSX.test(fs.readFileSync(f, 'utf8')))
+    .filter(f => {
+      const src = fs.readFileSync(f, 'utf8');
+      // A screen file may only hold a list behind the shell's `list` mode.
+      if (!f.startsWith(path.join(ROOT, 'src', 'screens'))) return true;
+      if (path.dirname(f) !== path.join(ROOT, 'src', 'screens')) return true;
+      return ROOT_LIST.test(src);
+    })
     .map(rel)
     .sort();
 
 describe('round 3 #7 — virtualised lists own their scroll', () => {
-  it('renders a virtualised list only where it owns the scroll', () => {
-    // Audited: each of these renders its list at its root (skeleton, empty
-    // and offline states are separate branches, never an ancestor scroll).
-    // Anything added here has been audited too, or this fails.
+  it('renders a virtualised list only where the shell gives it the scroll', () => {
+    // Round 12: each of these is a screen that declares `list` on `Screen`, so
+    // the list owns the scroll and the shell owns the padding. Anything added
+    // here has been audited too, or this fails.
     expect(owners()).toEqual(
       [
         'src/screens/CatalogScreen.tsx',

@@ -1,5 +1,5 @@
 import React, {useState} from 'react';
-import {Pressable, ScrollView, View} from 'react-native';
+import {Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -15,10 +15,11 @@ import {
   ChipRow,
   Field,
   PrimaryButton,
+  Screen,
   SectionHeader,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
-import {KeyboardShell, pressedStyle, scrollDefaults, tapLight} from '../platform';
+import {pressedStyle, tapLight} from '../platform';
 import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateUser'>;
@@ -48,7 +49,6 @@ export const CreateUserScreen = ({navigation}: Props) => {
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState(() => tempPassword());
@@ -74,23 +74,22 @@ export const CreateUserScreen = ({navigation}: Props) => {
     setPassword(tempPassword());
   };
 
+  // Round 12: the shell is `Screen`; `keyboard` because this is all `Field`s,
+  // and the 16 under the header hairline is the primitive's.
   return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="child"
-        title={s.newUser}
-        onBack={() => navigation.goBack()}
-        closeIcon="x"
-      />
-      <KeyboardShell style={styles.body}>
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          {...scrollDefaults}
-          contentContainerStyle={[
-            styles.body,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
-          ]}>
-          <Field
+    <Screen
+      keyboard
+      bodyBottom={space.x6}
+      header={
+        <AppHeader
+          variant="child"
+          title={s.newUser}
+          onBack={() => navigation.goBack()}
+          closeIcon="x"
+        />
+      }>
+      <Stack gap="x4">
+        <Field
             label={s.name}
             value={name}
             onChange={t => {
@@ -144,12 +143,11 @@ export const CreateUserScreen = ({navigation}: Props) => {
             />
           </View>
           {error ? <Banner tone="bad" text={error} /> : null}
-        </ScrollView>
-      </KeyboardShell>
+      </Stack>
       <BottomBar>
         <PrimaryButton label={s.createUser} onPress={save} busy={busy} />
       </BottomBar>
-    </View>
+    </Screen>
   );
 };
 

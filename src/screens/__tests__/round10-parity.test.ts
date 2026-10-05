@@ -78,7 +78,11 @@ describe('Round 10 — Notifications (`5 — *`)', () => {
   it('loads six 60-high 16-radius blocks, 10 apart, from the header', () => {
     expect(notifications).toMatch(/\[0, 1, 2, 3, 4, 5\]\.map\(i => \(/);
     expect(notifications).toMatch(/<Skeleton key=\{i\} h=\{60\} radius=\{16\} \/>/);
-    expect(notifications).toMatch(/loading: \{gap: layout\.cardGap, paddingBottom: space\.x6\}/);
+    // Round 12: the six blocks are a branch of the shell's body now, so their
+    // bottom padding is `Screen`'s `bodyBottom` and this style keeps only its
+    // 10 gap.
+    expect(notifications).toMatch(/loading: \{gap: layout\.cardGap\}/);
+    expect(notifications).toMatch(/bodyBottom=\{space\.x6\}/);
   });
 
   it('empties to the bell disc and offines to the retry card', () => {

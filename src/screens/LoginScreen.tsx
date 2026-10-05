@@ -1,15 +1,14 @@
 import React, {useRef, useState} from 'react';
-import {Pressable, ScrollView, TextInput, View} from 'react-native';
+import {Pressable, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import {useAppData} from '../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
-import {Banner, Field, PrimaryButton, Stack} from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
+import {Banner, Field, PrimaryButton, Screen, Stack} from '../ui/primitives';
 import {T} from '../ui/T';
-import {KeyboardShell, pressedStyle, rippleFor, scrollDefaults} from '../platform';
+import {pressedStyle, rippleFor} from '../platform';
 import {sharedTr} from '../i18n/langStore';
 
 /**
@@ -93,7 +92,6 @@ export const LoginScreen = () => {
   const {login, sessionExpired, accountDisabled} = useAppData();
   const {color} = useTheme();
   const insets = useSafeAreaInsets();
-  const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -123,20 +121,21 @@ export const LoginScreen = () => {
   const otherError =
     error && !offline && !wrongPassword ? error : null;
 
+  //
+  // Round 12: the shell is `Screen` even here — the sign-in header is bare (no
+  // hairline, title only) so it arrives through the `header` slot, and
+  // `keyboard` because the form is two `Field`s.
   return (
-    <KeyboardShell style={styles.root}>
-      <View style={[styles.header, {paddingTop: insets.top}]}>
-        <T v="h1" numberOfLines={1}>
-          {s.title}
-        </T>
-      </View>
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        {...scrollDefaults}
-        contentContainerStyle={[
-          styles.scroll,
-          {paddingHorizontal: gutter, paddingBottom: insets.bottom + space.x4},
-        ]}>
+    <Screen
+      keyboard
+      bodyBottom={insets.bottom + space.x4}
+      header={
+        <View style={[styles.header, {paddingTop: insets.top}]}>
+          <T v="h1" numberOfLines={1}>
+            {s.title}
+          </T>
+        </View>
+      }>
         <Stack gap="x4">
           <View style={styles.brand}>
             <View style={styles.disc}>
@@ -243,21 +242,15 @@ export const LoginScreen = () => {
             {s.footer}
           </T>
         </Stack>
-      </ScrollView>
-    </KeyboardShell>
+    </Screen>
   );
 };
 
 const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
   // The sign-in header is bare: title only, no hairline, 20 sides / 12 below.
   header: {
     paddingHorizontal: space.x5,
     paddingBottom: space.x3,
-  },
-  scroll: {
-    flexGrow: 1,
-    paddingBottom: space.x4,
   },
   // Brand row: 40 ink disc + 24/30 wordmark, 12 apart, 8 above / 16 below.
   brand: {

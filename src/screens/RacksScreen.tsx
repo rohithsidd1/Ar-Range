@@ -1,22 +1,23 @@
 import React, {useMemo, useState} from 'react';
-import {RefreshControl, ScrollView, SectionList, View} from 'react-native';
+import {SectionList, View} from 'react-native';
 
 import {useGo} from '../navigation/go';
 import type {Rack} from '../store/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {useTheme, useThemedStyles, type Colors} from '../theme';
+import {useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   EmptyState,
   OfflineState,
+  Screen,
   SearchField,
   SectionHeader,
   Stack,
 } from '../ui/primitives';
 import {CardFlow} from '../ui/rail';
-import {contentColumnStyle, useLayout} from '../ui/responsive';
-import {refreshControlProps, scrollDefaults} from '../platform';
+import {useLayout} from '../ui/responsive';
+import {scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {RackListCard, RackSkeletonCard} from './racks/RackCards';
 import {racksStrings as s} from './racks/strings';
@@ -44,10 +45,17 @@ const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
 export const RacksScreen = () => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, contentMax, isWideLandscape} = useLayout();
+  const {gutter, isWideLandscape} = useLayout();
   const live = useLiveReload(true, 'sheets');
+  /** Round 12: the shell draws the `RefreshControl`; the list hands it over. */
+  const liveState = {
+    onReload: live.onReload,
+    busy: live.busy,
+    failed: live.failed,
+    clock: live.clock,
+    syncBit: '',
+  };
   const [q, setQ] = useState('');
 
   const rows = useMemo(
@@ -101,42 +109,33 @@ export const RacksScreen = () => {
   const noRows = rows.length === 0;
   if (noRows && live.failed) {
     return (
-      <View style={styles.root}>
-        <View style={[styles.search, {paddingHorizontal: gutter}]}>{search}</View>
+      <Screen>
+        <View style={styles.search}>{search}</View>
         <OfflineState
           synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
           onRetry={live.onReload}
           title={s.offlineTitle}
         />
-      </View>
+      </Screen>
     );
   }
 
   if (noRows && live.busy) {
     return (
-      <View style={styles.root}>
-        <ScrollView
-          {...scrollDefaults}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={[
-            styles.list,
-            contentColumnStyle(contentMax),
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
-          ]}>
-          <View style={styles.search}>{search}</View>
-          <Stack gap="x3">
-            {[0, 1, 2].map(i => (
-              <RackSkeletonCard key={i} />
-            ))}
-          </Stack>
-        </ScrollView>
-      </View>
+      <Screen bodyBottom={space.x6}>
+        <View style={styles.search}>{search}</View>
+        <Stack gap="x3">
+          {[0, 1, 2].map(i => (
+            <RackSkeletonCard key={i} />
+          ))}
+        </Stack>
+      </Screen>
     );
   }
 
   if (noRows) {
     return (
-      <View style={styles.root}>
+      <Screen>
         <EmptyState
           icon="boxes"
           title={q ? s.noMatchTitle : s.emptyTitle}
@@ -147,27 +146,16 @@ export const RacksScreen = () => {
               : undefined
           }
         />
-      </View>
+      </Screen>
     );
   }
 
   if (isWideLandscape) {
     return (
-      <ScrollView
-        style={styles.root}
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={
-          <RefreshControl
-            {...refreshControlProps(color)}
-            refreshing={live.busy}
-            onRefresh={live.onReload}
-          />
-        }
-        contentContainerStyle={[
-          styles.list,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
+      <Screen
+        live
+        liveState={liveState}
+        bodyBottom={space.x6}>
         <View style={styles.search}>{search}</View>
         {sections.map(sec => (
           <View key={sec.title} style={styles.zone}>
@@ -179,24 +167,27 @@ export const RacksScreen = () => {
             </CardFlow>
           </View>
         ))}
-      </ScrollView>
+      </Screen>
     );
   }
 
+  // Round 12: the shell owns the padding and hands it to the list's content
+  // container — a virtualised list cannot take it on a wrapper, because that
+  // would pad the viewport rather than the content.
   return (
-    <SectionList<Rack>
-      style={styles.root}
+    <Screen
+      list
+      live
+      liveState={liveState}
+      contentPadding={{top: space.x4, horizontal: gutter, bottom: space.x6}}>
+      <SectionList<Rack>
+      style={styles.listFlex}
       sections={sections}
       keyExtractor={item => item.id}
       initialNumToRender={12}
       {...scrollDefaults}
       keyboardShouldPersistTaps="handled"
       stickySectionHeadersEnabled={false}
-      contentContainerStyle={[
-        styles.list,
-        contentColumnStyle(contentMax),
-        {paddingHorizontal: gutter, paddingBottom: space.x6},
-      ]}
       ListHeaderComponent={<View style={styles.search}>{search}</View>}
       renderSectionHeader={({section}) => (
         <SectionHeader
@@ -206,21 +197,14 @@ export const RacksScreen = () => {
         />
       )}
       renderItem={({item}) => card(item)}
-      refreshControl={
-        <RefreshControl
-          {...refreshControlProps(color)}
-          refreshing={live.busy}
-          onRefresh={live.onReload}
-        />
-      }
     />
+    </Screen>
   );
 };
 
-const makeStyles = (color: Colors) => ({
-  root: {flex: 1, backgroundColor: color.ground},
-  /** 16 between the header hairline and the first row (the Screen token). */
-  list: {paddingTop: space.x4},
+const makeStyles = () => ({
+  /** The list fills the space under the shell, in normal flow. */
+  listFlex: {flex: 1},
   /** The search field sits on the body column's own 10 gap. */
   search: {marginBottom: layout.cardGap},
   /** One zone group in the landscape column. */

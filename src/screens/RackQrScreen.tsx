@@ -1,5 +1,5 @@
 import React, {useRef, useState} from 'react';
-import {ScrollView, View} from 'react-native';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -16,10 +16,10 @@ import {
   Card,
   EmptyState,
   PrimaryButton,
+  Screen,
+  Stack,
 } from '../ui/primitives';
-import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
-import {scrollDefaults} from '../platform';
 import {RackLabel} from './racks/RackLabel';
 import {racksStrings as s} from './racks/strings';
 
@@ -41,7 +41,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RackQr'>;
 export const RackQrScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
   const [busy, setBusy] = useState(false);
   const [rotateOpen, setRotateOpen] = useState(false);
   const rotateBusy = useRef(false);
@@ -49,18 +48,20 @@ export const RackQrScreen = ({navigation, route}: Props) => {
 
   if (!rack) {
     return (
-      <View style={styles.root}>
-        <AppHeader
-          title="Rack"
-          sub={route.params.code}
-          onBack={() => navigation.goBack()}
-        />
+      <Screen
+        header={
+          <AppHeader
+            title="Rack"
+            sub={route.params.code}
+            onBack={() => navigation.goBack()}
+          />
+        }>
         <EmptyState
           icon="alert-triangle"
           title={s.rackGoneTitle}
           body={s.rackGoneBody}
         />
-      </View>
+      </Screen>
     );
   }
 
@@ -101,31 +102,31 @@ export const RackQrScreen = ({navigation, route}: Props) => {
     else app.say(s.newCodeDone(rack.code));
   };
 
+  // Round 12: the shell is `Screen`, so the 16 under the header hairline is the
+  // primitive's rather than a literal in this file's own scroll.
   return (
-    <View style={styles.root}>
-      <AppHeader
-        variant="child"
-        title={rack.code}
-        closeIcon="chevron-left"
-        onBack={() => navigation.goBack()}
-        actions={
-          app.can('edit_rack')
-            ? [
-                {
-                  icon: 'refresh-cw',
-                  label: s.newCode,
-                  onPress: () => setRotateOpen(true),
-                },
-              ]
-            : undefined
-        }
-      />
-      <ScrollView
-        {...scrollDefaults}
-        contentContainerStyle={[
-          styles.body,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
-        ]}>
+    <Screen
+      bodyBottom={space.x6}
+      header={
+        <AppHeader
+          variant="child"
+          title={rack.code}
+          closeIcon="chevron-left"
+          onBack={() => navigation.goBack()}
+          actions={
+            app.can('edit_rack')
+              ? [
+                  {
+                    icon: 'refresh-cw',
+                    label: s.newCode,
+                    onPress: () => setRotateOpen(true),
+                  },
+                ]
+              : undefined
+          }
+        />
+      }>
+      <Stack gap="x3">
         <View style={styles.preview}>
           <RackLabel
             code={rack.code}
@@ -145,7 +146,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
             </T>
           </View>
         </Card>
-      </ScrollView>
+      </Stack>
       <BottomBar>
         <View style={styles.twoUp}>
           <View style={styles.half}>
@@ -190,7 +191,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
           </View>
         </View>
       </BottomSheet>
-    </View>
+    </Screen>
   );
 };
 
