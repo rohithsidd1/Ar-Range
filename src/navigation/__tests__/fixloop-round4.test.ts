@@ -330,22 +330,62 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
   });
 
-  it('keeps ONE content root: the handle is outside the single scroll view', () => {
-    // Round 5 #2: the handle and title were siblings of the ScrollView inside
-    // a padding container, so the sheet had two roots and the handle scrolled
-    // with the content. There is now one content column and one scroll root.
-    // Written before the scroll view, and closed before it: the head (handle +
-    // title) is a sibling ABOVE the one content root, not a peer that scrolls
-    // with it.
-    const headIdx = sheet.indexOf('<View style={styles.head}>');
-    // `ref={scrollRef}` rather than `<ScrollView`, because the type annotation
-    // `useRef<ScrollView>` matches the tag name too.
-    const scrollIdx = sheet.indexOf('ref={scrollRef}');
-    expect(headIdx).toBeGreaterThan(-1);
-    expect(scrollIdx).toBeGreaterThan(headIdx);
-    expect(sheet.slice(headIdx, scrollIdx)).toContain('</View>');
+  it('gives TrueSheet ONE child: the head sits inside the single column', () => {
+    // Round 5 #2 collapsed the sheet to one content column. Round 6 found the
+    // shape that fix left was still TWO layers: the head and the ScrollView
+    // were SIBLINGS handed to TrueSheet, and TrueSheet's content container is
+    // native-measured — it reports a content height and the native view sizes
+    // and positions the sheet from it, so two independent children are two
+    // independently measured layers and the head draws over the body.
+    //
+    // The invariant now: TrueSheet gets exactly one child element, the
+    // column, and the handle is written inside it before the scroll root — so
+    // the head still never scrolls away, and there is no second layer left to
+    // overlap. The mounted suite proves the same thing structurally.
+    // `<TrueSheet ` rather than `<TrueSheet`, because the type annotation
+    // `useRef<TrueSheet>(null)` contains the bare string too.
+    // The JSX expression braces come off with the comments, so what is left of
+    // the block is elements and whitespace only.
+    const body = code(sheet).replace(/\{\s*\}/g, '');
+    expect(body.match(/<TrueSheet\s/g)).toHaveLength(1);
+    // The props block ends at the `>` that closes the opening tag.
+    const childrenStart = body.indexOf('>', body.indexOf('onDismiss={onDismiss}'));
+    const childrenEnd = body.indexOf('</TrueSheet>');
+    expect(childrenStart).toBeGreaterThan(-1);
+    expect(childrenEnd).toBeGreaterThan(childrenStart);
+
+    const children = body.slice(childrenStart + 1, childrenEnd);
+    // The ONLY top-level element is the column: it opens the block, and the
+    // block closes with its `</View>` — nothing follows but whitespace.
+    expect(children.trim().startsWith('<View style={styles.column}>')).toBe(true);
+    expect(children.trim().endsWith('</View>')).toBe(true);
+    // So the handle is INSIDE the column (after it opens), and still above
+    // the one scroll root.
+    const columnIdx = children.indexOf('<View style={styles.column}>');
+    const handleIdx = children.indexOf('styles.handleWrap');
+    // `ref={scrollRef}` rather than `<ScrollView`, because the type
+    // annotation `useRef<ScrollView>` matches the tag name too.
+    const scrollIdx = children.indexOf('ref={scrollRef}');
+    expect(handleIdx).toBeGreaterThan(columnIdx);
+    expect(scrollIdx).toBeGreaterThan(handleIdx);
+    // No sibling of the column: the old `styles.head` root is gone, and the
+    // head's parts are not hoisted back to TrueSheet's own level. Matched with
+    // the closing brace so `styles.headTitle` — the title's own flex — does not
+    // read as the old root.
+    expect(children).not.toContain('styles.head}');
     // Exactly ONE ScrollView element in the wrapper.
     expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+  });
+
+  it('does not let the native container compress the column', () => {
+    // The other half of round 6. TrueSheet's content container sits inside a
+    // native box given the CURRENT detent's height; a shrinkable container is
+    // squeezed against it and its column overflows — the head's own layer,
+    // drawn over the body. `flexShrink: 0` makes the column's INTRINSIC
+    // height the thing reported.
+    const content = /content:\s*\{[^}]*\}/.exec(sheet);
+    expect(content).not.toBeNull();
+    expect(content![0]).toMatch(/flexShrink:\s*0/);
   });
 
   it('never grows the content column — `auto` must be able to measure it', () => {

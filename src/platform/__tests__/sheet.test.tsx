@@ -91,6 +91,7 @@ jest.mock('../../theme', () => {
 
 const {BottomSheet} = require('../../platform/sheet');
 const {sheetSizeIndex, SHEET_SIZES} = require('../../platform/sheetSizes');
+const {space} = require('../../theme/tokens');
 
 const labels = (tree: TestRenderer.ReactTestRenderer): string[] =>
   tree.root
@@ -118,6 +119,163 @@ beforeEach(() => {
   mockDismiss.mockClear();
 });
 
+
+describe('THE LAYER COUNT — round 6, the two-overlapping-layers defect', () => {
+  /**
+   * TrueSheet's content container is NATIVE-MEASURED: it reports a content
+   * height and the native view sizes and positions the sheet from that number.
+   * Every child handed to TrueSheet is therefore measured on its own, and two
+   * independent children are two layers — the head drawing over the body, on
+   * both iOS and Android. So the wrapper must hand TrueSheet ONE child.
+   */
+  const trueSheetChildren = (tree: TestRenderer.ReactTestRenderer) => {
+    const host = tree.root.find(
+      n => typeof n.type === 'string' && n.props?.testID === 'true-sheet-host',
+    );
+    return React.Children.toArray(host.props.children);
+  };
+
+  it('hands the native sheet exactly ONE child — the column', () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Adjust A-01">
+          <Text>reason field</Text>
+        </BottomSheet>,
+      );
+    });
+    // ONE element. Two is the bug: two independently measured layers, and the
+    // head overlaps the body.
+    const children = trueSheetChildren(tree);
+    expect(children).toHaveLength(1);
+    expect(React.isValidElement(children[0])).toBe(true);
+  });
+
+  it('renders the head EXACTLY ONCE, and it is not a peer of the scroll root', () => {
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Adjust A-01">
+          <Text>reason field</Text>
+        </BottomSheet>,
+      );
+    });
+    // The app's own 36x4 handle, drawn once: a second one is the tell that the
+    // native grabber and the app handle are both on screen.
+    const handles = tree.root.findAll(
+      n =>
+        typeof n.type === 'string' &&
+        Array.isArray(n.props?.style) &&
+        n.props.style.some((s: any) => s?.width === 36 && s?.height === 4),
+    );
+    expect(handles).toHaveLength(1);
+
+    // The title and the single Close control each appear once. Host nodes
+    // only: react-test-renderer reports the composite element and the host
+    // node for the same Pressable.
+    expect(labels(tree).filter(t => t === 'Adjust A-01')).toHaveLength(1);
+    const closes = tree.root.findAll(
+      n =>
+        typeof n.type === 'string' &&
+        n.props?.accessibilityRole === 'button' &&
+        n.props?.accessibilityLabel === 'Close',
+    );
+    expect(closes).toHaveLength(1);
+
+    // Still ONE scroll root, and still a descendant of that one column.
+    expect(tree.root.findAllByType(ScrollView)).toHaveLength(1);
+  });
+
+  it('keeps the head inside the column: the scroll root is its sibling, not its peer', () => {
+    // The structural statement of the fix. In the buggy shape the head View
+    // and the ScrollView were BOTH direct children of TrueSheet; now the
+    // ScrollView's parent is the column that also holds the handle and title.
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Detergent">
+          <Text>qty stepper</Text>
+        </BottomSheet>,
+      );
+    });
+    const scroll = tree.root.findByType(ScrollView);
+    const scrollParent = scroll.parent;
+    expect(scrollParent).not.toBeNull();
+    expect(scrollParent!.props.style).toEqual(
+      expect.objectContaining({paddingHorizontal: space.x5}),
+    );
+    // And that column is the single child TrueSheet was given.
+    expect(trueSheetChildren(tree)).toHaveLength(1);
+  });
+
+  it('opens, dismisses and RE-OPENS the same mounted native view', () => {
+    // TrueSheet is declared once for the wrapper's lifetime and driven
+    // imperatively, so `onMount` fires exactly once. Two opens, two presents.
+    const onClose = jest.fn();
+    const sheet = (v: boolean) => (
+      <BottomSheet visible={v} onClose={onClose} title="Close draft?">
+        <Text>body</Text>
+      </BottomSheet>
+    );
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(sheet(true));
+    });
+    act(() => nativeProps(tree).onMount());
+    expect(mockPresent).toHaveBeenCalledTimes(1);
+
+    act(() => tree.update(sheet(false)));
+    expect(mockDismiss).toHaveBeenCalledTimes(1);
+    // The native echo of our own dismiss must not reach the caller.
+    act(() => nativeProps(tree).onDismiss());
+    expect(onClose).not.toHaveBeenCalled();
+
+    act(() => tree.update(sheet(true)));
+    expect(mockPresent).toHaveBeenCalledTimes(2);
+  });
+
+  it('reports a native dismissal as onClose', () => {
+    // Scrim tap / drag / Android back all arrive as TrueSheet's onDismiss,
+    // which IS the caller's onClose.
+    const onClose = jest.fn();
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={onClose} title="Scan with">
+          <Text>body</Text>
+        </BottomSheet>,
+      );
+    });
+    act(() => nativeProps(tree).onDismiss());
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws nothing with position:absolute or a transform', () => {
+    // There is no scrim, no overlay and no second wrapper of our own here:
+    // TrueSheet draws the scrim and moves the sheet. A style that positions
+    // or transforms a node inside the column is how a second layer reappears.
+    let tree!: TestRenderer.ReactTestRenderer;
+    act(() => {
+      tree = TestRenderer.create(
+        <BottomSheet visible onClose={() => {}} title="Scan with">
+          <Text>body</Text>
+        </BottomSheet>,
+      );
+    });
+    const offending = tree.root
+      .findAll(n => typeof n.type === 'string' && n.props?.style)
+      .filter(n => {
+        const styles = ([] as any[]).concat(n.props.style).flat(2);
+        return styles.some(
+          s =>
+            s &&
+            typeof s === 'object' &&
+            (s.position === 'absolute' || s.transform !== undefined),
+        );
+      });
+    expect(offending).toHaveLength(0);
+  });
+});
 
 describe('BottomSheet on TrueSheet — the contract the native view is driven with', () => {
   it('renders a TrueSheet with the auto + large sizes', () => {

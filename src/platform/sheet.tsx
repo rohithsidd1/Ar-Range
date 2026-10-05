@@ -35,6 +35,13 @@ import {SHEET_SIZES, sheetSizeIndex, type Detent} from './sheetSizes';
  * history, so a hardware back press must not pop the screen behind it. The
  * native sheet consumes the back press itself while presented (`dismissible`)
  * and reports it through `onDismiss`, which is `onClose`.
+ *
+ * ONE CHILD, ONE LAYER. TrueSheet's content container is NATIVE-MEASURED: it
+ * reports a content height and the native view positions and sizes the sheet
+ * from it. Two independent children (a fixed head, then a separate scroll
+ * root) are two layers measured apart, and the head draws OVER the body — the
+ * "two overlapping layers" report. So the head and the body are siblings in a
+ * single column, the only child this component gives TrueSheet.
  */
 
 /** Ordered shortest to tallest lives in `sheetSizes.ts`, beside its test. */
@@ -143,9 +150,26 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       contentContainerStyle={styles.content}
       onMount={onMount}
       onDismiss={onDismiss}>
-      {/* Fixed head: the handle and the title never scroll away, and they are
-          NOT inside the scroll root, so the content below is one column. */}
-      <View style={styles.head}>
+      {/*
+        ONE CHILD, ONE LAYER.
+
+        TrueSheet does not lay its children out like a normal React tree: its
+        content container is a NATIVE-MEASURED box. The native view reports a
+        content height from `onContentLayout` (`TrueSheet.tsx`) and positions
+        and sizes the sheet from that number, and on Android the children are
+        re-parented into the dialog's `RootSheetView`.
+
+        Handing it TWO independent children — a fixed head and a separate
+        scroll root — therefore gives the native sheet two layers it measures
+        and positions on their own, and the head floats OVER the body instead
+        of sitting above it: the "two overlapping layers" report, on both
+        platforms.
+
+        So the handle, the title row and the body are siblings inside ONE
+        column here. The native side still measures exactly one thing, the
+        head still never scrolls away, and there is nothing left to overlap.
+      */}
+      <View style={styles.column}>
         <View style={styles.handleWrap}>
           <View style={[styles.handle, {backgroundColor: color.divider}]} />
         </View>
@@ -165,39 +189,49 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             </Pressable>
           </View>
         ) : null}
+        <ScrollView
+          ref={scrollRef}
+          // Per-OS defaults FIRST: `contentInsetAdjustmentBehavior: 'never'`
+          // in particular — the sheet already carries the bottom inset itself,
+          // and 'automatic' would add it a second time.
+          {...scrollDefaults}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          // The native sheet drags this scroll view; without this the two
+          // gesture systems contend and long sheets (12-row choosers, the line
+          // editor) will not move.
+          nestedScrollEnabled
+          contentContainerStyle={[
+            styles.body,
+            {paddingBottom: Math.max(edges.bottomInset, space.x4)},
+          ]}>
+          {children}
+        </ScrollView>
       </View>
-      <ScrollView
-        ref={scrollRef}
-        // Per-OS defaults FIRST: `contentInsetAdjustmentBehavior: 'never'` in
-        // particular — the sheet already carries the bottom inset itself, and
-        // 'automatic' would add it a second time.
-        {...scrollDefaults}
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        // The native sheet drags this scroll view; without this the two
-        // gesture systems contend and long sheets (12-row choosers, the line
-        // editor) will not move.
-        nestedScrollEnabled
-        contentContainerStyle={[
-          styles.body,
-          {paddingBottom: Math.max(edges.bottomInset, space.x4)},
-        ]}>
-        {children}
-      </ScrollView>
     </TrueSheet>
   );
 };
 
 const makeStyles = (color: Colors) =>
   StyleSheet.create({
-    content: {
-      paddingTop: space.x2,
-    },
-    /** Fixed head above the scroll root: handle, then the title row. */
-    head: {paddingHorizontal: space.x5},
+    /**
+     * TrueSheet's own content container — the box the native sheet measures.
+     *
+     * `flexShrink: 0` is the load-bearing part. The container sits inside a
+     * native box that is given the CURRENT detent's height, so a shrinkable
+     * container is compressed against that height and its column overflows it
+     * — which is the other way this sheet used to draw one layer on top of
+     * another. The column's own intrinsic height is what must be reported.
+     */
+    content: {flexShrink: 0},
+    /**
+     * THE single layer: handle, then the title row, then the scroll root.
+     * The gutter lives here rather than on the head and the body separately,
+     * because there is only one child now and its padding IS the sheet's.
+     */
+    column: {paddingHorizontal: space.x5, paddingTop: space.x2},
     handleWrap: {
       alignItems: 'center',
-      paddingTop: space.x2,
       paddingBottom: space.x2,
     },
     handle: {width: 36, height: 4, borderRadius: 2, backgroundColor: color.divider},
@@ -219,13 +253,12 @@ const makeStyles = (color: Colors) =>
       justifyContent: 'center',
     },
     /**
-     * The content column. `paddingHorizontal` is the sheet's gutter; the
-     * bottom padding is applied inline so it can carry the safe-area inset.
+     * The scroll root's content column.
      *
-     * NO `flexGrow` / `height` / `minHeight` here: the native `auto` size
-     * measures this container's INTRINSIC height, and a flex-grown child
-     * reports a hypothetical size instead, which is how a sheet ends up
-     * clipped or measuring 0.
+     * NO `flexGrow` / `height` / `minHeight` here, and no horizontal padding:
+     * the native `auto` size measures this column's INTRINSIC height, and a
+     * flex-grown child reports a hypothetical size instead, which is how a
+     * sheet ends up clipped or measuring 0.
      */
-    body: {paddingHorizontal: space.x5},
+    body: {},
   });
