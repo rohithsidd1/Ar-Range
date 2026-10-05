@@ -258,9 +258,12 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheet).toMatch(/<TrueSheet/);
     expect(sheet).toMatch(/sizes=\{SIZES\}/);
     expect([...SHEET_SIZES]).toEqual(['auto', 'large']);
-    expect(
-      sheet,
-    ).toMatch(/const SIZES: Array<'auto' \| 'large'> = \[\.\.\.SHEET_SIZES\];/);
+    // Round 7: the sizes constant is typed against the INSTALLED v2 props,
+    // so a library rename fails the compile instead of passing an unknown
+    // prop to the native view.
+    expect(sheet).toMatch(
+      /const SIZES: TrueSheetProps\['sizes'\] = \[\.\.\.SHEET_SIZES\];/,
+    );
     expect(
       packageJson().dependencies['@lodev09/react-native-true-sheet'],
     ).toBeTruthy();
@@ -375,6 +378,47 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(children).not.toContain('styles.head}');
     // Exactly ONE ScrollView element in the wrapper.
     expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+  });
+
+  it('renders the body for the opening size: scroll root iff large', () => {
+    // Round 7, against the v2 `.d.ts`. The package exports NO scroll
+    // component — a scrollable sheet is a plain RN `ScrollView` handed over
+    // as `scrollRef`, which iOS pins to the content box on appear. Inside an
+    // `auto`-sized sheet that scroll view has no bounded height: it stretches
+    // over the head or reports a hypothetical size that breaks the `auto`
+    // measurement. So the body follows `sheetSizeIndex(detents)`: `large`
+    // mounts the one scroll root (and only then is there a ref to hand
+    // over), `auto` mounts a plain `View` measured intrinsically.
+    // One `<ScrollView` element in source, behind the size branch.
+    expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+    expect(sheet).toMatch(/\{large \? \(\s*<ScrollView/);
+    // The scroll view is still the native sheet's: same ref prop, same
+    // per-OS defaults, same keyboard contract.
+    expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
+    expect(sheet).toMatch(/\{\.\.\.scrollDefaults\}/);
+    expect(sheet).toMatch(/keyboardShouldPersistTaps="handled"/);
+    // And the `auto` branch is a plain View carrying the same bottom inset.
+    expect(sheet).toMatch(/\) : \(\s*\/\/[\s\S]*?<View\s+style=\{\[/);
+  });
+
+  it('passes v2 prop names to the native view — `sizes`, never `detents`', () => {
+    // Round 7: v2 declares `sizes?: SheetSize[]`; there is no `detents` prop
+    // on `<TrueSheet>`. Our own `detents` prop is mapped through
+    // `sheetSizeIndex` and must never leak onto the native view, and the
+    // sizes constant is typed against the installed `TrueSheetProps` so a
+    // library rename fails the compile.
+    const props = code(sheet).replace(/\{\s*\}/g, '');
+    // `<TrueSheet` plus a whitespace class: the type annotation
+    // `useRef<TrueSheet>(null)` contains the bare string too.
+    const tagStart = props.search(/<TrueSheet\s/);
+    expect(tagStart).toBeGreaterThan(-1);
+    const tag = props.slice(tagStart, props.indexOf('onDismiss={onDismiss}'));
+    expect(tag).toMatch(/sizes=\{SIZES\}/);
+    expect(tag).not.toMatch(/detents/);
+    expect(sheet).toMatch(/const SIZES: TrueSheetProps\['sizes'\]/);
+    expect(sheet).toMatch(/from '@lodev09\/react-native-true-sheet'/);
+    // No escape hatches: if a prop does not type-check, it does not exist.
+    expect(sheet).not.toMatch(/as any|as unknown|@ts-ignore|@ts-expect-error/);
   });
 
   it('does not let the native container compress the column', () => {

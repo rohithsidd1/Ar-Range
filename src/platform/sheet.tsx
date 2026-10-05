@@ -1,6 +1,6 @@
 import React, {useCallback, useEffect, useRef} from 'react';
 import {Pressable, ScrollView, StyleSheet, View} from 'react-native';
-import {TrueSheet} from '@lodev09/react-native-true-sheet';
+import {TrueSheet, type TrueSheetProps} from '@lodev09/react-native-true-sheet';
 
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {radius, space} from '../theme/tokens';
@@ -12,7 +12,7 @@ import {scrollDefaults} from './scroll';
 import {SHEET_SIZES, sheetSizeIndex, type Detent} from './sheetSizes';
 
 /**
- * BOTTOM SHEET — on the TrueSheet native module.
+ * BOTTOM SHEET — on the TrueSheet native module (v2).
  *
  * The hand-rolled `Animated` + `PanResponder` sheet never rendered usable on
  * the device (sliver or blank scrim: it measured its detent before children
@@ -36,12 +36,36 @@ import {SHEET_SIZES, sheetSizeIndex, type Detent} from './sheetSizes';
  * native sheet consumes the back press itself while presented (`dismissible`)
  * and reports it through `onDismiss`, which is `onClose`.
  *
- * ONE CHILD, ONE LAYER. TrueSheet's content container is NATIVE-MEASURED: it
- * reports a content height and the native view positions and sizes the sheet
- * from it. Two independent children (a fixed head, then a separate scroll
- * root) are two layers measured apart, and the head draws OVER the body — the
- * "two overlapping layers" report. So the head and the body are siblings in a
- * single column, the only child this component gives TrueSheet.
+ * AGAINST THE v2 API — read from the installed `.d.ts`, not memory. v2
+ * declares the sizes prop as `sizes?: SheetSize[]` (`SheetSize = 'auto' |
+ * number | `${number}%` | 'small' | 'medium' | 'large'` — there is NO
+ * `detents` prop on `<TrueSheet>`), and every other prop used here exists
+ * there too: `dismissible`, `grabber`, `backgroundColor`, `cornerRadius`,
+ * `scrollRef`, `contentContainerStyle`, `onMount`, `onDismiss`, plus
+ * `present(index?)` / `dismiss()`. v2 provides NO scroll component — the
+ * package exports `TrueSheet`, its types and `TrueSheetGrabber` only — so a
+ * scrollable sheet is a plain RN `ScrollView` handed over as `scrollRef`
+ * ("the main scrollable ref that Sheet should handle on IOS").
+ *
+ * ONE CHILD, ONE LAYER, AND NO SCROLLVIEW IN AN AUTO-SIZED SHEET.
+ * TrueSheet's content container is NATIVE-MEASURED: it reports a content
+ * height (`onContentLayout`) and the native view sizes and positions the
+ * sheet from it. Two consequences, both measured in the native sources:
+ *
+ *   - Two independent children (a fixed head, then a separate scroll root)
+ *     are two layers measured apart, and the head draws OVER the body — the
+ *     "two overlapping layers" report. So TrueSheet gets exactly one child:
+ *     a single column holding the handle, the title row and the body.
+ *   - On iOS the native sheet pins the `scrollRef` view to fill the sheet's
+ *     content box on appear (`TrueSheetView.viewControllerWillAppear`), and
+ *     an `auto` detent resolves to `min(contentHeight, maxDetent)`. A custom
+ *     ScrollView inside an `auto`-sized sheet therefore has no bounded height
+ *     of its own: it either stretches over the head or reports a hypothetical
+ *     size instead of an intrinsic one. So an `auto` sheet renders NO scroll
+ *     view — a plain `View` body, measured intrinsically — and `scrollRef`
+ *     stays unmounted (`null`), which is also what keeps the native pin off.
+ *     A `large` sheet has a bounded size, so it renders the one scroll root
+ *     and passes `scrollRef`, and the native side coordinates the drag.
  */
 
 /** Ordered shortest to tallest lives in `sheetSizes.ts`, beside its test. */
@@ -56,7 +80,13 @@ export interface BottomSheetProps {
   children: React.ReactNode;
 }
 
-const SIZES: Array<'auto' | 'large'> = [...SHEET_SIZES];
+/**
+ * The native sizes every sheet offers, in v2 terms: content-fitted, then
+ * full. Typed against the installed `TrueSheetProps`, so a library upgrade
+ * that renames `sizes` (or drops a value) fails the compile here instead of
+ * silently passing an unknown prop to the native view.
+ */
+const SIZES: TrueSheetProps['sizes'] = [...SHEET_SIZES];
 
 export const BottomSheet: React.FC<BottomSheetProps> = ({
   visible,
@@ -70,6 +100,20 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   const edges = useEdges();
   const sheetRef = useRef<TrueSheet>(null);
   const scrollRef = useRef<ScrollView>(null);
+  /**
+   * Whether this sheet opens content-fitted (`auto`, index 0) or full
+   * (`large`, index 1) — the same answer `present()` below is given, from
+   * the same `detents` prop, so the body and the opening size can never
+   * disagree.
+   *
+   * The body follows the size because v2 gives scrollable content no
+   * component of its own: an `auto` sheet renders a plain `View` (a scroll
+   * view has no bounded height inside a content-fitted sheet — it stretches
+   * over the head or reports a hypothetical size), while a `large` sheet
+   * renders the one scroll root and hands it over as `scrollRef`.
+   */
+  const large = sheetSizeIndex(detents) === 1;
+
   /**
    * Whether the NATIVE view has mounted at least once — and it never goes back
    * to false.
@@ -142,7 +186,9 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       grabber={false}
       backgroundColor={color.paper}
       cornerRadius={radius.sheetTop}
-      // The ONE scroll root, handed to the native sheet so a drag scrolls the
+      // The ONE scroll root, and only `large` sheets mount it (see below), so
+      // this ref is `null` for `auto` sheets and the native side is handed
+      // nothing to pin. Handed to the native sheet so a drag scrolls the
       // content instead of fighting it. A second ScrollView inside this one
       // (which four call sites used to add) is invisible to the native side
       // and its drag never resolves — the "UI on UI" report.
@@ -151,7 +197,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       onMount={onMount}
       onDismiss={onDismiss}>
       {/*
-        ONE CHILD, ONE LAYER.
+        ONE CHILD, ONE LAYER — and the body follows the opening size.
 
         TrueSheet does not lay its children out like a normal React tree: its
         content container is a NATIVE-MEASURED box. The native view reports a
@@ -168,6 +214,17 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
         So the handle, the title row and the body are siblings inside ONE
         column here. The native side still measures exactly one thing, the
         head still never scrolls away, and there is nothing left to overlap.
+
+        The body itself is size-dependent, because v2 provides no scroll
+        component: `auto` sheets (choice and confirm sheets, anything not
+        ending at `full`) render a plain `View` — a scroll view has no bounded
+        height inside a content-fitted sheet, so it either stretches over the
+        head (iOS pins the `scrollRef` view to the content box on appear) or
+        reports a hypothetical size that breaks the `auto` measurement. With
+        no scroll view mounted, `scrollRef` stays `null` and the native pin
+        stays off. `large` sheets (forms, anything ending at `full`) have a
+        bounded size, so they render the one scroll root and hand it over as
+        `scrollRef`, and the native side coordinates the drag.
       */}
       <View style={styles.column}>
         <View style={styles.handleWrap}>
@@ -189,24 +246,36 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
             </Pressable>
           </View>
         ) : null}
-        <ScrollView
-          ref={scrollRef}
-          // Per-OS defaults FIRST: `contentInsetAdjustmentBehavior: 'never'`
-          // in particular — the sheet already carries the bottom inset itself,
-          // and 'automatic' would add it a second time.
-          {...scrollDefaults}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="interactive"
-          // The native sheet drags this scroll view; without this the two
-          // gesture systems contend and long sheets (12-row choosers, the line
-          // editor) will not move.
-          nestedScrollEnabled
-          contentContainerStyle={[
-            styles.body,
-            {paddingBottom: Math.max(edges.bottomInset, space.x4)},
-          ]}>
-          {children}
-        </ScrollView>
+        {large ? (
+          <ScrollView
+            ref={scrollRef}
+            // Per-OS defaults FIRST: `contentInsetAdjustmentBehavior: 'never'`
+            // in particular — the sheet already carries the bottom inset itself,
+            // and 'automatic' would add it a second time.
+            {...scrollDefaults}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            // The native sheet drags this scroll view; without this the two
+            // gesture systems contend and long sheets (12-row choosers, the line
+            // editor) will not move.
+            nestedScrollEnabled
+            contentContainerStyle={[
+              styles.body,
+              {paddingBottom: Math.max(edges.bottomInset, space.x4)},
+            ]}>
+            {children}
+          </ScrollView>
+        ) : (
+          // Content-fitted sheets have no scroll root at all: intrinsic height,
+          // measured once, nothing to overlap and nothing to pin.
+          <View
+            style={[
+              styles.body,
+              {paddingBottom: Math.max(edges.bottomInset, space.x4)},
+            ]}>
+            {children}
+          </View>
+        )}
       </View>
     </TrueSheet>
   );
