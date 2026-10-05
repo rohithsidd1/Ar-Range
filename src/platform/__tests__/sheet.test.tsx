@@ -15,7 +15,7 @@ import 'react-native-gesture-handler/jestSetup';
 import fs from 'fs';
 import path from 'path';
 import React from 'react';
-import {ScrollView, Text} from 'react-native';
+import {ScrollView, Text, View} from 'react-native';
 import TestRenderer, {act} from 'react-test-renderer';
 import type {TrueSheetProps} from '@lodev09/react-native-true-sheet';
 
@@ -39,7 +39,9 @@ jest.mock('react-native-safe-area-context', () => {
 
 jest.mock('@lodev09/react-native-true-sheet', () => {
   const React2 = require('react');
-  const {View} = require('react-native');
+  // Named to not shadow the outer `View` import the structural tests below
+  // compare element types against.
+  const {View: MockView} = require('react-native');
   class TrueSheetMock extends React2.Component<any> {
     present = (index: number) => mockPresent(index);
     dismiss = () => mockDismiss();
@@ -47,7 +49,7 @@ jest.mock('@lodev09/react-native-true-sheet', () => {
       // The native grabber is off; the app draws its own, so the mock draws
       // nothing here and the test finds the app's handle in the children.
       return React2.createElement(
-        View,
+        MockView,
         {testID: 'true-sheet-host'},
         this.props.children,
       );
@@ -94,7 +96,6 @@ jest.mock('../../theme', () => {
 
 const {BottomSheet} = require('../../platform/sheet');
 const {sheetSizeIndex, SHEET_SIZES} = require('../../platform/sheetSizes');
-const {space} = require('../../theme/tokens');
 
 const labels = (tree: TestRenderer.ReactTestRenderer): string[] =>
   tree.root
@@ -154,7 +155,7 @@ describe('THE LAYER COUNT — round 6, the two-overlapping-layers defect', () =>
     expect(React.isValidElement(children[0])).toBe(true);
   });
 
-  it('renders the head EXACTLY ONCE, and it is not a peer of the scroll root', () => {
+  it('renders the head EXACTLY ONCE, sticky inside the one scroll view', () => {
     let tree!: TestRenderer.ReactTestRenderer;
     act(() => {
       tree = TestRenderer.create(
@@ -165,12 +166,13 @@ describe('THE LAYER COUNT — round 6, the two-overlapping-layers defect', () =>
     });
     // The app's own 36x4 handle, drawn once: a second one is the tell that the
     // native grabber and the app handle are both on screen.
-    const handles = tree.root.findAll(
-      n =>
-        typeof n.type === 'string' &&
-        Array.isArray(n.props?.style) &&
-        n.props.style.some((s: any) => s?.width === 36 && s?.height === 4),
-    );
+    const handles = tree.root.findAll(n => {
+      if (typeof n.type !== 'string' || n.props?.style == null) {
+        return false;
+      }
+      const flat = [n.props.style].flat(3);
+      return flat.some((s: any) => s?.width === 36 && s?.height === 4);
+    });
     expect(handles).toHaveLength(1);
 
     // The title and the single Close control each appear once. Host nodes
@@ -185,53 +187,51 @@ describe('THE LAYER COUNT — round 6, the two-overlapping-layers defect', () =>
     );
     expect(closes).toHaveLength(1);
 
-    // An `auto` sheet mounts no scroll view at all (round 7).
-    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
+    // Exactly ONE scroll view — TrueSheet's only child — and the head is its
+    // first row, pinned sticky.
+    const scrolls = tree.root.findAllByType(ScrollView);
+    expect(scrolls).toHaveLength(1);
+    expect(scrolls[0].props.stickyHeaderIndices).toEqual([0]);
   });
 
-  it('keeps the scroll root inside the column on a large sheet', () => {
-    // The structural statement of the fix, for the size that scrolls. In the
-    // buggy shape the ScrollView was a direct child of TrueSheet next to the
-    // head; now its parent is the column that also holds the handle and title.
-    // (`auto` sheets have no ScrollView — asserted above — so this mounts
-    // the `large` opening.)
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(
-        <BottomSheet
-          visible
-          onClose={() => {}}
-          title="Detergent"
-          detents={['content', 'full']}>
-          <Text>qty stepper</Text>
-        </BottomSheet>,
-      );
-    });
-    const scroll = tree.root.findByType(ScrollView);
-    const scrollParent = scroll.parent;
-    expect(scrollParent).not.toBeNull();
-    expect(scrollParent!.props.style).toEqual(
-      expect.objectContaining({paddingHorizontal: space.x5}),
+  it('the ScrollView is TrueSheet’s only child; the head is its first row', () => {
+    // The structural statement of the round-8 fix. iOS pins the `scrollRef`
+    // view to the content box and treats `subviews[0]` as the content, so a
+    // head sitting OUTSIDE the scroll view is stretched over by the pin.
+    // With the head as the scroll view's first (sticky) row, the native pin
+    // and the RN layout agree: one child, one layer.
+    const sheet = (title?: string) => (
+      <BottomSheet visible onClose={() => {}} title={title}>
+        <Text>qty stepper</Text>
+      </BottomSheet>
     );
-    // And that column is the single child TrueSheet was given.
-    expect(trueSheetChildren(tree)).toHaveLength(1);
-  });
-
-  it('an auto sheet body is a plain View in the same column', () => {
-    // The mirror: `auto` still renders the one column with the handle and
-    // title, and the children sit in a plain `View` body — no scroll root
-    // for the native pin, intrinsic height for the `auto` measurement.
-    let tree!: TestRenderer.ReactTestRenderer;
-    act(() => {
-      tree = TestRenderer.create(
-        <BottomSheet visible onClose={() => {}} title="Scan with">
-          <Text>body</Text>
-        </BottomSheet>,
-      );
-    });
-    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
-    expect(trueSheetChildren(tree)).toHaveLength(1);
-    expect(labels(tree)).toEqual(expect.arrayContaining(['Scan with', 'body']));
+    for (const title of ['Detergent', undefined]) {
+      let tree!: TestRenderer.ReactTestRenderer;
+      act(() => {
+        tree = TestRenderer.create(sheet(title));
+      });
+      // One child, and it is the ScrollView — for a titled sheet and a
+      // title-less one alike.
+      const children = trueSheetChildren(tree);
+      expect(children).toHaveLength(1);
+      const only = children[0] as React.ReactElement<any>;
+      expect(only.type).toBe(ScrollView);
+      // Its first row is the sticky head carrying the handle.
+      const rows = React.Children.toArray(only.props.children);
+      expect(rows.length).toBeGreaterThan(1);
+      const head = rows[0] as React.ReactElement<any>;
+      expect(head.type).toBe(View);
+      const headLabels = TestRenderer.create(head)
+        .root.findAllByType(Text)
+        .map(t => t.props.children);
+      if (title !== undefined) {
+        expect(headLabels).toContain(title);
+      }
+      // The scroll view is driven the way v2 coordinates it.
+      expect(only.props.nestedScrollEnabled).toBe(true);
+      expect(only.props.bounces).toBe(false);
+      expect(only.props.keyboardShouldPersistTaps).toBe('handled');
+    }
   });
 
   it('opens, dismisses and RE-OPENS the same mounted native view', () => {
@@ -302,8 +302,76 @@ describe('THE LAYER COUNT — round 6, the two-overlapping-layers defect', () =>
   });
 });
 
-describe('AGAINST THE v2 API — round 7, read from the installed .d.ts', () => {
+describe('THE WRAPPER OWNS SCROLLING — round 8, no second scroll root', () => {
   /**
+   * The wrapper's ScrollView is TrueSheet's only child and the thing the
+   * native sheet coordinates. A ScrollView, FlatList or SectionList inside
+   * a sheet BODY is invisible to the native side: its drag never resolves
+   * and the two gesture systems contend — the old "UI on UI" failure round
+   * 4 removed from four call sites. Every sheet body must be plain Views;
+   * screens that scroll do so OUTSIDE their sheets, never inside.
+   *
+   * Region-scoped, not file-scoped: screens like `StockBody` or the gallery
+   * own a screen-level scroll AND a sheet, which is fine — only scroll tags
+   * between `<BottomSheet` and its matching `</BottomSheet>` fail this.
+   */
+  const ROOT = path.join(__dirname, '..', '..', '..');
+
+  const walk = (dir: string): string[] =>
+    fs.readdirSync(dir, {withFileTypes: true}).flatMap(e => {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) {
+        if (e.name === '__tests__') {
+          return [];
+        }
+        return walk(p);
+      }
+      return /\.tsx$/.test(e.name) ? [p] : [];
+    });
+
+  const sheetBodies = (src: string): string[] => {
+    const bodies: string[] = [];
+    let from = 0;
+    for (;;) {
+      const open = src.indexOf('<BottomSheet', from);
+      if (open < 0) {
+        return bodies;
+      }
+      const tag = /<\/?BottomSheet[\s>]/g;
+      tag.lastIndex = open;
+      let depth = 0;
+      let m: RegExpExecArray | null = null;
+      let last: RegExpExecArray | null = null;
+      while ((m = tag.exec(src)) !== null) {
+        last = m;
+        depth += m[0][1] === '/' ? -1 : 1;
+        if (depth === 0) {
+          break;
+        }
+      }
+      const end = last !== null && depth === 0 ? last.index : src.length;
+      bodies.push(src.slice(open, end));
+      from = end;
+      if (last === null) {
+        return bodies;
+      }
+    }
+  };
+
+  it('no sheet body renders its own ScrollView, FlatList or SectionList', () => {
+    const offenders = [path.join(ROOT, 'src', 'screens'), path.join(ROOT, 'src', 'ui')]
+      .flatMap(walk)
+      .filter(f => {
+        const bodies = sheetBodies(fs.readFileSync(f, 'utf8'));
+        return bodies.some(b => /<(ScrollView|FlatList|SectionList)[\s>]/.test(b));
+      })
+      .map(f => path.relative(ROOT, f))
+      .sort();
+    expect(offenders).toEqual([]);
+  });
+});
+
+describe('AGAINST THE v2 API — round 7, read from the installed .d.ts', () => {  /**
    * The package is `@lodev09/react-native-true-sheet@2.0.6`. Its `.d.ts`
    * (`lib/typescript/commonjs/src/`) declares `sizes?: SheetSize[]` with
    * `SheetSize = 'auto' | number | `${number}%` | 'small' | 'medium' |
@@ -431,16 +499,13 @@ describe('BottomSheet on TrueSheet — the contract the native view is driven wi
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('a 5-row chooser fits: opens auto, no scroll view, no forced height', () => {
+  it('a 5-row chooser fits: opens auto, measured from the scroll content', () => {
     // The verification case in the log. `auto` measures the content, so a short
     // chooser must present at index 0 and must carry no height of its own —
     // a fixed height here is what made sheets open at the wrong size.
-    // Round 7: an `auto` sheet mounts NO scroll view at all. A custom
-    // ScrollView inside a content-fitted sheet has no bounded height — v2
-    // pins the `scrollRef` view to the content box on iOS, so it stretches
-    // over the head, and elsewhere it reports a hypothetical size that
-    // breaks the `auto` measurement. The plain-View body is measured
-    // intrinsically instead.
+    // Round 8: the SAME scroll view serves both sizes — TrueSheet measures
+    // the ScrollView's content for `auto` (`min(contentHeight, maxDetent)`
+    // per its Swift), so short content stays content-fitted.
     const rows = (n: number) => (
       <>
         {Array.from({length: n}, (_, i) => (
@@ -459,8 +524,8 @@ describe('BottomSheet on TrueSheet — the contract the native view is driven wi
     act(() => nativeProps(tree).onMount());
     expect(mockPresent).toHaveBeenCalledWith(0);
     expect(labels(tree)).toContain('row-4');
-    // No scroll root on an `auto` sheet — and nothing for the native pin.
-    expect(tree.root.findAllByType(ScrollView)).toHaveLength(0);
+    // One scroll root for `auto` too — the sheet's only child.
+    expect(tree.root.findAllByType(ScrollView)).toHaveLength(1);
   });
 
   it('a 14-row chooser opens large with the ONE scroll root, so it can scroll', () => {

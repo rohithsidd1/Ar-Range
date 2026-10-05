@@ -333,18 +333,14 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
   });
 
-  it('gives TrueSheet ONE child: the head sits inside the single column', () => {
-    // Round 5 #2 collapsed the sheet to one content column. Round 6 found the
-    // shape that fix left was still TWO layers: the head and the ScrollView
-    // were SIBLINGS handed to TrueSheet, and TrueSheet's content container is
-    // native-measured — it reports a content height and the native view sizes
-    // and positions the sheet from it, so two independent children are two
-    // independently measured layers and the head draws over the body.
-    //
-    // The invariant now: TrueSheet gets exactly one child element, the
-    // column, and the handle is written inside it before the scroll root — so
-    // the head still never scrolls away, and there is no second layer left to
-    // overlap. The mounted suite proves the same thing structurally.
+  it('gives TrueSheet ONE child, and it is the ScrollView', () => {
+    // Round 8. Rounds 6–7 left a column of head-then-ScrollView as
+    // TrueSheet's child, but iOS pins the `scrollRef` view to the content
+    // box and treats `subviews[0]` as the content — a head sitting OUTSIDE
+    // the scroll view is stretched over by the pin. So the ScrollView IS the
+    // only child, and the handle + title are its first, sticky row: the
+    // native pin and the RN layout agree, one child, one layer. The mounted
+    // suite proves the same thing structurally.
     // `<TrueSheet ` rather than `<TrueSheet`, because the type annotation
     // `useRef<TrueSheet>(null)` contains the bare string too.
     // The JSX expression braces come off with the comments, so what is left of
@@ -358,47 +354,49 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(childrenEnd).toBeGreaterThan(childrenStart);
 
     const children = body.slice(childrenStart + 1, childrenEnd);
-    // The ONLY top-level element is the column: it opens the block, and the
-    // block closes with its `</View>` — nothing follows but whitespace.
-    expect(children.trim().startsWith('<View style={styles.column}>')).toBe(true);
-    expect(children.trim().endsWith('</View>')).toBe(true);
-    // So the handle is INSIDE the column (after it opens), and still above
-    // the one scroll root.
-    const columnIdx = children.indexOf('<View style={styles.column}>');
-    const handleIdx = children.indexOf('styles.handleWrap');
+    // The ONLY top-level element is the scroll view: it opens the block, and
+    // the block closes with its `</ScrollView>` — nothing follows but
+    // whitespace.
+    expect(children.trim().startsWith('<ScrollView')).toBe(true);
+    expect(children.trim().endsWith('</ScrollView>')).toBe(true);
+    // Exactly ONE ScrollView element in the wrapper.
+    expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+    // The head is its first row — written before the caller's children — and
+    // pinned sticky, so it never scrolls away.
     // `ref={scrollRef}` rather than `<ScrollView`, because the type
     // annotation `useRef<ScrollView>` matches the tag name too.
     const scrollIdx = children.indexOf('ref={scrollRef}');
-    expect(handleIdx).toBeGreaterThan(columnIdx);
-    expect(scrollIdx).toBeGreaterThan(handleIdx);
-    // No sibling of the column: the old `styles.head` root is gone, and the
-    // head's parts are not hoisted back to TrueSheet's own level. Matched with
-    // the closing brace so `styles.headTitle` — the title's own flex — does not
-    // read as the old root.
-    expect(children).not.toContain('styles.head}');
-    // Exactly ONE ScrollView element in the wrapper.
-    expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
+    const handleIdx = children.indexOf('styles.handle}');
+    const kidsIdx = children.indexOf('{children}');
+    expect(scrollIdx).toBeGreaterThan(-1);
+    expect(handleIdx).toBeGreaterThan(scrollIdx);
+    expect(kidsIdx).toBeGreaterThan(handleIdx);
+    expect(children).toMatch(/stickyHeaderIndices=\{\[0\]\}/);
+    // No second layer anywhere: no sibling of the scroll view, and the old
+    // column root is gone. (`styles.head` with the closing brace, so
+    // `styles.headTitle` — the title's own flex — does not read as a root.)
+    expect(children).not.toContain('styles.column}');
+    expect(children).not.toMatch(/<\/ScrollView>[\s\S]*<View/);
   });
 
-  it('renders the body for the opening size: scroll root iff large', () => {
-    // Round 7, against the v2 `.d.ts`. The package exports NO scroll
-    // component — a scrollable sheet is a plain RN `ScrollView` handed over
-    // as `scrollRef`, which iOS pins to the content box on appear. Inside an
-    // `auto`-sized sheet that scroll view has no bounded height: it stretches
-    // over the head or reports a hypothetical size that breaks the `auto`
-    // measurement. So the body follows `sheetSizeIndex(detents)`: `large`
-    // mounts the one scroll root (and only then is there a ref to hand
-    // over), `auto` mounts a plain `View` measured intrinsically.
-    // One `<ScrollView` element in source, behind the size branch.
+  it('serves both sizes with the SAME scroll view — no View branch', () => {
+    // Round 8 supersedes round 7's size branch. An `auto` detent resolves to
+    // `min(contentHeight, maxDetent)` measured from the ScrollView's content,
+    // so the same scroll view is content-fitted when short and scrolls
+    // inside the sheet when tall. No `{large ?` branch, no plain-View body.
+    // One `<ScrollView` element in source, behind no condition.
     expect(sheet.match(/<ScrollView\s/g)).toHaveLength(1);
-    expect(sheet).toMatch(/\{large \? \(\s*<ScrollView/);
+    expect(sheet).not.toMatch(/\{large \?/);
+    expect(sheet).not.toMatch(/const large = /);
     // The scroll view is still the native sheet's: same ref prop, same
-    // per-OS defaults, same keyboard contract.
+    // per-OS defaults, same keyboard contract — plus the brief's sheet
+    // physics (no inner rubber-band fighting the native drag) and the
+    // sticky head row.
     expect(sheet).toMatch(/scrollRef=\{scrollRef\}/);
     expect(sheet).toMatch(/\{\.\.\.scrollDefaults\}/);
+    expect(sheet).toMatch(/bounces=\{false\}/);
     expect(sheet).toMatch(/keyboardShouldPersistTaps="handled"/);
-    // And the `auto` branch is a plain View carrying the same bottom inset.
-    expect(sheet).toMatch(/\) : \(\s*\/\/[\s\S]*?<View\s+style=\{\[/);
+    expect(sheet).toMatch(/stickyHeaderIndices=\{\[0\]\}/);
   });
 
   it('passes v2 prop names to the native view — `sizes`, never `detents`', () => {
@@ -421,30 +419,36 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
     expect(sheet).not.toMatch(/as any|as unknown|@ts-ignore|@ts-expect-error/);
   });
 
-  it('does not let the native container compress the column', () => {
-    // The other half of round 6. TrueSheet's content container sits inside a
-    // native box given the CURRENT detent's height; a shrinkable container is
-    // squeezed against it and its column overflows — the head's own layer,
-    // drawn over the body. `flexShrink: 0` makes the column's INTRINSIC
-    // height the thing reported.
-    const content = /content:\s*\{[^}]*\}/.exec(sheet);
-    expect(content).not.toBeNull();
-    expect(content![0]).toMatch(/flexShrink:\s*0/);
+  it('puts no container style on TrueSheet itself', () => {
+    // Round 8: with the ScrollView as the only child there is no wrapper
+    // left to style, pad or shrink — TrueSheet measures the scroll view's
+    // content directly. A `contentContainerStyle` (or any padding/height)
+    // on the native tag would be a second box around the one child: the old
+    // two-layer shape by another name.
+    const props = code(sheet).replace(/\{\s*\}/g, '');
+    const tagStart = props.search(/<TrueSheet\s/);
+    expect(tagStart).toBeGreaterThan(-1);
+    const tag = props.slice(tagStart, props.indexOf('onDismiss={onDismiss}'));
+    expect(tag).not.toMatch(/contentContainerStyle/);
+    expect(tag).not.toMatch(/flexShrink|padding/);
   });
 
-  it('never grows the content column — `auto` must be able to measure it', () => {
-    // Round 5 #2: `flexGrow: 1` on the scroll content makes the child report a
-    // hypothetical size instead of an intrinsic one, which is how `auto`
-    // measures wrong and clips.
-    const body = /body:\s*\{[^}]*\}/.exec(sheet);
-    expect(body).not.toBeNull();
-    expect(body![0]).not.toMatch(/flexGrow|height|minHeight/);
+  it('pads the scroll content with the gutter and the bottom inset only', () => {
+    // Round 8: the sheet's padding lives on the scroll view's content
+    // container — 20 horizontal, bottom inset + 16 — and nowhere else. No
+    // height, no minHeight, no flexGrow: the native `auto` size measures
+    // this container's INTRINSIC height, and a flex-grown child reports a
+    // hypothetical size instead, which is how a sheet ends up clipped or
+    // measuring 0.
+    expect(sheet).toMatch(
+      /contentContainerStyle=\{\{\s*paddingHorizontal: space\.x5,\s*paddingBottom: edges\.bottomInset \+ space\.x4,\s*\}\}/,
+    );
   });
 
   it('keeps the app\'s own handle, radius and bottom inset', () => {
     expect(sheet).toMatch(/width: 36, height: 4/);
     expect(sheet).toMatch(/cornerRadius=\{radius\.sheetTop\}/);
-    expect(sheet).toMatch(/paddingBottom: Math\.max\(edges\.bottomInset, space\.x4\)/);
+    expect(sheet).toMatch(/paddingBottom: edges\.bottomInset \+ space\.x4/);
   });
 
   it('keeps the primitive API, so no screen changed', () => {
