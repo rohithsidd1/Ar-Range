@@ -282,8 +282,9 @@ const makeStyles = (color: Colors) => ({
    * the last rows render under the tab bar. Round 3 #4.
    */
   fill: {flex: 1},
-  /** The frame's body column: 12 below the header, 10 between the cards. */
-  body: {paddingTop: space.x3, gap: layout.cardGap},
+  /** The frame's body column: 16 below the header (the Screen token), 10
+   *  between the cards. */
+  body: {paddingTop: space.x4, gap: layout.cardGap},
   gap: {gap: layout.cardGap},
   /** The frame's bottom bar: two equal 56 pills, 12 apart. */
   twoUp: {flexDirection: 'row' as const, gap: space.x3},

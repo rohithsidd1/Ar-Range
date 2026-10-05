@@ -280,7 +280,8 @@ const stampOf = (d: Date) =>
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  list: {paddingTop: 0},
+  /** 16 between the header hairline and the first row (the Screen token). */
+  list: {paddingTop: space.x4},
   /** The field and the filter are one 10-gapped column, flush under the row. */
   head: {gap: layout.cardGap},
   /** As a list header it also carries the 10 that separates it from the rows. */

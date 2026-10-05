@@ -393,7 +393,7 @@ const makeStyles = (color: Colors) => ({
    * field, then the card or count card, then the group title 14 under it and
    * the group's cards 10 apart.
    */
-  body: {paddingTop: 0, gap: layout.cardGap},
+  body: {paddingTop: space.x4, gap: layout.cardGap},
   head: {},
   /** A group: the 15/20 title with its count, then the cards. */
   group: {gap: layout.cardGap},

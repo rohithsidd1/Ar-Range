@@ -519,10 +519,11 @@ const makeStyles = (color: Colors) => ({
     justifyContent: 'center' as const,
     flexShrink: 0,
   },
+  /** Insets to the Row's content start: the card's 8 plus the Row's own 8. */
   hairline: {
     height: 1,
     backgroundColor: color.divider,
-    marginHorizontal: space.x4,
+    marginHorizontal: space.x2,
   },
   editBox: {padding: space.x4},
   editActions: {

@@ -145,9 +145,9 @@ const sheetTone = (status: string) =>
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  /** `19 —*` pads its body 12 at the top and gaps at 10, like the other
-   *  detail screens; there are no group titles here to bring their own 14. */
-  body: {paddingTop: space.x3, gap: layout.cardGap},
+  /** `19 —*` pads its body 16 under the header (the Screen token) and gaps
+   *  at 10; there are no group titles here to bring their own 14. */
+  body: {paddingTop: space.x4, gap: layout.cardGap},
   /** The reason card: a 13/18 label over the note itself. */
   note: {gap: space.x1},
   sheetRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},

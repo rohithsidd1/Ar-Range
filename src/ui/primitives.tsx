@@ -251,8 +251,11 @@ const ChildHeaderWithCaption: React.FC<{
   topInset: number;
 }> = ({label, captionLeft, captionRight, onClose, closeIcon, onMore, moreIcon, moreLabel, topInset}) => {
   const styles = useThemedStyles(makeStyles);
+  // Title and caption share one column with a 4 px gap (`childHeaderWrap`);
+  // the caption row carries the header's 12 px bottom padding and no top
+  // margin, so the title-to-caption distance is exactly the column gap.
   return (
-    <View>
+    <View style={styles.childHeaderWrap}>
       <ChildHeader
         label={label}
         onClose={onClose}
@@ -261,6 +264,7 @@ const ChildHeaderWithCaption: React.FC<{
         moreIcon={moreIcon}
         moreLabel={moreLabel}
         topInset={topInset}
+        compact
       />
       {captionLeft || captionRight ? (
         <View style={styles.childCaptionRow}>
@@ -317,6 +321,11 @@ const RootHeader: React.FC<{
    * `padding: 20px 100px 12px` every 800 × 1280 frame declares.
    */
   const inset = contentMax ? Math.max(0, (width - contentMax) / 2) : 0;
+  // The title-to-caption gap is `styles.header`'s own 4 px column gap and the
+  // 12 px bottom padding is the header's too — so neither distance is set
+  // between the rows, which is where a line-height or a caption margin used
+  // to inflate it. The one-row arrangement overrides both with its measured
+  // values and keeps its inline 12 px gaps.
   return (
     <View
       style={[
@@ -564,7 +573,11 @@ export const Screen: React.FC<{
         ? {kind: 'offline', onRetry: onReload}
         : {kind: 'live', clock: syncBit || ''}
     : undefined;
-
+  // The 16 px between the header hairline and the first scrolling element
+  // is owned here, once, in both list and scroll modes. Screens never set
+  // it themselves (no local paddingTop on first children). When a toolbar
+  // is present it sits directly under the header and carries the same 16
+  // above it and 12 below (see `toolbar`).
   return (
     <View style={[styles.screen, {backgroundColor: bg, paddingTop: 0}]}>
       {title ? (
@@ -585,7 +598,7 @@ export const Screen: React.FC<{
           contentContainerStyle={[
             styles.bodyGrow,
             contentColumnStyle(contentMax),
-            {paddingHorizontal: gutter},
+            {paddingHorizontal: gutter, paddingTop: space.x4},
           ]}
           {...scrollDefaults}
           refreshControl={
@@ -604,7 +617,7 @@ export const Screen: React.FC<{
           style={[
             styles.body,
             contentColumnStyle(contentMax),
-            {paddingHorizontal: gutter},
+            {paddingHorizontal: gutter, paddingTop: space.x4},
           ]}>
           {children}
         </View>
@@ -815,6 +828,19 @@ const pillStatus = (tone: PillTone): StatusName =>
             ? 'red'
             : 'grey';
 
+/**
+ * Does this subtree contain a `Row`? Called at render time, so `Row` — a
+ * `const` declared below this one — is initialised by the time it runs.
+ */
+const childHasRow = (node: React.ReactNode, depth = 0): boolean =>
+  depth <= 2 &&
+  React.Children.toArray(node).some(
+    child =>
+      React.isValidElement(child) &&
+      (child.type === Row ||
+        childHasRow((child.props as {children?: React.ReactNode}).children, depth + 1)),
+  );
+
 export const Card: React.FC<{
   onPress?: () => void;
   emphasis?: 'in' | 'out' | 'warn' | 'none';
@@ -822,6 +848,14 @@ export const Card: React.FC<{
   bleed?: boolean;
   /** Disable the default marginBottom: x3 inside tight lists. */
   gapless?: boolean;
+  /**
+   * Row-list mode: 8 px sides, no vertical pad — each Row carries its own 8
+   * px side, so row content sits 16 from the card edge in total and the
+   * hairlines between rows inset to the Row's content start. Defaults to
+   * what the children are: a card of `Row`s is a list card, one of hand-built
+   * rows is not.
+   */
+  hostsRows?: boolean;
   /** Picker cards pad 20 instead of 16. */
   scale?: Scale;
   /** Ink card for dark-on-light blocks. Borderless, radius kept. */
@@ -835,11 +869,19 @@ export const Card: React.FC<{
    */
   chevron?: boolean;
   children: React.ReactNode;
-}> = ({onPress, emphasis = 'none', bleed, gapless, scale, inverted, chevron, children}) => {
+}> = ({onPress, emphasis = 'none', bleed, gapless, hostsRows, scale, inverted, chevron, children}) => {
   const {color} = useTheme();
   const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
   const stripe = emphasisColor(color, emphasis);
+  /**
+   * `hostsRows` defaults to what the children are, not to `gapless`: a card
+   * holding hand-built rows keeps the full 16 pad, while a card holding `Row`s
+   * drops to 8 sides / 0 vertical so each Row's own 8 takes the content to 16.
+   * Several callers interleave a hairline between Rows, so the scan descends
+   * through wrapper Views rather than looking only at direct children.
+   */
+  const isRows = hostsRows ?? childHasRow(children);
   const frame = [
     styles.card,
     inverted && styles.cardInverted,
@@ -853,6 +895,7 @@ export const Card: React.FC<{
         style={[
           styles.cardBody,
           scale === 'picker' && {padding: layout.cardPaddingPicker},
+          isRows && styles.cardBodyRows,
         ]}>
         {children}
       </View>
@@ -1480,16 +1523,25 @@ export const ChildHeader: React.FC<{
   /** Right-glyph label, for the accessibility name. */
   moreLabel?: string;
   /**
+   * Flush bottom: drop the header's own 12 px bottom padding because a
+   * caption row follows in the same column (`ChildHeaderWithCaption` owns
+   * the gap and the bottom padding there, so the title-to-caption distance
+   * is exactly the 4 px column gap).
+   */
+  compact?: boolean;
+  /**
    * The top safe-area inset. `AppHeader` passes it; it defaults to 0 so a
    * specimen drawn mid-scroll (the Gallery board) carries no notch padding.
    */
   topInset?: number;
-}> = ({label, onClose, onMore, closeIcon = 'x', moreIcon = 'more-horizontal', moreLabel = 'More', topInset = 0}) => {
+}> = ({label, onClose, onMore, closeIcon = 'x', moreIcon = 'more-horizontal', moreLabel = 'More', topInset = 0, compact}) => {
   const styles = useThemedStyles(makeStyles);
   // Three columns — 92 px sides, centred caps label between — with 20 sides
-  // and 12 below, as the board draws the child header.
+  // and 12 below, as the board draws the child header. `compact` drops the
+  // 12 below when a caption row follows in the same column.
   return (
-    <View style={[styles.header, {paddingTop: topInset}, styles.childHeaderRow]}>
+    <View
+      style={[styles.header, {paddingTop: topInset}, styles.childHeaderRow, compact && styles.childHeaderFlush]}>
       <View style={styles.childHeaderSide}>
         <RoundButton icon={closeIcon} onPress={onClose} label="Close" />
       </View>
@@ -2998,13 +3050,23 @@ const makeStyles = (color: Colors) => {
       backgroundColor: color.paper,
       borderBottomWidth: 1,
       borderBottomColor: color.divider,
+      // The header's own bottom padding: 12 under the caption row (root),
+      // the label row (child) or the meta row (inverted).
+      paddingBottom: space.x3,
+      /**
+       * Title and caption are one column with a 4 px gap — the whole of the
+       * title-to-caption distance, with no caption margin and no line-height
+       * padding anywhere. The one-row arrangement overrides this with its own
+       * 12 px inline gaps (`headerOneRow`), and the child variant's caption
+       * column carries the same 4 (`childHeaderWrap`).
+       */
+      gap: space.x1,
     },
     headerRow: {
       minHeight: slots.headerRowH,
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: space.x3,
-      paddingBottom: slots.headerPadB,
     },
     /**
      * The 800 × 360 root header: one 64-tall row, 8 above and below, with the
@@ -3096,8 +3158,14 @@ const makeStyles = (color: Colors) => {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       paddingHorizontal: slots.headerPadH,
-      paddingBottom: slots.headerPadB,
     },
+    /** Flush variant: no bottom padding of its own — a caption row follows
+     *  in the same column (see `childHeaderWrap`). */
+    childHeaderFlush: {paddingBottom: 0},
+    /** Child title + caption in one column with a 4 px gap. The caption
+     *  row carries the header's 12 px bottom padding (see
+     *  `childCaptionRow`), so the title-to-caption distance is exactly 4. */
+    childHeaderWrap: {gap: space.x1},
     childHeaderSide: {
       width: slots.childSide,
       height: slots.headerRowH,
@@ -3131,7 +3199,11 @@ const makeStyles = (color: Colors) => {
       alignItems: 'center' as const,
       justifyContent: 'space-between' as const,
     },
-    invertedTitle: {},
+    invertedTitle: {
+      // Title and caption stack in one column with a 4 px gap wherever
+      // they are adjacent inside the ink block.
+      gap: space.x1,
+    },
     invertedTags: {flexDirection: 'row' as const, gap: space.x2},
     /** The tag row with the gauge hung off its right end. */
     invertedTagRow: {
@@ -3194,7 +3266,9 @@ const makeStyles = (color: Colors) => {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: space.x2,
-      paddingVertical: space.x3,
+      // 16 above (off the header hairline), 12 below (into the body).
+      paddingTop: space.x4,
+      paddingBottom: space.x3,
       borderBottomWidth: 1,
       borderBottomColor: color.divider,
       backgroundColor: color.paper,
@@ -3282,6 +3356,12 @@ const makeStyles = (color: Colors) => {
     },
     cardStripe: {width: 4, alignSelf: 'stretch' as const},
     cardBody: {flex: 1, minWidth: 0, padding: layout.cardPadding},
+    /**
+     * Row-list cards: 8 px sides, NO vertical padding — the Rows carry their
+     * own 8, so content sits 16 from the card edge and the first/last row
+     * touch the card's top/bottom border as the frames draw them.
+     */
+    cardBodyRows: {paddingHorizontal: space.x2, paddingVertical: 0},
 
     /* Row — 60 min staff / 72 picker, 12 between icon and text. */
     row: {
@@ -3289,7 +3369,12 @@ const makeStyles = (color: Colors) => {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: layoutIconToText,
-      paddingHorizontal: space.x4,
+      /**
+       * 8 px sides: a Row always sits inside a `hostsRows` Card, whose own 8
+       * px takes the content to 16 from the card edge. Vertical padding is
+       * what grows a two-line row past its 60 min.
+       */
+      paddingHorizontal: space.x2,
       paddingVertical: space.x3,
     },
     rowText: {flex: 1, minWidth: 0},

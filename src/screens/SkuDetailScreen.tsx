@@ -196,12 +196,12 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   /**
-   * `14 — Item detail` pads its body 12 at the top — unlike the list frames,
-   * which sit flush — and gaps its column at 10. The group titles bring their
-   * own 14 (`SectionHeader row`), so the group adds none: 10 then 14 lands the
-   * title exactly where the frame draws it.
+   * `14 — Item detail` pads its body 16 under the header (the Screen token)
+   * and gaps its column at 10. The group titles bring their own 14
+   * (`SectionHeader row`), so the group adds none: 10 then 14 lands the title
+   * exactly where the frame draws it.
    */
-  body: {paddingTop: space.x3, gap: layout.cardGap},
+  body: {paddingTop: space.x4, gap: layout.cardGap},
   group: {gap: layout.cardGap},
   stack: {gap: layout.cardGap},
   /** An empty reason inside a card keeps the frame's own 40/20 padding. */

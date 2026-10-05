@@ -145,6 +145,21 @@ export const TypeGroups: React.FC<{s: GalleryState}> = ({s}) => {
                 <AppHeader title="My work" sub="Lakshmi · Live" />
               </View>
             </Spec>
+            {/*
+              Round 11: at the 1.3 ceiling the 4 px gap must still separate the
+              title from the caption rather than collapsing into it, and the
+              caption must not wrap into a second line the gap cannot hold.
+              The caption is a single non-wrapping line at every scale.
+            */}
+            <Spec caption="header gap — 4 at 130 %, caption still one line">
+              <View style={galleryNarrow}>
+                <AppHeader
+                  title="Notifications"
+                  sub="Lakshmi · Live · 16:10"
+                  syncState={{kind: 'live', clock: '16:10'}}
+                />
+              </View>
+            </Spec>
             <Spec caption="button label — verb + object, second line a number">
               <PrimaryButton label="Go to B‑14" onPress={() => {}} />
             </Spec>

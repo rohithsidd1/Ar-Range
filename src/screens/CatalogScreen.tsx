@@ -217,7 +217,8 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  body: {paddingTop: 0},
+  /** 16 between the header hairline and the first row (the Screen token). */
+  body: {paddingTop: space.x4},
   /**
    * The search field and the filter row are one 10-gapped column: the frame
    * puts the field flush under the sub-tab row with the filter 10 under it

@@ -272,7 +272,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  body: {flex: 1, paddingTop: 0, gap: space.x4},
+  body: {flex: 1, paddingTop: space.x4, gap: space.x4},
   /** `15 — New item`'s Code and Per box sit side by side, 12 apart. */
   pair: {flexDirection: 'row' as const, gap: space.x3},
   pairCol: {flex: 1, minWidth: 0},

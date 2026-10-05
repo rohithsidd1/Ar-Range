@@ -8,7 +8,7 @@ import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {ROLE_LABEL, type User} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {layout} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   ChipRow,
@@ -279,7 +279,8 @@ const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   /** The list fills the space under the header, in normal flow. */
   listFlex: {flex: 1},
-  list: {paddingTop: 0},
+  /** 16 between the header hairline and the first row (the Screen token). */
+  list: {paddingTop: space.x4},
   /** The field and the chips are one 10-gapped column under the header. */
   head: {gap: layout.cardGap},
   /** As a list header it also carries the 10 that separates it from the rows. */

@@ -219,7 +219,8 @@ export const RacksScreen = () => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  list: {paddingTop: 0},
+  /** 16 between the header hairline and the first row (the Screen token). */
+  list: {paddingTop: space.x4},
   /** The search field sits on the body column's own 10 gap. */
   search: {marginBottom: layout.cardGap},
   /** One zone group in the landscape column. */

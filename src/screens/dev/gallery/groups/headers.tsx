@@ -1,7 +1,17 @@
 import React from 'react';
+import {StyleSheet, View} from 'react-native';
 
-import {AppHeader, ChildHeader, InvertedHeader, SecondaryButton, Stack} from '../../../../ui/primitives';
+import {mono} from '../../../../theme/tokens';
+import {
+  AppHeader,
+  ChildHeader,
+  InvertedHeader,
+  Screen,
+  SecondaryButton,
+  Stack,
+} from '../../../../ui/primitives';
 import {T} from '../../../../ui/T';
+import {space} from '../../../../theme/tokens';
 import {Group, Spec} from '../board';
 import type {InsetProbe} from '../insetProbe';
 
@@ -47,6 +57,19 @@ export const HeaderGroups: React.FC<{inset: InsetProbe}> = ({inset}) => {
             onBack={() => {}}
           />
         </Spec>
+        {/*
+          Round 11 #2: the 16 px between the header's bottom edge and the
+          first scrolling element, in a `Screen` in both of its modes — list
+          (right) and scroll (below it, collapsed to its measurements).
+        */}
+        <Spec caption="Screen body top, list mode">
+          <Screen title="Sheets" sub="Priya · Admin" list compact={false}>
+            <View style={headerStyles.bodyProbe}>
+              <View style={headerStyles.bodyPad} />
+              <T v="mono">{`body top = ${space.x4} px`}</T>
+            </View>
+          </Screen>
+        </Spec>
         <Spec caption="inverted">
           <InvertedHeader
             title="IN‑0042"
@@ -60,6 +83,24 @@ export const HeaderGroups: React.FC<{inset: InsetProbe}> = ({inset}) => {
       </Group>
 
       {/* ---- Header inset: measured, not asserted ---- */}
+      {/*
+          Round 11 #1: the title-to-caption gap is a token, so it can be read
+          here rather than inferred from a render. 4 px between the title and
+          the caption/sync line, 12 below the header's last line.
+        */}
+      <Group title="Header gap" sub="title to caption, and the header's bottom pad">
+        <Spec caption="root, measured values">
+          <Stack gap="x2">
+            <T v="mono">{`title → caption = ${space.x1} px`}</T>
+            <T v="mono">{`header bottom = ${space.x3} px`}</T>
+            <T v="caption" color="secondary">
+              The gap is the column gap between the title row and the caption
+              row — no caption margin, no line-height padding.
+            </T>
+          </Stack>
+        </Spec>
+      </Group>
+
       <Group
         title="Header inset"
         sub="the top safe-area inset, applied exactly once">
@@ -87,3 +128,13 @@ export const HeaderGroups: React.FC<{inset: InsetProbe}> = ({inset}) => {
     </>
   );
 };
+
+/** The 16 px gap band, drawn so the board reads as a ruler not a specimen. */
+const headerStyles = StyleSheet.create({
+  bodyProbe: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  bodyPad: {width: 16, height: 12, backgroundColor: mono.border},
+});

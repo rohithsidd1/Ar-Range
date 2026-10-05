@@ -19,6 +19,13 @@ const cardsStyles = {
   tagWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2},
   iconWrap: {flexDirection: 'row' as const, flexWrap: 'wrap' as const},
   icon: {width: 76, alignItems: 'center' as const, paddingVertical: space.x2, gap: 2},
+  /**
+   * The 16 px inset ruler: an 8 px block (the card's own padding) then a rule
+   * at the row content's left edge, so the total is readable on the board.
+   */
+  insetMark: {flexDirection: 'row' as const},
+  insetPad: {width: space.x2, height: 4, backgroundColor: mono.border},
+  insetMarkLine: {width: 1, height: 4, backgroundColor: mono.ink},
 } as const;
 
 const racksStyles = {
@@ -137,6 +144,26 @@ export const ContentGroups: React.FC<{s: GalleryState}> = ({s}) => {
               <Summary label="Reserved" value="48" unit="units" tone="warn" />
               <Summary label="Incoming" value="240" unit="units" />
             </Stack>
+          </Card>
+        </Spec>
+        {/*
+          Round 11 #3: the card's own inset, isolated. `Row` carries 8 of its
+          own, so content sits 16 from the card edge in total — the number the
+          list cards (More, Settings, Notifications, Users, Racks, Catalog) are
+          all measured against. A hairline above and below shows where the row
+          content starts.
+        */}
+        <Spec caption="card inset: 8 card + 8 row = 16">
+          <Card gapless>
+            <View style={cardsStyles.insetMark}>
+              <View style={cardsStyles.insetPad} />
+              <View style={cardsStyles.insetMarkLine} />
+            </View>
+            <Row title="Detergent powder 500 g" sub="8901234500048" />
+            <View style={cardsStyles.insetMark}>
+              <View style={cardsStyles.insetPad} />
+              <View style={cardsStyles.insetMarkLine} />
+            </View>
           </Card>
         </Spec>
         <Spec caption="setting rows">
