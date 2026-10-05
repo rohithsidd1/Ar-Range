@@ -236,7 +236,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     toastTimer.current = setTimeout(() => {
       setToast(null);
       setToastAction(null);
-    }, 2600);
+    }, 4000);
   }, []);
 
   const announceNewNotifications = useCallback(
@@ -535,10 +535,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setToast(t);
     setToastAction(null);
     if (toastTimer.current) clearTimeout(toastTimer.current);
+    // `5 — In-app toast` hangs the pill for 4 s before it dismisses itself.
     toastTimer.current = setTimeout(() => {
       setToast(null);
       setToastAction(null);
-    }, 2600);
+    }, 4000);
   }, []);
   const setBanner = useCallback((b: Banner | null) => setBannerState(b), []);
   const setActionSheet = useCallback(

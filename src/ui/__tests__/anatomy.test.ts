@@ -378,7 +378,9 @@ describe('12 — EmptyState, OfflineState, Skeleton, Toast, Banner', () => {
 
   it('skeletons sunken blocks at 8 radius', () => {
     expect(PRIMITIVES).toMatch(/backgroundColor: color\.sunken/);
-    expect(PRIMITIVES).toMatch(/borderRadius: slots\.skeletonRadius/);
+    // The default stays 8; the notifications loading blocks pass 16.
+    expect(PRIMITIVES).toMatch(/radius: r = slots\.skeletonRadius/);
+    expect(PRIMITIVES).toMatch(/borderRadius: r,/);
   });
 
   it('toasts the 56 pill at 16 radius with glyph and text', () => {

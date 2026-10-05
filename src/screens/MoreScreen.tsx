@@ -72,6 +72,7 @@ export const MoreScreen = ({}: Props) => {
       title: s.labels,
       meta: String(app.racks.length),
       onPress: () => go('RackLabels'),
+      hidden: !app.can('edit_rack'),
     },
     {
       key: 'settings',

@@ -403,7 +403,7 @@ const RootHeader: React.FC<{
             filled={a.filled}
           />
         ))}
-        {bell && bell.count > 0 ? (
+        {bell ? (
           <View>
             <RoundButton
               icon="bell"
@@ -1878,14 +1878,12 @@ export const Tile: React.FC<{
       </View>
       <View style={styles.tileText}>
         {/*
-          One line, always, with a tail ellipsis. `7, Home, 130 %` draws
-          `Stock…` in both tiles: at 130 % the 16 pt label is 21/29 and the
-          tile has 75 px for it, so the label truncates rather than wrapping
-          out of an 88-high tile. (At 360 wide on the phone frame the same slot
-          fits `Stock Out`, which the export already flags as a truncation
-          defect — see design/INVENTORY.md note 5.)
+          Two lines, so the label is never shortened to fit: `7 — Manager`
+          draws `Stock O…` at 360, which the Round 10 parity pass calls out as
+          a design defect rather than a rule. The box stays 88 — two 16/22
+          lines fit it at every text scale the app supports.
         */}
-        <T v="h3" numberOfLines={1} ellipsizeMode="tail">
+        <T v="h3" numberOfLines={2} ellipsizeMode="tail">
           {title}
         </T>
         {meta ? (
@@ -2855,17 +2853,21 @@ export const Toast: React.FC<{
 }> = ({text, overlay = true, action, glyph = 'check'}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  // Above the hooks that read it: the null-text return below must not move
+  // above a hook call.
+  const {bottomInset} = useEdges();
   if (!text) return null;
-  // The board's pill: 56 min, 16 radius, 20 glyph + 15/20 text, 12 apart.
-  // On a screen it floats as an overlay; the Gallery shows the pill itself.
+  // The board's pill: 56 min, 16 radius, 20 glyph + 16/22 medium text and
+  // action 12 apart, floating 12 above the tab bar. On a screen it floats
+  // as an overlay; the Gallery shows the pill itself.
   const body = (
     <>
       <Icon name={glyph} size={20} color={color.onInk} />
-      <T v="mono" color="inverse" numberOfLines={1} style={styles.toastText}>
+      <T v="h3" color="inverse" numberOfLines={1} style={styles.toastText}>
         {text}
       </T>
       {action ? (
-        <T v="mono" color="inverse" numberOfLines={1} style={styles.toastAction}>
+        <T v="h3" color="inverse" numberOfLines={1} style={styles.toastAction}>
           {action.label}
         </T>
       ) : null}
@@ -2884,8 +2886,13 @@ export const Toast: React.FC<{
     <View style={styles.toast}>{body}</View>
   );
   if (!overlay) return pill;
+  // 12 above the tab bar, whatever the bottom inset measures: the bar is a
+  // flow sibling `tabBarHeight(inset)` high, so a fixed offset would strand
+  // the pill on devices with a home indicator.
   return (
-    <View pointerEvents={action ? 'box-none' : 'none'} style={styles.toastWrap}>
+    <View
+      pointerEvents={action ? 'box-none' : 'none'}
+      style={[styles.toastWrap, {bottom: tabBarHeight(bottomInset) + space.x3}]}>
       {pill}
     </View>
   );
@@ -2943,16 +2950,24 @@ export const BottomSheetAction: React.FC<{
 /* Skeleton                                                            */
 /* ------------------------------------------------------------------ */
 
-export const Skeleton: React.FC<{h: number; w?: number | `${number}%`}> = ({h, w = '100%'}) => {
+export const Skeleton: React.FC<{
+  h: number;
+  w?: number | `${number}%`;
+  /**
+   * Corner radius. The loading frames draw their blocks at 16; every other
+   * skeleton keeps the default 8.
+   */
+  radius?: number;
+}> = ({h, w = '100%', radius: r = slots.skeletonRadius}) => {
   const {color} = useTheme();
-  // Sunken blocks, 8 radius — the loading frames.
+  // Sunken blocks — the loading frames.
   return (
     <View
       style={{
         height: h,
         width: w,
         backgroundColor: color.sunken,
-        borderRadius: slots.skeletonRadius,
+        borderRadius: r,
       }}
     />
   );
@@ -3689,7 +3704,6 @@ const makeStyles = (color: Colors) => {
       position: 'absolute' as const,
       left: space.x5,
       right: space.x5,
-      bottom: 96,
       zIndex: 30,
     },
     toast: {

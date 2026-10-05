@@ -14,13 +14,17 @@ import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {radius, space} from '../theme/tokens';
+import {layout, radius, slots, space} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
-import {EmptyState, OfflineState, RoundButton, Skeleton} from '../ui/primitives';
+import {
+  AppHeader,
+  EmptyState,
+  OfflineState,
+  Skeleton,
+} from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
 import {refreshControlProps, scrollDefaults} from '../platform';
-import {useEdges} from '../platform';
 import {pressedStyle, rippleFor} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
@@ -32,7 +36,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
  */
 export const notificationStrings = {
   title: 'NOTIFICATIONS',
-  back: 'Back',
   markRead: 'Mark all read',
   new: 'New',
   earlier: 'Earlier',
@@ -81,7 +84,6 @@ export const NotificationsScreen = ({navigation}: Props) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
-  const edges = useEdges();
   const live = useLiveReload(true, 'sheets');
   const rows = [...app.notifications].sort((a, b) =>
     b.createdAt.localeCompare(a.createdAt),
@@ -159,31 +161,26 @@ export const NotificationsScreen = ({navigation}: Props) => {
 
   return (
     <View style={styles.root}>
-      <View style={[styles.header, {paddingTop: edges.top}]}>
-        <View style={styles.headerSide}>
-          <RoundButton
-            icon="chevron-left"
-            onPress={() => navigation.goBack()}
-            label={s.back}
-          />
-        </View>
-        <View style={styles.headerTitle}>
-          <T v="label" align="center" numberOfLines={1}>
-            {picker ? tr('notifications') : s.title}
-          </T>
-        </View>
-        <View style={styles.headerSideRight}>
-          {app.unreadCount > 0 ? (
-            <RoundButton
-              icon="check-check"
-              onPress={markAll}
-              label={picker ? tr('markAllRead') : s.markRead}
-            />
-          ) : (
-            <View style={styles.headerSpacer} />
-          )}
-        </View>
-      </View>
+      {/* The child header owns the top inset once: 40 back left, centred
+          caps title, 40 mark-read right (a spacer when nothing is unread,
+          as `5 — Empty` draws it). */}
+      <AppHeader
+        variant="child"
+        title={picker ? tr('notifications') : s.title}
+        onBack={() => navigation.goBack()}
+        closeIcon="chevron-left"
+        actions={
+          app.unreadCount > 0
+            ? [
+                {
+                  icon: 'check-check',
+                  label: picker ? tr('markAllRead') : s.markRead,
+                  onPress: markAll,
+                },
+              ]
+            : undefined
+        }
+      />
       {live.failed && rows.length === 0 ? (
         <OfflineState
           synced={
@@ -199,7 +196,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
             {paddingHorizontal: gutter},
           ]}>
           {[0, 1, 2, 3, 4, 5].map(i => (
-            <Skeleton key={i} h={72} />
+            <Skeleton key={i} h={60} radius={16} />
           ))}
         </ScrollView>
       ) : rows.length === 0 ? (
@@ -222,7 +219,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
             {paddingHorizontal: gutter},
           ]}>
           {fresh.length > 0 ? (
-            <View style={styles.kicker}>
+            <View style={[styles.kicker, styles.kickerFirst]}>
               <T v="section" numberOfLines={1}>
                 {s.new}
               </T>
@@ -262,33 +259,16 @@ const toneColor = (
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
-  // Centred caps header, no hairline: 48 sides, 20 outer, 12 below.
-  header: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    paddingHorizontal: space.x5,
-    paddingBottom: space.x3,
-  },
-  headerSide: {
-    width: 48,
-    flexDirection: 'row' as const,
-    justifyContent: 'flex-start' as const,
-  },
-  headerTitle: {flex: 1, minWidth: 0, alignItems: 'center' as const},
-  headerSideRight: {
-    width: 48,
-    flexDirection: 'row' as const,
-    justifyContent: 'flex-end' as const,
-  },
-  headerSpacer: {width: 48, height: 48},
   list: {paddingBottom: space.x6},
-  // Group kicker: 15/20 title left, 13/18 count right.
+  // Group kicker: 15/20 title left, 13/18 count right — 14 above the first
+  // group, 10 below every kicker, 24 between the groups (`5 — List`).
   kicker: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     justifyContent: 'space-between' as const,
-    paddingBottom: space.x2,
+    paddingBottom: layout.cardGap,
   },
+  kickerFirst: {paddingTop: slots.sectionRowTop},
   kickerGap: {paddingTop: space.x6},
   // Group card: 20 radius, 1 px border, 4 vertical / 16 sides.
   card: {
@@ -332,5 +312,5 @@ const makeStyles = (color: Colors) => ({
     borderRadius: 4,
     backgroundColor: color.badgeAlert,
   },
-  loading: {gap: space.x3, paddingTop: space.x2, paddingBottom: space.x6},
+  loading: {gap: layout.cardGap, paddingBottom: space.x6},
 });

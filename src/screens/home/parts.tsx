@@ -3,9 +3,9 @@ import {Pressable, View} from 'react-native';
 
 import type {IconName} from '../../ui/Icon';
 import {Icon} from '../../ui/Icon';
-import {Card, Pill, Stack, Tile} from '../../ui/primitives';
+import {Card, Numeral, Pill, Stack, Tile} from '../../ui/primitives';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
-import {space, type PillTone} from '../../theme/tokens';
+import {layout, space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
 import {pressedStyle, rippleFor} from '../../platform';
 import {useLayout} from '../../ui/responsive';
@@ -98,9 +98,11 @@ const AttentionRow = ({
           <T v="h3" numberOfLines={1}>
             {row.title}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {row.caption}
-          </T>
+          {row.caption ? (
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {row.caption}
+            </T>
+          ) : null}
         </View>
         <View style={styles.rowSide}>
           <T v="h3" numberOfLines={1}>
@@ -136,7 +138,8 @@ export const AttentionCard = ({
   );
 };
 
-/** Recent sheets — the Sheets board's list-card anatomy, without the tap row. */
+/** Recent sheets — the `7 — Manager` list card: number over its caption and
+ *  tags, the units numeral parked right, the chevron the Card draws. */
 export const RecentSheetCard = ({
   number,
   caption,
@@ -146,7 +149,7 @@ export const RecentSheetCard = ({
 }: {
   number: string;
   caption: string;
-  units: string;
+  units: number;
   tags: Array<{text: string; tone: PillTone}>;
   go: () => void;
 }) => {
@@ -155,21 +158,9 @@ export const RecentSheetCard = ({
     <Card gapless onPress={go}>
       <View style={styles.recentRow}>
         <View style={styles.rowText}>
-          {/* Round 3 #12: the numeral sits on the title line, not stacked
-              on a row of its own. */}
-          <View style={styles.titleLine}>
-            <T v="h3" numberOfLines={1} style={styles.title}>
-              {number}
-            </T>
-            <View style={styles.valueUnit}>
-              <T v="amount" numeric numberOfLines={1}>
-                {units}
-              </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {s.units}
-              </T>
-            </View>
-          </View>
+          <T v="h3" numberOfLines={1}>
+            {number}
+          </T>
           <T v="caption" color="secondary" numberOfLines={1}>
             {caption}
           </T>
@@ -179,6 +170,7 @@ export const RecentSheetCard = ({
             ))}
           </Stack>
         </View>
+        <Numeral value={units} unit={s.units} />
       </View>
     </Card>
   );
@@ -214,17 +206,14 @@ const makeStyles = (color: Colors) => ({
     flexShrink: 0,
   },
   /**
-   * Recent sheet row (round 3 #12): no outer padding — the Card owns the
-   * inset — with the numeral on the title line instead of stacked.
+   * Recent sheet row: the text column and the numeral share the row with
+   * the Card's own chevron, 12 apart. The tags sit 10 under the caption,
+   * which is what makes the card stand 106 with its 16 of padding.
    */
   recentRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: space.x3,
   },
-  /** Sheet number and numeral share the title line (round 3 #12). */
-  titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
-  title: {flex: 1, minWidth: 0},
-  valueUnit: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 6},
-  tagRow: {paddingTop: space.x1, flexWrap: 'wrap' as const},
+  tagRow: {paddingTop: layout.cardGap, flexWrap: 'wrap' as const},
 });

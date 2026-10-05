@@ -11,11 +11,10 @@ import {appVersion} from '../lib/version';
 import {ROLE_LABEL} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import type {ThemePref} from '../theme';
-import {space} from '../theme/tokens';
+import {buttonMetrics, layout, space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
 import {
   AppHeader,
-  Banner,
   BottomSheet,
   Card,
   Field,
@@ -49,7 +48,7 @@ export const settingsStrings = {
   scanGun: 'Gun',
   gunCapture: 'Gun capture',
   camera: 'Camera',
-  allowed: 'Allowed',
+  on: 'ON',
   off: 'OFF',
   display: 'Display',
   theme: 'Theme',
@@ -78,7 +77,7 @@ export const settingsStrings = {
  * Matched to the `6 — Settings` / `6 — Camera off` frames in
  * `design/pages/04-shared.html` (renders:
  * `design/renders/step6/06-*.png`): a centred caps header, the profile card
- * (48 initial disc, name, email, role tag), the camera-off banner when the
+ * (48 initial disc, name, email, role tag), the camera-off card when the
  * camera is off, then `Scanning` (scan-source row, gun-capture toggle,
  * camera ON/OFF tag), `Display` (theme, language) and `Godown` (godown
  * rename inline, people) — each a bordered card of chevron rows — with the
@@ -224,22 +223,37 @@ export const SettingsScreen = ({navigation}: Props) => {
 
         {!scan.useCamera ? (
           <View style={styles.bannerWrap}>
-            <Banner
-              tone="warn"
-              icon="camera-off"
-              text={s.cameraOff}
-              action={{
-                label: s.openSystemSettings,
-                onPress: () => void Linking.openSettings(),
-              }}
-            />
+            {/* `6 — Camera off` draws this as a plain card — a 36 amber disc
+                beside the 16 title with the underlined word on the right —
+                not a tinted banner, so it is drawn here and not in Banner. */}
+            <Card>
+              <View style={styles.cameraOffRow}>
+                <View style={[styles.cameraOffDisc, {backgroundColor: color.tint.amber}]}>
+                  <Icon name="camera-off" size={20} color={color.statusIcon.amber} />
+                </View>
+                <T v="h3" numberOfLines={1} style={styles.cameraOffText}>
+                  {s.cameraOff}
+                </T>
+                <Pressable
+                  onPress={() => void Linking.openSettings()}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  accessibilityLabel={s.openSystemSettings}
+                  android_ripple={rippleFor('pill', color.divider)}
+                  style={state => [styles.cameraOffLink, pressedStyle('pill')(state)]}>
+                  <T v="btn" color="primary" style={styles.cameraOffLinkLabel}>
+                    {s.openSystemSettings}
+                  </T>
+                </Pressable>
+              </View>
+            </Card>
           </View>
         ) : null}
 
         {!pickerOnly ? (
           <>
             <View style={styles.kicker}>
-              <T v="h3" numberOfLines={1}>
+              <T v="section" numberOfLines={1}>
                 {s.scanning}
               </T>
             </View>
@@ -279,11 +293,12 @@ export const SettingsScreen = ({navigation}: Props) => {
                 }
                 title={s.camera}
                 // Round 3 #14: a status tag, not a toggle — and the row opens
-                // system Settings, where the permission actually lives.
-                sub={scan.useCamera ? s.allowed : s.cameraOff}
+                // system Settings, where the permission actually lives. The tag
+                // carries the state, so there is no caption (`6 — Settings`
+                // draws `Camera` with the ON tag alone).
                 trailing={
                   <Pill
-                    text={scan.useCamera ? s.allowed : s.off}
+                    text={scan.useCamera ? s.on : s.off}
                     tone={scan.useCamera ? 'ok' : 'neutral'}
                   />
                 }
@@ -294,7 +309,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         ) : null}
 
         <View style={styles.kicker}>
-          <T v="h3" numberOfLines={1}>
+          <T v="section" numberOfLines={1}>
             {s.display}
           </T>
         </View>
@@ -325,7 +340,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         {manages ? (
           <>
             <View style={styles.kicker}>
-              <T v="h3" numberOfLines={1}>
+              <T v="section" numberOfLines={1}>
                 {s.godown}
               </T>
             </View>
@@ -470,8 +485,30 @@ const makeStyles = (color: Colors) => ({
   },
   profileText: {flex: 1, minWidth: 0},
   bannerWrap: {paddingTop: space.x4},
-  // Section title: 16/22 ink, 24 above / 8 below the card.
-  kicker: {paddingTop: space.x6, paddingBottom: space.x2},
+  /** The `6 — Camera off` card: one 48 row, 36 amber disc, title, link. */
+  cameraOffRow: {
+    minHeight: 48,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  cameraOffDisc: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexShrink: 0,
+  },
+  cameraOffText: {flex: 1, minWidth: 0},
+  /** 48 min hit, underlined 15/20 word parked at the row's right. */
+  cameraOffLink: {
+    minHeight: buttonMetrics.minTap,
+    justifyContent: 'center' as const,
+  },
+  cameraOffLinkLabel: {textDecorationLine: 'underline' as const},
+  // Section title: 15/20 ink, 24 above / 10 below the card (`6 — Settings`).
+  kicker: {paddingTop: space.x6, paddingBottom: layout.cardGap},
   /** 20 px glyph in a 36 px sunken circle. */
   icon: {
     width: 36,

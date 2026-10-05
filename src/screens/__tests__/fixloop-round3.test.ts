@@ -288,10 +288,12 @@ describe('round 3 #13 — history row anatomy', () => {
 describe('round 3 #14 — the camera row is a status, not a toggle', () => {
   const settings = read('screens', 'SettingsScreen.tsx');
 
-  it('shows Allowed and opens system Settings', () => {
-    expect(settings).toMatch(/allowed: 'Allowed',/);
-    expect(settings).toMatch(/text=\{scan\.useCamera \? s\.allowed : s\.off\}/);
+  it('shows the ON / OFF tag and opens system Settings', () => {
+    // Round 10 parity re-measured `6 — Settings` off the DOM: the row draws
+    // `Camera` with the ON tag alone (no caption) and `OFF` when denied.
+    expect(settings).toMatch(/on: 'ON',/);
+    expect(settings).toMatch(/text=\{scan\.useCamera \? s\.on : s\.off\}/);
     expect(settings).toMatch(/onPress=\{\(\) => void Linking\.openSettings\(\)\}/);
-    expect(settings).toMatch(/sub=\{scan\.useCamera \? s\.allowed : s\.cameraOff\}/);
+    expect(settings).not.toMatch(/sub=\{scan\.useCamera/);
   });
 });

@@ -7,18 +7,18 @@ import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
   Banner,
   EmptyState,
   OfflineState,
-  SectionHeader,
   Skeleton,
   Stack,
   Stat,
   StatRow,
 } from '../ui/primitives';
+import {T} from '../ui/T';
 import {PaneRow, RailShell, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
 import {refreshControlProps, scrollDefaults} from '../platform';
@@ -119,14 +119,14 @@ export const HomeScreen = ({}: Props) => {
 
   const attentionBlock = attention.length > 0 ? (
     <>
-      <SectionHeader title={s.needsAttention} meta={String(attentionTotal)} />
+      <Kicker title={s.needsAttention} meta={String(attentionTotal)} />
       <AttentionCard rows={attention} go={row => row.go()} />
     </>
   ) : null;
 
   const statsBlock = (
     <>
-      <SectionHeader title={s.today} />
+      <Kicker title={s.today} />
       <StatRow>
         <Stat
           label={s.racks}
@@ -186,14 +186,14 @@ export const HomeScreen = ({}: Props) => {
     </View>
   ) : recent.length > 0 ? (
     <>
-      <SectionHeader title={s.recentSheets} />
+      <Kicker title={s.recentSheets} />
       <Stack gap="x3">
         {recent.map(r => (
           <RecentSheetCard
             key={r.id}
             number={r.number}
             caption={`${r.who}, ${r.count} ${s.lines(r.count)}`}
-            units={r.units.toLocaleString('en-IN')}
+            units={r.units}
             tags={sheetTags(r)}
             go={() => go('SheetDetail', {id: r.id})}
           />
@@ -247,11 +247,9 @@ export const HomeScreen = ({}: Props) => {
       actions={[
         {icon: 'search', label: 'Search', onPress: () => go('Stock', {tab: 'find'})},
       ]}
-      bell={
-        app.unreadCount > 0
-          ? {count: app.unreadCount, onPress: () => go('Notifications')}
-          : undefined
-      }
+      // The bell is always parked beside search; the red badge only counts
+      // when there is something to count (`7 — Manager` draws it at 4).
+      bell={{count: app.unreadCount, onPress: () => go('Notifications')}}
       syncState={syncState}
     />
   );
@@ -304,4 +302,37 @@ const makeStyles = (color: Colors) => ({
   pane: {gap: space.x2},
   flowRow: {gap: space.x3, paddingTop: space.x2},
   emptyWrap: {flex: 1},
+  /**
+   * Zone kicker (`7 — Manager`): caps 13 label left, 13 count right — 24
+   * above, 10 below the card that follows it.
+   */
+  kicker: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: space.x3,
+    paddingTop: space.x6,
+    paddingBottom: layout.cardGap,
+  },
 });
+
+/**
+ * KICKER — one zone's caps title with its count, as `7 — Manager` draws
+ * NEEDS ATTENTION, TODAY and RECENT SHEETS: 13/16 caps on 0.8 tracking
+ * with the count in 13/18 secondary on the same line.
+ */
+const Kicker = ({title, meta}: {title: string; meta?: string}) => {
+  const styles = useThemedStyles(makeStyles);
+  return (
+    <View style={styles.kicker}>
+      <T v="label" numberOfLines={1}>
+        {title}
+      </T>
+      {meta ? (
+        <T v="caption" color="secondary" numberOfLines={1}>
+          {meta}
+        </T>
+      ) : null}
+    </View>
+  );
+};

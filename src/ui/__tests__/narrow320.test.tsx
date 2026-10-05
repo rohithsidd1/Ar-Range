@@ -197,17 +197,21 @@ describe('1 — the Home tile', () => {
 
   it('keeps the frame\'s 88-high box whatever the width', () => {
     // The box never moves: `7, Home, 130 %` grows the type and leaves the tile
-    // at 88. Truncation is the label's job, not the layout's.
+    // at 88. Two 16/22 lines still fit the box, so wrapping is the label's
+    // job, not the layout's.
     expect(has(tree.root, 'height', 88)).toBe(true);
   });
 
-  it('gives the label one line with a tail ellipsis', () => {
+  it('gives the label two lines, never a truncation', () => {
+    // Round 10 parity: `7 — Manager` draws `Stock O…` at 360, which is a
+    // design defect rather than a rule — the label wraps instead of
+    // shortening, while the box stays 88 high.
     const label = tree.root.findAll(
       n => typeof n.props?.children === 'string' && n.props.children === 'Stock Out',
     );
     expect(label.length).toBeGreaterThan(0);
     for (const l of label) {
-      expect(l.props.numberOfLines).toBe(1);
+      expect(l.props.numberOfLines).toBe(2);
       expect(l.props.ellipsizeMode).toBe('tail');
     }
   });
