@@ -128,12 +128,15 @@ describe('bottomClearance — one number, one owner', () => {
       .sort();
     // Round 3 #4 adds the four tab-visible scroll bodies, which read the
     // inset only through `tabListClearance` (asserted above to be the sole
-    // helper) — everything else is unchanged.
+    // helper) — everything else is unchanged. Round 9 adds the user detail,
+    // whose content clears the home indicator via `bottomClearance(inset, 24)`
+    // (stripped before the `listPads` match below, so still no raw inset).
     expect(withInset).toEqual([
       'src/platform/sheet.tsx',
       'src/platform/tabbar.tsx',
       'src/screens/RackDetailScreen.tsx',
       'src/screens/SettingsScreen.tsx',
+      'src/screens/UserDetailScreen.tsx',
       'src/screens/UsersScreen.tsx',
       'src/screens/sheet/SheetDetailScreen.tsx',
       'src/ui/primitives.tsx',

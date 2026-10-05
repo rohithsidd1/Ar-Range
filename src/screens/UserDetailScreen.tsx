@@ -23,7 +23,7 @@ import {
   SectionHeader,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
-import {KeyboardShell, scrollDefaults, tapLight} from '../platform';
+import {KeyboardShell, bottomClearance, scrollDefaults, tapLight, useEdges} from '../platform';
 import {AccountTag, PermissionCard} from './inventory/UserCards';
 import {invStrings as s} from './inventory/strings';
 
@@ -91,6 +91,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
+  const edges = useEdges();
   const u = app.users.find(x => x.id === route.params.id);
   const [permBusy, setPermBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState(false);
@@ -184,13 +185,14 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             : undefined
         }
       />
-      <KeyboardShell style={styles.body}>
+      <KeyboardShell style={styles.shell}>
         <ScrollView
+          style={styles.scroll}
           keyboardShouldPersistTaps="handled"
           {...scrollDefaults}
           contentContainerStyle={[
-            styles.body,
-            {paddingHorizontal: gutter, paddingBottom: space.x6},
+            styles.content,
+            {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
           ]}>
           {/*
             `26 — User detail` gives the account state the header's second tag,
@@ -220,6 +222,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
                 rows={g.rows.map(r => ({
                   key: r.key,
                   label: r.label,
+                  caption: u.template === 'Admin' ? s.adminLocked : undefined,
                   on: !!u.perms[r.key],
                   locked: lockedFor(r.key) || permBusy,
                   onToggle: () => toggle(r.key),
@@ -268,8 +271,13 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /** The shell and the scroll fill the space between header and bar; the
+   *  content carries only padding, never flex, so the last row can scroll
+   *  clear of the home indicator (`paddingBottom` >= inset + 24). */
+  shell: {flex: 1},
+  scroll: {flex: 1},
   /** `26 — User detail` pads its body 12 at the top, like the other details. */
-  body: {flex: 1, paddingTop: space.x3},
+  content: {paddingTop: space.x3},
   /** The account tag, then each group under its own 14-high title. */
   tagRow: {paddingBottom: space.x2},
   group: {gap: layout.cardGap, paddingTop: space.x1},

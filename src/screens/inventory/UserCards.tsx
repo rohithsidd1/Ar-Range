@@ -66,8 +66,9 @@ export const UserRowCard = ({
 
 /**
  * One permission group of `26 — User detail`: a card whose rows carry a
- * 16/22 label and the native toggle, separated by a hairline. The card pads
- * 4 vertically and 16 horizontally, so every row stands 60 tall with the
+ * 15/20 label (13/18 caption when the row says why, as a locked Admin row
+ * does) and the native toggle, separated by a hairline. The card pads 4
+ * vertically and 16 horizontally, so every row stands 60 tall with the
  * switch centred — as the frame draws them.
  */
 export const PermissionCard = ({
@@ -76,6 +77,7 @@ export const PermissionCard = ({
   rows: Array<{
     key: string;
     label: string;
+    caption?: string;
     on: boolean;
     locked: boolean;
     onToggle: () => void;
@@ -87,9 +89,16 @@ export const PermissionCard = ({
       <View style={styles.permList}>
         {rows.map((r, i) => (
           <View key={r.key} style={[styles.permRow, i > 0 && styles.permRowDivided]}>
-            <T v="body" numberOfLines={2} style={styles.permLabel}>
-              {r.label}
-            </T>
+            <View style={styles.permText}>
+              <T v="section" numberOfLines={2}>
+                {r.label}
+              </T>
+              {r.caption ? (
+                <T v="caption" color="secondary" numberOfLines={2}>
+                  {r.caption}
+                </T>
+              ) : null}
+            </View>
             <Toggle value={r.on} onChange={r.onToggle} disabled={r.locked} label={r.label} />
           </View>
         ))}
@@ -146,5 +155,6 @@ const makeStyles = (color: Colors) => ({
     paddingVertical: space.x3,
   },
   permRowDivided: {borderTopWidth: 1, borderTopColor: color.divider},
-  permLabel: {flex: 1, minWidth: 0},
+  /** The label and its caption stack in the row's flexible slot. */
+  permText: {flex: 1, minWidth: 0},
 });

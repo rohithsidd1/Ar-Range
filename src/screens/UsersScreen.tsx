@@ -161,6 +161,7 @@ export const UsersScreen = ({navigation}: Props) => {
       <View style={styles.root}>
         {header}
         <SectionList
+          style={styles.listFlex}
           sections={[{title: '', meta: '', data: []}]}
           keyExtractor={() => 'loading'}
           {...scrollDefaults}
@@ -221,54 +222,63 @@ export const UsersScreen = ({navigation}: Props) => {
     );
   }
 
+  // The header sits above the list in normal flow, never absolute and never
+  // inside the list: `AppHeader` applies the top inset once, and the list
+  // fills the space under it. (Round 9: the populated branch returned the
+  // bare `SectionList`, so the chips sat directly under the status bar.)
   return (
-    <SectionList<User>
-      style={styles.root}
-      sections={sections}
-      keyExtractor={u => u.id}
-      initialNumToRender={12}
-      {...scrollDefaults}
-      keyboardShouldPersistTaps="handled"
-      stickySectionHeadersEnabled={false}
-      contentContainerStyle={[
-        styles.list,
-        {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
-      ]}
-      ListHeaderComponent={
-        <View style={[styles.head, styles.listHead]}>
-          {search}
-          {chips}
-        </View>
-      }
-      renderSectionHeader={({section}) => (
-        <SectionHeader row title={section.title} meta={section.meta} />
-      )}
-      renderItem={({item}) => {
-        const sheet = sheetOf(item.id);
-        return (
-          <View style={item.active ? undefined : styles.dimmed}>
-            <UserRowCard
-              name={item.name}
-              caption={sheet ?? ROLE_LABEL[item.template]}
-              tag={userBusy(sheet, item.active)}
-              onPress={() => go('UserDetail', {id: item.id})}
-            />
+    <View style={styles.root}>
+      {header}
+      <SectionList<User>
+        style={styles.listFlex}
+        sections={sections}
+        keyExtractor={u => u.id}
+        initialNumToRender={12}
+        {...scrollDefaults}
+        keyboardShouldPersistTaps="handled"
+        stickySectionHeadersEnabled={false}
+        contentContainerStyle={[
+          styles.list,
+          {paddingHorizontal: gutter, paddingBottom: bottomClearance(edges.bottomInset, 24)},
+        ]}
+        ListHeaderComponent={
+          <View style={[styles.head, styles.listHead]}>
+            {search}
+            {chips}
           </View>
-        );
-      }}
-      refreshControl={
-        <RefreshControl
-          {...refreshControlProps(color)}
-          refreshing={live.busy}
-          onRefresh={live.onReload}
-        />
-      }
-    />
+        }
+        renderSectionHeader={({section}) => (
+          <SectionHeader row title={section.title} meta={section.meta} />
+        )}
+        renderItem={({item}) => {
+          const sheet = sheetOf(item.id);
+          return (
+            <View style={item.active ? undefined : styles.dimmed}>
+              <UserRowCard
+                name={item.name}
+                caption={sheet ?? ROLE_LABEL[item.template]}
+                tag={userBusy(sheet, item.active)}
+                onPress={() => go('UserDetail', {id: item.id})}
+              />
+            </View>
+          );
+        }}
+        refreshControl={
+          <RefreshControl
+            {...refreshControlProps(color)}
+            refreshing={live.busy}
+            onRefresh={live.onReload}
+          />
+        }
+      />
+    </View>
   );
 };
 
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
+  /** The list fills the space under the header, in normal flow. */
+  listFlex: {flex: 1},
   list: {paddingTop: 0},
   /** The field and the chips are one 10-gapped column under the header. */
   head: {gap: layout.cardGap},
