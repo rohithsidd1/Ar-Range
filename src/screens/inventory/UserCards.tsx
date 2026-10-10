@@ -5,7 +5,7 @@ import {useThemedStyles, type Colors} from '../../theme';
 import {layout, slots, space, type PillTone} from '../../theme/tokens';
 import {Card, Pill, Toggle} from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {invStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * How busy a person is, in the tag the `25 — Users` row carries: `Busy` on
@@ -16,9 +16,10 @@ import {invStrings as s} from './strings';
 export const userBusy = (
   sheet: string | null,
   active: boolean,
+  t: (key: string) => string,
 ): {text: string; tone: PillTone} => {
-  if (!active) return {text: s.off, tone: 'neutral'};
-  return sheet ? {text: s.busy, tone: 'neutral'} : {text: s.free, tone: 'ok'};
+  if (!active) return {text: t('usersOff'), tone: 'neutral'};
+  return sheet ? {text: t('usersBusy'), tone: 'neutral'} : {text: t('usersFree'), tone: 'ok'};
 };
 
 /**
@@ -44,11 +45,11 @@ export const UserRowCard = ({
     <Card onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {name}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {caption}
             </T>
           </View>
@@ -146,14 +147,17 @@ export const AccountTag = ({
 }: {
   active: boolean;
   onPress: () => void;
-}) => (
-  <Pill
-    text={active ? s.on : s.off}
-    tone={active ? 'ok' : 'neutral'}
-    onPress={onPress}
-    a11yLabel={active ? s.on : s.off}
-  />
-);
+}) => {
+  const t = useStrings();
+  return (
+    <Pill
+      text={active ? t('on') : t('off')}
+      tone={active ? 'ok' : 'neutral'}
+      onPress={onPress}
+      a11yLabel={active ? t('on') : t('off')}
+    />
+  );
+};
 
 const makeStyles = (color: Colors) => ({
   row: {
@@ -163,7 +167,7 @@ const makeStyles = (color: Colors) => ({
     minWidth: 0,
   },
   main: {flex: 1, minWidth: 0},
-  captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  captionRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
   trail: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

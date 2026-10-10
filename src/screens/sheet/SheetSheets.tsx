@@ -14,7 +14,7 @@ import {
 } from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {pressedStyle, rippleFor} from '../../platform';
-import {detailStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The two sheets the `23 — *` frames draw.
@@ -43,11 +43,12 @@ export const AssignSheetSheet = ({
   notice: string | null;
   onClose: () => void;
   onPick: (pickerId: string) => void;
-}) => (
-  <BottomSheet visible={visible} onClose={onClose} title={s.assignTitle(sheetNumber)}>
+}) => {
+  const t = useStrings();
+  return <BottomSheet visible={visible} onClose={onClose} title={t('sheetAssignTitleFmt', {n: sheetNumber})}>
     {pickers.length === 0 ? (
       <T v="body" color="secondary">
-        {s.noPickers}
+         {t('sheetNoPickers')}
       </T>
     ) : null}
     <Stack gap="x2">
@@ -65,12 +66,12 @@ export const AssignSheetSheet = ({
     {notice ? <Banner tone="bad" text={notice} /> : null}
     {selected ? (
       <PrimaryButton
-        label={s.assignCta(pickers.find(p => p.userId === selected)?.name ?? '')}
+         label={t('sheetAssignCtaFmt', {name: pickers.find(p => p.userId === selected)?.name ?? ''})}
         onPress={() => onPick(selected)}
       />
     ) : null}
   </BottomSheet>
-);
+};
 
 /** One picker: name, the sheet they are on, and FREE or BUSY. */
 const PickerRow = ({
@@ -86,6 +87,7 @@ const PickerRow = ({
   on: boolean;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -103,19 +105,19 @@ const PickerRow = ({
       ]}>
       <T
         v="h3"
-        numberOfLines={1}
+         numberOfLines={2}
         style={styles.rowText}
         color={on ? 'inverse' : free ? 'primary' : 'neutral'}>
         {name}
       </T>
       {free ? (
-        <Pill text={s.freeTag} tone="ok" />
+         <Pill text={t('sheetFreeTag')} tone="ok" />
       ) : (
         <>
-          <T v="caption" color="neutral" numberOfLines={1}>
+           <T v="caption" color="neutral" numberOfLines={2}>
             {onSheet}
           </T>
-          <Pill text={s.busyTag} tone="neutral" />
+           <Pill text={t('sheetBusyTag')} tone="neutral" />
         </>
       )}
     </Pressable>
@@ -137,38 +139,39 @@ export const CancelSheetSheet = ({
   onClose: () => void;
   onConfirm: (reason: string) => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const [reason, setReason] = useState('');
   return (
     <BottomSheet
       visible={visible}
       onClose={onClose}
-      title={s.cancelTitle(sheetNumber)}
+       title={t('sheetCancelTitleFmt', {n: sheetNumber})}
       detents={['content', 'full']}>
       <Stack gap="x4">
         <Field
-          label={s.reason}
+           label={t('sheetReason')}
           value={reason}
           onChange={setReason}
-          placeholder={s.reasonPlaceholder}
-          helper={s.required}
+           placeholder={t('sheetReasonPlaceholder')}
+           helper={t('sheetRequired')}
         />
         <View style={styles.releases}>
           <T v="caption" color="secondary">
-            {s.releases}
+             {t('sheetReleases')}
           </T>
           <T v="amount" color="warn" numeric>
-            {`${releases.toLocaleString('en-IN')} ${s.units}`}
+             {`${releases.toLocaleString('en-IN')} ${t('units')}`}
           </T>
         </View>
         <View style={styles.actions}>
           <View style={styles.cell}>
-            <PrimaryButton variant="outline" label={s.keep} onPress={onClose} />
+             <PrimaryButton variant="outline" label={t('sheetKeep')} onPress={onClose} />
           </View>
           <View style={styles.cell}>
             <PrimaryButton
               variant="destructive"
-              label={s.cancelSheet}
+               label={t('sheetCancelSheet')}
               onPress={() => onConfirm(reason)}
               busy={busy}
               disabled={reason.trim().length === 0}

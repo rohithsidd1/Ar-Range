@@ -19,7 +19,7 @@ import {
 import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {tapLight} from '../../platform';
 import {RackChips} from './StockPieces';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /** A rack the editor offers, with the numbers its card needs. */
 export type RackChoice = {
@@ -84,6 +84,7 @@ export const InLineEditor = ({
   onAdd: () => void;
   onDiscard: () => void;
 }) => {
+  const t = useStrings();
   const perBox = pack >= 1 ? pack : 1;
   const total = mode === 'box' ? boxes * perBox : units;
   const chosen = racks.find(r => r.code === rackCode);
@@ -100,7 +101,7 @@ export const InLineEditor = ({
             <T v="h2" numberOfLines={2}>
               {sku.name}
             </T>
-            <T v="caption" color="secondary" numberOfLines={1}>
+           <T v="caption" color="secondary" numberOfLines={2}>
               {sku.barcode}
             </T>
           </View>
@@ -119,7 +120,7 @@ export const InLineEditor = ({
 
         <Stack gap="x2">
           <T v="caption" color="secondary">
-            {s.rack}
+             {t('stockRack')}
           </T>
           <RackChips
             codes={racks.map(r => r.code)}
@@ -131,7 +132,7 @@ export const InLineEditor = ({
           />
           {racks.length === 0 ? (
             <T v="body" color="secondary">
-              {s.noRacks}
+               {t('stockNoRacks')}
             </T>
           ) : null}
         </Stack>
@@ -151,7 +152,7 @@ export const InLineEditor = ({
                   {chosen.onHand.toLocaleString('en-IN')}
                 </T>
                 <T v="caption" color="ok">
-                  {s.units}
+                   {t('units')}
                 </T>
               </View>
             </View>
@@ -161,8 +162,8 @@ export const InLineEditor = ({
         <PrimaryButton
           label={
             existingQty > 0
-              ? s.updateTo(existingQty + total)
-              : s.addLine(total, chosen?.code ?? '')
+               ? t('stockUpdateToFmt', {units: (existingQty + total).toLocaleString('en-IN')})
+               : t('stockAddLineFmt', {units: total.toLocaleString('en-IN'), rack: chosen?.code ?? ''})
           }
           onPress={onAdd}
           busy={editorBusy}
@@ -175,6 +176,7 @@ export const InLineEditor = ({
 
 /** `20 — Merged line` — the running total, over a blue disc. */
 const MergedCard = ({total}: {total: number}) => {
+  const t = useStrings();
   const {color} = useTheme();
   return (
     <Card>
@@ -183,11 +185,11 @@ const MergedCard = ({total}: {total: number}) => {
           <Icon name="boxes" size={20} color={color.statusText.blue} />
         </View>
         <View style={styles.text}>
-          <T v="h2" numberOfLines={1}>
-            {s.mergedTitle}
+           <T v="h2" numberOfLines={2}>
+             {t('stockMergedTitle')}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {s.mergedNow(total)}
+           <T v="caption" color="secondary" numberOfLines={2}>
+             {t('stockMergedNowFmt', {n: total.toLocaleString('en-IN')})}
           </T>
         </View>
       </View>

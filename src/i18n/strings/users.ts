@@ -1,0 +1,168 @@
+// Users, user detail and new-user screens. Generic words (on, off, save,
+// email) come from shared.*.
+
+import type {Lang} from '../../store/persist';
+import type {RoleTemplate} from '../../store/types';
+
+export const roleKey = (t: RoleTemplate): string =>
+  t === 'Admin'
+    ? 'usersRoleAdmin'
+    : t === 'Manager'
+      ? 'usersRoleManager'
+      : t === 'FloorManager'
+        ? 'usersRoleFloorManager'
+        : t === 'Picker'
+          ? 'usersRolePicker'
+          : t === 'Supervisor'
+            ? 'usersRoleSupervisor'
+            : t === 'Floor'
+              ? 'usersRoleFloor'
+              : 'usersRoleCustom';
+
+type Dict = Record<string, string>;
+
+const en: Dict = {
+  usersTitle: 'Users',
+  usersAll: 'All',
+  usersSearch: 'Name',
+  usersEmail: 'Email',
+  usersAdd: 'Add user',
+  usersNew: 'New user',
+  usersRolePickers: 'Pickers',
+  usersRoleFloor: 'Floor',
+  usersRoleManagers: 'Managers',
+  usersEmpty: 'Only you so far',
+  usersBusy: 'Busy',
+  usersFree: 'Free',
+  usersOff: 'Off',
+  usersPeopleFmt: '{n} people',
+  usersBusyOnFmt: 'on {sheet}',
+  usersRole: 'Role',
+  usersRoleAdmin: 'Admin',
+  usersRoleManager: 'Manager',
+  usersRoleFloorManager: 'Floor Manager',
+  usersRolePicker: 'Picker',
+  usersRoleSupervisor: 'Supervisor',
+  usersRoleFloor: 'Floor',
+  usersRoleCustom: 'Custom',
+  usersSheets: 'Sheets',
+  usersRacksItems: 'Racks and items',
+  usersAdmin: 'Admin',
+  usersResetPassword: 'Reset password',
+  usersResetTitle: 'Reset password',
+  usersTempPassword: 'Temporary password',
+  usersPasswordHint: 'At least 6 characters',
+  usersPasswordReset: 'Password reset.',
+  usersPermCreateSheets: 'Create sheets',
+  usersPermAssign: 'Assign and take back',
+  usersPermPick: 'Pick sheets',
+  usersPermResolve: 'Resolve problems',
+  usersPermCreateRacks: 'Create racks',
+  usersPermCreateItems: 'Create items',
+  usersPermAdjust: 'Adjust counts',
+  usersPermHistory: 'See history',
+  usersPermUsers: 'Manage users',
+  usersAdminLocked: 'Admin has everything',
+  usersCreateUser: 'Create user',
+  usersGoneTitle: 'User not found',
+  usersGoneBody: 'They may have been removed.',
+  usersUserCreated: 'User created.',
+};
+
+const te: Dict = {
+  usersTitle: 'వాడుకరులు',
+  usersAll: 'అన్నీ',
+  usersSearch: 'పేరు',
+  usersEmail: 'ఇమెయిల్',
+  usersAdd: 'వాడుకరి చేర్చండి',
+  usersNew: 'కొత్త వాడుకరి',
+  usersRolePickers: 'పికర్లు',
+  usersRoleFloor: 'ఫ్లోర్',
+  usersRoleManagers: 'మేనేజర్లు',
+  usersEmpty: 'ఇప్పటికి మీరు మాత్రమే',
+  usersBusy: 'బిజీ',
+  usersFree: 'ఖాళీ',
+  usersOff: 'ఆఫ్',
+  usersPeopleFmt: '{n} మంది',
+  usersBusyOnFmt: '{sheet} మీద',
+  usersRole: 'పాత్ర',
+  usersRoleAdmin: 'అడ్మిన్',
+  usersRoleManager: 'మేనేజర్',
+  usersRoleFloorManager: 'ఫ్లోర్ మేనేజర్',
+  usersRolePicker: 'పికర్',
+  usersRoleSupervisor: 'సూపర్‌వైజర్',
+  usersRoleFloor: 'ఫ్లోర్',
+  usersRoleCustom: 'కస్టమ్',
+  usersSheets: 'షీట్లు',
+  usersRacksItems: 'ర్యాకులు, ఐటెమ్లు',
+  usersAdmin: 'అడ్మిన్',
+  usersResetPassword: 'పాస్‌వర్డ్ మార్చండి',
+  usersResetTitle: 'పాస్‌వర్డ్ మార్చండి',
+  usersTempPassword: 'తాత్కాలిక పాస్‌వర్డ్',
+  usersPasswordHint: 'కనీసం 6 అక్షరాలు',
+  usersPasswordReset: 'పాస్‌వర్డ్ మారింది.',
+  usersPermCreateSheets: 'షీట్లు రాయండి',
+  usersPermAssign: 'ఇవ్వండి, వెనక్కి తీసుకోండి',
+  usersPermPick: 'షీట్లు చేయండి',
+  usersPermResolve: 'సమస్యలు తీర్చండి',
+  usersPermCreateRacks: 'ర్యాకులు కట్టండి',
+  usersPermCreateItems: 'ఐటెమ్లు చేర్చండి',
+  usersPermAdjust: 'లెక్కలు సరిచేయండి',
+  usersPermHistory: 'చరిత్ర చూడండి',
+  usersPermUsers: 'వాడుకరులు చూడండి',
+  usersAdminLocked: 'అడ్మిన్‌కు అన్నీ ఉంటాయి',
+  usersCreateUser: 'వాడుకరి చేయండి',
+  usersGoneTitle: 'వాడుకరి కనిపించలేదు',
+  usersGoneBody: 'వారిని తీసేసి ఉండవచ్చు.',
+  usersUserCreated: 'వాడుకరి అయ్యారు.',
+};
+
+const hi: Dict = {
+  usersTitle: 'यूज़र',
+  usersAll: 'सब',
+  usersSearch: 'नाम',
+  usersEmail: 'ईमेल',
+  usersAdd: 'यूज़र जोड़ें',
+  usersNew: 'नया यूज़र',
+  usersRolePickers: 'पिकर',
+  usersRoleFloor: 'फ़्लोर',
+  usersRoleManagers: 'मैनेजर',
+  usersEmpty: 'अभी सिर्फ़ आप',
+  usersBusy: 'व्यस्त',
+  usersFree: 'खाली',
+  usersOff: 'बंद',
+  usersPeopleFmt: '{n} लोग',
+  usersBusyOnFmt: '{sheet} पर',
+  usersRole: 'रोल',
+  usersRoleAdmin: 'एडमिन',
+  usersRoleManager: 'मैनेजर',
+  usersRoleFloorManager: 'फ़्लोर मैनेजर',
+  usersRolePicker: 'पिकर',
+  usersRoleSupervisor: 'सुपरवाइज़र',
+  usersRoleFloor: 'फ़्लोर',
+  usersRoleCustom: 'कस्टम',
+  usersSheets: 'शीटें',
+  usersRacksItems: 'रैक और आइटम',
+  usersAdmin: 'एडमिन',
+  usersResetPassword: 'पासवर्ड बदलें',
+  usersResetTitle: 'पासवर्ड बदलें',
+  usersTempPassword: 'अस्थायी पासवर्ड',
+  usersPasswordHint: 'कम से कम 6 अक्षर',
+  usersPasswordReset: 'पासवर्ड बदला।',
+  usersPermCreateSheets: 'शीटें बनाएँ',
+  usersPermAssign: 'दें और वापस लें',
+  usersPermPick: 'शीटें करें',
+  usersPermResolve: 'दिक्कतें सुलझाएँ',
+  usersPermCreateRacks: 'रैक बनाएँ',
+  usersPermCreateItems: 'आइटम जोड़ें',
+  usersPermAdjust: 'गिनती ठीक करें',
+  usersPermHistory: 'इतिहास देखें',
+  usersPermUsers: 'यूज़र देखें',
+  usersAdminLocked: 'एडमिन के पास सब है',
+  usersCreateUser: 'यूज़र बनाएँ',
+  usersGoneTitle: 'यूज़र नहीं मिला',
+  usersGoneBody: 'उसे हटाया गया होगा।',
+  usersUserCreated: 'यूज़र बना।',
+};
+
+export const users: Record<Lang, Dict> = {en, te, hi};

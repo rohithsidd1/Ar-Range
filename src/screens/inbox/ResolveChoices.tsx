@@ -47,11 +47,11 @@ export const ChoiceRow = ({
         pressedStyle('pill')(state),
       ]}>
       <Icon name={icon} size={22} color={on ? color.paper : color.ink} />
-      <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
+       <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={2}>
         {word}
       </T>
       <View style={grow} />
-      <T v="caption" color={on ? 'inverse' : 'secondary'} numberOfLines={1}>
+       <T v="caption" color={on ? 'inverse' : 'secondary'} numberOfLines={2}>
         {consequence}
       </T>
     </Pressable>

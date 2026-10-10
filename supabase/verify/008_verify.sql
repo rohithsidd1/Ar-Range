@@ -1,4 +1,4 @@
--- AR Range 008 verify: privacy RLS + v_people. Paste AFTER 008.
+-- InWhen 008 verify: privacy RLS + v_people. Paste AFTER 008.
 -- EXPECTED (as a picker-role user with only pick_sheet):
 --   (1) profiles select returns 1 row (own row only).
 --   (2) v_people select returns all rows of the caller's godown.

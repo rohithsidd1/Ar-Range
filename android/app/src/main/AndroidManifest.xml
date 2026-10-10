@@ -22,7 +22,7 @@
       android:enableOnBackInvokedCallback="false">
       <meta-data
         android:name="com.google.firebase.messaging.default_notification_channel_id"
-        android:value="arrange-default"
+        android:value="inwhen-default"
         tools:replace="android:value" />
       <activity
         android:name=".MainActivity"

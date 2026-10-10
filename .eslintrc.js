@@ -1,8 +1,23 @@
+const translatedChildren = [
+  {
+    selector: 'JSXText[value=/[A-Za-z\\u00c0-\\u02ff\\u0900-\\u097f\\u0c00-\\u0c7f]/]',
+    message: 'Use t()/sharedTr() for visible copy; digits and punctuation are allowed.',
+  },
+  {
+    selector: 'JSXElement[openingElement.name.name="T"] > JSXExpressionContainer > Literal[value=/[A-Za-z\\u00c0-\\u02ff\\u0900-\\u097f\\u0c00-\\u0c7f]/]',
+    message: 'Translate string-literal children of <T> with t()/sharedTr().',
+  },
+];
+
 module.exports = {
   root: true,
   extends: '@react-native',
   rules: {
     'react-native/no-raw-text': ['error', {skip: ['T', 'Kicker', 'Chip', 'PrimaryButton', 'Hairline', 'BellControl', 'Field', 'ScanMark', 'SearchBar', 'OutlineButton', 'EmptyWarn', 'DashedNote']}],
+    'no-restricted-syntax': [
+      'error',
+      ...translatedChildren,
+    ],
   },
   overrides: [
     {
@@ -82,6 +97,17 @@ module.exports = {
       },
     },
     {
+      // Visible copy uses translation keys; testID attributes are not children.
+      files: ['src/screens/**/*.tsx', 'src/screens/**/*.ts', 'src/ui/**/*.tsx', 'src/ui/**/*.ts'],
+      excludedFiles: ['**/__tests__/**'],
+      rules: {
+        'no-restricted-syntax': [
+          'error',
+          ...translatedChildren,
+        ],
+      },
+    },
+    {
       // DESIGN SYSTEM v2, Part B: no fontSize:/fontFamily: literals —
       // type comes from tokens via <T> (src/theme/ is the only place
       // that maps roles to sizes). T.tsx itself is exempt: mapping
@@ -143,6 +169,7 @@ module.exports = {
       rules: {
         'no-restricted-syntax': [
           'error',
+          ...translatedChildren,
           {
             selector: 'Property[key.name="fontSize"]',
             message: 'No fontSize: literals — use <T v="..."> roles (DESIGN.md).',

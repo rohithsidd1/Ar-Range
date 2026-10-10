@@ -24,7 +24,7 @@ supabase secrets set FCM_SERVICE_ACCOUNT="$(cat sa.json)" PUSH_WEBHOOK_SECRET=..
 
 - Verifies `x-webhook-secret`, else 401.
 - Loads `device_tokens` for `record.user_id` where `platform = 'android'`.
-- Sends one FCM HTTP v1 message per token (`arrange-default` channel,
+- Sends one FCM HTTP v1 message per token (`inwhen-default` channel,
   high priority, `data` carries kind/sheetId/lineId/issueId/requestId).
 - Deletes tokens FCM reports as `UNREGISTERED` / `INVALID_ARGUMENT`.
 - Returns 200 after processing (500 only for config errors).

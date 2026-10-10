@@ -8,7 +8,7 @@ import {SkuPhoto} from '../../ui/SkuPhoto';
 import {T} from '../../ui/T';
 import {pressedStyle} from '../../platform';
 import type {Sku} from '../../store/types';
-import {invStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * THE PHOTO BLOCK OF `15 — New item`.
@@ -33,6 +33,7 @@ export const SkuPhotoBlock = ({
   uri?: string | null;
   onPick: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
 
@@ -52,7 +53,7 @@ export const SkuPhotoBlock = ({
       <Pressable
         onPress={onPick}
         accessibilityRole="button"
-        accessibilityLabel={s.photo}
+         accessibilityLabel={t('invPhoto')}
         android_ripple={{color: color.divider, borderless: false}}
         style={state => [styles.box, pressedStyle('card')(state)]}>
         {uri ? (
@@ -62,11 +63,11 @@ export const SkuPhotoBlock = ({
         )}
       </Pressable>
       <View style={styles.text}>
-        <T v="h3" numberOfLines={1}>
-          {s.photo}
+         <T v="h3" numberOfLines={2}>
+           {t('invPhoto')}
         </T>
-        <T v="caption" color="secondary" numberOfLines={1}>
-          {s.optional}
+         <T v="caption" color="secondary" numberOfLines={2}>
+           {t('invOptional')}
         </T>
       </View>
     </View>

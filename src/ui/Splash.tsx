@@ -11,7 +11,7 @@ import {T} from './T';
  *
  * Matched to `1 — Splash` in `design/pages/04-shared.html`
  * (render: `design/renders/step6/01-splash.png`): the 48 ink disc with the
- * warehouse glyph beside the 24/30 `AR Range` wordmark, the 120 x 4
+ * warehouse glyph beside the 24/30 `InWhen` wordmark, the 120 x 4
  * two-segment progress track 32 below it, and the 13/18 version centred
  * at the bottom.
  *
@@ -96,7 +96,7 @@ export const SplashGate = ({ready, children, version}: Props) => {
                 <View style={[styles.disc, {backgroundColor: color.ink}]}>
                   <Icon name="warehouse" size={24} color={color.onInk} />
                 </View>
-                <T v="h1">AR Range</T>
+                <T v="h1">InWhen</T>
               </View>
             </Animated.View>
             {/* Boot track. The fill grows via `scaleX`, NOT `width`: the

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * AR Range — concurrent reservation race test.
+ * InWhen — concurrent reservation race test.
  *
  * Two Floor Managers race to reserve the same stock on the same rack.
  * Proves the add_sheet_line RPC never lets qty_reserved exceed qty_on_hand

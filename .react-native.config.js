@@ -1,6 +1,6 @@
 {
   "root": true,
   "project": {
-    "name": "ARRangeScanner"
+    "name": "InWhen"
   }
 }

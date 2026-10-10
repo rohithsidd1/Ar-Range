@@ -1,7 +1,7 @@
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../../navigation/types';
-import {clockLabel} from '../../store/AppStore';
+import {sharedTr} from '../../i18n/langStore';
 import type {
   IssueKind,
   IssueResolution,
@@ -14,27 +14,33 @@ import type {PillTone} from '../../theme/tokens';
 
 export type Props = NativeStackScreenProps<RootStackParamList, 'SheetDetail'>;
 
-export const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'];
+const FILL_KEYS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'];
 
 export const ISSUE_KIND_LABEL: Record<IssueKind, string> = {
-  rack_full: 'Rack full',
-  short_stock: 'Short stock',
-  wrong_item: 'Wrong item',
-  damaged: 'Damaged',
-  other: 'Other',
+  rack_full: 'inboxKindRackFull',
+  short_stock: 'inboxKindShortStock',
+  wrong_item: 'inboxKindWrongItem',
+  damaged: 'inboxKindDamaged',
+  other: 'inboxKindOther',
 };
 
 export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
-  accepted_count: 'Accepted count',
-  rack_changed: 'Rack changed',
-  sent_back: 'Sent back',
-  dismissed: 'Dismissed',
+  accepted_count: 'inboxResAccepted',
+  rack_changed: 'inboxResRackChanged',
+  sent_back: 'inboxResSentBack',
+  dismissed: 'inboxResDismissed',
 };
 
-export const statusLabel = (status: Sheet['status']): string => {
-  if (status === 'in_progress') return 'In progress';
-  return status[0].toUpperCase() + status.slice(1);
+const STATUS_KEY: Record<Sheet['status'], string> = {
+  draft: 'statusDraft',
+  open: 'statusNeedsPicker',
+  assigned: 'statusAssigned',
+  in_progress: 'statusInProgress',
+  picked: 'statusAtDesk',
+  completed: 'statusDone',
+  cancelled: 'statusCancelled',
 };
+export const statusLabel = (status: Sheet['status']): string => sharedTr(STATUS_KEY[status]);
 
 export const statusTone = (status: Sheet['status']): PillTone =>
   status === 'picked'
@@ -79,9 +85,11 @@ export const glyphFor = (color: {
 
 export const atTime = (iso: string | null): string => {
   if (!iso) return '';
-  const ms = new Date(iso).getTime();
-  if (!Number.isFinite(ms)) return '';
-  return clockLabel(ms);
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return '';
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric', minute: '2-digit', numberingSystem: 'latn',
+  }).format(date);
 };
 
 export const strOf = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -96,60 +104,60 @@ export const eventSentence = (
 ): string => {
   const p = e.payload;
   const userName = (id: string): string =>
-    users.find(u => u.id === id)?.name || 'a picker';
+     users.find(u => u.id === id)?.name || sharedTr('sheetEvSomeone');
   const skuName = (id: string): string =>
-    skus.find(s => s.id === id)?.name || 'an item';
+     skus.find(s => s.id === id)?.name || sharedTr('sheetEvAnItem');
   switch (e.kind) {
     case 'created':
-      return 'created the sheet';
+       return sharedTr('sheetEvCreated');
     case 'line_added': {
       const qty = numOf(p.qty_units) ?? numOf(p.qty) ?? 0;
-      const sku = strOf(p.sku_id) ? skuName(strOf(p.sku_id)) : 'an item';
-      const rack = strOf(p.rack_code) || 'a rack';
-      const merged = p.merged === true ? ' (merged into line)' : '';
-      return `added ${qty} × ${sku} → ${rack}${merged}`;
+       const sku = strOf(p.sku_id) ? skuName(strOf(p.sku_id)) : sharedTr('sheetEvAnItem');
+       const rack = strOf(p.rack_code) || sharedTr('sheetEvARack');
+       const merged = p.merged === true ? sharedTr('sheetEvMerged') : '';
+       return sharedTr('sheetEvLineAddedFmt', {qty, sku, rack, merged});
     }
     case 'line_removed':
-      return 'removed line';
+       return sharedTr('sheetEvLineRemoved');
     case 'opened':
-      return 'opened for assignment';
+       return sharedTr('sheetEvOpened');
     case 'assigned': {
       const name = strOf(p.picker_name) || userName(strOf(p.picker_id));
-      return `assigned to ${name}`;
+       return sharedTr('sheetEvAssignedFmt', {name});
     }
     case 'reassigned': {
       const toName = strOf(p.to_name);
-      if (!strOf(p.to) && !toName) return 'took the sheet back';
-      return `moved to ${toName || userName(strOf(p.to))}`;
+       if (!strOf(p.to) && !toName) return sharedTr('sheetEvTakenBack');
+       return sharedTr('sheetEvMovedFmt', {name: toName || userName(strOf(p.to))});
     }
     case 'line_confirmed': {
       const qty = numOf(p.qty) ?? 0;
-      const rack = strOf(p.rack_code) || 'a rack';
+       const rack = strOf(p.rack_code) || sharedTr('sheetEvARack');
       const fill = numOf(p.fill_level);
       const fillBit =
-        fill != null && FILL_LABELS[fill] ? `, fill ${FILL_LABELS[fill]}` : '';
-      return `confirmed ${qty} at ${rack}${fillBit}`;
+         fill != null && FILL_KEYS[fill] ? sharedTr('sheetEvFillFmt', {word: sharedTr(FILL_KEYS[fill])}) : '';
+       return sharedTr('sheetEvConfirmedFmt', {qty, rack, fill: fillBit});
     }
     case 'line_escalated': {
       const kind = strOf(p.kind);
       const label =
-        ISSUE_KIND_LABEL[kind as IssueKind] || kind || 'a problem';
+         (ISSUE_KIND_LABEL[kind as IssueKind] ? sharedTr(ISSUE_KIND_LABEL[kind as IssueKind]) : kind) || sharedTr('sheetProblemTag');
       const counted = numOf(p.counted_qty);
-      return `raised ${label}${counted != null ? ` (counted ${counted})` : ''}`;
+       return sharedTr('sheetEvRaisedFmt', {label, counted: counted != null ? sharedTr('sheetEvCountedFmt', {n: counted}) : ''});
     }
     case 'issue_resolved': {
       const res = strOf(p.resolution);
-      return `resolved: ${RESOLUTION_LABEL[res as IssueResolution] || res || 'done'}`;
+       return sharedTr('sheetEvResolvedFmt', {label: (RESOLUTION_LABEL[res as IssueResolution] ? sharedTr(RESOLUTION_LABEL[res as IssueResolution]) : res) || sharedTr('sheetEvDone')});
     }
     case 'line_cancelled':
-      return 'cancelled a line';
+       return sharedTr('sheetEvLineCancelled');
     case 'picked':
-      return 'all lines picked, at the desk';
+       return sharedTr('sheetEvPicked');
     case 'completed':
-      return 'completed';
+       return sharedTr('sheetEvCompleted');
     case 'cancelled': {
       const reason = strOf(p.reason);
-      return reason ? `cancelled: ${reason}` : 'cancelled';
+       return reason ? sharedTr('sheetEvCancelledFmt', {reason}) : sharedTr('sheetEvCancelled');
     }
   }
 };

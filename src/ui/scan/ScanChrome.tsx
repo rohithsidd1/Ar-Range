@@ -9,6 +9,7 @@ import {
 import {useIsFocused} from '@react-navigation/native';
 
 import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {layout, space, slots} from '../../theme/tokens';
 import {Icon} from '../Icon';
@@ -71,6 +72,7 @@ export const ScanChrome: React.FC<{
   onSearchFocus,
 }) => {
   const app = useAppData();
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();
@@ -98,10 +100,10 @@ export const ScanChrome: React.FC<{
     lastCode.current = code;
     lastAt.current = now;
     if (pausedRef.current) return;
-    if (code.startsWith('ARR-RACK:')) {
+    if (code.startsWith('INW-RACK:')) {
       const handler = onRackLabelRef.current;
       if (handler) handler(code);
-      else app.say("That's a rack label. Scan an item.");
+       else app.say(tr('rackLabelScanItem'));
       return;
     }
     onCodeRef.current(code);
@@ -149,7 +151,7 @@ export const ScanChrome: React.FC<{
           <FinderPlate
             size="staff"
             height={plateHeight}
-            hint={paused ? pausedHint ?? 'Paused' : hint}
+             hint={paused ? pausedHint ?? tr('pausedWord') : hint}
             hintIcon={paused ? 'pause' : 'scan-line'}
             state={paused ? 'paused' : 'live'}
             camera={
@@ -178,7 +180,7 @@ export const ScanChrome: React.FC<{
         <SearchField
           value={query}
           onChange={onQuery}
-          placeholder="Search catalog"
+           placeholder={tr('searchCatalog')}
           onScan={onScanTap}
           inputRef={searchRef}
           onFocusChange={onSearchFocus}
@@ -190,21 +192,22 @@ export const ScanChrome: React.FC<{
 
 /** Camera permission refused — the plate keeps its frame and its reticle. */
 export const CameraOff: React.FC = () => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.permBox}>
       <T v="body" color="inverse" align="center">
-        Camera is off for AR Range. Turn it on in Settings.
+        {tr('cameraOffForApp')}
       </T>
       <Pressable
         onPress={() => Linking.openSettings()}
         accessibilityRole="button"
-        accessibilityLabel="Open system settings"
+         accessibilityLabel={tr('openSystemSettings')}
         android_ripple={rippleFor('pill', color.paper)}
         style={state => [styles.permBtn, pressedStyle('pill')(state)]}>
         <T v="label" color="inverse" align="center">
-          Open settings
+          {tr('openSettings')}
         </T>
       </Pressable>
     </View>
@@ -227,6 +230,7 @@ type CameraOffCardProps = {
 };
 
 export const CameraOffCard: React.FC<CameraOffCardProps> = ({title, body}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -242,7 +246,7 @@ export const CameraOffCard: React.FC<CameraOffCardProps> = ({title, body}) => {
           {body}
         </T>
         <View style={styles.offActions}>
-          <PrimaryButton label="Open settings" onPress={() => Linking.openSettings()} />
+           <PrimaryButton label={tr('openSettings')} onPress={() => Linking.openSettings()} />
         </View>
       </View>
     </Card>

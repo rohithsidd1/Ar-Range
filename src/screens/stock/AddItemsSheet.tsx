@@ -7,7 +7,7 @@ import {T} from '../../ui/T';
 import {BottomSheet, SearchField} from '../../ui/primitives';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {tapLight} from '../../platform';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * THE CATALOG, AS A SHEET — where `Add another item` goes.
@@ -61,10 +61,11 @@ export const AddItemsSheet = ({
   lineCount: number;
   lineUnits: number;
 }) => {
+  const t = useStrings();
   return (
     <BottomSheet
       visible={visible}
-      title={s.addItemsTitle}
+       title={t('stockAddItemsTitle')}
       onClose={onClose}
       detents={['content', 'full']}>
       {/*
@@ -74,8 +75,8 @@ export const AddItemsSheet = ({
       */}
       {lineCount > 0 ? (
         <View style={styles.onSheet}>
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {s.ontoSheet(s.linesMeta(lineCount, lineUnits))}
+           <T v="caption" color="secondary" numberOfLines={2}>
+             {t('stockOntoSheetFmt', {meta: t(lineCount === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lineCount, units: lineUnits.toLocaleString('en-IN')})})}
           </T>
         </View>
       ) : null}
@@ -84,7 +85,7 @@ export const AddItemsSheet = ({
         <SearchField
           value={query}
           onChange={onQuery}
-          placeholder={s.search}
+           placeholder={t('stockSearch')}
           autoFocus
         />
       </View>
@@ -93,7 +94,7 @@ export const AddItemsSheet = ({
         skus={skus}
         query={query}
         right={right}
-        emptyText={s.search}
+         emptyText={t('stockSearch')}
         onPick={sku => {
           tapLight();
           onPick(sku);

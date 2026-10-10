@@ -88,11 +88,11 @@ these use `.v2-screen` — they are specification boards, not phone frames.
 | Tokens | Colour, type and spacing specimens |
 | Components and states | Every component in every state |
 | Slots and alignment | Slot heights, baseline alignment |
-| Tokens JSON | The designer's own `ar-range-tokens-v2.json`, rendered as text |
+| Tokens JSON | The designer's own `inwhen-tokens-v2.json`, rendered as text |
 
 **Note.** The "Tokens JSON" board contains a complete, machine-readable token
 spec authored by the designer. It parses cleanly and is reproduced into
-`design/tokens/ar-range-tokens.json`. Where it and the rendered frames agree,
+`design/tokens/inwhen-tokens.json`. Where it and the rendered frames agree,
 they agree exactly — see the "Cross-check" table in that file.
 
 ---
@@ -438,11 +438,11 @@ tokens:
    design is correct — but the `Arial 13.3333px` rows must not enter the type
    scale.
 3. **`#101010` and `#161616` are real but undocumented.** Neither appears in
-   the designer's `ar-range-tokens-v2.json`, yet both are used inside frames:
+   the designer's `inwhen-tokens-v2.json`, yet both are used inside frames:
    `#101010` (273 uses) is the neutral-dark tag/cancel text used by the `Busy`
    chip, and `#161616` (44 uses) is the camera viewfinder plate (the dark
    rounded-20 panel behind "Point at a barcode" / `Paused`). They are carried in
-   `design/tokens/ar-range-tokens.json` under `measuredUndocumented` and are
+   `design/tokens/inwhen-tokens.json` under `measuredUndocumented` and are
    flagged for the designer rather than being silently promoted to tokens.
 4. **`#767676` / `2px inset #767676`** is the UA inset border on unstyled inputs
    and is excluded.

@@ -6,7 +6,7 @@ import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
 import {Card, Stack} from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /** One candidate rack, with the number that decides whether it can take it. */
 export type RackCandidate = {
@@ -34,6 +34,7 @@ export const RackChooser = ({
   isOut: boolean;
   onPick: (id: string | null) => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   if (candidates.length === 0) {return null;}
   return (
@@ -54,11 +55,11 @@ export const RackChooser = ({
                 ]}
               />
               <View style={grow}>
-                <T v="h3" numberOfLines={1}>
+                 <T v="h3" numberOfLines={2}>
                   {rack.code}
                 </T>
-                <T v="caption" color="secondary" numberOfLines={1}>
-                  {isOut ? `${available} ${s.units}` : onHand}
+                 <T v="caption" color="secondary" numberOfLines={2}>
+                   {isOut ? `${available} ${t('units')}` : onHand}
                 </T>
               </View>
             </View>

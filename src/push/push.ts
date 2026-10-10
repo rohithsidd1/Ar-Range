@@ -1,8 +1,6 @@
 import {PermissionsAndroid, Platform} from 'react-native';
 
 export interface PushMessage {
-  title?: string;
-  body?: string;
   data?: Record<string, string>;
 }
 
@@ -25,7 +23,6 @@ type Messaging = {
 };
 
 interface RemoteMessage {
-  notification?: {title?: string; body?: string};
   data?: Record<string, unknown>;
 }
 
@@ -52,8 +49,6 @@ const toMessage = (remote: RemoteMessage): PushMessage => {
     }
   }
   return {
-    title: remote.notification?.title,
-    body: remote.notification?.body,
     data,
   };
 };

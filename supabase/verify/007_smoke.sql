@@ -1,4 +1,4 @@
--- AR Range 007 smoke: adjust_stock up / down / refuse below reserved.
+-- InWhen 007 smoke: adjust_stock up / down / refuse below reserved.
 -- Rolls everything back: ends with raise exception 'SMOKE OK'.
 do $$
 declare

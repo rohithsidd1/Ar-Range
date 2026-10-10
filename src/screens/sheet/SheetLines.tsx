@@ -8,7 +8,7 @@ import {Card, Pill, RackTag, Stack} from '../../ui/primitives';
 import {SkuPhoto} from '../../ui/SkuPhoto';
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {T} from '../../ui/T';
-import {detailStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 type Line = Sheet['lines'][number];
 
@@ -26,6 +26,7 @@ export const SheetLineRow = ({
   sheet: Sheet;
   skuByCode: (code: string) => Sku | undefined;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const posOf = (lineId: string | null): number | null => {
     if (!lineId) return null;
@@ -38,9 +39,9 @@ export const SheetLineRow = ({
   // quantity line.
   const counted =
     line.status === 'done' && line.pickedQty != null && line.pickedQty !== line.qtyUnits
-      ? `${s.counted} ${line.pickedQty}`
+       ? `${t('sheetCounted')} ${line.pickedQty}`
       : null;
-  const moved = movedTo != null ? `${s.movedTo} #${movedTo}` : null;
+   const moved = movedTo != null ? `${t('sheetMovedTo')} #${movedTo}` : null;
 
   return (
     <Card gapless>
@@ -54,12 +55,12 @@ export const SheetLineRow = ({
           <T v="h3" numberOfLines={2}>
             {line.skuName}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
+           <T v="caption" color="secondary" numberOfLines={2}>
             {counted ?? moved ?? line.barcode}
           </T>
           <Stack gap="x2" direction="row" style={styles.tags}>
             <RackTag code={line.rackCode} />
-            <Pill text={STATUS_WORD[line.status] ?? 'Pending'} tone={STATUS_TONE[line.status]} />
+             <Pill text={t(STATUS_KEY[line.status] ?? 'sheetLinePending')} tone={STATUS_TONE[line.status]} />
           </Stack>
         </View>
         <View style={styles.side}>
@@ -68,7 +69,7 @@ export const SheetLineRow = ({
               {line.qtyUnits.toLocaleString('en-IN')}
             </T>
             <T v="caption" color="secondary">
-              {s.units}
+               {t('units')}
             </T>
           </View>
         </View>
@@ -78,11 +79,11 @@ export const SheetLineRow = ({
 };
 
 /** `23 — In progress`: pending, done, problem, cancelled. */
-const STATUS_WORD: Record<string, string> = {
-  pending: s.linePending,
-  done: s.lineDone,
-  escalated: s.lineProblem,
-  cancelled: s.lineCancelled,
+const STATUS_KEY: Record<string, string> = {
+  pending: 'sheetLinePending',
+  done: 'sheetLineDone',
+  escalated: 'sheetLineProblem',
+  cancelled: 'sheetLineCancelled',
 };
 
 const STATUS_TONE: Record<string, PillTone> = {

@@ -5,9 +5,10 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
-import {LANGS} from '../i18n/strings';
+import {useStrings} from '../i18n/useStrings';
+import {LANGS} from '../i18n/langStore';
+import {roleKey} from '../i18n/strings/users';
 import {appVersion} from '../lib/version';
-import {ROLE_LABEL} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import type {ThemePref} from '../theme';
 import {layout, space} from '../theme/tokens';
@@ -34,31 +35,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
  * Copy for this screen, in one map. Staff screens stay English until
  * Step 10; nothing outside this map may carry screen copy.
  */
-export const settingsStrings = {
-  title: 'SETTINGS',
-  back: 'Back',
-  scanning: 'Scanning',
-  camera: 'Camera',
-  on: 'ON',
-  display: 'Display',
-  theme: 'Theme',
-  themeLight: 'Light',
-  themeDark: 'Dark',
-  themeSystem: 'System',
-  language: 'Language',
-  godown: 'Godown',
-  people: 'People',
-  godownName: 'Godown name',
-  godownSaved: 'Godown name saved.',
-  cancel: 'Cancel',
-  save: 'Save',
-  rename: 'Rename',
-  signOut: 'Sign out',
-  signOutTitle: 'Sign out?',
-  signOutBody: 'You will need your email and password to sign back in.',
-  chooseTheme: 'Theme',
-  chooseLanguage: 'Language',
-};
+
 
 /**
  * Staff shell — Settings.
@@ -75,7 +52,7 @@ export const settingsStrings = {
  * confirms through the platform dialog. Toggles and prefs work as today.
  */
 export const SettingsScreen = ({navigation}: Props) => {
-  const s = settingsStrings;
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const {color, pref, setPref} = useTheme();
@@ -105,7 +82,7 @@ export const SettingsScreen = ({navigation}: Props) => {
       return;
     }
     setEditing(false);
-    app.say(s.godownSaved);
+    app.say(t('settingsGodownSaved'));
   };
 
   const signOut = async () => {
@@ -113,9 +90,9 @@ export const SettingsScreen = ({navigation}: Props) => {
       return;
     }
     const ok = await confirm({
-      title: s.signOutTitle,
-      body: s.signOutBody,
-      ok: s.signOut,
+      title: t('settingsSignOutTitle'),
+      body: t('settingsSignOutBody'),
+      ok: t('signOut'),
     });
     if (!ok) {
       return;
@@ -129,7 +106,7 @@ export const SettingsScreen = ({navigation}: Props) => {
   };
 
   const themeLabel =
-    pref === 'light' ? s.themeLight : pref === 'dark' ? s.themeDark : s.themeSystem;
+    pref === 'light' ? t('light') : pref === 'dark' ? t('dark') : t('settingsThemeSystem');
   const langLabel =
     LANGS.find(l => l.code === app.lang)?.label ?? app.lang;
 
@@ -146,7 +123,7 @@ export const SettingsScreen = ({navigation}: Props) => {
       accessibilityState={{selected}}
       android_ripple={rippleFor('row', color.divider)}
       style={state => [styles.option, pressedStyle('row')(state)]}>
-      <T v="h3" numberOfLines={1} style={styles.optionText}>
+      <T v="h3" numberOfLines={2} style={styles.optionText}>
         {label}
       </T>
       {selected ? (
@@ -174,7 +151,7 @@ export const SettingsScreen = ({navigation}: Props) => {
     <BottomBar>
       <PrimaryButton
         variant="destructive"
-        label={s.signOut}
+        label={t('signOut')}
         onPress={signOut}
         busy={signingOut}
       />
@@ -191,7 +168,7 @@ export const SettingsScreen = ({navigation}: Props) => {
         header={
           <AppHeader
             variant="child"
-            title={s.title}
+            title={t('settingsTitle')}
             onBack={() => navigation.goBack()}
             closeIcon="chevron-left"
           />
@@ -204,17 +181,17 @@ export const SettingsScreen = ({navigation}: Props) => {
               </T>
             </View>
             <View style={styles.profileText}>
-              <T v="h3" numberOfLines={1}>
+              <T v="h3" numberOfLines={2}>
                 {me.name}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
+              <T v="caption" color="secondary" numberOfLines={2}>
                 {pickerOnly
-                  ? `${ROLE_LABEL[me.template]} · v${appVersion()}`
+                  ? `${t(roleKey(me.template))} · v${appVersion()}`
                   : me.email}
               </T>
             </View>
             <Pill
-              text={ROLE_LABEL[me.template].toUpperCase()}
+              text={t(roleKey(me.template)).toUpperCase()}
               tone="neutral"
             />
           </View>
@@ -223,8 +200,8 @@ export const SettingsScreen = ({navigation}: Props) => {
         {!pickerOnly ? (
           <>
             <View style={styles.kicker}>
-              <T v="section" numberOfLines={1}>
-                {s.scanning}
+              <T v="section" numberOfLines={2}>
+                {t('settingsScanning')}
               </T>
             </View>
             <Card gapless>
@@ -234,14 +211,14 @@ export const SettingsScreen = ({navigation}: Props) => {
                     <Icon name="camera" size={20} color={color.ink} />
                   </View>
                 }
-                title={s.camera}
+                title={t('settingsCamera')}
                 // Round 3 #14: a status tag, not a toggle — and the row opens
                 // system Settings, where the permission actually lives. The tag
                 // carries the state, so there is no caption (`6 — Settings`
                 // draws `Camera` with the ON tag alone).
                 trailing={
                   <Pill
-                    text={s.on}
+                    text={t('settingsOn')}
                     tone="ok"
                   />
                 }
@@ -252,9 +229,9 @@ export const SettingsScreen = ({navigation}: Props) => {
         ) : null}
 
         <View style={styles.kicker}>
-          <T v="section" numberOfLines={1}>
-            {s.display}
-          </T>
+               <T v="section" numberOfLines={2}>
+                {t('settingsDisplay')}
+              </T>
         </View>
         <Card gapless>
           <Row
@@ -263,7 +240,7 @@ export const SettingsScreen = ({navigation}: Props) => {
                 <Icon name="moon" size={20} color={color.ink} />
               </View>
             }
-            title={s.theme}
+            title={t('theme')}
             sub={themeLabel}
             onPress={() => setSheet('theme')}
           />
@@ -274,7 +251,7 @@ export const SettingsScreen = ({navigation}: Props) => {
                 <Icon name="globe" size={20} color={color.ink} />
               </View>
             }
-            title={s.language}
+            title={t('language')}
             sub={langLabel}
             onPress={() => setSheet('lang')}
           />
@@ -283,18 +260,18 @@ export const SettingsScreen = ({navigation}: Props) => {
         {manages ? (
           <>
             <View style={styles.kicker}>
-              <T v="section" numberOfLines={1}>
-                {s.godown}
+               <T v="section" numberOfLines={2}>
+                {t('settingsGodown')}
               </T>
             </View>
             <Card gapless>
               {editing ? (
                 <View style={styles.editBox}>
                   <Field
-                    label={s.godownName}
+                    label={t('settingsGodownName')}
                     value={godownName}
                     onChange={setGodownName}
-                    placeholder={app.godownName || s.godown}
+                    placeholder={app.godownName || t('settingsGodown')}
                     // One field on this screen, so the return key ends the
                     // edit rather than moving anywhere.
                     returnKey="text"
@@ -303,7 +280,7 @@ export const SettingsScreen = ({navigation}: Props) => {
                   />
                   <View style={styles.editActions}>
                     <TextButton
-                      label={s.cancel}
+                      label={t('cancel')}
                       onPress={() => {
                         setEditing(false);
                         setGodownName('');
@@ -311,7 +288,7 @@ export const SettingsScreen = ({navigation}: Props) => {
                       disabled={saving}
                     />
                     <TextButton
-                      label={s.save}
+                      label={t('save')}
                       onPress={saveGodown}
                       disabled={saving}
                     />
@@ -324,8 +301,8 @@ export const SettingsScreen = ({navigation}: Props) => {
                       <Icon name="warehouse" size={20} color={color.ink} />
                     </View>
                   }
-                  title={s.godown}
-                  sub={app.godownName || s.godown}
+                  title={t('settingsGodown')}
+                  sub={app.godownName || t('settingsGodown')}
                   onPress={() => {
                     setGodownName(app.godownName || '');
                     setEditing(true);
@@ -339,7 +316,7 @@ export const SettingsScreen = ({navigation}: Props) => {
                     <Icon name="users" size={20} color={color.ink} />
                   </View>
                 }
-                title={s.people}
+                title={t('settingsPeople')}
                 sub={String(app.users.length)}
                 onPress={() => go('Users')}
               />
@@ -355,16 +332,16 @@ export const SettingsScreen = ({navigation}: Props) => {
         onClose={() => setSheet(null)}
         title={
           sheet === 'theme'
-            ? s.chooseTheme
+            ? t('theme')
             : sheet === 'lang'
-              ? s.chooseLanguage
+              ? t('language')
               : undefined
         }>
         {sheet === 'theme'
           ? ([
-              {label: s.themeLight, value: 'light'},
-              {label: s.themeDark, value: 'dark'},
-              {label: s.themeSystem, value: 'system'},
+              {label: t('light'), value: 'light'},
+              {label: t('dark'), value: 'dark'},
+              {label: t('settingsThemeSystem'), value: 'system'},
             ] as Array<{label: string; value: ThemePref}>).map(o =>
               optionRow(o.label, pref === o.value, () => {
                 setPref(o.value);
@@ -372,14 +349,26 @@ export const SettingsScreen = ({navigation}: Props) => {
               }),
             )
           : null}
-        {sheet === 'lang'
-          ? LANGS.map(l =>
-              optionRow(l.label, app.lang === l.code, () => {
-                app.setLang(l.code);
-                setSheet(null);
-              }),
-            )
-          : null}
+        {sheet === 'lang' ? (
+          <View style={styles.langChips}>
+            {LANGS.map(l => (
+              <Pressable
+                key={l.code}
+                accessibilityRole="button"
+                accessibilityLabel={l.label}
+                accessibilityState={{selected: app.lang === l.code}}
+                onPress={() => {
+                  void app.setLang(l.code).then(err => {
+                    if (err) app.say(err);
+                  });
+                  setSheet(null);
+                }}
+                style={[styles.langChip, app.lang === l.code && styles.langChipSelected]}>
+                <T v="caption" numberOfLines={2}>{l.label}</T>
+              </Pressable>
+            ))}
+          </View>
+        ) : null}
         </BottomSheet>
       </Screen>
     </>
@@ -442,4 +431,7 @@ const makeStyles = (color: Colors) => ({
   },
   optionText: {flex: 1, minWidth: 0},
   optionSpacer: {width: 20, height: 20},
+  langChips: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2, padding: space.x4},
+  langChip: {minHeight: 48, justifyContent: 'center' as const, borderRadius: 24, borderWidth: 1, borderColor: color.divider, paddingHorizontal: space.x4},
+  langChipSelected: {backgroundColor: color.sunken, borderColor: color.ink},
 });

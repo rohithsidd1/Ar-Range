@@ -1,4 +1,4 @@
--- AR Range sheets migration — read-only verification.
+-- InWhen sheets migration — read-only verification.
 -- Paste after 005 and check each result against its EXPECTED comment.
 
 -- (a) new enum values present.

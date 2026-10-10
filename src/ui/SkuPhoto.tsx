@@ -8,6 +8,7 @@ import type {Sku} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {Icon} from './Icon';
 import {T} from './T';
+import {useStrings} from '../i18n/useStrings';
 
 export const SkuPhoto: React.FC<{
   sku: Sku;
@@ -15,6 +16,7 @@ export const SkuPhoto: React.FC<{
   editable?: boolean;
 }> = ({sku, size, editable}) => {
   const app = useAppData();
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const photo = useSkuPhoto();
@@ -38,7 +40,7 @@ export const SkuPhoto: React.FC<{
       app.say(err);
       return;
     }
-    app.say('Photo saved.');
+    app.say(tr('photoSaved'));
   };
 
   const body = uri ? (
@@ -70,7 +72,7 @@ export const SkuPhoto: React.FC<{
       onPress={busy ? undefined : () => void run()}
       disabled={busy}
       accessibilityRole="button"
-      accessibilityLabel={uri ? 'Change item photo' : 'Add item photo'}
+      accessibilityLabel={uri ? tr('changePhoto') : tr('addPhoto')}
       style={{width: size, height: size}}>
       {body}
       {busy ? (

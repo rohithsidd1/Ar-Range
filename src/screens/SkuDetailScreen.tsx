@@ -17,7 +17,7 @@ import {
 } from '../ui/primitives';
 import {T} from '../ui/T';
 import {CountCard, MoveRowCard, RackLocationCard, type RackLine} from './inventory/ItemCards';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
 
@@ -37,6 +37,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
 export const SkuDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const sku = app.skuByCode(route.params.code);
 
@@ -82,11 +83,11 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 
   if (!sku) {
     return (
-      <Screen header={<AppHeader title={s.catalog} onBack={() => navigation.goBack()} />}>
+      <Screen header={<AppHeader title={t('invCatalog')} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
-          title={s.itemGoneTitle}
-          body={s.itemGoneBody}
+          title={t('invItemGoneTitle')}
+          body={t('invItemGoneBody')}
         />
       </Screen>
     );
@@ -104,17 +105,17 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
       variant="inverted"
         title={sku.name}
         onBack={() => navigation.goBack()}
-        tags={[sku.code, s.perBox(sku.pack)]}
+        tags={[sku.code, t('invPerBoxFmt', {n: sku.pack})]}
         tagTones={['outline', 'outline']}
         sub={sku.barcode}
         metaIcon="barcode"
-        trailing={`${onHand.toLocaleString('en-IN')} ${s.onHandWord}`}
+        trailing={`${onHand.toLocaleString('en-IN')} ${t('invOnHandWord')}`}
         actions={
           canEdit
             ? [
                 {
                   icon: 'pencil',
-                  label: s.saveItem,
+                  label: t('invSaveItem'),
                   onPress: () => go('CreateSku', {editCode: sku.code}),
                 },
               ]
@@ -134,25 +135,25 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
         <CountCard
           columns={[
             {
-              label: s.availableLabel,
+              label: t('invAvailableLabel'),
               value: totals?.available ?? 0,
               tone: (totals?.available ?? 0) > 0 ? 'ok' : 'bad',
             },
             {
-              label: s.reservedLabel,
+              label: t('invReservedLabel'),
               value: totals?.reserved ?? 0,
               tone: (totals?.reserved ?? 0) > 0 ? 'warn' : 'primary',
             },
-            {label: s.incomingLabel, value: totals?.incoming ?? 0},
+            {label: t('invIncomingLabel'), value: totals?.incoming ?? 0},
           ]}
         />
 
         <View style={styles.group}>
-          <SectionHeader row title={s.onRacks} meta={String(holders.length)} />
+          <SectionHeader row title={t('invOnRacks')} meta={String(holders.length)} />
           {holders.length === 0 ? (
             <Card gapless>
               <View style={styles.bare}>
-                <EmptyState icon="warehouse" title={s.noRacksTitle} body={s.noRacksBody} />
+                <EmptyState icon="warehouse" title={t('invNoRacksTitle')} body={t('invNoRacksBody')} />
               </View>
             </Card>
           ) : (
@@ -169,12 +170,12 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
         </View>
 
         <View style={styles.group}>
-          <SectionHeader row title={s.history} />
+          <SectionHeader row title={t('invHistory')} />
           {moves.length === 0 ? (
             <Card gapless>
-              <T v="body" color="secondary">
-                {s.itemHistoryEmpty}
-              </T>
+                <T v="body" color="secondary">
+                  {t('invHistoryEmpty')}
+                </T>
             </Card>
           ) : (
             <View style={styles.stack}>
@@ -182,7 +183,7 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
                 <MoveRowCard
                   key={m.id}
                   title={m.rack || m.name}
-                  caption={s.actorTime(m.actor, m.time)}
+                  caption={t('invActorTimeFmt', {actor: m.actor, time: m.time})}
                   direction={moveTypeLabel(m.type)}
                   tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
                   qty={moveQtyLabel(m)}

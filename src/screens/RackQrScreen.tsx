@@ -21,7 +21,7 @@ import {
 } from '../ui/primitives';
 import {T} from '../ui/T';
 import {RackLabel} from './racks/RackLabel';
-import {racksStrings as s} from './racks/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackQr'>;
 
@@ -39,6 +39,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'RackQr'>;
  * scanning, so it asks first, in a sheet, before it writes.
  */
 export const RackQrScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const [busy, setBusy] = useState(false);
@@ -51,15 +52,15 @@ export const RackQrScreen = ({navigation, route}: Props) => {
       <Screen
         header={
           <AppHeader
-            title="Rack"
+             title={t('racksZoneOne')}
             sub={route.params.code}
             onBack={() => navigation.goBack()}
           />
         }>
         <EmptyState
           icon="alert-triangle"
-          title={s.rackGoneTitle}
-          body={s.rackGoneBody}
+           title={t('racksGoneTitle')}
+           body={t('racksGoneBody')}
         />
       </Screen>
     );
@@ -84,8 +85,8 @@ export const RackQrScreen = ({navigation, route}: Props) => {
         app.godownName,
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : s.labelFailedBody;
-      app.setBanner({title: s.labelFailed, text: msg});
+       const msg = err instanceof Error ? err.message : t('racksLabelFailedBody');
+       app.setBanner({title: t('racksLabelFailed'), text: msg});
       reportError(err, {screen: 'RackQr'});
     } finally {
       setBusy(false);
@@ -99,7 +100,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
     const err = await app.rotateRackQr({rack: rack.id});
     rotateBusy.current = false;
     if (err) app.say(err);
-    else app.say(s.newCodeDone(rack.code));
+     else app.say(t('racksNewCodeDoneFmt', {code: rack.code}));
   };
 
   // Round 12: the shell is `Screen`, so the 16 under the header hairline is the
@@ -118,7 +119,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
               ? [
                   {
                     icon: 'refresh-cw',
-                    label: s.newCode,
+                     label: t('racksNewCode'),
                     onPress: () => setRotateOpen(true),
                   },
                 ]
@@ -130,19 +131,19 @@ export const RackQrScreen = ({navigation, route}: Props) => {
         <View style={styles.preview}>
           <RackLabel
             code={rack.code}
-            zone={rack.zone ? s.zoneGroup(rack.zone) : s.noZone}
+             zone={rack.zone ? (/^zone\b/i.test(rack.zone.trim()) ? rack.zone.trim() : t('racksZoneFmt', {name: rack.zone.trim()})) : t('racksNoZone')}
             godown={app.godownName}
             token={rack.qrToken}
           />
         </View>
         <Card gapless>
           <View style={styles.sizeRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {s.size}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {t('racksSize')}
             </T>
             <View style={styles.sizeGap} />
-            <T v="amount" numberOfLines={1}>
-              {s.sizeValue}
+             <T v="amount" numberOfLines={2}>
+               {t('racksSizeValue')}
             </T>
           </View>
         </Card>
@@ -151,7 +152,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
         <View style={styles.twoUp}>
           <View style={styles.half}>
             <PrimaryButton
-              label={s.print}
+               label={t('racksPrint')}
               icon="printer"
               variant="outline"
               onPress={() => void share()}
@@ -160,7 +161,7 @@ export const RackQrScreen = ({navigation, route}: Props) => {
           </View>
           <View style={styles.half}>
             <PrimaryButton
-              label={s.savePdf}
+               label={t('racksSavePdf')}
               onPress={() => void share()}
               busy={busy}
             />
@@ -169,21 +170,21 @@ export const RackQrScreen = ({navigation, route}: Props) => {
       </BottomBar>
       <BottomSheet
         visible={rotateOpen}
-        title={s.newCodeTitle(rack.code)}
+         title={t('racksNewCodeTitleFmt', {code: rack.code})}
         onClose={() => setRotateOpen(false)}>
         <View style={styles.sheetStack}>
-          <Banner tone="bad" text={s.oldLabelStops} />
+           <Banner tone="bad" text={t('racksOldLabelStops')} />
           <View style={styles.twoUp}>
             <View style={styles.half}>
               <PrimaryButton
-                label={s.cancel}
+                 label={t('cancel')}
                 variant="outline"
                 onPress={() => setRotateOpen(false)}
               />
             </View>
             <View style={styles.half}>
               <PrimaryButton
-                label={s.newCode}
+                 label={t('racksNewCode')}
                 variant="destructive"
                 onPress={() => void rotate()}
               />

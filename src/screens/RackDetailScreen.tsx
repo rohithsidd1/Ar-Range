@@ -25,7 +25,7 @@ import {SummaryCard} from './racks/RackCards';
 import {RackContentsCard, RackMoveCard, type RackLine} from './racks/RackParts';
 import {AdjustPanel, type AdjustTarget} from './racks/AdjustPanel';
 import {SetFillSheet} from './racks/SetFillSheet';
-import {racksStrings as s} from './racks/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackDetail'>;
 
@@ -46,6 +46,7 @@ const moveTone = (type: string): PillTone =>
  * part of the row that answers "how many are really here".
  */
 export const RackDetailScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -60,11 +61,11 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
   if (!rack) {
     return (
       <View style={styles.root}>
-        <AppHeader title="Rack" sub={code} onBack={() => navigation.goBack()} />
+        <AppHeader title={t('racksZoneOne')} sub={code} onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title={s.rackGoneTitle}
-          body={s.rackGoneBody}
+          title={t('racksGoneTitle')}
+          body={t('racksGoneBody')}
         />
       </View>
     );
@@ -100,7 +101,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     <AppHeader
       variant="inverted"
         title={rack.code}
-        tags={[rack.zone ? s.zoneGroup(rack.zone) : s.noZone]}
+         tags={[rack.zone ? (/^zone\b/i.test(rack.zone.trim()) ? rack.zone.trim() : t('racksZoneFmt', {name: rack.zone.trim()})) : t('racksNoZone')]}
         tagTones={['outline']}
         gauge={
           <FillBar
@@ -110,14 +111,14 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
             onPress={canEdit ? () => setFillOpen(true) : undefined}
           />
         }
-        sub={latest ? s.updated(latest.time) : undefined}
+         sub={latest ? t('racksUpdatedFmt', {clock: latest.time}) : undefined}
         metaIcon="clock"
-        trailing={s.unitPill(app.rackUnits(code))}
+         trailing={t('racksUnitPillFmt', {n: app.rackUnits(code).toLocaleString('en-IN')})}
         onBack={() => navigation.goBack()}
         actions={[
-          {icon: 'qr-code', label: s.labelLabel, onPress: () => go('RackQr', {code})},
+           {icon: 'qr-code', label: t('racksLabelLabel'), onPress: () => go('RackQr', {code})},
           ...(canEdit
-            ? [{icon: 'pencil' as const, label: s.editRack, onPress: () => go('EditRack', {code})}]
+             ? [{icon: 'pencil' as const, label: t('racksEditRack'), onPress: () => go('EditRack', {code})}]
             : []),
       ]}
     />
@@ -145,7 +146,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
       <View style={styles.twoUp}>
         <View style={styles.half}>
           <PrimaryButton
-            label={s.stockOut}
+             label={t('racksStockOut')}
             icon="arrow-up-from-line"
             variant="outline"
             onPress={() => go('StockOut', {rack: code})}
@@ -153,7 +154,7 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         </View>
         <View style={styles.half}>
           <PrimaryButton
-            label={s.stockIn}
+             label={t('racksStockIn')}
             icon="arrow-down-to-line"
             onPress={() => go('StockIn', {rack: code})}
           />
@@ -168,29 +169,29 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
         <SummaryCard
           columns={[
             {
-              label: s.itemsLabel,
+               label: t('racksItemsLabel'),
               value: itemCount.toLocaleString('en-IN'),
-              unit: s.itemsUnit,
+               unit: t('racksItemsUnit'),
             },
             {
-              label: s.reservedLabel,
+               label: t('racksReservedLabel'),
               value: reserved.toLocaleString('en-IN'),
-              unit: s.units,
+               unit: t('units'),
               tone: reserved > 0 ? 'warn' : 'primary',
             },
             {
-              label: s.incomingLabel,
+               label: t('racksIncomingLabel'),
               value: incoming.toLocaleString('en-IN'),
-              unit: s.units,
+               unit: t('units'),
             },
           ]}
         />
 
-        <SectionHeader row title={s.contents} meta={`${lines.length}`} />
+         <SectionHeader row title={t('racksContents')} meta={`${lines.length}`} />
         {lines.length === 0 ? (
           <Card>
             <T v="caption" color="secondary">
-              {s.nothingOnRack}
+               {t('racksNothingOnRack')}
             </T>
           </Card>
         ) : (
@@ -210,11 +211,11 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           </View>
         )}
 
-        <SectionHeader row title={s.recentMoves} />
+         <SectionHeader row title={t('racksRecentMoves')} />
         {moves.length === 0 ? (
           <Card>
             <T v="caption" color="secondary">
-              {s.nothingMoved}
+               {t('racksNothingMoved')}
             </T>
           </Card>
         ) : (
@@ -235,14 +236,14 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
       </Stack>
 
       {fillOpen ? (
-        <BottomSheet title={s.setFill(code)} onClose={() => setFillOpen(false)}>
+         <BottomSheet title={t('racksSetFillFmt', {code})} onClose={() => setFillOpen(false)}>
           <SetFillSheet rack={rack} onClose={() => setFillOpen(false)} />
         </BottomSheet>
       ) : null}
 
       {adjust ? (
         <BottomSheet
-          title={s.adjust(rack.code)}
+           title={t('racksAdjustFmt', {code: rack.code})}
           onClose={() => setAdjust(null)}
           detents={['content', 'full']}>
           <AdjustPanel target={adjust} onDone={() => setAdjust(null)} />
@@ -286,6 +287,7 @@ function useRackMoves(code: string) {
 }
 
 const makeStyles = () => ({
+  root: {flex: 1},
   gap: {gap: layout.cardGap},
   /** The frame's bottom bar: two equal 56 pills, 12 apart. */
   twoUp: {flexDirection: 'row' as const, gap: space.x3},

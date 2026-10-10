@@ -3,11 +3,12 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import type {RootStackParamList} from '../../navigation/types';
-import {clockLabel, useAppData} from '../../store/AppStore';
+import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import type {Sheet, Sku} from '../../store/types';
 import {success as hapticSuccess} from '../../platform';
 import type {RackChoice} from './InLineEditor';
-import {FILL_WORDS, canFinish} from './shared';
+import {fillWord, canFinish} from './shared';
 import {confirmRemoveLine, finishDoneSheet, finishInLine} from './flows';
 import {
   findFreshDraft,
@@ -20,7 +21,6 @@ import {
   type PendingFirst,
   type StockApp,
 } from './shared';
-import {stockStrings as s} from './strings';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -43,6 +43,7 @@ export const useStockIn = (
   paramRack: string | undefined,
   bannerUp: boolean,
 ) => {
+  const t = useStrings();
   const app = useAppData();
   const appRef = useRef(app) as React.MutableRefObject<StockApp>;
   appRef.current = app;
@@ -79,7 +80,7 @@ export const useStockIn = (
 
   const [offer, clearOffer] = useOfferDraft('in', paramSheetId, sheetId, appRef, app.sheets);
   const flashBanner = useFlashBanner(appRef);
-  useParamSheet('in', paramSheetId, setSheetId, navigation, appRef, app.sheets, s.notInSheet);
+   useParamSheet('in', paramSheetId, setSheetId, navigation, appRef, app.sheets, t('stockNotInSheet'));
 
   const accept = useCallback(
     (code: string) => {
@@ -105,7 +106,7 @@ export const useStockIn = (
         setRefusal({
           code,
           requested: true,
-          at: Number.isFinite(ms) ? clockLabel(ms) : '',
+           at: Number.isFinite(ms) ? new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit', numberingSystem: 'latn'}).format(new Date(ms)) : '',
         });
         return;
       }
@@ -124,10 +125,10 @@ export const useStockIn = (
         targetId,
         targetNumber,
         p,
-        {notAdded: s.notAdded, added: s.added},
+         {notAdded: t('stockNotAdded'), added: (u, n, r, number) => t('stockAddedFmt', {units: u, name: n, rack: r, number})},
       );
     },
-    [appRef, flashBanner],
+     [appRef, flashBanner, t],
   );
   const finishAddLineRef = useRef(finishAddLine);
   finishAddLineRef.current = finishAddLine;
@@ -172,7 +173,7 @@ export const useStockIn = (
     const err = await a.createSheet({type: 'in'});
     if (err) {
       setBusy(false);
-      flashBanner(s.notCreated, err);
+       flashBanner(t('stockNotCreated'), err);
       return;
     }
     const created = findFreshDraft(appRef, 'in', args.beforeIds);
@@ -186,11 +187,11 @@ export const useStockIn = (
 
   const removeLine = (lineId: string, name: string) => {
     void confirmRemoveLine(appRef, () => undefined, flashBanner, {
-      title: s.removeTitle,
-      body: s.removeLine(name),
-      ok: s.remove,
-      cancel: s.cancel,
-      notRemoved: s.notRemoved,
+       title: t('stockRemoveTitle'),
+       body: t('stockRemoveLineFmt', {name}),
+       ok: t('stockRemove'),
+       cancel: t('cancel'),
+       notRemoved: t('stockNotRemoved'),
     }, lineId);
   };
 
@@ -204,17 +205,18 @@ export const useStockIn = (
       // The assign state is inline (`20 — Done, assign`), so opening stops
       // here; only an assignment goes on to the sheet detail.
       () => setPicker(app.freePickers()[0]?.userId ?? null),
-      {notOpened: s.notOpened, isOpen: s.isOpen(sheet?.number ?? '')},
+       {notOpened: t('stockNotOpened'), isOpen: t('stockIsOpenFmt', {number: sheet?.number ?? ''})},
     );
   };
 
   const assign = async () => {
     if (!sheet || !picker || assignBusy) {return;}
     setAssignBusy(true);
-    const err = await app.assignSheet({sheet: sheet.id, picker});
+    const result = await app.assignSheetResult({sheet: sheet.id, picker});
     setAssignBusy(false);
-    if (err && !isAlreadyDone(err)) {
-      flashBanner(s.notOpened, err);
+    const name = app.users.find(u => u.id === picker)?.name ?? null;
+    if (result.error && !isAlreadyDone(result, name)) {
+       flashBanner(t('stockNotOpened'), result.error);
       return;
     }
     hapticSuccess();
@@ -223,7 +225,7 @@ export const useStockIn = (
 
   /** An inward draft keeps its lines, so closing never asks anything. */
   const close = () => {
-    if (sheet) {app.say(s.draftKept(sheet.number));}
+     if (sheet) {app.say(t('stockDraftKeptFmt', {number: sheet.number}));}
     navigation.goBack();
   };
 
@@ -258,7 +260,7 @@ export const useStockIn = (
       pack,
       setPackQty,
       total,
-      racks: rackChoices(app),
+       racks: rackChoices(app),
       existingQty: mergedOn(app, sheet, editor.sku, editor.rack, packQtyOf(app, pack)),
       setUnits,
       setBoxes,
@@ -301,6 +303,6 @@ const rackChoices = (app: ReturnType<typeof useAppData>): RackChoice[] =>
     .map(r => ({
       code: r.code,
       level: r.fillLevel,
-      word: FILL_WORDS[r.fillLevel],
+       word: fillWord(r.fillLevel),
       onHand: app.rackUnits(r.code),
     }));

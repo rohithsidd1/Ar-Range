@@ -16,6 +16,7 @@ import {Icon} from '../Icon';
 import {SkuPhoto} from '../SkuPhoto';
 import {T} from '../T';
 import {hit} from '../../utils/search';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * Square item thumb. Kept for the surfaces that have no photo yet — a line
@@ -93,6 +94,7 @@ export const CatalogPicker: React.FC<{
   /** Rows drawn on an empty query before the "N more" line. */
   browseLimit?: number;
 }> = ({skus, query, onPick, right, emptyText, browseLimit = 20}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeListStyles);
   const q = query.trim();
@@ -105,8 +107,8 @@ export const CatalogPicker: React.FC<{
     return (
       <EmptyState
         icon="boxes"
-        title="No items match"
-        body={emptyText || 'Try another name or barcode.'}
+         title={tr('noMatchItems')}
+         body={emptyText || tr('tryAnother')}
       />
     );
   }
@@ -117,8 +119,8 @@ export const CatalogPicker: React.FC<{
   return (
     <View>
       <SectionHeader
-        title="Catalog"
-        meta={`${rows.length} ${rows.length === 1 ? 'item' : 'items'}`}
+         title={tr('catalogWord')}
+         meta={`${rows.length} ${tr(rows.length === 1 ? 'itemOne' : 'itemMany')}`}
         top={0}
       />
       <Stack gap="x3">
@@ -134,8 +136,8 @@ export const CatalogPicker: React.FC<{
       {browsing ? (
         <View style={styles.more}>
           <Icon name="search" size={16} color={color.n600} />
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {`${rows.length - browseLimit} more — search to narrow`}
+           <T v="caption" color="secondary" numberOfLines={2}>
+             {tr('moreToNarrow', {n: rows.length - browseLimit})}
           </T>
         </View>
       ) : null}
@@ -183,19 +185,20 @@ const SkuResultRow: React.FC<{sku: Sku; qty: number; onPress: () => void}> = ({
   onPress,
 }) => {
   const styles = useThemedStyles(makeRowStyles);
+  const tr = useStrings();
   return (
     <Card gapless onPress={onPress}>
       <View style={styles.row}>
         {sku.imagePath ? <SkuPhoto sku={sku} size={48} /> : <PhotoFrame size={48} />}
         <View style={styles.text}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {sku.name}
           </T>
           <T v="caption" color="secondary" numberOfLines={1}>
             {sku.barcode}
           </T>
         </View>
-        <Numeral value={qty} unit="units" />
+         <Numeral value={qty} unit={tr('units')} />
       </View>
     </Card>
   );

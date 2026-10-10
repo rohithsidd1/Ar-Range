@@ -17,7 +17,8 @@ import {
 } from '../ui/primitives';
 import {T} from '../ui/T';
 import {CountCard} from './inventory/ItemCards';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
+import type {Sheet} from '../store/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'MoveDetail'>;
 
@@ -38,19 +39,33 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveDetail'>;
  * the header alone answers "which movement is this" and the body answers
  * "what did it do".
  */
+/** The server writes adjustment notes with this English marker; it is data. */
+const ADJUST_PREFIX = 'Adjust: ';
+
+const STATUS_KEY: Record<Sheet['status'], string> = {
+  draft: 'statusDraft',
+  open: 'statusNeedsPicker',
+  assigned: 'statusAssigned',
+  in_progress: 'statusInProgress',
+  picked: 'statusAtDesk',
+  completed: 'statusDone',
+  cancelled: 'statusCancelled',
+};
+
 export const MovementDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const m = app.movements.find(x => x.id === route.params.id);
 
   if (!m) {
     return (
-      <Screen header={<AppHeader title={s.history} onBack={() => navigation.goBack()} />}>
+      <Screen header={<AppHeader title={t('invHistory')} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
-          title={s.movementGoneTitle}
-          body={s.movementGoneBody}
+          title={t('invMovementGoneTitle')}
+          body={t('invMovementGoneBody')}
         />
       </Screen>
     );
@@ -60,8 +75,8 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
   const type = moveTypeLabel(m.type);
   const tone = m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in';
   const reason =
-    m.type === 'adjust' && m.note.startsWith(s.adjustNotePrefix)
-      ? m.note.slice(s.adjustNotePrefix.length)
+    m.type === 'adjust' && m.note.startsWith(ADJUST_PREFIX)
+      ? m.note.slice(ADJUST_PREFIX.length)
       : null;
   const sheet = m.sheetId ? app.sheetById(m.sheetId) : undefined;
 
@@ -75,9 +90,9 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
         onBack={() => navigation.goBack()}
         tags={[type, m.rack]}
         tagTones={[tone, 'outline']}
-        sub={s.actorTime(m.actor, m.time)}
+        sub={t('invActorTimeFmt', {actor: m.actor, time: m.time})}
         metaIcon="user"
-        trailing={`${m.after.toLocaleString('en-IN')} ${s.units}`}
+        trailing={`${m.after.toLocaleString('en-IN')} ${t('units')}`}
       />
   );
 
@@ -91,16 +106,16 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
         */}
         <CountCard
           columns={[
-            {label: s.before, value: m.before},
-            {label: s.after, value: m.after, tone: tone === 'warn' ? 'warn' : tone === 'out' ? 'bad' : 'ok'},
+            {label: t('invBefore'), value: m.before},
+            {label: t('invAfter'), value: m.after, tone: tone === 'warn' ? 'warn' : tone === 'out' ? 'bad' : 'ok'},
           ]}
         />
 
         {reason ? (
           <Card gapless>
             <View style={styles.note}>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {s.reason}
+              <T v="caption" color="secondary" numberOfLines={2}>
+                {t('invReason')}
               </T>
               <T v="h3" numberOfLines={3}>
                 {reason}
@@ -121,11 +136,16 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
                 <T v="h3" numberOfLines={1}>
                   {sheet.number}
                 </T>
-                <T v="caption" color="secondary" numberOfLines={1}>
-                  {s.lines(sheet.lines.length)}
+                 <T v="caption" color="secondary" numberOfLines={2}>
+                   {sheet.lines.length === 1
+                     ? t('invLineOneFmt', {n: 1})
+                     : t('invLinesFmt', {n: sheet.lines.length})}
                 </T>
               </View>
-              <Pill text={sheetTag(sheet.status)} tone={sheetTone(sheet.status)} />
+              <Pill
+                 text={t(STATUS_KEY[sheet.status])}
+                tone={sheetTone(sheet.status)}
+              />
             </View>
           </Card>
         ) : null}
@@ -133,10 +153,6 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
     </Screen>
   );
 };
-
-/** `19 — Stock in` closes on a green DONE; the in-flight sheets read In. */
-const sheetTag = (status: string) =>
-  status === 'completed' ? s.done : status === 'in_progress' ? s.inProgress : s.filterIn;
 
 const sheetTone = (status: string) =>
   status === 'completed' ? ('ok' as const) : ('in' as const);

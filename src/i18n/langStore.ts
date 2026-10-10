@@ -1,5 +1,5 @@
 import type {Lang} from '../store/persist';
-import {str} from './strings';
+import {tr, type TrParams} from './dict';
 
 /**
  * THE LANGUAGE, FOR SCREENS THAT RENDER BEFORE THE STORE EXISTS.
@@ -24,6 +24,12 @@ import {str} from './strings';
  * English is the right answer anyway.
  */
 
+export const LANGS: Array<{code: Lang; label: string}> = [
+  {code: 'en', label: 'English'},
+  {code: 'te', label: 'తెలుగు'},
+  {code: 'hi', label: 'हिन्दी'},
+];
+
 let current: Lang = 'en';
 
 /** Record the resolved language. Called by `loadPrefs` and by the store. */
@@ -35,7 +41,9 @@ export const setCurrentLang = (lang: Lang): void => {
 export const currentLang = (): Lang => current;
 
 /**
- * Translate outside React. Falls back to the English string, and to the key
- * itself if the key is unknown, exactly as `useStrings` does.
+ * Translate outside React, with {name} interpolation. Falls back to the
+ * English string, and to the key itself if the key is unknown, exactly as
+ * `useStrings` does.
  */
-export const sharedTr = (key: string): string => str(current, key);
+export const sharedTr = (key: string, params?: TrParams): string =>
+  tr(current(), key, params);

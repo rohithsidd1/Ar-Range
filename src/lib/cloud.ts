@@ -1,4 +1,7 @@
-import {stamp, todayLabel} from '../store/persist';
+import {stamp, todayLabel, type Lang} from '../store/persist';
+import {CLIENT_ERRORS, ERROR_STRINGS, renderError, type ErrorParams} from '../i18n/errors';
+import {tr} from '../i18n/dict';
+import {currentLang, setCurrentLang} from '../i18n/langStore';
 import type {
   AppNotification,
   CatalogRequest,
@@ -23,6 +26,7 @@ import {publicUrl} from '../media/storage';
 
 export type GodownSnapshot = {
   meId: string;
+  lang: Lang;
   godownId: string;
   godownName: string;
   minVersion: string;
@@ -115,6 +119,7 @@ type ProfileRow = {
     | 'floor'
     | 'custom';
   active: boolean;
+  lang: Lang;
   last_seen_at?: string | null;
 };
 
@@ -271,8 +276,7 @@ type RequestRow = {
 type NotifRow = {
   id: number;
   kind: AppNotification['kind'];
-  title: string;
-  body: string | null;
+  params: Record<string, string | number | null> | null;
   sheet_id: string | null;
   line_id: string | null;
   issue_id: string | null;
@@ -343,33 +347,52 @@ export const toDbTemplate = (
   return 'custom';
 };
 
-export const friendlyError = (
-  err: {message?: string; code?: string} | null | undefined,
-  fallback: string,
-) => {
-  const m = err?.message || '';
-  if (!m) return fallback;
-  if (/network request failed|failed to fetch|network/i.test(m)) {
-    return 'No internet. Try again.';
+export type CodedError = {message?: string; code?: string; details?: string};
+
+export const errorDetails = (details: unknown): ErrorParams => {
+  if (typeof details !== 'string') return {};
+  try {
+    const parsed: unknown = JSON.parse(details);
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return {};
+    return Object.fromEntries(Object.entries(parsed).filter(([key, value]) =>
+      /^[a-zA-Z_][a-zA-Z_0-9]*$/.test(key) &&
+      (typeof value === 'string' || (typeof value === 'number' && Number.isFinite(value)) || value === null),
+    )) as ErrorParams;
+  } catch {
+    return {};
   }
-  if (/invalid login/i.test(m)) return 'Wrong email or password.';
-  if (/email not confirmed/i.test(m)) {
-    return 'Confirm this email in the dashboard first.';
-  }
-  if (err?.code === '23505' || /duplicate key/i.test(m)) {
-    if (/barcode/i.test(m)) return 'That barcode already exists.';
-    if (/sku_code/i.test(m)) return 'That SKU code already exists.';
-    if (/racks/i.test(m) || /code/i.test(m)) {
-      return 'That rack code already exists.';
+};
+
+export const serverErrorCode = (err: CodedError | null | undefined): string | null => {
+  const message = (err?.message ?? '').trim();
+  if (err?.code !== 'P0001' && !/^P0001:\s*/i.test(message)) return null;
+  const code = message.replace(/^P0001:\s*/i, '').trim();
+  return /^[A-Z][A-Z_0-9]*$/.test(code) ? code : null;
+};
+
+export const translateError = (err: CodedError | null | undefined, lang: Lang): string => {
+  const message = err?.message ?? '';
+  const code = serverErrorCode(err);
+  if (code) {
+    if (!Object.prototype.hasOwnProperty.call(ERROR_STRINGS.en, code)) {
+      return __DEV__ ? code : tr(lang, 'somethingWrong');
     }
-    if (/email/i.test(m)) return 'That email already exists.';
-    return fallback;
+    const rendered = renderError(lang, code, errorDetails(err?.details));
+    return /\{\w+\}/.test(rendered) ? tr(lang, 'somethingWrong') : rendered;
   }
-  return m
-    .replace(/^.*error:\s*/i, '')
-    .replace(/^P0001:\s*/i, '')
-    .replace(/\s+/g, ' ')
-    .trim();
+  if (/network request failed|failed to fetch|network|timeout|abort/i.test(message)) return CLIENT_ERRORS[lang].network;
+  if (/invalid login/i.test(message)) return CLIENT_ERRORS[lang].login;
+  if (/email not confirmed/i.test(message)) return CLIENT_ERRORS[lang].email;
+  if (/jwt expired|invalid jwt|auth session missing/i.test(message) || err?.code === 'PGRST301') {
+    return renderError(lang, 'NOT_SIGNED_IN');
+  }
+  if (err?.code === '23505' || /duplicate key/i.test(message)) {
+    if (/barcode/i.test(message)) return CLIENT_ERRORS[lang].barcode;
+    if (/sku_code/i.test(message)) return renderError(lang, 'SKU_TAKEN');
+    if (/racks/i.test(message) || /code/i.test(message)) return CLIENT_ERRORS[lang].rack;
+    if (/email/i.test(message)) return renderError(lang, 'EMAIL_TAKEN');
+  }
+  return tr(lang, 'somethingWrong');
 };
 
 const lastLabel = (iso: string | null | undefined) => {
@@ -568,7 +591,7 @@ export async function loadSheetEvents(args: {
     .order('created_at', {ascending: true})
     .limit(300);
   if (error) {
-    return {error: friendlyError(error, 'Could not load history.')};
+    return {error: translateError(error, currentLang())};
   }
   return ((data || []) as SheetEventRow[]).map(row =>
     mapSheetEvent(row, args.users),
@@ -620,8 +643,8 @@ export const mapCatalogRequest = (
 export const mapNotification = (row: NotifRow): AppNotification => ({
   id: Number(row.id),
   kind: row.kind,
-  title: row.title,
-  body: row.body || '',
+  params: row.params && typeof row.params === 'object' && !Array.isArray(row.params)
+    ? row.params : {},
   sheetId: row.sheet_id,
   lineId: row.line_id,
   issueId: row.issue_id,
@@ -719,7 +742,7 @@ async function loadSheetQueries(godownId: string, meId: string) {
     supabase
       .from('notifications')
       .select(
-        'id, kind, title, body, sheet_id, line_id, issue_id, request_id, read_at, created_at',
+        'id, kind, params, sheet_id, line_id, issue_id, request_id, read_at, created_at',
       )
       .eq('user_id', meId)
       .order('created_at', {ascending: false})
@@ -754,7 +777,7 @@ function mapSheetResults(
     incomingRes.error ||
     pickersRes.error;
   if (firstErr) {
-    return {error: friendlyError(firstErr, 'Could not load sheets.')};
+    return {error: translateError(firstErr, currentLang())};
   }
   const skuById = Object.fromEntries(skus.map(s => [s.id, s.code]));
   return {
@@ -803,7 +826,7 @@ export async function loadGodown(): Promise<
   );
 
   if (profileErr) {
-    return {ok: false, error: friendlyError(profileErr, 'Could not load profile.')};
+    return {ok: false, error: translateError(profileErr, currentLang())};
   }
   const row = (Array.isArray(profile) ? profile[0] : profile) as
     | ProfileRow
@@ -824,6 +847,8 @@ export async function loadGodown(): Promise<
   }
 
   const me = row;
+  const profileLang: Lang = me.lang === 'te' || me.lang === 'hi' ? me.lang : 'en';
+  setCurrentLang(profileLang);
   const [
     godownRes,
     peopleRes,
@@ -886,7 +911,7 @@ export async function loadGodown(): Promise<
     movesRes.error ||
     auditRes.error;
   if (firstErr) {
-    return {ok: false, error: friendlyError(firstErr, 'Could not load the godown.')};
+    return {ok: false, error: translateError(firstErr, currentLang())};
   }
 
   const racks = ((racksRes.data || []) as RackRow[]).map(mapRack);
@@ -905,7 +930,7 @@ export async function loadGodown(): Promise<
       .eq('godown_id', me.godown_id)
       .order('full_name');
     if (fullErr) {
-      return {ok: false, error: friendlyError(fullErr, 'Could not load the godown.')};
+      return {ok: false, error: translateError(fullErr, currentLang())};
     }
     profileRows = (fullRes || []) as ProfileRow[];
   } else {
@@ -925,6 +950,7 @@ export async function loadGodown(): Promise<
     ok: true,
     data: {
       meId: me.id,
+      lang: profileLang,
       godownId: me.godown_id,
       godownName: (godownRes.data as {name: string} | null)?.name || '',
       minVersion:
@@ -970,9 +996,9 @@ export async function loadInventory(
   ]);
   if (availRes.error || incomingRes.error || movesRes.error) {
     return {
-      error: friendlyError(
+      error: translateError(
         availRes.error || incomingRes.error || movesRes.error,
-        'Could not refresh stock.',
+        currentLang(),
       ),
     };
   }
@@ -1024,7 +1050,7 @@ export async function loadTodayCounts(
   );
   const firstErr = results.find(r => r.error)?.error;
   if (firstErr) {
-    return {error: friendlyError(firstErr, 'Could not load today counts.')};
+    return {error: translateError(firstErr, currentLang())};
   }
   const [cin, cout, cadj] = results.map(r => r.count ?? 0);
   return {in: cin, out: cout, adjust: cadj, total: cin + cout + cadj};
@@ -1045,7 +1071,7 @@ export async function loadMovementsBefore(args: {
     .order('created_at', {ascending: false})
     .limit(limit);
   if (error) {
-    return {error: friendlyError(error, 'Could not load more history.')};
+    return {error: translateError(error, currentLang())};
   }
   const rows = ((data || []) as MoveRow[]).map(mrow =>
     mapMovement(mrow, args.sheets),

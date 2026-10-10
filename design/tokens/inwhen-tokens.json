@@ -1,0 +1,508 @@
+{
+  "$comment": [
+    "Extracted from the Claude Design Round 5 exports in design/pages/.",
+    "Counts are REAL measured occurrence counts, produced by rendering all nine",
+    "exports in headless Chromium and walking every element inside every",
+    "div.v2-screen (the phone frames) — NOT the canvas chrome around them.",
+    "",
+    "Values come from the designer's own spec, reproduced verbatim from the",
+    "'Tokens JSON' board of design/pages/02-system.html",
+    "(inwhen-tokens-v2.json). That board is authored by the designer and",
+    "parses cleanly. Where the declared value and the rendered frames could be",
+    "compared, they agree exactly — see crossCheck below.",
+    "",
+    "excludedFromTokens records colours that appear in the frames but are NOT",
+    "tokens: browser UA defaults and unstyled form-control hosts. They are",
+    "listed so they are not mistaken for a design decision."
+  ],
+
+  "meta": {
+    "name": "InWhen",
+    "version": "3.0.0",
+    "round": "5 — tighter scale, one row anatomy, 4 px grid, optical pill centring",
+    "units": "dp / sp",
+    "platform": "React Native",
+    "sourceExports": [
+      "design/pages/01-references.html",
+      "design/pages/02-system.html",
+      "design/pages/03-picker.html",
+      "design/pages/04-shared.html",
+      "design/pages/05-staff-sheets-stock.html",
+      "design/pages/06-staff-inventory.html",
+      "design/pages/07-flows.html",
+      "design/pages/08-responsive.html",
+      "design/pages/09-checklist.html"
+    ],
+    "extraction": {
+      "engine": "Chromium via Playwright 1.63",
+      "selector": "div.v2-screen *",
+      "framesRendered": 328,
+      "boards": 41
+    }
+  },
+
+  "color": {
+    "mono": {
+      "ink":            {"hex": "#111111", "uses": 57757, "role": "primary text, icon stroke, black pill fill, outlined ring"},
+      "white":          {"hex": "#FFFFFF", "uses": 5328,  "role": "card + page surface, text on ink"},
+      "surface":        {"hex": "#F5F5F5", "uses": 439,   "role": "sunken / secondary fill"},
+      "border":         {"hex": "#E6E6E6", "uses": 3189,  "role": "1 px card and divider border"},
+      "textSecondary":  {"hex": "#4A4A4A", "uses": 5362,  "role": "captions, meta, labels, units, placeholders — 8.9:1 on white"},
+      "muted":          {"hex": "#6F6F6F", "uses": 8,     "role": "disabled text, chevrons, empty-level icons"},
+      "disabled":       {"hex": "#BDBDBD", "uses": 292,   "role": "disabled text on ink, disabled borders"},
+      "track":          {"hex": "#EEEEEE", "uses": 532,   "role": "progress track behind the green fill"}
+    },
+
+    "textRoles": {
+      "primary":   "#111111",
+      "secondary": "#4A4A4A (captions, meta, labels, units, placeholders; 8.9:1)",
+      "disabledOnly": "#6F6F6F (disabled text, chevrons and empty-level icons)"
+    },
+
+    "status": {
+      "red": {
+        "text": {"hex": "#C62828", "uses": 547},
+        "tint": {"hex": "#FDEBEB", "uses": 148}
+      },
+      "green": {
+        "text": {"hex": "#2E7D32", "uses": 1205},
+        "tint": {"hex": "#E8F5E9", "uses": 84}
+      },
+      "amber": {
+        "text": {"hex": "#8A5200", "uses": 484},
+        "icon": {"hex": "#B26A00", "uses": 62},
+        "tint": {"hex": "#FFF4E0", "uses": 144}
+      },
+      "blue": {
+        "text": {"hex": "#1E4FBF", "uses": 306},
+        "tint": {"hex": "#EAF1FB", "uses": 195}
+      },
+      "grey": {
+        "text": {"hex": "#555555", "uses": 128},
+        "tint": {"hex": "#F0F0F0", "uses": 64}
+      }
+    },
+
+    "badge": {
+      "alert": {"hex": "#D32F2F", "uses": 131},
+      "ok":    {"hex": "#2E7D32", "uses": 1205}
+    },
+
+    "onInk": {
+      "text": "#FFFFFF",
+      "secondary": "#BDBDBD"
+    },
+
+    "scrim": "rgba(17,17,17,0.40)",
+
+    "measuredUndocumented": {
+      "$comment": "Real colours used inside frames but absent from inwhen-tokens-v2.json. Carried here so nothing is lost; flagged for the designer rather than promoted to tokens.",
+      "nearBlackTag": {
+        "hex": "#101010",
+        "uses": 273,
+        "observedOn": "the neutral-dark Busy tag, and Cancel button label in the sheet-detail variant",
+        "note": "distinct from ink #111111"
+      },
+      "cameraPlate": {
+        "hex": "#161616",
+        "uses": 44,
+        "observedOn": "camera viewfinder plate behind 'Point at a barcode' / 'Paused' (radius 20)"
+      }
+    },
+
+    "excludedFromTokens": [
+      {
+        "hex": "#1a56db",
+        "occurrences": 9980,
+        "why": "Chrome UA default link colour. The Home quick-action tiles (<a>Stock In / Stock Out) and every tab-bar item (<a>Home / <a>Sheets) never set `color`, so they inherit it. The visible label is rescued by a child span carrying an explicit #111111, which is why it is not obvious on screen."
+      },
+      {
+        "hex": "#000000",
+        "occurrences": 13644,
+        "why": "Chrome UA default text colour, on the transparent semantic <button>/<input> overlay elements the export uses as hit targets. Those elements are not styled by the design CSS at all."
+      },
+      {
+        "hex": "#767676",
+        "occurrences": 72,
+        "why": "Chrome UA inset border on unstyled inputs (measured as `2px inset #767676`)."
+      }
+    ]
+  },
+
+  "stateColor": {
+    "quantity": {
+      "ok": "green — on hand / available normal, or >= what the sheet needs",
+      "low": "amber — fill Low, or available < 25 % of on hand",
+      "bad": "red — 0, or short"
+    },
+    "pickerCount": {
+      "match": "green + check + \"Matches sheet\"",
+      "differs": "red + alert + \"N short / N over\""
+    },
+    "direction": {
+      "in": "blue (tag IN, Stock In icon circle)",
+      "out": "red (tag OUT, Stock Out icon circle)"
+    },
+    "progress": "green fill",
+    "done": "green check",
+    "problem": "red",
+    "waiting": "amber",
+    "stale": "amber",
+    "activeTab": "green icon + label + 4 dp dot",
+    "destructive": "white pill, red text",
+    "fillLevel": {
+      "Empty": "muted",
+      "Low": "amber",
+      "Half": "green",
+      "High": "green",
+      "Full": "red"
+    },
+    "rule": "every coloured element also carries an icon or a word"
+  },
+
+  "dark": {
+    "$comment": "Tokens only; the export contains no dark-mode screens. Not implemented in this prompt.",
+    "mono": {
+      "ink": "#F2F2F2", "white": "#0E0E0E", "card": "#161616", "surface": "#1F1F1F",
+      "border": "#2A2A2A", "text2": "#B8B8B8", "muted": "#8A8A8A",
+      "disabled": "#4A4A4A", "track": "#2A2A2A"
+    },
+    "primaryButton": {"fill": "#F2F2F2", "text": "#0E0E0E"},
+    "status": {
+      "red":   {"text": "#FF8A80", "tint": "#3A1A1A"},
+      "green": {"text": "#81C784", "tint": "#13301A"},
+      "amber": {"text": "#FFC46B", "icon": "#FFB74D", "tint": "#3A2A0F"},
+      "blue":  {"text": "#8AB4F8", "tint": "#172A4A"},
+      "grey":  {"text": "#BDBDBD", "tint": "#262626"}
+    },
+    "badge": "#EF5350",
+    "scrim": "rgba(0,0,0,0.6)"
+  },
+
+  "tags": {
+    "IN": "blue", "OUT": "red", "DRAFT": "grey", "NEEDS PICKER": "amber",
+    "ASSIGNED": "blue", "IN PROGRESS": "blue", "AT DESK": "amber", "DONE": "green",
+    "CANCELLED": "grey", "PROBLEM": "red", "STALE": "amber", "FREE": "green",
+    "BUSY": "grey", "INCOMING": "blue", "RESERVED": "amber", "LOW": "amber",
+    "HALF": "green", "FULL": "red"
+  },
+
+  "font": {
+    "family": "Onest",
+    "fallback": ["Noto Sans", "Noto Sans Telugu", "Noto Sans Devanagari", "system-ui", "sans-serif"],
+    "cssStackInExport": "Onest, \"Noto Sans\", \"Noto Sans Telugu\", \"Noto Sans Devanagari\", system-ui, sans-serif",
+    "weights": [400, 500, 600],
+    "numerals": "tabular",
+    "$comment": "Onest ships no Telugu or Devanagari glyphs (verified: cmap has neither U+0C15 nor U+0915). The 08-responsive.html Telugu and Hindi boards therefore render entirely in the fallback — the two type scales must be chosen so those scripts still fit. Font files instanced from the Onest variable font into assets/fonts/Onest-{Regular,Medium,SemiBold}.ttf."
+  },
+
+  "typography": {
+    "$comment": "Declared roles below; `usesStaff` / `usesPicker` are measured occurrence counts inside frames of each group, split by screen number (29-34 = picker). Roles sharing an identical size/line-height/weight triple share one count and are marked `sharedWith`.",
+
+    "staff": {
+      "root":     {"size": 24, "lineHeight": 30, "weight": 500, "uses": 158,   "usage": "screen title"},
+      "child":    {"size": 13, "lineHeight": 16, "weight": 500, "uppercase": true, "letterSpacing": 0.8, "uses": 121, "usage": "child-screen kicker"},
+      "sheet":    {"size": 16, "lineHeight": 22, "weight": 500, "uses": 928,   "sharedWith": ["ctitle", "amount"], "usage": "sheet number in list"},
+      "ctitle":   {"size": 16, "lineHeight": 22, "weight": 500, "uses": 928,   "sharedWith": ["sheet", "amount"], "usage": "card title"},
+      "section":  {"size": 15, "lineHeight": 20, "weight": 500, "uses": 884,   "sharedWith": ["btn", "chip"], "usage": "section header (NEEDS ATTENTION)"},
+      "body":     {"size": 14, "lineHeight": 20, "weight": 400, "uses": 0,     "usage": "default prose — declared but never rendered in any staff frame"},
+      "bodym":    {"size": 14, "lineHeight": 20, "weight": 500, "uses": 0,     "usage": "medium prose — declared but never rendered"},
+      "cap":      {"size": 13, "lineHeight": 18, "weight": 400, "uses": 1470,  "sharedWith": ["lab", "btn2"], "usage": "meta line"},
+      "capm":     {"size": 13, "lineHeight": 18, "weight": 500, "uses": 245,   "usage": "medium meta line"},
+      "lab":      {"size": 13, "lineHeight": 18, "weight": 400, "uses": 1470,  "sharedWith": ["cap", "btn2"], "usage": "field label"},
+      "tag":      {"size": 12, "lineHeight": 14, "weight": 500, "uppercase": true, "letterSpacing": 0.6, "uses": 416, "usage": "status tag"},
+      "badge":    {"size": 12, "lineHeight": 14, "weight": 500, "uses": 88,    "usage": "notification count badge"},
+      "amount":   {"size": 16, "lineHeight": 22, "weight": 500, "uses": 928,   "sharedWith": ["sheet", "ctitle"], "usage": "trailing quantity"},
+      "stat":     {"size": 22, "lineHeight": 26, "weight": 500, "uses": 47,    "usage": "stat card value"},
+      "stat2":    {"size": 20, "lineHeight": 24, "weight": 500, "uses": 8,     "usage": "stat value when all three do not fit"},
+      "btn":      {"size": 15, "lineHeight": 20, "weight": 500, "uses": 884,   "sharedWith": ["section", "chip"], "usage": "primary button label"},
+      "chip":     {"size": 15, "lineHeight": 20, "weight": 500, "uses": 884,   "sharedWith": ["section", "btn"], "usage": "filter chip label"},
+      "btn2":     {"size": 13, "lineHeight": 18, "weight": 400, "uses": 1470,  "sharedWith": ["cap", "lab"], "usage": "secondary button label"},
+      "ctitle4":  {"size": 16, "lineHeight": 22, "weight": 400, "uses": 66,    "usage": "regular-weight card title"},
+      "input":    {"size": 15, "lineHeight": 20, "weight": 400, "uses": 141,   "usage": "text input"},
+      "tab":      {"size": 11, "lineHeight": 14, "weight": 500, "uses": 520,   "sharedWith": ["tabon"], "usage": "tab bar label, inactive"},
+      "tabon":    {"size": 11, "lineHeight": 14, "weight": 500, "uses": 520,   "sharedWith": ["tab"], "usage": "tab bar label, active"}
+    },
+
+    "picker": {
+      "$comment": "The designer's pickerMap. Picker screens render staff roles at picker sizes; nothing drops below 15 except tags, badges and the Count column labels.",
+      "pchild":  {"size": 15, "lineHeight": 20, "weight": 500, "uppercase": true, "letterSpacing": 0.8, "uses": 81,  "usage": "picker child kicker (GO TO RACK)"},
+      "pname":   {"size": 18, "lineHeight": 24, "weight": 500, "uses": 348, "sharedWith": ["ctitle", "amount", "sheet", "stat", "section-to-chip"], "usage": "product / item name — the picker ctitle"},
+      "pmeta":   {"size": 15, "lineHeight": 20, "weight": 400, "uses": 760, "usage": "product meta — cap, body, btn2, input in picker context"},
+      "pmetam":  {"size": 15, "lineHeight": 20, "weight": 500, "uses": 345, "usage": "medium product meta — bodym, capm, section, chip"},
+      "pbtn":    {"size": 16, "lineHeight": 20, "weight": 500, "uses": 170, "usage": "picker button label"},
+      "pkey":    {"size": 20, "lineHeight": 24, "weight": 500, "uses": 72,  "usage": "count key label"},
+      "pcode":   {"size": 32, "lineHeight": 36, "weight": 600, "uses": 86,  "usage": "rack code inside the 52 px outlined pill"},
+      "pcount":  {"size": 36, "lineHeight": 40, "weight": 600, "uses": 50,  "usage": "picker count, the largest type in the app"},
+      "tag":     {"size": 12, "lineHeight": 14, "weight": 500, "uppercase": true, "letterSpacing": 0.6, "uses": 62, "usage": "status tag — unchanged from staff"},
+      "tab":     {"size": 11, "lineHeight": 14, "weight": 500, "uses": 10,  "usage": "tab bar label — unchanged from staff"},
+      "countLabel": {"size": 13, "lineHeight": 18, "weight": 400, "uses": 42, "usage": "Count column label — the only picker text below 15 outside tags/badges"}
+    },
+
+    "pickerMap": {
+      "cap": "pmeta", "capm": "pmetam", "body": "pmeta", "bodym": "pmetam",
+      "btn2": "pmeta", "input": "pmeta", "btn": "pbtn", "ctitle": "pname",
+      "ctitle4": "pname", "amount": "pname", "section": "pmetam", "sheet": "pname",
+      "stat": "pname", "chip": "pmetam", "child": "pchild"
+    },
+
+    "typeRules": {
+      "maxSizesPerScreen": 4,
+      "exceptions": {"tag": 12, "badge": 12, "tabLabel": 11},
+      "pickerChildTitle": "15 caps (staff 13 caps); picker text is never below 15 except tags, badges and the Count column labels (13)",
+      "statValue": "22/26; if any of the three values does not fit, all three drop to 20/24; never abbreviated (1,24,500)"
+    },
+
+    "measuredCombinationsWithoutADeclaredRole": {
+      "$comment": "Real measured combos that match no declared role. Grouped by cause.",
+      "from130PercentTextBoards": [
+        {"size": 21, "lineHeight": 29, "weight": 500, "uses": 26, "note": "15/20 x 1.4 — the 130 % board of 08-responsive.html"},
+        {"size": 29, "lineHeight": 34, "weight": 500, "uses": 3},
+        {"size": 31, "lineHeight": 39, "weight": 500, "uses": 2},
+        {"size": 21, "lineHeight": 29, "weight": 400, "uses": 4},
+        {"size": 16, "lineHeight": 20.8, "weight": 500, "uses": 2},
+        {"size": 16, "lineHeight": 20.8, "weight": 400, "uses": 2},
+        {"size": 18, "lineHeight": 23.4, "weight": 500, "uses": 2},
+        {"size": 41, "lineHeight": 41, "weight": 600, "uses": 2},
+        {"size": 48, "lineHeight": 48, "weight": 600, "uses": 2}
+      ],
+      "fromTabletAndLandscapeBoards": [
+        {"size": 26, "lineHeight": 31, "weight": 500, "uses": 4},
+        {"size": 23, "lineHeight": 31, "weight": 500, "uses": 17},
+        {"size": 42, "lineHeight": 47, "weight": 600, "uses": 7},
+        {"size": 47, "lineHeight": 52, "weight": 600, "uses": 4},
+        {"size": 21, "lineHeight": 26, "weight": 500, "uses": 4}
+      ],
+      "unexplained": [
+        {"size": 13, "lineHeight": 16.9, "weight": 500, "uses": 12, "note": "fractional line-height, probably a flex-height side effect"},
+        {"size": 13, "lineHeight": 16.9, "weight": 400, "uses": 12, "note": "as above"},
+        {"size": 14, "lineHeight": 18, "weight": 500, "uses": 5, "note": "closest declared role is bodym 14/20 — line-height differs"},
+        {"size": 14, "lineHeight": 18.2, "weight": 400, "uses": 2, "note": "closest declared role is body 14/20"},
+        {"size": 16, "lineHeight": 14, "weight": 500, "uses": 4, "note": "line-height below font size — likely a clipped one-line label"},
+        {"size": 17, "lineHeight": 23, "weight": 400, "uses": 39, "note": "largest single unexplained group; flag to designer"},
+        {"size": 17, "lineHeight": 23, "weight": 500, "uses": 8},
+        {"size": 17, "lineHeight": 17, "weight": 600, "uses": 6},
+        {"size": 17, "lineHeight": 21, "weight": 500, "uppercase": true, "letterSpacing": 0.8, "uses": 4},
+        {"size": 20, "lineHeight": 26, "weight": 500, "uses": 8},
+        {"size": 20, "lineHeight": 26, "weight": 400, "uses": 1},
+        {"size": 21, "lineHeight": 21, "weight": 600, "uses": 6}
+      ]
+    }
+  },
+
+  "radii": {
+    "pill":          {"px": 999, "uses": 2969, "note": "every button, tag, chip, outlined rack pill"},
+    "card":          {"px": 20,  "uses": 872},
+    "input":         {"px": 16,  "uses": 207},
+    "photoPicker":   {"px": 12,  "uses": 270},
+    "photoStaff":    {"px": 10,  "uses": 258},
+    "progress":      {"px": 2,   "uses": 2131},
+    "sheetTop":      {"px": 28,  "uses": 28},
+    "invertedHeaderBottom": {"px": 24, "uses": 29},
+    "phone":         {"px": 40,  "note": "the design frame corner only — not an app radius"},
+    "observedUndeclared": [
+      {"px": 8, "uses": 182, "note": "small inner radius"},
+      {"px": 4, "uses": 144}
+    ]
+  },
+
+  "borders": {
+    "cardHairline":  {"spec": "1px solid #E6E6E6", "uses": 2802},
+    "outlinedRing":  {"spec": "1px solid #111111", "uses": 597},
+    "ringHeavy":     {"spec": "2px solid #111111", "uses": 103, "note": "same measurement as rackCodePill — the rack-code pill is where 2 px ink rings occur"},
+    "rackCodePill":  {"spec": "2px solid #111111", "uses": 103,
+      "note": "the outlined rack-code pill. MEASURED 2px on both the Components board and the picker phone frames (03-picker.html, screens 29-32). The designer's own token board says 3px; the frames render 2px everywhere, so 2px is authoritative.",
+      "declaredByDesigner": "3px",
+      "correction": "2px"},
+    "onInkHairline": {"spec": "1px solid #FFFFFF", "uses": 172},
+    "onInkThick":    {"spec": "2px solid #FFFFFF", "uses": 205},
+    "disabled":      {"spec": "1px solid #BDBDBD", "uses": 15},
+    "excluded":      {"spec": "2px inset #767676", "uses": 72, "why": "Chrome UA inset border on unstyled inputs"}
+  },
+
+  "spacing": {
+    "$comment": "Declared values with the measured padding/gap combinations that evidence them.",
+    "grid":            {"px": 4},
+    "labelToValue":    {"px": 4},
+    "tabDotGap":       {"px": 2},
+    "betweenCards":    {"px": 10,  "measuredGaps": 920},
+    "gutter":          {"px": 20,  "measuredPadding": "20px 20px 12px x325 (header), 20px 20px x273 (picker card)"},
+    "cardPad":         {"px": 16,  "measuredPadding": "16px all sides x474"},
+    "cardPadPicker":   {"px": 20,  "measuredPadding": "20px all sides x273"},
+    "iconToText":      {"px": 12,  "measuredGaps": "row+col 12px x2812"},
+    "rowsInCard":      {"px": 12,  "measuredGaps": "row+col 12px x2812"},
+    "betweenSections": {"px": 24,  "measuredPadding": "0px 20px 24px"},
+    "headerTop":       {"px": 20},
+    "headerBottom":    {"px": 12},
+    "searchInset":     {"px": 14},
+    "observedGaps": [
+      {"spec": "row+col 8px", "uses": 2013},
+      {"spec": "row+col 6px", "uses": 1645},
+      {"spec": "row+col 2px", "uses": 373},
+      {"spec": "row+col 0px", "uses": 435}
+    ],
+    "observedPadding": [
+      {"spec": "12px 0px 12px 0px", "uses": 193, "note": "edge-to-edge list row"},
+      {"spec": "8px 16px", "uses": 80, "note": "tag / badge padding"},
+      {"spec": "4px 16px", "uses": 49},
+      {"spec": "8px 20px 24px 20px", "uses": 46},
+      {"spec": "26px 16px", "uses": 32, "note": "the 88-high Home quick-action tile"},
+      {"spec": "40px 20px", "uses": 60, "note": "empty-state breathing room"}
+    ]
+  },
+
+  "anatomy": {
+    "row": "[frame 48 staff / 64 picker, centred on the text block] [title 16/22 (2 lines with a frame), sub 13/18, tags 24 with 8 above] [trailing: qty + chevron 20, right-aligned, centred on the block]",
+    "listIcon": "20 in a 36 circle",
+    "headerButtons": "40 disc, 20 icon, 48 hit area overhanging by 4",
+    "search": "48 high, icon 20 at 14 from the left edge, scan icon mirrored at 14 from the right",
+    "tabBar": "five equal items, icon 22, label 11/14 500, 4 px dot 2 below the label",
+    "progress": "4 high, radius 2, green",
+    "statCards": "label 18, value 26, unit 18; widths follow content, gap 10",
+    "summaryCard": "detail screens: one card, columns of label 13 over value 16 + unit 13"
+  },
+
+  "size": {
+    "tapMin": 48,
+    "roundButton": 40, "roundButtonHit": 48, "roundIcon": 20,
+    "icon": 20, "tabIcon": 22, "chevron": 20,
+    "listIcon": 20, "listIconFrame": 36,
+    "label": 18, "plabel": 20,
+    "title": 22, "ptitle": 24,
+    "statLabel": 18, "statValue": 26, "statValueSmall": 24, "statUnit": 18,
+    "tag": 24,
+    "rackStaff": 28, "rackPicker": 52,
+    "button": 56, "pickerButton": 60,
+    "chip": 40, "chipHit": 48,
+    "input": 48, "search": 48,
+    "headerRow": 40,
+    "frameStaff": 48, "framePicker": 64,
+    "tabBar": 56, "tabDot": 4,
+    "progress": 4,
+    "counterKey": 60, "countBox": 52,
+    "photoStaff": 48, "photoPicker": 64,
+    "minText": 13,
+    "minTextExceptions": {"tag": 12, "tabLabel": 11},
+    "pickerMeta": 15
+  },
+
+  "pillCentring": {
+    "baselineRatio": 0.62,
+    "rule": "text baseline at 0.62 x pill height",
+    "shift": "top = 0.62h - (h/2 + 0.33 * size)",
+    "onestMetrics": {"ascent": 0.97, "descent": 0.31, "cap": 0.71, "x": 0.53},
+    "exception": "picker rack code 32 in a 52 pill is cap-centred (0.62 h would sit it 5 px high)"
+  },
+
+  "elevation": {
+    "none": "everything — cards are bordered, never shadowed",
+    "bottomSheet": "0 -8 32 rgba(17,17,17,0.16)"
+  },
+
+  "motion": {
+    "press": "100ms ease-out",
+    "sheet": "220ms cubic-bezier(.2,.8,.2,1)",
+    "toast": "in 180ms, hold 4000ms, out 140ms",
+    "reduceMotion": "fade only"
+  },
+
+  "haptic": {"success": [80], "error": [40, 60, 40, 60, 40]},
+
+  "poll": {"intervalMs": 20000, "staleAfterMs": 60000},
+
+  "copy": {
+    "rootTitle": "<= 2 words, one line",
+    "childTitle": "the object, uppercase",
+    "staffCaption": "only a number or a time",
+    "pickerInstruction": "<= 4 words",
+    "button": "verb + object; second line = number only",
+    "separator": "comma or a second line, never a middle dot"
+  },
+
+  "components": [
+    "RootHeader", "ChildHeader", "InvertedHeader", "Card", "ListCard", "StatCard",
+    "Tag", "OutlinedTag", "RackPill", "FillGauge", "Quantity", "Button",
+    "RoundButton", "Chips", "SearchInput", "Field", "Toggle", "Stepper",
+    "PickerCounter", "PhotoFrame", "Progress", "LiveIndicator", "Banner", "Toast",
+    "BottomSheet", "BottomBar", "TabBar", "EmptyState", "Skeleton",
+    "CameraFinder", "GunPlate", "VoiceNote", "LabelPreview", "SettingRow",
+    "AttentionRow"
+  ],
+
+  "crossCheck": {
+    "$comment": "Declared value vs. measured value for every quantity that could be compared. They agree.",
+    "results": [
+      {"token": "color.mono.ink",              "declared": "#111111", "measured": "#111111", "agrees": true},
+      {"token": "color.mono.border",           "declared": "#E6E6E6", "measured": "#E6E6E6", "agrees": true},
+      {"token": "color.mono.surface",          "declared": "#F5F5F5", "measured": "#F5F5F5", "agrees": true},
+      {"token": "color.mono.track",            "declared": "#EEEEEE", "measured": "#EEEEEE", "agrees": true},
+      {"token": "color.mono.text2",            "declared": "#4A4A4A", "measured": "#4A4A4A", "agrees": true},
+      {"token": "color.mono.muted",            "declared": "#6F6F6F", "measured": "#6F6F6F", "agrees": true},
+      {"token": "color.mono.disabled",         "declared": "#BDBDBD", "measured": "#BDBDBD", "agrees": true},
+      {"token": "color.status.red.text",       "declared": "#C62828", "measured": "#C62828", "agrees": true},
+      {"token": "color.status.red.tint",       "declared": "#FDEBEB", "measured": "#FDEBEB", "agrees": true},
+      {"token": "color.status.green.text",     "declared": "#2E7D32", "measured": "#2E7D32", "agrees": true},
+      {"token": "color.status.green.tint",     "declared": "#E8F5E9", "measured": "#E8F5E9", "agrees": true},
+      {"token": "color.status.amber.text",     "declared": "#8A5200", "measured": "#8A5200", "agrees": true},
+      {"token": "color.status.amber.icon",     "declared": "#B26A00", "measured": "#B26A00", "agrees": true},
+      {"token": "color.status.amber.tint",     "declared": "#FFF4E0", "measured": "#FFF4E0", "agrees": true},
+      {"token": "color.status.blue.text",      "declared": "#1E4FBF", "measured": "#1E4FBF", "agrees": true},
+      {"token": "color.status.blue.tint",      "declared": "#EAF1FB", "measured": "#EAF1FB", "agrees": true},
+      {"token": "color.status.grey.text",      "declared": "#555555", "measured": "#555555", "agrees": true},
+      {"token": "color.status.grey.tint",      "declared": "#F0F0F0", "measured": "#F0F0F0", "agrees": true},
+      {"token": "color.badge.alert",           "declared": "#D32F2F", "measured": "#D32F2F", "agrees": true},
+      {"token": "radius.card",                 "declared": 20,   "measured": 20,   "agrees": true},
+      {"token": "radius.input",                "declared": 16,   "measured": 16,   "agrees": true},
+      {"token": "radius.photoStaff",           "declared": 10,   "measured": 10,   "agrees": true},
+      {"token": "radius.photoPicker",          "declared": 12,   "measured": 12,   "agrees": true},
+      {"token": "radius.pill",                 "declared": 999,  "measured": 999,  "agrees": true},
+      {"token": "radius.progress",             "declared": 2,    "measured": 2,    "agrees": true},
+      {"token": "radius.sheetTop",             "declared": 28,   "measured": 28,   "agrees": true},
+      {"token": "space.gutter",                "declared": 20,   "measured": 20,   "agrees": true},
+      {"token": "space.cardPad",               "declared": 16,   "measured": 16,   "agrees": true},
+      {"token": "space.cardPadPicker",         "declared": 20,   "measured": 20,   "agrees": true},
+      {"token": "space.betweenCards",          "declared": 10,   "measured": 10,   "agrees": true},
+      {"token": "space.iconToText",            "declared": 12,   "measured": 12,   "agrees": true},
+      {"token": "size.button",                 "declared": 56,   "measured": 56,   "agrees": true},
+      {"token": "size.input",                  "declared": 48,   "measured": 48,   "agrees": true},
+      {"token": "size.search",                 "declared": 48,   "measured": 48,   "agrees": true},
+      {"token": "size.chip",                   "declared": 40,   "measured": 40,   "agrees": true},
+      {"token": "size.tag",                    "declared": 24,   "measured": 24,   "agrees": true},
+      {"token": "size.rackStaff",              "declared": 28,   "measured": 28,   "agrees": true},
+      {"token": "size.rackPicker",             "declared": 52,   "measured": 52,   "agrees": true},
+      {"token": "borders.rackCodePill",        "declared": "3px", "measured": "2px", "agrees": false,
+       "resolution": "Designer's token board says 3px. The rendered frames say 2px, on both the Components board and every picker phone frame. Code follows the frames; the designer's value is flagged for correction."},
+      {"token": "typography.staff.tag.padding", "declared": "not stated", "measured": "10px", "agrees": null,
+       "resolution": "Tag side padding was absent from the designer's token board; measured 10px."},
+      {"token": "size.chip.padding",           "declared": "not stated", "measured": "12px", "agrees": null,
+       "resolution": "Chip side padding was absent from the designer's token board; measured 12px."},
+      {"token": "elevation.toast",             "declared": "not stated", "measured": "radius 999", "agrees": null,
+       "resolution": "The toast is a pill, not a 16-radius block."},
+      {"token": "banner.icon",                 "declared": "not stated", "measured": "36px tinted circle", "agrees": null,
+       "resolution": "The designer's board has no stripe element; banners carry a 36 px status-tinted circle with the glyph."},
+      {"token": "icon.stroke",                 "declared": "not stated", "measured": "1.75", "agrees": null,
+       "resolution": "All glyphs render at 20 x 20 with a 1.75 stroke."},
+      {"token": "fillLevel.Low.segments",      "declared": "not stated", "measured": "1 of 5", "agrees": null,
+       "resolution": "Segment counts are 0/1/3/4/5 for Empty/Low/Half/High/Full — not level+1."},
+      {"token": "fillLevel.Low.colour",        "declared": "amber (text)", "measured": "#B26A00 (icon)", "agrees": false,
+       "resolution": "The gauge is a graphic and takes statusIcon.amber, not the darkened amber used for text."},
+      {"token": "size.tabBar",                 "declared": 56,   "measured": 56,   "agrees": true},
+      {"token": "size.progress",               "declared": 4,    "measured": 4,    "agrees": true},
+      {"token": "size.listIconFrame",          "declared": 36,   "measured": 36,   "agrees": true},
+      {"token": "type.staff.root",             "declared": "24/30/500", "measured": "24/30/500", "agrees": true},
+      {"token": "type.staff.ctitle",           "declared": "16/22/500", "measured": "16/22/500", "agrees": true},
+      {"token": "type.staff.cap",              "declared": "13/18/400", "measured": "13/18/400", "agrees": true},
+      {"token": "type.staff.tag",              "declared": "12/14/500 caps 0.6", "measured": "12/14/500 caps 0.6", "agrees": true},
+      {"token": "type.staff.tab",              "declared": "11/14/500", "measured": "11/14/500", "agrees": true},
+      {"token": "type.staff.stat",             "declared": "22/26/500", "measured": "22/26/500", "agrees": true},
+      {"token": "type.picker.pcode",           "declared": "32/36/600", "measured": "32/36/600", "agrees": true},
+      {"token": "type.picker.pcount",          "declared": "36/40/600", "measured": "36/40/600", "agrees": true},
+      {"token": "type.picker.pname",           "declared": "18/24/500", "measured": "18/24/500", "agrees": true},
+      {"token": "type.picker.pmeta",           "declared": "15/20/400", "measured": "15/20/400", "agrees": true},
+      {"token": "type.picker.pmetam",          "declared": "15/20/500", "measured": "15/20/500", "agrees": true},
+      {"token": "type.picker.pbtn",            "declared": "16/20/500", "measured": "16/20/500", "agrees": true},
+      {"token": "type.picker.pchild",          "declared": "15/20/500 caps 0.8", "measured": "15/20/500 caps 0.8", "agrees": true},
+      {"token": "font.family",                 "declared": "Onest", "measured": "Onest", "agrees": true}
+    ]
+  }
+}

@@ -5,6 +5,8 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, todayLabel, useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
+import {yesterdayLabel} from '../store/persist';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {Movement} from '../store/types';
 import {useTheme, useThemedStyles} from '../theme';
@@ -23,7 +25,6 @@ import {T} from '../ui/T';
 import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {MoveRowCard} from './inventory/ItemCards';
-import {invStrings as s} from './inventory/strings';
 import {RackSkeletonCard} from './racks/RackCards';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'History'>;
@@ -48,6 +49,7 @@ type DayGroup = {day: string; data: Movement[]};
 export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -70,7 +72,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   const header = embedded ? null : (
     <AppHeader
-      title={s.historyTitle}
+      title={t('invHistoryTitle')}
       onBack={() => navigation.goBack()}
       syncState={
         live.busy
@@ -101,7 +103,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
       <SearchField
         value={q}
         onChange={setQ}
-        placeholder={s.historySearch}
+        placeholder={t('invHistorySearch')}
       />
     </View>
   );
@@ -109,10 +111,10 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
   const chips = (
     <ChipRow
       items={[
-        {label: s.filterAll, value: 'all'},
-        {label: s.filterIn, value: 'in'},
-        {label: s.filterOut, value: 'out'},
-        {label: s.filterAdjust, value: 'adjust'},
+        {label: t('invFilterAll'), value: 'all'},
+        {label: t('invFilterIn'), value: 'in'},
+        {label: t('invFilterOut'), value: 'out'},
+        {label: t('invFilterAdjust'), value: 'adjust'},
       ]}
       selected={filter}
       onSelect={v => setFilter(v as Filter)}
@@ -124,8 +126,8 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
       <Screen list embedded={embedded} header={header}>
         <EmptyState
           icon="alert-triangle"
-          title={s.notAllowedTitle}
-          body={s.notAllowedBody}
+          title={t('invNotAllowedTitle')}
+          body={t('invNotAllowedBody')}
         />
       </Screen>
     );
@@ -140,9 +142,9 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           {chips}
         </View>
         <OfflineState
-          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          synced={live.syncedAt ? t('invSyncedFmt', {clock: live.clock}) : t('notSynced')}
           onRetry={live.onReload}
-          title={s.offlineTitle}
+          title={t('noInternet')}
         />
       </Screen>
     );
@@ -188,7 +190,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
         </View>
         <EmptyState
           icon="history"
-          title={filtering ? s.noMatchTitle : s.noMovesTitle}
+          title={filtering ? t('invNoMatchTitle') : t('invNoMovesTitle')}
         />
       </Screen>
     );
@@ -231,7 +233,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
           */}
           {filtering ? (
             <T v="caption" color="secondary">
-              {s.searchingLoaded}
+              {t('invSearchingLoaded')}
             </T>
           ) : null}
         </View>
@@ -239,12 +241,12 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
       ListFooterComponent={
         app.loadingMore ? (
           <T v="caption" color="secondary" style={styles.footer}>
-            {s.loadingMore}
+            {t('invLoadingMore')}
           </T>
         ) : null
       }
       renderSectionHeader={({section}) => {
-        const title = dayTitle(section.day);
+        const title = dayTitle(section.day, t);
         return (
           <SectionHeader
             row
@@ -256,7 +258,7 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
       renderItem={({item: m}) => (
         <MoveRowCard
           title={m.name}
-          caption={s.actorTime(m.actor, m.time)}
+          caption={t('invActorTimeFmt', {actor: m.actor, time: m.time})}
           direction={moveTypeLabel(m.type)}
           tone={m.type === 'out' ? 'out' : m.type === 'adjust' ? 'warn' : 'in'}
           rack={m.rack}
@@ -279,22 +281,13 @@ export const HistoryScreen = ({navigation, embedded}: Props & {embedded?: boolea
 /**
  * `18 — List` titles a group `Today` or `Yesterday` and puts the DATE on the
  * right of the same row, so the reader never has to work it out from the day
- * stamp alone. Anything older keeps its own stamp as the title.
+ * stamp alone. Anything older keeps its own stamp as the title. Day words
+ * come from the keys; the stamp itself is Intl-formatted (see persist).
  */
-const dayTitle = (day: string) => {
-  const today = todayLabel();
-  if (day === today) return s.today;
-  const y = new Date();
-  y.setDate(y.getDate() - 1);
-  return day === stampOf(y) ? s.yesterday : day;
+const dayTitle = (day: string, t: (key: string) => string) => {
+  if (day === todayLabel()) return t('today');
+  return day === yesterdayLabel() ? t('yesterday') : day;
 };
-
-const stampOf = (d: Date) =>
-  `${d.getDate()} ${
-    ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][
-      d.getMonth()
-    ]
-  }`;
 
 const makeStyles = () => ({
   /** The field’s own 16 above it; see the note at its call site. */

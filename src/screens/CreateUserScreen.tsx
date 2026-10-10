@@ -4,7 +4,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
-import {ROLE_LABEL, type RoleTemplate} from '../store/types';
+import {useStrings} from '../i18n/useStrings';
+import {roleKey} from '../i18n/strings/users';
+import {type RoleTemplate} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
@@ -20,7 +22,6 @@ import {
   Stack,
 } from '../ui/primitives';
 import {pressedStyle, tapLight} from '../platform';
-import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateUser'>;
 
@@ -47,6 +48,7 @@ const TEMPS: RoleTemplate[] = ['Picker', 'FloorManager', 'Manager'];
  */
 export const CreateUserScreen = ({navigation}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [name, setName] = useState('');
@@ -65,7 +67,7 @@ export const CreateUserScreen = ({navigation}: Props) => {
       setError(err);
       return;
     }
-    app.say(s.userCreated);
+    app.say(tr('usersUserCreated'));
     navigation.goBack();
   };
 
@@ -83,14 +85,14 @@ export const CreateUserScreen = ({navigation}: Props) => {
       header={
         <AppHeader
           variant="child"
-          title={s.newUser}
+          title={tr('usersNew')}
           onBack={() => navigation.goBack()}
           closeIcon="x"
         />
       }>
       <Stack gap="x4">
         <Field
-            label={s.name}
+            label={tr('invName')}
             value={name}
             onChange={t => {
               setName(t);
@@ -99,7 +101,7 @@ export const CreateUserScreen = ({navigation}: Props) => {
             autoCapitalize="words"
           />
           <Field
-            label={s.email}
+            label={tr('usersEmail')}
             value={email}
             onChange={t => {
               setEmail(t);
@@ -111,7 +113,7 @@ export const CreateUserScreen = ({navigation}: Props) => {
             autoCorrect={false}
           />
           <Field
-            label={s.tempPassword}
+            label={tr('usersTempPassword')}
             value={password}
             returnKey="password"
             onSubmitEditing={() => {
@@ -127,17 +129,17 @@ export const CreateUserScreen = ({navigation}: Props) => {
               <Pressable
                 onPress={regenerate}
                 accessibilityRole="button"
-                accessibilityLabel={s.tempPassword}
+                accessibilityLabel={tr('usersTempPassword')}
                 style={state => [styles.glyph, pressedStyle('pill')(state)]}>
                 <Icon name="refresh-cw" size={20} color={color.ink} />
               </Pressable>
             }
           />
           <View style={styles.group}>
-            <SectionHeader row title={s.role} />
+            <SectionHeader row title={tr('usersRole')} />
             <ChipRow
               equal
-              items={TEMPS.map(t => ({label: ROLE_LABEL[t], value: t as string}))}
+              items={TEMPS.map(x => ({label: tr(roleKey(x)), value: x as string}))}
               selected={template}
               onSelect={v => setTemplate(v as RoleTemplate)}
             />
@@ -145,7 +147,7 @@ export const CreateUserScreen = ({navigation}: Props) => {
           {error ? <Banner tone="bad" text={error} /> : null}
       </Stack>
       <BottomBar>
-        <PrimaryButton label={s.createUser} onPress={save} busy={busy} />
+        <PrimaryButton label={tr('usersCreateUser')} onPress={save} busy={busy} />
       </BottomBar>
     </Screen>
   );

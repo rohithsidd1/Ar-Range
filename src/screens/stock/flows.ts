@@ -1,5 +1,6 @@
 import {confirm, success as hapticSuccess} from '../../platform';
 import type {Sheet} from '../../store/types';
+import {sharedTr} from '../../i18n/langStore';
 import {canFinish, type PendingFirst, type StockApp} from './shared';
 
 /**
@@ -103,12 +104,12 @@ export const finishInLine = async (
   hapticSuccess();
   appRef.current.say(
     p.beforeQty > 0
-      ? `${copy.added(
+       ? `${copy.added(
           p.qtyUnits,
           p.skuName,
           p.rackCode,
           targetNumber,
-        )} · now ${p.beforeQty + p.qtyUnits} on this line`
+         )}${sharedTr('stockNowOnLineFmt', {n: p.beforeQty + p.qtyUnits})}`
       : copy.added(p.qtyUnits, p.skuName, p.rackCode, targetNumber),
   );
   closeEditor();
@@ -150,7 +151,7 @@ export const finishOutLine = async (
           p.skuName,
           p.rackCode,
           targetNumber,
-        )} · now ${p.beforeQty + p.qtyUnits} on this line`
+         )}${sharedTr('stockNowOnLineFmt', {n: p.beforeQty + p.qtyUnits})}`
       : copy.reserved(p.qtyUnits, p.skuName, p.rackCode, targetNumber),
   );
   closeEditor();

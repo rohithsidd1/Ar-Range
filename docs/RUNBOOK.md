@@ -1,4 +1,4 @@
-# AR Range — Runbook
+# InWhen — Runbook
 
 ## Onboarding a real godown
 
@@ -12,9 +12,10 @@
 4. **Create racks** — Home → RACKS → + CREATE RACK. One rack per physical
    shelf unit, before any truck. Zone and note are optional but free.
 5. **Print labels** — RACKS → PRINT ALL LABELS → share/print the image →
-   stick one label per rack. The QR encodes `ARR-RACK:<token>`, not the
+   stick one label per rack. The QR encodes `INW-RACK:<token>`, not the
    rack id. If a label is lost or leaked, Rack Detail → QR LABEL →
-   NEW CODE rotates it; old labels die.
+   NEW CODE rotates it; old labels die. Old `ARR-RACK:` labels became
+   invalid with the InWhen upgrade — reprint all labels after the upgrade.
 6. **Create pickers** — Settings → Users → CREATE USER → template Picker.
    Give them the temp password; they sign in and land on My work. A picker
    is assignable only with the explicit `pick_sheet` tick (the Picker
@@ -54,7 +55,9 @@ for the surplus (or an IN sheet for the shortfall) so the rack ends at the
 truth. The original movement stays in history.
 
 **Rack label lost/damaged.** Rack Detail → QR LABEL → NEW CODE. Print and
-stick the new label; the old token stops working.
+stick the new label; the old token stops working. Reprint all labels after
+the InWhen upgrade: labels printed before it encode `ARR-RACK:` and no
+longer scan.
 
 **Reservation stuck on a draft.** OUT drafts reserve stock. Close the draft
 and choose RELEASE & CANCEL — the reservation returns to available.

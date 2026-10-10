@@ -1,4 +1,4 @@
--- AR Range migration 008 — privacy RLS + names view.
+-- InWhen migration 008 — privacy RLS + names view.
 -- Run AFTER 007 succeeded. Additive and idempotent: drop policy if exists then create.
 
 -- profiles: full-row select for staff roles, own-row for everyone else.

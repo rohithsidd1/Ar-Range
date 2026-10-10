@@ -22,7 +22,7 @@ import {SkuPhoto} from '../ui/SkuPhoto';
 import {refreshControlProps, scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {SkuListCard, SkuSkeletonCard} from './inventory/ItemCards';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Catalog'>;
 
@@ -44,6 +44,7 @@ type Filter = 'all' | 'incoming' | 'none';
 export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -85,7 +86,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
       <SearchField
         value={q}
         onChange={setQ}
-        placeholder={s.catalogSearch}
+        placeholder={t('invCatalogSearch')}
         onScan={() => go('FindScan', {})}
       />
     </View>
@@ -95,9 +96,9 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
     <ChipRow
       equal
       items={[
-        {label: s.filterAll, value: 'all'},
-        {label: s.filterIncoming, value: 'incoming'},
-        {label: s.filterNone, value: 'none'},
+        {label: t('invFilterAll'), value: 'all'},
+        {label: t('invFilterIncoming'), value: 'incoming'},
+        {label: t('invFilterNone'), value: 'none'},
       ]}
       selected={filter}
       onSelect={v => setFilter(v as Filter)}
@@ -106,7 +107,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 
   const header = embedded ? null : (
     <AppHeader
-      title={s.catalog}
+      title={t('invCatalog')}
       onBack={() => navigation.goBack()}
       syncState={
         live.busy
@@ -119,7 +120,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   );
 
   const request = canRequest
-    ? {label: s.requestItem, onPress: () => go('CreateSku', {mode: 'request'})}
+    ? {label: t('invRequestItem'), onPress: () => go('CreateSku', {mode: 'request'})}
     : undefined;
 
   if (!canCreate && !canRequest) {
@@ -127,8 +128,8 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
       <Screen list embedded={embedded} header={header}>
         <EmptyState
           icon="alert-triangle"
-          title={s.notAllowedTitle}
-          body={s.notAllowedBody}
+          title={t('invNotAllowedTitle')}
+          body={t('invNotAllowedBody')}
         />
       </Screen>
     );
@@ -141,9 +142,9 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
       <Screen list embedded={embedded} header={header}>
         <View style={styles.head}>{search}</View>
         <OfflineState
-          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          synced={live.syncedAt ? t('invSyncedFmt', {clock: live.clock}) : t('notSynced')}
           onRetry={live.onReload}
-          title={s.offlineTitle}
+          title={t('noInternet')}
         />
       </Screen>
     );
@@ -162,7 +163,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
     );
   }
 
-  const requestOutline = {label: s.requestItem, onPress: () => go('CreateSku', {mode: 'request'}), outline: true};
+  const requestOutline = {label: t('invRequestItem'), onPress: () => go('CreateSku', {mode: 'request'}), outline: true};
 
   if (rows.length === 0) {
     return (
@@ -170,7 +171,7 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
         <View style={styles.head}>{search}</View>
         <EmptyState
           icon={q ? 'search' : 'package'}
-          title={q ? s.noMatchTitle : s.catalogEmptyTitle}
+          title={q ? t('invNoMatchTitle') : t('invEmptyTitle')}
           body={q ? q : undefined}
           action={request ? (q ? requestOutline : request) : undefined}
         />

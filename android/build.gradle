@@ -1,9 +1,9 @@
 buildscript {
     ext {
-        buildToolsVersion = "34.0.0"
+        buildToolsVersion = "35.0.0"
         minSdkVersion = 24
-        compileSdkVersion = 34
-        targetSdkVersion = 34
+        compileSdkVersion = 35
+        targetSdkVersion = 35
         ndkVersion = "26.1.10909125"
         kotlinVersion = "1.9.24"
     }
@@ -12,7 +12,7 @@ buildscript {
         mavenCentral()
     }
     dependencies {
-        classpath("com.android.tools.build:gradle")
+        classpath("com.android.tools.build:gradle:8.6.0")
         classpath("com.facebook.react:react-native-gradle-plugin")
         classpath("org.jetbrains.kotlin:kotlin-gradle-plugin")
         classpath("com.google.gms:google-services:4.4.2")
@@ -20,28 +20,3 @@ buildscript {
 }
 
 apply plugin: "com.facebook.react.rootproject"
-
-/*
- * `androidx.core` is pinned back to the last version that compiles against
- * android-34.
- *
- * Something in the graph carries a *constraint* on androidx.core 1.16.0 (the
- * camera / mlkit / material chain resolves up to it), and 1.16 demands compileSdk
- * 35 and AGP 8.6+. This project is deliberately on compileSdk 34 and AGP 8.5.0 —
- * the versions RN 0.75 ships with — so `:app:checkReleaseAarMetadata` fails on the
- * release variant with "requires ... version 35 or later" and "requires Android
- * Gradle plugin 8.6.0 or higher".
- *
- * 1.13.1 is the newest androidx.core that still targets 34, and it satisfies every
- * requester in the graph (the highest is appcompat 1.7.0 asking for 1.13.0). The
- * alternative — moving to compileSdk 35 and AGP 8.6+ — is a platform bump for the
- * whole project, not a packaging change, so it is not taken on to produce an APK.
- */
-allprojects {
-    configurations.all {
-        resolutionStrategy {
-            force "androidx.core:core:1.13.1"
-            force "androidx.core:core-ktx:1.13.1"
-        }
-    }
-}

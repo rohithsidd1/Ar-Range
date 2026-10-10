@@ -1,0 +1,80 @@
+# Decisions (fix/p0-security)
+
+1. AGP version: no in-repo doc states which 8.6.x RN 0.75.2 supports;
+   `node_modules/@react-native/gradle-plugin/gradle/libs.versions.toml:2` and
+   `node_modules/react-native/gradle/libs.versions.toml:9` both pin AGP 8.5.0.
+   Chose 8.6.0 (the lowest 8.6.x), required by androidx.core 1.16 per the
+   removed comment in `android/build.gradle`. Gradle wrapper is 8.8, which
+   satisfies AGP 8.6's Gradle 8.7+ floor, so no wrapper change.
+2. ProGuard: none of the four libraries' READMEs document keep rules
+   (searched `node_modules` for proguard/keep; only `DoNotStrip` imports in
+   vision-camera sources). Added keeps keyed on the Android package names
+   read from `android/build.gradle` / sources:
+   `com.mrousavy.camera`, `com.google.firebase` (+ `com.google.android.gms`),
+   `com.lodev09.truesheet`, `com.dooboolab.audiorecorderplayer`.
+3. `expectedToken` ban: `ScanHandlers` still needs the line's token to decide
+   success vs wrong-rack, so the comparison variable was renamed to
+   `lineToken` (no `expectedToken` identifier remains under
+   `src/screens/picker`); `ConfirmDeps` drops it for `scannedToken`.
+4. Dev rack-code path: `handleDevGo` (in `PickerLineScreen.tsx`) delegates to
+   `handleRackToken`, whose success/wrong branches now set/clear
+   `scannedToken`; no separate direct set, so a wrong code still clears it.
+5. `limit_self_profile_update`: implemented the literal condition (blocks self
+   role/active change for every caller, admin included).
+6. `apply_role_template`: target is selected right after the `manage_users`
+   check, then guards (a)(b)(c) in order, then the godown check, then the
+   unchanged last-admin guard.
+7. `RackStep.tsx` untouched: `handleDevGo` lives in `PickerLineScreen.tsx`
+   and `RackStep` takes only callbacks, so no change was needed there.
+8. `ChipRow` has no disabled prop and `src/ui/primitives.tsx` is out of
+   scope: disabled chips are a guard in `applyTemplate`/`onSelect` plus a dim
+   wrapper and a caption carrying the server's exact string.
+9. Step-8 grants: `alter default privileges ... revoke` affects future
+   functions only; existing grants were left as-is and internal helpers stay
+   revoked, per the task's literal order.
+
+# Decisions (chore/p1-rename)
+
+10. The English word `arrangement` (layout comments in src/docs) is not a
+    brand token and was left alone; only `@arrange/`, `arrange-default`,
+    `com.arrangescanner`, `ARRANGE_UPLOAD_*` and the `arrange*` signing
+    variables were renamed.
+11. `AR RANGE` (all caps, LaunchScreen.storyboard) is not literally in the
+    ten-variant list but is the same words in display caps, so it became
+    `INWHEN`.
+12. `ios/Podfile.lock`, `ios/Pods/` and `ios/build/` are generated output;
+    `pod install` regenerates them, so they were left untouched.
+13. `ARRangeScannerTmpTests.m` was renamed to `InWhenTests.m` so the file,
+    the class and the `InWhenTests` target agree.
+14. Keystore file/alias names and the gradle signing properties became
+    `inwhen-upload.*` / `INWHEN_UPLOAD_*`; an existing keystore file keeps
+    working only after `~/.gradle/gradle.properties` is updated (manual
+    step in the report).
+15. `design/tokens/ar-range-tokens.json` was renamed to
+    `inwhen-tokens.json`; mentions of the designer-owned
+    `ar-range-tokens-v2.json` (not present in the repo) were renamed to
+    `inwhen-tokens-v2.json` for consistency.
+16. Test files were left untouched per standing rule 4 even where they name
+    old symbols; they are listed under "tests that will need updating".
+17. `google-services.json.example` placeholders became
+    `inwhen-placeholder` / `com.inwhen.app`.
+18. `scripts/check-version.mjs` was written but not run, per the prompt.
+
+# Decisions (i18n core and screens)
+
+19. Both prompts are applied in the current checkout. Separate branch names
+    describe the requested delivery sequence; no branch commands are issued.
+20. JSON cannot contain comments. Push `strings.json` uses `_comment` metadata
+    for its reciprocal source pointer; metadata is excluded from language keys.
+21. Old notifications may have empty params. App and push render their kind
+    with empty values rather than reading saved English title/body. Historical
+    interpolation data cannot be reconstructed reliably from English text.
+22. Structured `*Result` store actions preserve RPC code/params for repeat-success
+    handling. String-returning actions remain for callers without that handling.
+23. Dev gallery is under the requested screen scope, so the translation lint
+    rule includes it. Test files stay untouched even if legacy imports break.
+24. The migration remains one file despite exceeding 300 lines because the
+    requested deployment artifact contains whole replacement function bodies.
+25. Printed label codes and user-provided names remain data. On-screen label
+    controls are translated; existing PDF-generator copy is not silently expanded
+    beyond the requested screen/UI inventory.

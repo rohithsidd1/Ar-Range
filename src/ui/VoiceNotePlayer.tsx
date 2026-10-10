@@ -7,11 +7,13 @@ import {space} from '../theme/tokens';
 import {pressedStyle, rippleFor} from '../platform';
 import {Icon} from './Icon';
 import {T} from './T';
+import {useStrings} from '../i18n/useStrings';
 
 export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const voice = useVoiceNote();
+  const tr = useStrings();
 
   const stopRef = useRef(voice.stopPlay);
   stopRef.current = voice.stopPlay;
@@ -39,7 +41,7 @@ export const VoiceNotePlayer: React.FC<{path: string}> = ({path}) => {
     <Pressable
       onPress={toggle}
       accessibilityRole="button"
-      accessibilityLabel={voice.playing ? 'Stop voice note' : 'Play voice note'}
+      accessibilityLabel={voice.playing ? tr('stopVoice') : tr('playVoice')}
       android_ripple={rippleFor('pill', color.divider)}
       style={state => [styles.btn, pressedStyle('pill')(state)]}>
       <Icon

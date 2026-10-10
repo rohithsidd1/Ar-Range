@@ -100,7 +100,7 @@ describe('Rack: wrong-rack card names scanned and needed', () => {
 
   it('unlocks only on ARR-RACK:<token> matching the line rack', () => {
     expect(scan).toMatch(/stripToken\(payload\)/);
-    expect(scan).toMatch(/token === d\.expectedToken/);
+    expect(scan).toMatch(/token === d\.lineToken/);
   });
 
   it('cards You scanned vs Go to with Scan again to resume', () => {

@@ -10,7 +10,7 @@ import {
 import {Row, SectionHeader, Stack} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {atTime, RES_WORD, userNameOf} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The last seven days of work this desk finished.
@@ -21,6 +21,7 @@ import {inboxStrings as s} from './strings';
  * something a manager edits from their phone at the desk.
  */
 export const RecentSection = () => {
+  const t = useStrings();
   const app = useAppData();
   const resolved = recentResolved(app.issues);
   const reviewed = recentReviewed(app.requests);
@@ -33,9 +34,9 @@ export const RecentSection = () => {
   ) {
     return (
       <View>
-        <SectionHeader title={s.recentTitle} />
+         <SectionHeader title={t('inboxRecentTitle')} />
         <T v="body" color="secondary">
-          {s.recentEmpty}
+           {t('inboxRecentEmpty')}
         </T>
       </View>
     );
@@ -43,14 +44,14 @@ export const RecentSection = () => {
 
   return (
     <View>
-      <SectionHeader title={s.recentTitle} meta={`${s.last7}`} />
+       <SectionHeader title={t('inboxRecentTitle')} meta={t('inboxLast7')} />
       <Stack gap="x3">
         {resolved.map(i => {
           const sheet = app.sheets.find(sh => sh.id === i.sheetId);
           return (
             <Row
               key={`res-${i.id}`}
-              title={i.resolution ? RES_WORD[i.resolution] : s.recentTitle}
+               title={i.resolution ? t(RES_WORD[i.resolution]) : t('inboxRecentTitle')}
               sub={`${
                 sheet ? `${sheet.number}, ` : ''
               }${userNameOf(app.users, i.resolvedBy)}, ${atTime(i.resolvedAt)}`}
@@ -60,7 +61,7 @@ export const RecentSection = () => {
         {reviewed.map(r => (
           <Row
             key={`rev-${r.id}`}
-            title={r.status === 'approved' ? s.recentApproved : s.recentRejected}
+             title={t(r.status === 'approved' ? 'inboxRecentApproved' : 'inboxRecentRejected')}
             sub={`${
               r.status === 'approved' ? r.name : r.rejectReason ?? ''
             }, ${atTime(r.reviewedAt)}`}
@@ -69,10 +70,10 @@ export const RecentSection = () => {
         {received.map(sh => (
           <Row
             key={`rec-${sh.id}`}
-            title={`${sh.number} ${s.received.toLowerCase()}`}
+             title={`${sh.number} ${t('inboxReceived')}`}
             sub={`${app
               .derived(sh)
-              .totalUnits.toLocaleString('en-IN')} ${s.units}, ${atTime(
+               .totalUnits.toLocaleString('en-IN')} ${t('units')}, ${atTime(
               sh.completedAt,
             )}`}
           />

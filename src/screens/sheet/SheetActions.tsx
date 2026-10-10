@@ -5,7 +5,7 @@ import type {SheetActionDef} from '../../store/selectors';
 import {useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {Banner, BottomBar, PrimaryButton} from '../../ui/primitives';
-import {detailStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * SHEET ACTIONS — the bottom bar, and the blocked-cancel banner above it.
@@ -29,6 +29,7 @@ export const SheetActions = ({
   units: number;
   onAction: (key: SheetActionDef['key']) => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const primary = actions.find(a => a.primary) ?? actions[actions.length - 1];
   const secondaries = actions.filter(a => a !== primary);
@@ -40,7 +41,7 @@ export const SheetActions = ({
           <View key={a.key} style={styles.cell}>
             <PrimaryButton
               variant={a.key === 'cancel' ? 'destructive' : 'outline'}
-              label={LABEL[a.key]}
+               label={t(LABEL_KEY[a.key])}
               onPress={() => onAction(a.key)}
               disabled={busy || a.disabled}
             />
@@ -48,10 +49,10 @@ export const SheetActions = ({
         ))}
         <View style={styles.cell}>
           <PrimaryButton
-            label={LABEL[primary.key]}
+             label={t(LABEL_KEY[primary.key])}
             secondLine={
               primary.key === 'received'
-                ? `${units.toLocaleString('en-IN')} ${s.units}`
+                 ? `${units.toLocaleString('en-IN')} ${t('units')}`
                 : undefined
             }
             icon={ICON[primary.key]}
@@ -66,19 +67,20 @@ export const SheetActions = ({
 };
 
 /** `23 — Cancel blocked`: the lock banner with the selector's caption. */
-export const SheetBlockedBanner = ({caption}: {caption: string}) => (
-  <Banner tone="warn" icon="lock" text={s.cannotCancel} sub={caption} />
-);
+export const SheetBlockedBanner = ({caption}: {caption: string}) => {
+  const t = useStrings();
+  return <Banner tone="warn" icon="lock" text={t('sheetCannotCancel')} sub={caption} />;
+};
 
 /** Frame copy: sentence case, verb and object. */
-const LABEL: Record<SheetActionDef['key'], string> = {
-  continue: s.continue,
-  addLines: s.addLines,
-  assign: s.assignPicker,
-  reassign: s.reassign,
-  takeBack: s.takeBack,
-  cancel: s.cancel,
-  received: s.received,
+const LABEL_KEY: Record<SheetActionDef['key'], string> = {
+  continue: 'sheetContinue',
+  addLines: 'sheetAddLines',
+  assign: 'sheetAssignPicker',
+  reassign: 'sheetReassign',
+  takeBack: 'sheetTakeBack',
+  cancel: 'sheetCancel',
+  received: 'sheetReceived',
 };
 
 const ICON: Partial<Record<SheetActionDef['key'], 'plus' | 'check' | 'user'>> = {

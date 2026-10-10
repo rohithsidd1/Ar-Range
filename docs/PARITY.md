@@ -1,4 +1,4 @@
-# AR Range — parity audit
+# InWhen — parity audit
 
 **Step 12, 2026-10-04.** Every one of the export's 34 screens, the frames
 designed for it, the frames the app draws, and what is still open.
@@ -65,7 +65,7 @@ product chrome, so no localisation.
 | Languages | en / te / hi (`sharedTr`, the screen renders before the store) |
 | Gap | none |
 
-Re-checked: ink disc + `AR Range` brand row · 13/18 label over a 48-high
+Re-checked: ink disc + `InWhen` brand row · 13/18 label over a 48-high
 16-radius field (`labelToValue` 4) · focused email ring 2 px ink · password
 with the eye inside the box · 56 ink pill · 13/18 centred footer. All as
 `loginStrings()` and the `Field`/`PrimaryButton` primitives draw them.

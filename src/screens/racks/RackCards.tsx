@@ -5,7 +5,7 @@ import {useThemedStyles, type Colors} from '../../theme';
 import {layout, slots, space, type TextTone} from '../../theme/tokens';
 import {Card, FillBar, Pill, Skeleton} from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {racksStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The rack card of `8 — List`: the code over its item count on the left, the
@@ -37,6 +37,7 @@ export const RackListCard = ({
   incoming: number;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const tone = rackUnitTone(units, level);
   return (
@@ -53,12 +54,12 @@ export const RackListCard = ({
           cross to the right and sit under the count, up against the card's edge.
         */}
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {code}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {items > 0 ? s.items(items) : s.noItems}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {items > 0 ? t('racksItemsFmt', {n: items}) : t('racksNoItems')}
             </T>
           </View>
           <View style={styles.gaugeRow}>
@@ -67,17 +68,17 @@ export const RackListCard = ({
         </View>
         <View style={styles.side}>
           <View style={styles.valueUnit}>
-            <T v="amount" color={tone} numeric numberOfLines={1}>
+             <T v="amount" color={tone} numeric numberOfLines={2}>
               {units.toLocaleString('en-IN')}
             </T>
-            <T v="caption" color={tone} numberOfLines={1}>
-              {s.units}
+             <T v="caption" color={tone} numberOfLines={2}>
+               {t('units')}
             </T>
           </View>
           {reserved > 0 || incoming > 0 ? (
             <View style={styles.tagRow}>
-              {reserved > 0 ? <Pill text={s.reserved} tone="warn" /> : null}
-              {incoming > 0 ? <Pill text={s.incoming} tone="in" /> : null}
+               {reserved > 0 ? <Pill text={t('racksReserved')} tone="warn" /> : null}
+               {incoming > 0 ? <Pill text={t('racksIncoming')} tone="in" /> : null}
             </View>
           ) : null}
         </View>
@@ -127,16 +128,16 @@ export const SummaryCard = ({
         {columns.map(c => (
           <View key={c.label} style={styles.summaryCol}>
             <View style={styles.summaryLabelRow}>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {c.label}
               </T>
             </View>
             <View style={styles.summaryValueRow}>
-              <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={1}>
+               <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={2}>
                 {c.value}
               </T>
               {c.unit ? (
-                <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={1}>
+                 <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={2}>
                   {c.unit}
                 </T>
               ) : null}
@@ -161,10 +162,10 @@ export const ValueUnit = ({
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.valueUnit}>
-      <T v="amount" color={tone} numeric numberOfLines={1}>
+       <T v="amount" color={tone} numeric numberOfLines={2}>
         {value}
       </T>
-      <T v="caption" color={tone} numberOfLines={1}>
+       <T v="caption" color={tone} numberOfLines={2}>
         {unit}
       </T>
     </View>
@@ -194,7 +195,7 @@ const makeStyles = (_color: Colors) => ({
    */
   main: {flex: 1, minWidth: 0, gap: space.x2},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
-  captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  captionRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
   /**
    * The gauge's own row, on the left, and `alignItems: 'flex-start'` on it.
    *
@@ -243,9 +244,9 @@ const makeStyles = (_color: Colors) => ({
   skeletonCol: {flex: 1, gap: layout.scanRowGap, minWidth: 0},
   summaryRow: {flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: space.x3},
   summaryCol: {flex: 1, gap: space.x1, minWidth: 0},
-  summaryLabelRow: {height: slots.summaryLabel, justifyContent: 'center' as const},
+  summaryLabelRow: {minHeight: slots.summaryLabel, justifyContent: 'center' as const},
   summaryValueRow: {
-    height: slots.summaryValue,
+    minHeight: slots.summaryValue,
     flexDirection: 'row' as const,
     alignItems: 'baseline' as const,
     gap: 6,

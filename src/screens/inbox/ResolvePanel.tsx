@@ -22,9 +22,9 @@ import {confirm, success as hapticSuccess} from '../../platform';
 import {ChoiceRow} from './ResolveChoices';
 import {RackChooser, type RackCandidate} from './ResolveRack';
 import {atTime, KIND_WORD, RES_WORD} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
-const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+const FILL_KEYS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'] as const;
 
 /** One resolution as the frame words it: glyph, word, and what it does. */
 type Choice = {
@@ -55,6 +55,7 @@ export const ResolvePanel = ({
   issue: SheetIssue;
   onClose: () => void;
 }) => {
+  const t = useStrings();
   const app = useAppData();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -69,9 +70,9 @@ export const ResolvePanel = ({
 
   if (!sheet || !line) {
     return (
-      <BottomSheet title={s.resolveTitle} onClose={onClose} detents={['content', 'full']}>
+       <BottomSheet title={t('inboxResolveTitle')} onClose={onClose} detents={['content', 'full']}>
         <T v="body" color="secondary">
-          {s.goneLine}
+           {t('inboxGoneLine')}
         </T>
       </BottomSheet>
     );
@@ -81,7 +82,7 @@ export const ResolvePanel = ({
   const asked = line.qtyUnits;
   const counted = issue.countedQty;
   const canAccept = counted != null && !(isOut && counted > asked);
-  const acceptWord = counted != null ? s.accept(counted) : '';
+   const acceptWord = counted != null ? t('inboxAcceptFmt', {n: counted.toLocaleString('en-IN')}) : '';
   const differs = counted != null && counted !== asked;
 
   const candidates: RackCandidate[] = (
@@ -104,19 +105,19 @@ export const ResolvePanel = ({
     if (busyRef.current) {
       return;
     }
-    const word = RES_WORD[resolution];
+     const word = t(RES_WORD[resolution]);
     const ok = await confirm({
-      title: s.resolveAsks(word),
-      body: s.resolveExplains,
+       title: t('inboxResolveAsksFmt', {word}),
+       body: t('inboxResolveExplains'),
       ok: word,
-      cancel: s.cancel,
+       cancel: t('cancel'),
       destructive: resolution === 'dismissed',
     });
     if (!ok) {
       return;
     }
     setBusy(true);
-    const err = await app.resolveIssue({
+    const result = await app.resolveIssueResult({
       issue: issue.id,
       resolution,
       newRack: rackId,
@@ -124,14 +125,14 @@ export const ResolvePanel = ({
       fillLevel: resolution === 'accepted_count' ? fillLevel : null,
     });
     setBusy(false);
-    if (err) {
-      if (isAlreadyDone(err)) {
+    if (result.error) {
+      if (isAlreadyDone(result)) {
         hapticSuccess();
-        app.say(s.alreadyDone);
+         app.say(t('inboxAlreadyDone'));
         onClose();
         return;
       }
-      setError(err);
+      setError(result.error);
       return;
     }
     app.say(word);
@@ -146,26 +147,26 @@ export const ResolvePanel = ({
       icon: 'check',
       consequence:
         counted === 0
-          ? s.nothingMoves
+           ? t('inboxNothingMoves')
           : isOut
-            ? s.acceptTakes(counted, line.rackCode)
-            : s.acceptWrites(counted, line.rackCode),
+             ? t('inboxAcceptTakesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode})
+             : t('inboxAcceptWritesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode}),
     });
   }
   const chosen = candidates.find(c => c.rack.id === rackId);
   choices.push(
     {
       resolution: 'rack_changed',
-      word: s.changeRack,
+       word: t('inboxChangeRack'),
       icon: 'warehouse',
-      consequence: chosen ? s.acceptWrites(asked, chosen.rack.code) : s.pickRack,
+       consequence: chosen ? t('inboxAcceptWritesFmt', {n: asked.toLocaleString('en-IN'), rack: chosen.rack.code}) : t('inboxPickRack'),
     },
-    {resolution: 'sent_back', word: s.sendBack, icon: 'undo-2', consequence: s.retryLine},
-    {resolution: 'dismissed', word: s.dismissLine, icon: 'circle-x', consequence: s.nothingMoves},
+     {resolution: 'sent_back', word: t('inboxSendBack'), icon: 'undo-2', consequence: t('inboxRetryLine')},
+     {resolution: 'dismissed', word: t('inboxDismissLine'), icon: 'circle-x', consequence: t('inboxNothingMoves')},
   );
 
   return (
-    <BottomSheet title={s.resolveTitle} onClose={onClose}>
+     <BottomSheet title={t('inboxResolveTitle')} onClose={onClose}>
       <Stack gap="x4">
         <Card>
           <Stack gap="x2">
@@ -173,21 +174,21 @@ export const ResolvePanel = ({
               {line.skuName}
             </T>
             <Stack gap="x2" direction="row" style={tags}>
-              <Pill text={KIND_WORD[issue.kind]} tone="bad" />
+               <Pill text={t(KIND_WORD[issue.kind])} tone="bad" />
               <RackTag code={line.rackCode} />
             </Stack>
             {differs ? (
               <T v="caption" color="bad" numeric>
-                {s.of(counted ?? 0, asked)}
+                 {t('inboxOfFmt', {a: counted ?? 0, b: asked})}
               </T>
             ) : (
               <T v="caption" color="secondary" numeric>
-                {s.of(counted ?? 0, asked)}
+                 {t('inboxOfFmt', {a: counted ?? 0, b: asked})}
               </T>
             )}
             {issue.note ? <T v="body">{issue.note}</T> : null}
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {`${issue.raisedByName} · ${atTime(issue.createdAt)}`}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {`${issue.raisedByName}, ${atTime(issue.createdAt)}`}
             </T>
             {issue.voicePath ? <VoiceNotePlayer path={issue.voicePath} /> : null}
           </Stack>
@@ -212,7 +213,7 @@ export const ResolvePanel = ({
         {candidates.length > 0 ? (
           <Stack gap="x2">
             <T v="label" color="secondary">
-              {s.pickRack}
+               {t('inboxPickRack')}
             </T>
             <RackChooser
               candidates={candidates}
@@ -226,10 +227,10 @@ export const ResolvePanel = ({
         {canAccept && counted != null && counted > 0 ? (
           <Stack gap="x2">
             <T v="label" color="secondary">
-              {s.fillAfter(line.rackCode)}
+               {t('inboxFillAfterFmt', {rack: line.rackCode})}
             </T>
             <Segmented
-              options={FILL_LABELS.map((label, l) => ({label, value: String(l)}))}
+               options={FILL_KEYS.map((key, l) => ({label: t(key), value: String(l)}))}
               value={String(fillLevel)}
               onChange={v => setFillLevel(Number(v))}
             />
@@ -237,13 +238,13 @@ export const ResolvePanel = ({
         ) : null}
 
         <Field
-          label={s.note}
+           label={t('inboxNote')}
           value={note}
           onChange={t => {
             setNote(t);
             setError('');
           }}
-          placeholder={s.notePlaceholder}
+           placeholder={t('inboxNotePlaceholder')}
           error={error || undefined}
         />
 
@@ -257,7 +258,7 @@ export const ResolvePanel = ({
           />
         ) : (
           <T v="caption" color="secondary" align="center">
-            {s.pickAResolution}
+             {t('inboxPickAResolution')}
           </T>
         )}
       </Stack>

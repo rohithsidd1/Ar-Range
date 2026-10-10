@@ -9,7 +9,7 @@ import {layout, space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
 import {pressedStyle, rippleFor} from '../../platform';
 import {useLayout} from '../../ui/responsive';
-import {homeStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * HOME — the cards the `7 — *` frames draw between the header and the Today
@@ -45,6 +45,7 @@ export const HomeTiles = ({
   onStockIn: () => void;
   onStockOut: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const {isTiny} = useLayout();
   return (
@@ -52,7 +53,7 @@ export const HomeTiles = ({
       <View style={styles.tileCell}>
         <Tile
           icon="arrow-down-to-line"
-          title={s.stockIn}
+           title={t('homeStockIn')}
           tone="blue"
           onPress={onStockIn}
         />
@@ -60,7 +61,7 @@ export const HomeTiles = ({
       <View style={styles.tileCell}>
         <Tile
           icon="arrow-up-from-line"
-          title={s.stockOut}
+           title={t('homeStockOut')}
           tone="red"
           onPress={onStockOut}
         />
@@ -95,17 +96,17 @@ const AttentionRow = ({
           <Icon name={row.icon} size={20} color={glyph} />
         </View>
         <View style={styles.rowText}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {row.title}
           </T>
           {row.caption ? (
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {row.caption}
             </T>
           ) : null}
         </View>
         <View style={styles.rowSide}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {String(row.count)}
           </T>
         </View>
@@ -152,15 +153,16 @@ export const RecentSheetCard = ({
   tags: Array<{text: string; tone: PillTone}>;
   go: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card gapless onPress={go}>
       <View style={styles.recentRow}>
         <View style={styles.rowText}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {number}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
+           <T v="caption" color="secondary" numberOfLines={2}>
             {caption}
           </T>
           <Stack gap="x2" direction="row" style={styles.tagRow}>
@@ -169,7 +171,7 @@ export const RecentSheetCard = ({
             ))}
           </Stack>
         </View>
-        <Numeral value={units} unit={s.units} />
+         <Numeral value={units} unit={t('units')} />
       </View>
     </Card>
   );

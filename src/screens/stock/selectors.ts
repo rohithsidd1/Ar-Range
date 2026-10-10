@@ -1,10 +1,10 @@
 import type {Sheet} from '../../store/types';
 import type {RackCell} from './RackPickerPanel';
-import {FILL_WORDS} from './shared';
+import {fillWord} from './shared';
 
 /** The gauge word for a fill level — shared by every surface that draws one. */
 export const wordFor = (level: number): string =>
-  FILL_WORDS[Math.max(0, Math.min(4, level))] as string;
+  fillWord(level);
 
 /**
  * The racks holding an item, in the order the tiles read best: most available

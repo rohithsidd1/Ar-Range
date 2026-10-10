@@ -27,7 +27,6 @@ import {Icon} from '../ui/Icon';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {tapLight, success as hapticSuccess} from '../platform/haptics';
-import {fillTemplate} from './picker/shared';
 import {WideCta, WideLineRow, WideSheetCard, type WideRow} from './picker/PickerHomeWide';
 import {FinishedCard, NoSheetBody, type Finished} from './picker/PickerHomeEmpty';
 
@@ -194,7 +193,7 @@ export const PickerHomeScreen = ({}: Props) => {
   const first = pending[0] ?? null;
   const firstVerb = first ? (active.type === 'in' ? tr('putVerb') : tr('takeVerb')) : '';
   const goLabel = first
-    ? fillTemplate(tr('goToRackFmt'), {rack: first.rackCode})
+    ? tr('goToRackFmt', {rack: first.rackCode})
     : '';
 
   const sheetCard = (
@@ -233,7 +232,7 @@ export const PickerHomeScreen = ({}: Props) => {
         {`${d.totalLines} ${tr('linesWord')}, ${d.totalUnits} ${tr('units')}`}
       </T>
       <T v="bodyStrong" scale="picker" numberOfLines={1}>
-        {fillTemplate(tr('ofDone'), {done: String(d.doneLines), total: String(d.totalLines)})}
+        {tr('ofDone', {done: String(d.doneLines), total: String(d.totalLines)})}
       </T>
       <View style={styles.track}>
         <View
@@ -404,7 +403,7 @@ export const PickerHomeScreen = ({}: Props) => {
           </T>
           <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
             {app.cloudSyncedAt
-              ? fillTemplate(tr('syncedAtFmt'), {time: clockLabel(app.cloudSyncedAt)})
+              ? tr('syncedAtFmt', {time: clockLabel(app.cloudSyncedAt)})
               : tr('checkingEvery')}
           </T>
         </View>
@@ -448,7 +447,7 @@ export const PickerHomeScreen = ({}: Props) => {
         <WideSheetCard
           sheet={active}
           number={active.number}
-          done={fillTemplate(tr('shortDoneFmt'), {
+          done={tr('shortDoneFmt', {
             done: String(d.doneLines),
             total: String(d.totalLines),
           })}

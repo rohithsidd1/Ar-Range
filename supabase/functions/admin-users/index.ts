@@ -1,4 +1,4 @@
-// AR Range admin-users Edge Function (Prompt 14 Stage 7).
+// InWhen admin-users Edge Function (Prompt 14 Stage 7).
 //
 // Moves user creation off the `create_staff` / `reset_staff_password` RPCs
 // (which write directly to auth.users) onto auth.admin with the service role.

@@ -5,7 +5,7 @@ import {useThemedStyles, useTheme, type Colors} from '../../theme';
 import {pressedStyle, rippleFor} from '../../platform';
 import {Icon} from '../../ui/Icon';
 import {BottomSheet, BottomSheetAction, Field} from '../../ui/primitives';
-import {racksStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The rack code field. Uppercased as it is typed — the code is printed on a
@@ -23,9 +23,10 @@ export const RackCodeField = ({
   onChange: (t: string) => void;
   error?: string;
   editable?: boolean;
-}) => (
-  <Field
-    label={s.rackCode}
+}) => {
+  const t = useStrings();
+  return <Field
+    label={t('racksRackCode')}
     value={value}
     onChange={t => onChange(t.toUpperCase())}
     placeholder="B-14"
@@ -34,7 +35,7 @@ export const RackCodeField = ({
     error={error}
     disabled={!editable}
   />
-);
+};
 
 /**
  * The zone field. `10 — New rack` draws it as a select with a chevron-down, so
@@ -53,6 +54,7 @@ export const ZoneField = ({
   onChange: (t: string) => void;
   zones: string[];
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [open, setOpen] = useState(false);
@@ -60,10 +62,10 @@ export const ZoneField = ({
   return (
     <>
       <Field
-        label={s.zone}
+         label={t('racksZone')}
         value={value}
         onChange={onChange}
-        placeholder={s.zone}
+         placeholder={t('racksZone')}
         autoCapitalize="characters"
         trailing={
           others.length > 0 ? (
@@ -71,7 +73,7 @@ export const ZoneField = ({
               onPress={() => setOpen(true)}
               hitSlop={8}
               accessibilityRole="button"
-              accessibilityLabel={s.pickZone}
+               accessibilityLabel={t('racksPickZone')}
               android_ripple={rippleFor('pill', color.divider)}
               style={state => [styles.zoneBtn, pressedStyle('pill')(state)]}>
               <Icon name="chevron-down" size={20} color={color.ink} />
@@ -81,7 +83,7 @@ export const ZoneField = ({
       />
       <BottomSheet
       visible={open}
-      title={s.pickZone}
+       title={t('racksPickZone')}
       onClose={() => setOpen(false)}
       detents={['content', 'full']}>
         {others.map(z => (
@@ -107,15 +109,16 @@ export const NoteField = ({
 }: {
   value: string;
   onChange: (t: string) => void;
-}) => (
-  <Field
-    label={s.note}
+}) => {
+  const t = useStrings();
+  return <Field
+    label={t('racksNote')}
     value={value}
     onChange={onChange}
-    placeholder={s.optional}
+    placeholder={t('racksOptional')}
     autoCapitalize="sentences"
   />
-);
+};
 
 /** Every zone already in use in this godown, sorted. */
 export const zonesOf = (racks: Array<{zone: string}>): string[] => {

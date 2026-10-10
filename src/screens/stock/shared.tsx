@@ -1,7 +1,7 @@
 import {useEffect, useRef, useState} from 'react';
 
 import {error as hapticError} from '../../platform';
-import {clockLabel} from '../../store/AppStore';
+import {sharedTr} from '../../i18n/langStore';
 import type {CatalogRequest, Sheet, Sku} from '../../store/types';
 import type {PillTone} from '../../theme/tokens';
 
@@ -22,7 +22,8 @@ export const byCreatedDesc = (a: Sheet, b: Sheet) =>
   b.createdAt.localeCompare(a.createdAt);
 
 /** The gauge words, shared by every surface that draws a `FillBar`. */
-export const FILL_WORDS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+export const fillWord = (level: number): string =>
+  sharedTr(['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'][Math.max(0, Math.min(4, level))]);
 
 /**
  * What the stock screens need from the store, and nothing more. Each screen
@@ -76,9 +77,11 @@ export const savedLabel = (
   iso: string | null | undefined,
 ): string | undefined => {
   if (!iso) return undefined;
-  const ms = new Date(iso).getTime();
-  if (!Number.isFinite(ms)) return undefined;
-  return clockLabel(ms);
+  const date = new Date(iso);
+  if (!Number.isFinite(date.getTime())) return undefined;
+  return new Intl.DateTimeFormat(undefined, {
+    hour: 'numeric', minute: '2-digit', numberingSystem: 'latn',
+  }).format(date);
 };
 
 /** Live lines only — a cancelled line is not on the sheet. */

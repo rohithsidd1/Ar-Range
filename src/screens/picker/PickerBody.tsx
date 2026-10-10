@@ -64,7 +64,7 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
   if (p.step === 1) {
     const rackBlock = (
       <View style={styles.rackCol}>
-        <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={1}>
+        <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
           {p.isOut ? tr('takeFrom') : tr('goToRack')}
         </T>
         <View style={styles.rackCenter}>

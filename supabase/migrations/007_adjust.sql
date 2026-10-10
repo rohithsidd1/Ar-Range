@@ -1,4 +1,4 @@
--- AR Range migration 007 — manager stock correction (adjust_stock).
+-- InWhen migration 007 — manager stock correction (adjust_stock).
 -- Run AFTER 006 succeeded. Additive and idempotent: create or replace only.
 
 create or replace function public.adjust_stock(

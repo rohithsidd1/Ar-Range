@@ -24,7 +24,7 @@ import {CloseDraftSheet, DraftResumeSheet} from './StockSheets';
 import {StockBody, StockHeader} from './StockBody';
 import {canFinish} from './shared';
 import {useStockOut} from './useStockOut';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockOut'>;
 
@@ -43,6 +43,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'StockOut'>;
  * rather than offering a request.
  */
 export const StockOutScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const app = useAppData();
   const ui = useAppUi();
   const live = useLiveReload(true, 'sheets');
@@ -94,11 +95,11 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         header={
           <AppHeader
             variant="child"
-            title={s.out}
+             title={t('stockOut')}
             onBack={() => navigation.goBack()}
           />
         }>
-        <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
+         <EmptyState icon="alert-triangle" title={t('stockNotAllowed')} body={t('stockNoSheets')} />
       </Screen>
     );
   }
@@ -106,8 +107,8 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   const bar = (
     <BottomBar>
       <PrimaryButton
-        label={s.done}
-        secondLine={s.linesMeta(lines.length, lineUnits)}
+         label={t('stockDone')}
+         secondLine={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
         onPress={() => {
           void finish();
         }}
@@ -135,7 +136,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
         query={query}
         onQuery={setQuery}
         onCode={accept}
-        onRackLabel={() => app.say(s.rackLabelOut)}
+         onRackLabel={() => app.say(t('stockRackLabelOut'))}
         onSearchFocus={focused => focused && setBrowsing(true)}
         banner={ui.banner ? ui.banner.text : null}
         refreshing={live.busy}
@@ -146,7 +147,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
               code={neverReceived}
               icon="circle-x"
               iconColor="bad"
-              title={s.neverReceived}
+               title={t('stockNeverReceived')}
               actionLabel={null}
               onScanAgain={clearNeverReceived}
             />
@@ -180,19 +181,19 @@ export const StockOutScreen = ({navigation, route}: Props) => {
                     tapLight();
                     accept(sku.barcode);
                   }}
-                  emptyText={s.search}
+                   emptyText={t('stockSearch')}
                 />
               ) : (
                 <>
                   <LinesList
                     lines={lines}
-                    meta={s.linesMeta(lines.length, lineUnits)}
-                    title={s.lines}
+                     meta={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
+                     title={t('stockLines')}
                     reserved
                     skuByCode={app.skuByCode}
                     onPressLine={line => removeLine(line.id, line.skuName)}
                     onAddItem={() => setBrowsing(true)}
-                    addLabel={s.addItem}
+                     addLabel={t('stockAddItem')}
                   />
                   {/* The same add at the other end of the list. */}
                   <AddAnotherItem onPress={() => setBrowsing(true)} />
@@ -273,4 +274,3 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     </Screen>
   );
 };
-

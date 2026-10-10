@@ -77,10 +77,10 @@ export const CountStep = ({
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
       <RackSheetCard rackCode={line.rackCode} qtyUnits={line.qtyUnits} />
-      <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+      <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
         {packLine || tr('units')}
       </T>
-      <T v="label" scale="picker" color="primary" numberOfLines={1}>
+      <T v="label" scale="picker" color="primary" numberOfLines={2}>
         {tr('youCounted')}
       </T>
       <Card scale="picker" gapless>
@@ -89,7 +89,7 @@ export const CountStep = ({
             {count == null ? '—' : String(count)}
           </T>
           {count == null ? (
-            <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={1}>
+            <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
               {tr('tapToCount')}
             </T>
           ) : (
@@ -104,12 +104,12 @@ export const CountStep = ({
                 scale="picker"
                 color={matches ? 'ok' : 'bad'}
                 align="center"
-                numberOfLines={1}>
+                 numberOfLines={2}>
                 {matches
                   ? tr('matchesSheet')
                   : delta > 0
-                    ? tr('shortFmt').replace('{n}', String(delta))
-                    : tr('extraFmt').replace('{n}', String(-delta))}
+                    ? tr('shortFmt', {n: delta})
+                    : tr('extraFmt', {n: -delta})}
               </T>
             </View>
           )}
@@ -152,7 +152,7 @@ export const CountStep = ({
             <View style={[styles.resultDisc, {backgroundColor: color.tint.green}]}>
               <Icon name="check" size={20} color={color.statusText.green} />
             </View>
-            <T v="h3" scale="picker" numberOfLines={1}>
+            <T v="h3" scale="picker" numberOfLines={2}>
               {tr('rightItem')}
             </T>
           </View>
@@ -165,7 +165,7 @@ export const CountStep = ({
               <Icon name="alert-triangle" size={20} color={color.statusText.red} />
             </View>
             <View style={styles.resultMid}>
-              <T v="h3" scale="picker" numberOfLines={1}>
+              <T v="h3" scale="picker" numberOfLines={2}>
                 {tr('wrongItem')}
               </T>
               {itemName ? (

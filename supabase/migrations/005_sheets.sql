@@ -1,4 +1,4 @@
--- AR Range sheets migration — tables, views, helpers, RLS, storage, data migration.
+-- InWhen sheets migration — tables, views, helpers, RLS, storage, data migration.
 -- Run AFTER 004 succeeded.
 
 -- ---- 1. Column additions (additive only) ----
@@ -224,7 +224,7 @@ comment on table public.device_tokens is 'FCM token per user per device, Android
 comment on column public.device_tokens.token is 'FCM registration token; primary key so one device row is replaced on refresh.';
 
 comment on column public.rack_stock.qty_reserved is 'Units promised to OUT sheets but not yet picked (SPEC section 7). Only the sheet RPCs change it. Invariant: 0 <= qty_reserved <= qty_on_hand.';
-comment on column public.racks.qr_token is 'Random token for the rack QR label; QR payload is ARR-RACK:<qr_token> (SPEC section 10). Rotate by updating this column, never the rack id.';
+comment on column public.racks.qr_token is 'Random token for the rack QR label; QR payload is INW-RACK:<qr_token> (SPEC section 10). Rotate by updating this column, never the rack id.';
 comment on column public.racks.fill_level is 'Eye-ball fullness 0-4 = Empty, Low, Half, High, Full. No capacity numbers (SPEC section 10).';
 comment on column public.racks.fill_updated_at is 'When the fill level was last set (picker confirm or Manager/Admin edit).';
 comment on column public.racks.fill_updated_by is 'Who last set the fill level.';

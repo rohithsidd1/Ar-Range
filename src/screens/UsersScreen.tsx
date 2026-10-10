@@ -6,7 +6,9 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {ROLE_LABEL, type User} from '../store/types';
+import {useStrings} from '../i18n/useStrings';
+import {roleKey} from '../i18n/strings/users';
+import {type User} from '../store/types';
 import {useTheme, useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
@@ -23,25 +25,12 @@ import {bottomClearance, refreshControlProps, scrollDefaults, useEdges} from '..
 import {hit} from '../utils/search';
 import {RackSkeletonCard} from './racks/RackCards';
 import {UserRowCard, userBusy} from './inventory/UserCards';
-import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Users'>;
 
 type Section = {title: string; meta: string; data: User[]};
 
 type Group = 'all' | 'pickers' | 'floor' | 'managers';
-
-/**
- * The role groups of `25 — Users`, in the frame's order. The section titles
- * are the plural chip labels, which is why the store's `FloorManager` reads
- * `Floor` here — the chip and the group are the same three buckets.
- */
-const GROUPS: Array<{key: Group; label: string}> = [
-  {key: 'all', label: s.filterAll},
-  {key: 'pickers', label: s.rolePickers},
-  {key: 'floor', label: s.roleFloor},
-  {key: 'managers', label: s.roleManagers},
-];
 
 const inGroup = (u: User, g: Group) =>
   g === 'all' ||
@@ -65,6 +54,18 @@ const inGroup = (u: User, g: Group) =>
 export const UsersScreen = ({navigation}: Props) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
+  /**
+   * The role groups of `25 — Users`, in the frame's order. The section titles
+   * are the plural chip labels, which is why the store's `FloorManager` reads
+   * `Floor` here — the chip and the group are the same three buckets.
+   */
+  const GROUPS: Array<{key: Group; label: string}> = [
+    {key: 'all', label: t('usersAll')},
+    {key: 'pickers', label: t('usersRolePickers')},
+    {key: 'floor', label: t('usersRoleFloor')},
+    {key: 'managers', label: t('usersRoleManagers')},
+  ];
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {gutter} = useLayout();
@@ -76,10 +77,11 @@ export const UsersScreen = ({navigation}: Props) => {
 
   const rows = useMemo(
     () =>
-      app.users.filter(
-        u => hit(q, u.name, u.email, u.template, ROLE_LABEL[u.template]),
+      app.users.filter(u =>
+        hit(q, u.name, u.email, u.template, t(roleKey(u.template))),
       ),
-    [app.users, q],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [app.users, q, app.lang],
   );
 
   /** The sheet a picker is working, if any — `25 — Users` shows it IN-0042. */
@@ -103,19 +105,19 @@ export const UsersScreen = ({navigation}: Props) => {
   const header = (
     <AppHeader
       variant="child"
-      title={s.users}
+      title={t('usersTitle')}
       onBack={() => navigation.goBack()}
       closeIcon="chevron-left"
       actions={
         allowed
-          ? [{icon: 'user-plus', label: s.addUser, onPress: () => go('CreateUser'), filled: true}]
+          ? [{icon: 'user-plus', label: t('usersAdd'), onPress: () => go('CreateUser'), filled: true}]
           : undefined
       }
     />
   );
 
   const search = (
-    <SearchField value={q} onChange={setQ} placeholder={s.usersSearch} />
+    <SearchField value={q} onChange={setQ} placeholder={t('usersSearch')} />
   );
 
   const chips = (
@@ -132,8 +134,8 @@ export const UsersScreen = ({navigation}: Props) => {
       <Screen list header={header}>
         <EmptyState
           icon="alert-triangle"
-          title={s.notAllowedTitle}
-          body={s.notAllowedBody}
+          title={t('invNotAllowedTitle')}
+          body={t('invNotAllowedBody')}
         />
       </Screen>
     );
@@ -147,9 +149,9 @@ export const UsersScreen = ({navigation}: Props) => {
           {chips}
         </View>
         <OfflineState
-          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          synced={live.syncedAt ? t('invSyncedFmt', {clock: live.clock}) : t('notSynced')}
           onRetry={live.onReload}
-          title={s.offlineTitle}
+          title={t('noInternet')}
         />
       </Screen>
     );
@@ -196,8 +198,8 @@ export const UsersScreen = ({navigation}: Props) => {
         {/* `25 — Empty` is `Only you so far`, so its pill is `Add user`. */}
         <EmptyState
           icon="user-x"
-          title={q ? s.noMatchTitle : s.usersEmptyTitle}
-          action={{label: s.addUser, onPress: () => go('CreateUser')}}
+          title={q ? t('invNoMatchTitle') : t('usersEmpty')}
+          action={{label: t('usersAdd'), onPress: () => go('CreateUser')}}
         />
       </Screen>
     );
@@ -212,7 +214,7 @@ export const UsersScreen = ({navigation}: Props) => {
           {search}
           {chips}
         </View>
-        <EmptyState icon="user-x" title={s.noMatchTitle} />
+        <EmptyState icon="user-x" title={t('invNoMatchTitle')} />
       </Screen>
     );
   }
@@ -258,8 +260,8 @@ export const UsersScreen = ({navigation}: Props) => {
             <View style={item.active ? undefined : styles.dimmed}>
               <UserRowCard
                 name={item.name}
-                caption={sheet ?? ROLE_LABEL[item.template]}
-                tag={userBusy(sheet, item.active)}
+                caption={sheet ?? t(roleKey(item.template))}
+                tag={userBusy(sheet, item.active, t)}
                 onPress={() => go('UserDetail', {id: item.id})}
               />
             </View>

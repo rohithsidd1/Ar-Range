@@ -1,4 +1,4 @@
-# AR Range — Product Spec v2 (Sheets)
+# InWhen — Product Spec v2 (Sheets)
 
 ## 1. One paragraph
 A godown runs on sheets. A Floor Manager receives goods and writes an Inward Sheet (what arrived, how many, which rack each line goes to) or writes an Outward Sheet (what must leave, from which racks). The sheet is assigned to exactly one Picker. The Picker walks to each rack, scans the rack's QR, counts the goods, confirms the line. Stock moves at that confirmation and nowhere else. Outward sheets get one more step: the Floor Manager confirms receipt of the trolley. Nothing is ever deleted; sheets, lines, issues and movements are permanent records.
@@ -69,7 +69,7 @@ Picker raises an issue on a line with kind ∈ {rack_full, short_stock, wrong_it
 Request fields: barcode, name, sku_code (optional, defaults to barcode uppercased), pack_qty (≥1), note. One pending request per barcode per godown. Manager/Admin with approve_catalog may edit any field then Approve → SKU is created in the same transaction, request → approved, created_sku_id set, requester notified. Reject requires a reason; requester notified. Photos are added by Manager/Admin on the SKU afterwards or during approval (Prompt 10).
 
 ## 10. Rack QR and fill level
-- Every rack has `qr_token uuid` (not the rack id, so a leaked label can be rotated). QR payload string: `ARR-RACK:<qr_token>`. The scanner treats any code starting with `ARR-RACK:` as a rack, everything else as an item barcode.
+- Every rack has `qr_token uuid` (not the rack id, so a leaked label can be rotated). QR payload string: `INW-RACK:<qr_token>`. The scanner treats any code starting with `INW-RACK:` as a rack, everything else as an item barcode.
 - `fill_level smallint 0–4` = Empty, Low, Half, High, Full. Set by the picker on every line confirm (pre-selected to current) and by Manager/Admin on Rack Detail. Colour: 0–1 green, 2–3 orange, 4 red. No capacity numbers anywhere; box sizes change, eyes don't.
 
 ## 11. Notifications
@@ -126,7 +126,7 @@ Every table, view, and RPC created in `004_enums.sql` / `005_sheets.sql`, and th
 | `sku-photos` bucket | storage | §14 media (public read SKU photos) + §9 photos on SKU |
 | `voice-notes` bucket | storage | §14 media (private picker voice notes) + §8 escalation voice note + §13 hold-to-record |
 | Column `rack_stock.qty_reserved` | column | §5 step 3 + §7 reservation write points + CHECK invariant |
-| Column `racks.qr_token` | column | §10 rack QR (`ARR-RACK:<qr_token>`, rotatable, not the rack id) |
+| Column `racks.qr_token` | column | §10 rack QR (`INW-RACK:<qr_token>`, rotatable, not the rack id) |
 | Column `racks.fill_level` (+ `fill_updated_at`, `fill_updated_by`) | columns | §10 fill level 0–4 + colours + §4 step 6 picker sets fill on confirm |
 | Column `skus.image_path` | column | §13 item photo first + §14 `sku-photos` object path |
 | Columns `movements.sheet_id`, `movements.sheet_line_id` | columns | §7 every stock change produces exactly one movements row through an RPC; sheets are a layer above movements |
@@ -166,7 +166,7 @@ Polling (§12) stays the source of truth; push is additive, Android first.
 
 Data payload on every push (all strings): `kind`, `sheetId`, `lineId`,
 `issueId`, `requestId` (empty when absent). Android uses channel
-`arrange-default`, high priority. Stale tokens (`UNREGISTERED`,
+`inwhen-default`, high priority. Stale tokens (`UNREGISTERED`,
 `INVALID_ARGUMENT`) are deleted server-side.
 
 Routing table (shared by the in-app centre and push taps):

@@ -8,7 +8,7 @@
 > is wrong, and the fix goes into the export and then gets re-extracted.
 >
 > The extraction, the measured occurrence counts and the provenance of every
-> value are in `design/tokens/ar-range-tokens.json`. The frame-by-frame
+> value are in `design/tokens/inwhen-tokens.json`. The frame-by-frame
 > inventory, including which design frame defines each app screen, is in
 > `design/INVENTORY.md`; which of those frames the app actually draws, and
 > what is still open, is in `docs/PARITY.md`.
@@ -484,7 +484,7 @@ the reasoning.
 
 Three places where the designer's own token board and the rendered frames
 disagree. **The frames win**; the designer's values are flagged in
-`design/tokens/ar-range-tokens.json` under `crossCheck`.
+`design/tokens/inwhen-tokens.json` under `crossCheck`.
 
 | Item | Designer board | Rendered frames | Shipped |
 |---|---|---|---|

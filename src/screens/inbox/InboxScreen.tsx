@@ -6,6 +6,7 @@ import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 import {isAlreadyDone} from '../../lib/idempotent';
 import type {TabParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {
   openIssues,
@@ -27,7 +28,6 @@ import {RequestsTab} from './RequestsTab';
 import {ResolvePanel} from './ResolvePanel';
 import {ReviewPanel} from './ReviewPanel';
 import {type Tab} from './shared';
-import {inboxStrings as s} from './strings';
 
 export type {Tab};
 export {RecentSection};
@@ -52,6 +52,7 @@ type Props = BottomTabScreenProps<TabParamList, 'InboxTab'>;
  * `rejectCatalogRequest`, `confirmReceipt`.
  */
 export const InboxScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -99,8 +100,8 @@ export const InboxScreen = ({navigation, route}: Props) => {
   if (permitted.length === 0) {
     return (
       <View style={styles.root}>
-        <AppHeader title={s.title} onBack={() => navigation.goBack()} />
-        <EmptyState icon="inbox" title={s.nothingHere} body={s.noDesk} />
+         <AppHeader title={t('inboxTitle')} onBack={() => navigation.goBack()} />
+         <EmptyState icon="inbox" title={t('inboxNothingHere')} body={t('inboxNoDesk')} />
       </View>
     );
   }
@@ -115,29 +116,29 @@ export const InboxScreen = ({navigation, route}: Props) => {
 
   const chips: Array<{label: string; value: string; count?: number}> = [];
   if (permitted.includes('problems')) {
-    chips.push({label: s.problems, value: 'problems', count: counts.problems});
+     chips.push({label: t('inboxProblems'), value: 'problems', count: counts.problems});
   }
   if (permitted.includes('requests')) {
-    chips.push({label: s.requests, value: 'requests', count: counts.requests});
+     chips.push({label: t('inboxRequests'), value: 'requests', count: counts.requests});
   }
   if (permitted.includes('desk')) {
-    chips.push({label: s.desk, value: 'desk', count: counts.desk});
+     chips.push({label: t('inboxDesk'), value: 'desk', count: counts.desk});
   }
 
   const receive = async (sheet: Sheet) => {
     setReceivingId(sheet.id);
-    const err = await app.confirmReceipt({sheet: sheet.id});
+    const result = await app.confirmReceiptResult({sheet: sheet.id});
     setReceivingId(null);
-    if (err) {
-      if (isAlreadyDone(err)) {
+    if (result.error) {
+      if (isAlreadyDone(result)) {
         hapticSuccess();
-        app.say(s.alreadyDone);
+         app.say(t('inboxAlreadyDone'));
         return;
       }
-      app.setBanner({title: s.notReceived, text: err});
+       app.setBanner({title: t('inboxNotReceived'), text: result.error});
       return;
     }
-    app.say(`${sheet.number} ${s.received.toLowerCase()}`);
+     app.say(`${sheet.number} ${t('inboxReceived')}`);
   };
 
   const approve = async (request: CatalogRequest) => {
@@ -148,12 +149,12 @@ export const InboxScreen = ({navigation, route}: Props) => {
       packQty: request.packQty,
     });
     if (res.error) {
-      if (isAlreadyDone(res.error)) {
+      if (isAlreadyDone(res)) {
         hapticSuccess();
-        app.say(s.alreadyDone);
+         app.say(t('inboxAlreadyDone'));
         return;
       }
-      app.setBanner({title: s.notApproved, text: res.error});
+       app.setBanner({title: t('inboxNotApproved'), text: res.error});
       return;
     }
     app.say(request.name);
@@ -161,20 +162,20 @@ export const InboxScreen = ({navigation, route}: Props) => {
 
   const reject = async (request: CatalogRequest) => {
     const ok = await confirm({
-      title: s.rejectTitle,
-      body: s.rejectBody(request.name),
-      ok: s.rejectCta,
+       title: t('inboxRejectTitle'),
+       body: t('inboxRejectBodyFmt', {name: request.name}),
+       ok: t('inboxRejectCta'),
       destructive: true,
     });
     if (!ok) {
       return;
     }
-    const err = await app.rejectCatalogRequest({request: request.id, reason: ''});
-    if (err && !isAlreadyDone(err)) {
-      app.setBanner({title: s.notRejected, text: err});
+    const result = await app.rejectCatalogRequestResult({request: request.id, reason: ''});
+    if (result.error && !isAlreadyDone(result)) {
+       app.setBanner({title: t('inboxNotRejected'), text: result.error});
       return;
     }
-    app.say(s.recentRejected);
+     app.say(t('inboxRecentRejected'));
   };
 
   const list =
@@ -207,13 +208,13 @@ export const InboxScreen = ({navigation, route}: Props) => {
   return (
     <View style={styles.root}>
       <AppHeader
-        title={s.title}
+         title={t('inboxTitle')}
         syncState={
           live.busy
-            ? {kind: 'syncing', label: s.syncing}
+             ? {kind: 'syncing', label: t('inboxSyncing')}
             : live.failed
-              ? {kind: 'offline', onRetry: live.onReload, label: s.offline}
-              : {kind: 'live', clock: live.clock, label: s.live}
+               ? {kind: 'offline', onRetry: live.onReload, label: t('inboxOffline')}
+               : {kind: 'live', clock: live.clock, label: t('inboxLive')}
         }
       />
       <View style={[styles.chips, {paddingHorizontal: gutter}]}>
@@ -231,9 +232,9 @@ export const InboxScreen = ({navigation, route}: Props) => {
         <View style={[styles.switchRow, {paddingHorizontal: gutter}]}>
           <View style={styles.switchSpacer} />
           <T v="caption" color="secondary">
-            {s.last7}
+             {t('inboxLast7')}
           </T>
-          <Toggle label={s.last7} value={showRecent} onChange={setShowRecent} />
+           <Toggle label={t('inboxLast7')} value={showRecent} onChange={setShowRecent} />
         </View>
       ) : null}
 

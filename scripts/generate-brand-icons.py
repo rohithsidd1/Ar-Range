@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rasterize AR Range brand masters into iOS AppIcon + Android launcher densities."""
+"""Rasterize InWhen brand masters into iOS AppIcon + Android launcher densities."""
 
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 BRAND = ROOT / "assets" / "brand"
-IOS = ROOT / "ios" / "ARRangeScanner" / "Images.xcassets" / "AppIcon.appiconset"
+IOS = ROOT / "ios" / "InWhen" / "Images.xcassets" / "AppIcon.appiconset"
 ANDROID_RES = ROOT / "android" / "app" / "src" / "main" / "res"
 
 IOS_SIZES = {

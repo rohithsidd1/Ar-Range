@@ -12,7 +12,9 @@ import type {
 } from '../store/types';
 
 import {
-  friendlyError,
+  translateError,
+  serverErrorCode,
+  errorDetails,
   mapCatalogRequest,
   mapMovement,
   mapNotification,
@@ -24,9 +26,11 @@ import {
 } from './cloud';
 import {supabase} from './supabase';
 import {ADMIN_FUNCTIONS} from './env';
+import {currentLang} from '../i18n/langStore';
+import type {Lang} from '../store/persist';
 
 export type ApiOk<T> = {ok: true; data: T};
-export type ApiErr = {ok: false; error: string};
+export type ApiErr = {ok: false; error: string; code?: string | null; params?: ReturnType<typeof errorDetails>};
 export type ApiResult<T> = ApiOk<T> | ApiErr;
 export type ApiVoid = {ok: true} | ApiErr;
 
@@ -50,7 +54,7 @@ type Ctx = {
 export const emptyCtx: Ctx = {users: [], skuById: {}};
 
 // A lost response must never hang a button. Reject after 15 s; the message
-// maps to `No internet. Try again.` via friendlyError.
+// maps to `No internet. Try again.` via translateError.
 const withRpcTimeout = <T>(p: PromiseLike<T>): Promise<T> =>
   new Promise<T>((resolve, reject) => {
     const timer = setTimeout(
@@ -69,7 +73,7 @@ const withRpcTimeout = <T>(p: PromiseLike<T>): Promise<T> =>
     );
   });
 
-// A `Not signed in` from any RPC means the session died between calls.
+// A `NOT_SIGNED_IN` code from any RPC means the session died between calls.
 // Confirm with the server, then sign out so the app lands on Login.
 // If the session is still live, the profile must be missing or disabled:
 // flag the store so Login can say `This account is disabled. Ask admin.`
@@ -80,7 +84,8 @@ export const setAccountDisabledHandler = (fn: (() => void) | null): void => {
 };
 
 export const handleAuthError = async (message: string): Promise<void> => {
-  if (!/^not signed in/i.test(message)) {
+  if (message.replace(/^P0001:\s*/i, '').trim() !== 'NOT_SIGNED_IN' &&
+      !/^not signed in/i.test(message)) {
     return;
   }
   const {data} = await supabase.auth.getSession();
@@ -108,25 +113,22 @@ export const handleAuthError = async (message: string): Promise<void> => {
 const rpc = async <T>(
   name: string,
   params: Record<string, unknown>,
-): Promise<{data: T | null; error: string | null}> => {
+): Promise<{data: T | null; error: string | null; code?: string | null; params?: ReturnType<typeof errorDetails>}> => {
   try {
     const {data, error} = (await withRpcTimeout(
       supabase.rpc(name, params) as PromiseLike<{
         data: unknown;
-        error: {message?: string; code?: string} | null;
+        error: {message?: string; code?: string; details?: string} | null;
       }>,
-    )) as {data: unknown; error: {message?: string; code?: string} | null};
+    )) as {data: unknown; error: {message?: string; code?: string; details?: string} | null};
     if (error) {
       void handleAuthError(error.message ?? '');
-      return {data: null, error: friendlyError(error, 'Request failed.')};
+      return {data: null, error: translateError(error, currentLang()), code: serverErrorCode(error), params: errorDetails(error.details)};
     }
     return {data: data as T | null, error: null};
   } catch (e) {
     const msg = e instanceof Error ? e.message : '';
-    if (/network|timeout|fetch|abort/i.test(msg)) {
-      return {data: null, error: 'No internet. Try again.'};
-    }
-    return {data: null, error: msg || 'Request failed.'};
+    return {data: null, error: translateError({message: msg}, currentLang())};
   }
 };
 
@@ -138,7 +140,7 @@ const callRow = async <T>(
 ): Promise<ApiResult<T>> => {
   const res = await rpc<unknown>(name, params);
   if (res.error) {
-    return {ok: false, error: res.error};
+    return {ok: false, error: res.error, code: res.code, params: res.params};
   }
   const rec = first<any>(res.data);
   if (!rec) {
@@ -460,7 +462,7 @@ export async function updateSkuImage(
     .eq('id', input.sku)
     .select('id, barcode, sku_code, name, pack_qty, image_path')
     .single();
-  if (error) return {ok: false, error: friendlyError(error, 'Could not save photo.')};
+  if (error) return {ok: false, error: translateError(error, currentLang())};
   if (!data) return {ok: false, error: 'Could not save photo.'};
   return {ok: true, data: mapSku(data)};
 }
@@ -504,6 +506,18 @@ export async function unregisterDeviceToken(input: {
   return {ok: true};
 }
 
+export async function setMyLang(input: {
+  lang: Lang;
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('set_my_lang', {
+    p_lang: input.lang,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error};
+  }
+  return {ok: true};
+}
+
 export async function createStaff(input: {
   name: string;
   email: string;
@@ -525,17 +539,14 @@ export async function createStaff(input: {
       );
       if (error) {
         void handleAuthError(error.message ?? '');
-        return {ok: false, error: friendlyError(error, 'Could not create user.')};
+        return {ok: false, error: translateError(error, currentLang())};
       }
       const id = typeof data === 'string' ? data : (data as {id?: string})?.id;
       if (!id || typeof id !== 'string') return {ok: false, error: 'Could not create user.'};
       return {ok: true, data: id};
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
-      if (/network|timeout|fetch|abort/i.test(msg)) {
-        return {ok: false, error: 'No internet. Try again.'};
-      }
-      return {ok: false, error: msg || 'Could not create user.'};
+      return {ok: false, error: translateError({message: msg}, currentLang())};
     }
   }
   const res = await rpc<string>('create_staff', {
@@ -563,15 +574,12 @@ export async function resetStaffPassword(input: {
       );
       if (error) {
         void handleAuthError(error.message ?? '');
-        return {ok: false, error: friendlyError(error, 'Could not reset password.')};
+        return {ok: false, error: translateError(error, currentLang())};
       }
       return {ok: true};
     } catch (e) {
       const msg = e instanceof Error ? e.message : '';
-      if (/network|timeout|fetch|abort/i.test(msg)) {
-        return {ok: false, error: 'No internet. Try again.'};
-      }
-      return {ok: false, error: msg || 'Could not reset password.'};
+      return {ok: false, error: translateError({message: msg}, currentLang())};
     }
   }
   const res = await rpc<void>('reset_staff_password', {

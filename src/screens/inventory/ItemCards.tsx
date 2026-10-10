@@ -12,7 +12,7 @@ import {
   Skeleton,
 } from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {invStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 export type RackLine = {
   code: string;
@@ -52,6 +52,7 @@ export const SkuListCard = ({
   leading?: React.ReactNode;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const tone = qtyTone(onHand, onHand);
   return (
@@ -66,23 +67,23 @@ export const SkuListCard = ({
             {name}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {barcode}
             </T>
           </View>
         </View>
         <View style={styles.side}>
           <View style={styles.valueUnit}>
-            <T v="amount" color={tone} numeric numberOfLines={1}>
+             <T v="amount" color={tone} numeric numberOfLines={2}>
               {onHand.toLocaleString('en-IN')}
             </T>
-            <T v="caption" color={tone} numberOfLines={1}>
-              {s.onHandWord}
+             <T v="caption" color={tone} numberOfLines={2}>
+               {t('invOnHandWord')}
             </T>
           </View>
           {incoming > 0 ? (
             <View style={styles.tagRow}>
-              <Pill text={s.filterIncoming} tone="in" />
+               <Pill text={t('invFilterIncoming')} tone="in" />
             </View>
           ) : null}
         </View>
@@ -101,6 +102,7 @@ export const CountCard = ({
 }: {
   columns: Array<{label: string; value: number; tone?: TextTone}>;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card gapless>
@@ -108,16 +110,16 @@ export const CountCard = ({
         {columns.map(c => (
           <View key={c.label} style={styles.countCol}>
             <View style={styles.countLabelRow}>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {c.label}
               </T>
             </View>
             <View style={styles.countValueRow}>
-              <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={1}>
+               <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={2}>
                 {c.value.toLocaleString('en-IN')}
               </T>
-              <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={1}>
-                {s.units}
+               <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={2}>
+                 {t('units')}
               </T>
             </View>
           </View>
@@ -139,6 +141,7 @@ export const RackLocationCard = ({
   line: RackLine;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const tone = qtyTone(line.available, line.onHand);
   return (
@@ -149,12 +152,12 @@ export const RackLocationCard = ({
             incoming pills are facts about it, so they go right, under the
             count. */}
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {line.code}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {s.onHand(line.onHand)}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {t('invOnHandFmt', {n: line.onHand.toLocaleString('en-IN')})}
             </T>
           </View>
           <View style={styles.gaugeRow}>
@@ -163,17 +166,17 @@ export const RackLocationCard = ({
         </View>
         <View style={styles.side}>
           <View style={styles.valueUnit}>
-            <T v="amount" color={tone} numeric numberOfLines={1}>
+             <T v="amount" color={tone} numeric numberOfLines={2}>
               {line.available.toLocaleString('en-IN')}
             </T>
-            <T v="caption" color={tone} numberOfLines={1}>
-              {s.availableWord}
+             <T v="caption" color={tone} numberOfLines={2}>
+               {t('invAvailableWord')}
             </T>
           </View>
           {line.reserved > 0 || line.incoming > 0 ? (
             <View style={styles.tagRow}>
-              {line.reserved > 0 ? <Pill text={s.reservedLabel} tone="warn" /> : null}
-              {line.incoming > 0 ? <Pill text={s.incomingLabel} tone="in" /> : null}
+               {line.reserved > 0 ? <Pill text={t('invReservedLabel')} tone="warn" /> : null}
+               {line.incoming > 0 ? <Pill text={t('invIncomingLabel')} tone="in" /> : null}
             </View>
           ) : null}
         </View>
@@ -214,6 +217,7 @@ export const MoveRowCard = ({
   qty?: string;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card onPress={onPress}>
@@ -229,7 +233,7 @@ export const MoveRowCard = ({
               it floated in the middle of the card with the count beside it. */}
           <View style={styles.metaRow}>
             {rack ? <RackTag code={rack} picker={false} /> : null}
-            <T v="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
+             <T v="caption" color="secondary" numberOfLines={2} style={styles.metaText}>
               {caption}
             </T>
           </View>
@@ -242,11 +246,11 @@ export const MoveRowCard = ({
         <View style={styles.side}>
           {qty ? (
             <View style={styles.valueUnit}>
-              <T v="amount" numeric numberOfLines={1}>
+               <T v="amount" numeric numberOfLines={2}>
                 {qty}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {s.units}
+               <T v="caption" color="secondary" numberOfLines={2}>
+                 {t('units')}
               </T>
             </View>
           ) : null}
@@ -274,16 +278,17 @@ export const ArrivingCard = ({
   rack: string;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
+           <T v="h3" numberOfLines={2}>
             {number}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {caption}
             </T>
           </View>
@@ -298,8 +303,8 @@ export const ArrivingCard = ({
             <RackTag code={rack} picker={false} />
           </View>
           <View style={styles.tagRow}>
-            <Pill text={s.filterIn} tone="in" />
-            <Pill text={s.inProgress} tone="in" />
+             <Pill text={t('invFilterIn')} tone="in" />
+             <Pill text={t('invInProgress')} tone="in" />
           </View>
         </View>
       </View>
@@ -351,7 +356,7 @@ const makeStyles = (_color: Colors) => ({
    */
   main: {flex: 1, minWidth: 0, gap: space.x2},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
-  captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  captionRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
   /**
    * History meta line (round 3 #13): "actor, time" with the rack tag inline.
    * The caption flexes; the tag keeps its size, so the Pill never crowds
@@ -411,9 +416,9 @@ const makeStyles = (_color: Colors) => ({
   valueUnit: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 6},
   countRow: {flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: space.x3},
   countCol: {flex: 1, gap: space.x1, minWidth: 0},
-  countLabelRow: {height: slots.summaryLabel, justifyContent: 'center' as const},
+  countLabelRow: {minHeight: slots.summaryLabel, justifyContent: 'center' as const},
   countValueRow: {
-    height: slots.summaryValue,
+    minHeight: slots.summaryValue,
     flexDirection: 'row' as const,
     alignItems: 'baseline' as const,
     gap: 6,

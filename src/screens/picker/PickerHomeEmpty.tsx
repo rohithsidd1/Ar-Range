@@ -15,7 +15,7 @@ import {
 import {T} from '../../ui/T';
 import {tapLight} from '../../platform/haptics';
 import {scrollDefaults} from '../../platform/scroll';
-import {fillTemplate} from './shared';
+import type {TrParams} from '../../i18n/dict';
 
 /**
  * MY WORK WITH NO SHEET — the three states the picker sees before a sheet
@@ -38,7 +38,7 @@ export type Finished = {
 /** `29 — All shelved` / the outbound twin: the disc, the sheet, one button. */
 export const FinishedCard: React.FC<{
   finished: Finished;
-  tr: (k: string) => string;
+  tr: (k: string, params?: TrParams) => string;
   onBack: () => void;
 }> = ({finished, tr, onBack}) => {
   const {color} = useTheme();
@@ -98,7 +98,7 @@ export const NoSheetBody: React.FC<{
   syncedAt: string | null;
   clockLabel: (iso: string) => string;
   onRetry: () => void;
-  tr: (k: string) => string;
+  tr: (k: string, params?: TrParams) => string;
 }> = ({offline, busy, takenBack, syncedAt, clockLabel, onRetry, tr}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -108,7 +108,7 @@ export const NoSheetBody: React.FC<{
         title={tr('offlineTitle')}
         synced={
           syncedAt
-            ? fillTemplate(tr('syncedAtFmt'), {time: clockLabel(syncedAt)})
+            ? tr('syncedAtFmt', {time: clockLabel(syncedAt)})
             : tr('checkingEvery')
         }
         onRetry={onRetry}

@@ -1,4 +1,4 @@
--- AR Range RPC smoke test. Paste into the Supabase SQL Editor AFTER 006.
+-- InWhen RPC smoke test. Paste into the Supabase SQL Editor AFTER 006.
 -- Rolls everything back: ends with raise exception 'SMOKE OK: ...' so the
 -- database is left exactly as found. The error text carries the summary.
 do $$

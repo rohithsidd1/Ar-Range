@@ -4,7 +4,7 @@ import type {Go} from '../../navigation/go';
 import type {Sheet} from '../../store/types';
 import type {PillTone} from '../../theme/tokens';
 import type {Attention} from './parts';
-import {homeStrings as s} from './strings';
+import {sharedTr} from '../../i18n/langStore';
 
 /**
  * `useAppData()` hands back the store without the UI-only fields (banner,
@@ -40,7 +40,7 @@ const minsSince = (iso: string | null, now = Date.now()): number | null => {
  * Need picker. Each is omitted when its count is zero, which is what makes
  * the whole card disappear.
  */
-export const buildAttention = (app: AppStore, go: Go): Attention[] => {
+export const buildAttention = (app: AppStore, go: Go, t: typeof sharedTr): Attention[] => {
   const out: Attention[] = [];
   const now = Date.now();
 
@@ -54,9 +54,9 @@ export const buildAttention = (app: AppStore, go: Go): Attention[] => {
       out.push({
         key: 'problems',
         icon: 'circle-alert',
-        title: s.problems,
+         title: t('homeProblems'),
         caption: oldest
-          ? `${s.oldest} ${clockLabel(oldest)}`
+           ? `${t('homeOldest')} ${clockLabel(oldest)}`
           : '',
         count: issues.length,
         tone: 'red',
@@ -71,7 +71,7 @@ export const buildAttention = (app: AppStore, go: Go): Attention[] => {
       out.push({
         key: 'requests',
         icon: 'tag',
-        title: s.itemRequests,
+         title: t('homeItemRequests'),
         caption: '',
         count: reqs.length,
         tone: 'blue',
@@ -92,8 +92,8 @@ export const buildAttention = (app: AppStore, go: Go): Attention[] => {
       out.push({
         key: 'desk',
         icon: 'shopping-cart',
-        title: s.atDesk,
-        caption: oldest == null ? '' : `${s.waiting} ${oldest} min`,
+         title: t('homeAtDesk'),
+         caption: oldest == null ? '' : t('homeWaitingFmt', {waiting: t('homeWaiting'), n: oldest}),
         count: desk.length,
         tone: 'amber',
         go: () => go('Inbox', {tab: 'desk'}),
@@ -107,7 +107,7 @@ export const buildAttention = (app: AppStore, go: Go): Attention[] => {
       out.push({
         key: 'needpicker',
         icon: 'user',
-        title: s.needPicker,
+         title: t('homeNeedPicker'),
         caption: '',
         count: unassigned.length,
         tone: 'amber',
@@ -138,31 +138,31 @@ export const buildRecent = (app: AppStore, max: number): Recent[] =>
     });
 
 /** Direction tag first, then the status word, then PROBLEM / STALE. */
-export const sheetTags = (r: Recent): Array<{text: string; tone: PillTone}> => {
+export const sheetTags = (r: Recent, t: typeof sharedTr): Array<{text: string; tone: PillTone}> => {
   const sh = r.sheet;
   const tags: Array<{text: string; tone: PillTone}> = [
-    {text: sh.type === 'out' ? 'OUT' : 'IN', tone: sh.type === 'out' ? 'out' : 'in'},
+     {text: t(sh.type === 'out' ? 'homeTagOut' : 'homeTagIn'), tone: sh.type === 'out' ? 'out' : 'in'},
   ];
-  tags.push({text: statusWord(sh.status), tone: statusTone(sh.status)});
+   tags.push({text: statusWord(sh.status, t), tone: statusTone(sh.status)});
   return tags;
 };
 
-export const statusWord = (status: Sheet['status']): string => {
+export const statusWord = (status: Sheet['status'], t: typeof sharedTr): string => {
   switch (status) {
     case 'in_progress':
-      return 'In progress';
+       return t('homeStatusInProgress');
     case 'picked':
-      return 'At desk';
+       return t('homeAtDesk');
     case 'assigned':
-      return 'Assigned';
+       return t('homeStatusAssigned');
     case 'completed':
-      return 'Done';
+       return t('homeStatusDone');
     case 'cancelled':
-      return 'Cancelled';
+       return t('homeStatusCancelled');
     case 'open':
-      return 'Needs picker';
+       return t('homeNeedPicker');
     default:
-      return 'Draft';
+       return t('homeStatusDraft');
   }
 };
 

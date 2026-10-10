@@ -11,7 +11,7 @@ import {Platform} from 'react-native';
 
 import * as api from '../lib/api';
 import {
-  friendlyError,
+  translateError,
   loadGodown,
   loadMovementsBefore,
   loadSheets,
@@ -24,7 +24,6 @@ import {clearToken, initPush} from '../push/push';
 import type {PushData} from '../push/routing';
 import {tapLight} from '../platform';
 import {
-  clearLegacyInventory,
   loadPrefs,
   savePrefs,
   clockLabel,
@@ -63,7 +62,9 @@ import type {
   StockMap,
   User,
 } from './types';
-import {setCurrentLang} from '../i18n/langStore';
+import {currentLang, setCurrentLang} from '../i18n/langStore';
+import {tr} from '../i18n/dict';
+import {renderNotification} from '../i18n/notifications';
 import type {GoPlan} from '../navigation/go';
 import {planForPushTarget} from '../push/routing';
 import type {CountMode, Lang} from './persist';
@@ -141,7 +142,15 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [audit, setAudit] = useState('No permission changes yet.');
   const [lastUsedRack, setLastUsedRack] = useState('');
   const [countMode, setCountMode] = useState<CountMode>('unit');
-  const [lang, setLang] = useState<Lang>('en');
+  const [lang, setLangState] = useState<Lang>(currentLang());
+
+  const setLang = useCallback(async (next: Lang): Promise<string | null> => {
+    const res = await api.setMyLang({lang: next});
+    if (!res.ok) return res.error;
+    setLangState(next);
+    setCurrentLang(next);
+    return null;
+  }, []);
   const [cloudBusy, setCloudBusy] = useState(false);
   const [cloudSyncedAt, setCloudSyncedAt] = useState<number | null>(null);
   const [cloudError, setCloudError] = useState<string | null>(null);
@@ -182,6 +191,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   const applySnapshot = (data: GodownSnapshot) => {
     setMeId(data.meId);
+    setLangState(data.lang);
+    setCurrentLang(data.lang);
     setGodownId(data.godownId);
     setGodownNameState(data.godownName);
     setMinVersion(data.minVersion);
@@ -273,14 +284,17 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
             requestId: fresh[0].requestId ?? undefined,
           },
         );
+        const copy = renderNotification(
+          fresh[0].kind,
+          fresh[0].params,
+          currentLang(),
+        );
         sayToast(
-          fresh[0].body
-            ? `${fresh[0].title} · ${fresh[0].body}`
-            : fresh[0].title,
-          plan ? {label: 'View', plan} : null,
+          copy.body ? `${copy.title} · ${copy.body}` : copy.title,
+          plan ? {label: tr(currentLang(), 'view'), plan} : null,
         );
       } else {
-        sayToast(`${fresh.length} new notifications`);
+        sayToast(tr(currentLang(), 'unreadFmt', {n: fresh.length}));
       }
     },
     [sayToast],
@@ -481,12 +495,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   useEffect(() => {
     let live = true;
     (async () => {
-      await clearLegacyInventory();
       const prefs = await loadPrefs();
       if (!live) return;
       setLastUsedRack(prefs.lastUsedRack);
       setCountMode(prefs.countMode);
-      setLang(prefs.lang);
+      setLangState(prefs.lang);
       // Keeps the pre-store screens (Sign in, Update needed, Something broke)
       // in step with a language change made from inside the app.
       setCurrentLang(prefs.lang);
@@ -642,7 +655,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           email: e,
           password,
         });
-        if (error) return friendlyError(error, 'Could not sign in.');
+        if (error) return translateError(error, currentLang());
         const loaded = await loadGodown();
         if (!loaded.ok) {
           if (loaded.signOut) await supabase.auth.signOut();
@@ -692,7 +705,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         const id = snap.current.godownId;
         if (!id) return 'Godown is missing.';
         const {error} = await supabase.from('godowns').update({name: g}).eq('id', id);
-        if (error) return friendlyError(error, 'Could not save godown name.');
+        if (error) return translateError(error, currentLang());
         setGodownNameState(g);
         return null;
       },
@@ -747,6 +760,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       lastUsedRack,
       countMode,
       lang,
+      setLang,
       cloudBusy,
       cloudSyncedAt,
       cloudError,
@@ -810,7 +824,11 @@ export const useAppUi = () => {
 // or actionSheet are read or set, so a toast never re-renders data screens.
 
 export const moveTypeLabel = (type: Movement['type']) =>
-  type === 'out' ? 'OUT' : type === 'adjust' ? 'ADJ' : 'IN';
+  type === 'out'
+    ? tr(currentLang(), 'moveOut')
+    : type === 'adjust'
+      ? tr(currentLang(), 'moveAdj')
+      : tr(currentLang(), 'moveIn');
 
 export const moveQtyLabel = (m: Movement) => {
   if (m.type === 'adjust') {

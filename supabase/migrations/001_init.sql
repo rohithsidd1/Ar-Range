@@ -1,4 +1,4 @@
--- AR Range — production schema (email + password login, one org, one godown)
+-- InWhen — production schema (email + password login, one org, one godown)
 -- Paste this whole file into Supabase → SQL Editor → Run.
 -- Safe to run once on an empty project. Do not run twice.
 

@@ -1,4 +1,4 @@
--- AR Range RPC layer — every write the app makes.
+-- InWhen RPC layer — every write the app makes.
 -- Run AFTER 005 succeeded.
 
 -- ---- 0. Internal helpers (revoked, only other RPCs call these) ----

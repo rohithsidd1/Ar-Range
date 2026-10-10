@@ -40,6 +40,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const [itemOk, setItemOk] = useState<boolean | null>(null);
   const [itemBarcode, setItemBarcode] = useState<string | null>(null);
   const [rackBanner, setRackBanner] = useState<RackBannerState>(null);
+  const [scannedToken, setScannedToken] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [alreadyRecorded, setAlreadyRecorded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -47,6 +48,15 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
 
   const stepRef = useRef(step);
   stepRef.current = step;
+
+  // Leaving the rack step invalidates the proof of presence: the confirm
+  // call must carry the token that was scanned, never a stored one.
+  const setStepAndClear = (n: 1 | 2 | 3) => {
+    if (n === 1) {
+      setScannedToken(null);
+    }
+    setStep(n);
+  };
 
   // iOS swipe-back and Android back go back a step before leaving the screen.
   useEffect(
@@ -58,7 +68,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         }
         e.preventDefault();
         tapLight();
-        setStep(s === 3 ? 2 : 1);
+        setStepAndClear(s === 3 ? 2 : 1);
       }),
     [navigation],
   );
@@ -120,7 +130,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const line: SheetLine = found.line;
   const isOut = found.type === 'out';
   const rack = app.racks.find(r => r.id === line.rackId);
-  const expectedToken = rack?.qrToken ?? '';
+  const lineToken = rack?.qrToken ?? '';
   const packLine =
     line.packMode && line.boxCount
       ? `${line.boxCount} ${tr('boxesWord')} × ${line.packQty}`
@@ -132,14 +142,15 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
 
   const {handleRackToken, handleCode} = makeScanHandlers({
     checkingItem,
-    expectedToken,
+    lineToken,
     line,
     racks: appRef.current.racks,
     say: app.say,
     tr,
     setRackBanner,
     setConfirmError,
-    setStep,
+    setScannedToken,
+    setStep: setStepAndClear,
     setItemOk,
     setItemBarcode,
     setCheckingItem,
@@ -167,17 +178,17 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     busy,
     count,
     line,
-    expectedToken,
+    scannedToken,
     fill,
     isOut,
     itemBarcode,
-    confirmLine: a => appRef.current.confirmLine(a),
+    confirmLine: a => appRef.current.confirmLineResult(a),
     refreshSheets: () => void appRef.current.refreshSheets(),
     say: app.say,
     tr,
     setBusy,
     setConfirmError,
-    setStep,
+    setStep: setStepAndClear,
     markDone: () => {
       doneRef.current = true;
     },
@@ -198,7 +209,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
       navigation.goBack();
     } else {
       tapLight();
-      setStep(step === 3 ? 2 : 1);
+      setStepAndClear(step === 3 ? 2 : 1);
     }
   };
 
@@ -218,7 +229,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         <RoundButton icon="chevron-left" onPress={back} label={tr('back')} />
         <View style={styles.headerMid}>
           {step === 2 ? (
-            <T v="label" scale="picker" align="center" numberOfLines={1}>
+            <T v="label" scale="picker" align="center" numberOfLines={2}>
               {tr('countTitle')}
             </T>
           ) : (

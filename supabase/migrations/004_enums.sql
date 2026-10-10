@@ -1,4 +1,4 @@
--- AR Range sheets migration — enums.
+-- InWhen sheets migration — enums.
 -- Run FIRST, alone. Wait for success, then run 005.
 
 -- New permission keys (SPEC section 2).

@@ -11,7 +11,7 @@ import {useLayout} from '../../ui/responsive';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
 import {refreshControlProps, scrollDefaults} from '../../platform';
 import {atTime, content, ProblemRow, SkeletonRows, voice} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * `24 — Problems` and its three states.
@@ -26,13 +26,14 @@ export const ProblemsTab: React.FC<{
   problems: SheetIssue[];
   onOpenIssue: (id: string) => void;
 }> = ({live, problems, onOpenIssue}) => {
+  const t = useStrings();
   const app = useAppData();
   const {color} = useTheme();
   const {gutter} = useLayout();
 
   if (live.failed && problems.length === 0) {
     return (
-      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+       <OfflineState synced={`${t('inboxSynced')} ${live.clock}`} onRetry={live.onReload} />
     );
   }
 
@@ -48,11 +49,8 @@ export const ProblemsTab: React.FC<{
           <React.Fragment>
             <ProblemRow
               line={line}
-              caption={`${s.sheetLine(
-                sheet?.number ?? s.lineDash,
-                line?.position ?? 0,
-              )}, ${issue.raisedByName}, ${atTime(issue.createdAt)}`}
-              rackCode={line?.rackCode ?? s.lineDash}
+               caption={`${t('inboxSheetLineFmt', {number: sheet?.number ?? '—', line: line?.position ?? 0})}, ${issue.raisedByName}, ${atTime(issue.createdAt)}`}
+               rackCode={line?.rackCode ?? '—'}
               counted={counted}
               asked={asked}
               differs={counted != null && counted !== asked}
@@ -76,7 +74,7 @@ export const ProblemsTab: React.FC<{
         live.busy ? (
           <SkeletonRows />
         ) : (
-          <EmptyState icon="circle-check" title={s.noProblems} />
+           <EmptyState icon="circle-check" title={t('inboxNoProblems')} />
         )
       }
       refreshControl={

@@ -50,7 +50,7 @@ export const SheetTimeline = ({
                   {eventSentence(e, users, skus)}
                 </T>
               </View>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {atTime(e.createdAt)}
               </T>
             </View>

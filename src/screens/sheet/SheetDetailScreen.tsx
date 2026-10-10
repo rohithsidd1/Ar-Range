@@ -4,6 +4,7 @@ import {RefreshControl, ScrollView, View} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
 import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import {sheetActions} from '../../store/selectors';
 import type {Sheet, SheetEvent} from '../../store/types';
@@ -27,7 +28,6 @@ import {SheetTimeline} from './SheetTimeline';
 import {AssignSheetSheet, CancelSheetSheet} from './SheetSheets';
 import {useSheetActions} from './useSheetActions';
 import {atTime, statusLabel, statusTone, type Props} from './shared';
-import {detailStrings as s} from './strings';
 
 /**
  * Staff shell — Sheet detail. Matched to the `23 — *` frames in
@@ -52,16 +52,17 @@ export const SheetDetailScreen = (props: Props) => {
 };
 
 const SheetNotFound = ({onBack}: {onBack: () => void}) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
   <View style={styles.root}>
     {/* Round 3 #6: via AppHeader, which owns the top inset once — a bare
         InvertedHeader defaults the inset to 0 and submerges under the bar. */}
-    <AppHeader variant="inverted" title={s.notFoundTitle} onBack={onBack} />
+     <AppHeader variant="inverted" title={t('sheetNotFoundTitle')} onBack={onBack} />
     <EmptyState
       icon="circle-alert"
-      title={s.notFoundTitle}
-      body={s.notFoundBody}
+       title={t('sheetNotFoundTitle')}
+       body={t('sheetNotFoundBody')}
     />
   </View>
   );
@@ -82,6 +83,7 @@ export const SheetDetailPane = ({
   sheet: Sheet;
   onBack: () => void;
 }) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
@@ -133,9 +135,9 @@ export const SheetDetailPane = ({
 
   const holder = sheet.assignedToName ?? sheet.createdByName;
   const meta = sheet.pickedAt
-    ? `${holder}, ${s.picked} ${atTime(sheet.pickedAt)}`
+     ? `${holder}, ${t('sheetPicked')} ${atTime(sheet.pickedAt)}`
     : sheet.startedAt
-      ? `${holder}, ${s.since} ${atTime(sheet.startedAt)}`
+       ? `${holder}, ${t('sheetSince')} ${atTime(sheet.startedAt)}`
       : `${holder}, ${atTime(sheet.createdAt)}`;
 
   return (
@@ -146,15 +148,15 @@ export const SheetDetailPane = ({
         variant="inverted"
         title={sheet.number}
         tags={[
-          sheet.type === 'out' ? 'OUT' : 'IN',
+           t(sheet.type === 'out' ? 'stockOutTag' : 'stockInTag'),
           statusLabel(sheet.status).toUpperCase(),
         ]}
         tagTones={[sheet.type === 'out' ? 'out' : 'in', statusTone(sheet.status)]}
         sub={meta}
         metaIcon="clock"
-        trailing={`${d.totalUnits.toLocaleString('en-IN')} ${s.units}`}
+         trailing={`${d.totalUnits.toLocaleString('en-IN')} ${t('units')}`}
         onBack={onBack}
-        actions={[{icon: 'info', label: 'More', onPress: () => go('SheetDetail', {id: sheet.id})}]}
+         actions={[{icon: 'info', label: t('stockMore'), onPress: () => go('SheetDetail', {id: sheet.id})}]}
       />
       <ScrollView
         style={styles.scroll}
@@ -173,11 +175,11 @@ export const SheetDetailPane = ({
         {notice ? <Banner tone="bad" text={notice} /> : null}
         {blocked ? <SheetBlockedBanner caption={blocked.caption ?? ''} /> : null}
 
-        <SectionHeader title={s.lines} meta={`${sheet.lines.length}`} />
+         <SectionHeader title={t('sheetLines')} meta={`${sheet.lines.length}`} />
         {sheet.lines.length === 0 ? (
           <Card>
             <T v="body" color="secondary">
-              {s.noLines}
+               {t('sheetNoLines')}
             </T>
           </Card>
         ) : (
@@ -195,7 +197,7 @@ export const SheetDetailPane = ({
 
         {openIssues.length > 0 ? (
           <>
-            <SectionHeader title={s.problems} meta={`${openIssues.length}`} />
+             <SectionHeader title={t('sheetProblems')} meta={`${openIssues.length}`} />
             <Stack gap="x3">
               {openIssues.map(i => (
                 <Card
@@ -204,14 +206,14 @@ export const SheetDetailPane = ({
                   onPress={() => go('Inbox', {issueId: i.id})}>
                   <View style={styles.issueRow}>
                     <View style={styles.issueText}>
-                      <T v="h3" numberOfLines={1}>
-                        {i.kind}
+                       <T v="h3" numberOfLines={2}>
+                         {t(ISSUE_KEY[i.kind])}
                       </T>
-                      <T v="caption" color="secondary" numberOfLines={1}>
+                       <T v="caption" color="secondary" numberOfLines={2}>
                         {`${i.raisedByName}, ${atTime(i.createdAt)}`}
                       </T>
                     </View>
-                    <Pill text={s.problemTag} tone="bad" />
+                     <Pill text={t('sheetProblemTag')} tone="bad" />
                   </View>
                 </Card>
               ))}
@@ -219,7 +221,7 @@ export const SheetDetailPane = ({
           </>
         ) : null}
 
-        <SectionHeader title={s.timeline} />
+         <SectionHeader title={t('sheetTimeline')} />
           <SheetTimeline events={events} users={app.users} skus={app.skus} />
       </ScrollView>
 
@@ -254,6 +256,14 @@ export const SheetDetailPane = ({
       ) : null}
     </View>
   );
+};
+
+const ISSUE_KEY: Record<string, string> = {
+  rack_full: 'inboxKindRackFull',
+  short_stock: 'inboxKindShortStock',
+  wrong_item: 'inboxKindWrongItem',
+  damaged: 'inboxKindDamaged',
+  other: 'inboxKindOther',
 };
 
 const makeStyles = (color: Colors) => ({

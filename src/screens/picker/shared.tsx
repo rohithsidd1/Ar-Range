@@ -29,13 +29,10 @@ export type ProblemState = {
   counted: number | null;
 } | null;
 
-export const FILL_LABELS = ['Empty', 'Low', 'Half', 'High', 'Full'];
+export const FILL_LABELS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'] as const;
 export const FILL_PCT = [0, 25, 50, 75, 100];
 
-export const stripToken = (code: string) => code.replace(/^ARR-RACK:/, '');
-
-export const fillTemplate = (tpl: string, vars: Record<string, string>) =>
-  Object.entries(vars).reduce((s, [k, v]) => s.replace(`{${k}}`, v), tpl);
+export const stripToken = (code: string) => code.replace(/^INW-RACK:/, '');
 
 /**
  * Line item card — photo, name, pack line, and (step 1 only) the verb line
@@ -61,7 +58,7 @@ export const LineItemCard: React.FC<{
             {line.skuName}
           </T>
           {packLine ? (
-            <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+            <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
               {packLine}
             </T>
           ) : null}

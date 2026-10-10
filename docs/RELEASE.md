@@ -1,4 +1,4 @@
-# AR Range — Release
+# InWhen — Release
 
 ## Android
 
@@ -6,12 +6,12 @@
 
 ```bash
 keytool -genkeypair -v \
-  -keystore arrange-upload.keystore \
-  -alias arrange-upload \
+  -keystore inwhen-upload.keystore \
+  -alias inwhen-upload \
   -keyalg RSA -keysize 2048 -validity 10000
 ```
 
-Store `arrange-upload.keystore` somewhere safe (password manager). **Never
+Store `inwhen-upload.keystore` somewhere safe (password manager). **Never
 commit it** — `.gitignore` already excludes `*.keystore`.
 
 ### Signing config
@@ -19,10 +19,10 @@ commit it** — `.gitignore` already excludes `*.keystore`.
 Put these in `~/.gradle/gradle.properties` (never in the project):
 
 ```properties
-ARRANGE_UPLOAD_STORE_FILE=/absolute/path/to/arrange-upload.keystore
-ARRANGE_UPLOAD_STORE_PASSWORD=...
-ARRANGE_UPLOAD_KEY_ALIAS=arrange-upload
-ARRANGE_UPLOAD_KEY_PASSWORD=...
+INWHEN_UPLOAD_STORE_FILE=/absolute/path/to/inwhen-upload.keystore
+INWHEN_UPLOAD_STORE_PASSWORD=...
+INWHEN_UPLOAD_KEY_ALIAS=inwhen-upload
+INWHEN_UPLOAD_KEY_PASSWORD=...
 ```
 
 `android/app/build.gradle` reads them via `project.hasProperty(...)` into
@@ -51,13 +51,13 @@ generated).
 
 ## iOS
 
-- **Team**: Xcode → `ARRangeScanner` target → Signing & Capabilities →
+- **Team**: Xcode → `InWhen` target → Signing & Capabilities →
   select your team.
-- **Bundle id**: `com.arrangescanner` (match `app.json` + the Xcode
+- **Bundle id**: `com.inwhen.app` (match `app.json` + the Xcode
   project). Change it once, now, before TestFlight.
-- **Version**: `MARKETING_VERSION 2.1`, `CURRENT_PROJECT_VERSION 4` are set
-  in `project.pbxproj` for all configs, and Android is `versionCode 3` /
-  `versionName "2.1"`. Bump the project version on every upload; the marketing
+- **Version**: `MARKETING_VERSION 2.2.0`, `CURRENT_PROJECT_VERSION 5` are set
+  in `project.pbxproj` for all configs, and Android is `versionCode 5` /
+  `versionName "2.2.0"`. Bump the project version on every upload; the marketing
   version when you ship. `package.json`'s `version` is what Settings shows and
   what `app_config.min_version` is compared against, so move all three
   together.
@@ -67,7 +67,7 @@ generated).
 ### TestFlight (when ready)
 
 1. `npm run ios --configuration Release` or Archive from Xcode.
-2. App Store Connect → Apps → AR Range → TestFlight → add the build.
+2. App Store Connect → Apps → InWhen → TestFlight → add the build.
 3. Add internal testers; they install via the TestFlight app.
 4. External testers need a one-time beta review — start with internal.
 

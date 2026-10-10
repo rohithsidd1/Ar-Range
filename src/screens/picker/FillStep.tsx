@@ -77,20 +77,20 @@ export const FillStep = ({
     count == null
       ? tr('confirm')
       : isOut
-        ? tr('confirmTakeFmt').replace('{count}', String(count))
-        : tr('confirmPutFmt').replace('{count}', String(count)).replace('{rack}', line.rackCode);
+        ? tr('confirmTakeFmt', {count})
+        : tr('confirmPutFmt', {count, rack: line.rackCode});
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
       {alreadyRecorded ? (
         <View style={styles.recordedPill}>
           <Icon name="check" size={20} color={color.onInk} />
-          <T v="btn" scale="picker" color="inverse" numberOfLines={1}>
+           <T v="btn" scale="picker" color="inverse" numberOfLines={2}>
             {tr('alreadyRecorded')}
           </T>
         </View>
       ) : null}
-      <T v="h3" scale="picker" color="primary" numberOfLines={1}>
+       <T v="h3" scale="picker" color="primary" numberOfLines={2}>
         {tr('howFull')}
       </T>
       <View style={styles.rows}>
@@ -118,7 +118,7 @@ export const FillStep = ({
                 v="h3"
                 scale="picker"
                 color={on ? 'inverse' : 'primary'}
-                numberOfLines={1}
+                 numberOfLines={2}
                 style={styles.word}>
                 {fillWords[level]}
               </T>

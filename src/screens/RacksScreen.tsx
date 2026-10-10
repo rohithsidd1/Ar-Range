@@ -4,6 +4,7 @@ import {SectionList, View} from 'react-native';
 import {useGo} from '../navigation/go';
 import type {Rack} from '../store/types';
 import {useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
@@ -20,11 +21,8 @@ import {useLayout} from '../ui/responsive';
 import {scrollDefaults} from '../platform';
 import {hit} from '../utils/search';
 import {RackListCard, RackSkeletonCard} from './racks/RackCards';
-import {racksStrings as s} from './racks/strings';
 
 type Section = {title: string; data: Rack[]};
-
-const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
 
 /**
  * RACKS — the Stock tab's first sub-tab. Matched to `8 — List` and its three
@@ -51,6 +49,7 @@ const zoneTitle = (zone: string) => (zone ? s.zoneGroup(zone) : s.noZone);
  * it is a full screen with no header of its own, exactly as before.
  */
 export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -82,10 +81,14 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
     return Array.from(byZone.entries())
       .sort((a, b) => a[0].localeCompare(b[0]))
       .map(([zone, data]) => ({
-        title: zoneTitle(zone),
+         title: zone ? (/^zone\b/i.test(zone.trim()) ? zone.trim() : t('racksZoneFmt', {name: zone.trim()})) : t('racksNoZone'),
         data: data.slice().sort((a, b) => a.code.localeCompare(b.code)),
       }));
-  }, [rows]);
+   }, [rows, t]);
+
+  const rackCountLabel = (count: number) => count === 1
+    ? `1 ${t('racksZoneOne')}`
+    : t('racksZoneCountFmt', {n: count});
 
   /*
    * THE 16 ABOVE THE FIELD, and it is the field's own.
@@ -106,7 +109,7 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
       <SearchField
         value={q}
         onChange={setQ}
-        placeholder={s.search}
+         placeholder={t('racksSearch')}
         onScan={() => go('FindScan', {})}
       />
     </View>
@@ -136,9 +139,9 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
       <Screen embedded={embedded}>
         <View style={styles.search}>{search}</View>
         <OfflineState
-          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+           synced={live.syncedAt ? t('invSyncedFmt', {clock: live.clock}) : t('notSynced')}
           onRetry={live.onReload}
-          title={s.offlineTitle}
+           title={t('noInternet')}
         />
       </Screen>
     );
@@ -162,11 +165,11 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
       <Screen embedded={embedded}>
         <EmptyState
           icon="boxes"
-          title={q ? s.noMatchTitle : s.emptyTitle}
-          body={q ? s.noMatchBody : undefined}
+           title={t(q ? 'racksNoMatchTitle' : 'racksEmptyTitle')}
+           body={q ? t('racksNoMatchBody') : undefined}
           action={
             !q && app.can('create_rack')
-              ? {label: s.emptyAction, onPress: () => go('CreateRack')}
+               ? {label: t('racksEmptyAction'), onPress: () => go('CreateRack')}
               : undefined
           }
         />
@@ -183,7 +186,7 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
         <View style={styles.search}>{search}</View>
         {sections.map(sec => (
           <View key={sec.title} style={styles.zone}>
-            <SectionHeader title={sec.title} meta={s.zoneCount(sec.data.length)} />
+              <SectionHeader title={sec.title} meta={rackCountLabel(sec.data.length)} />
             <CardFlow>
               {sec.data.map(item => (
                 <View key={item.id}>{card(item)}</View>
@@ -218,7 +221,7 @@ export const RacksScreen = ({embedded}: {embedded?: boolean} = {}) => {
         <SectionHeader
           row
           title={section.title}
-          meta={s.zoneCount(section.data.length)}
+            meta={rackCountLabel(section.data.length)}
         />
       )}
       renderItem={({item}) => card(item)}

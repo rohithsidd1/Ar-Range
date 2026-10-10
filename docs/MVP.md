@@ -1,4 +1,4 @@
-# AR Range — MVP Product Specification
+# InWhen — MVP Product Specification
 
 > Superseded by SPEC.md v2 (sheets) on 30 Sep 2026; §7 data model and §10 history remain binding.
 

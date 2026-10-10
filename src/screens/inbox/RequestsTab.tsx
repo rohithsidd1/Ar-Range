@@ -17,7 +17,7 @@ import {T} from '../../ui/T';
 import {useLayout} from '../../ui/responsive';
 import {refreshControlProps, scrollDefaults} from '../../platform';
 import {atTime, content, SkeletonRows} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * `24 — Requests` and its three states.
@@ -35,12 +35,13 @@ export const RequestsTab: React.FC<{
   onApprove: (request: CatalogRequest) => void;
   onReject: (request: CatalogRequest) => void;
 }> = ({live, requests, onOpenRequest, onApprove, onReject}) => {
+  const t = useStrings();
   const {color} = useTheme();
   const {gutter} = useLayout();
 
   if (live.failed && requests.length === 0) {
     return (
-      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+       <OfflineState synced={`${t('inboxSynced')} ${live.clock}`} onRetry={live.onReload} />
     );
   }
 
@@ -56,19 +57,19 @@ export const RequestsTab: React.FC<{
                 <T v="h3" numberOfLines={2}>
                   {item.name}
                 </T>
-                <T v="caption" color="secondary" numberOfLines={1}>
+                 <T v="caption" color="secondary" numberOfLines={2}>
                   {item.barcode}
                 </T>
                 <View style={tagRow}>
-                  <Pill text={s.newTag} tone="in" />
-                  <T v="caption" color="secondary" numberOfLines={1}>
+                   <Pill text={t('inboxNewTag')} tone="in" />
+                   <T v="caption" color="secondary" numberOfLines={2}>
                     {`${item.requestedByName}, ${atTime(item.createdAt)}`}
                   </T>
                 </View>
               </View>
               <View style={trailing}>
-                <T v="caption" color="secondary" numberOfLines={1}>
-                  {s.perBox(item.packQty)}
+                 <T v="caption" color="secondary" numberOfLines={2}>
+                   {t('inboxPerBoxFmt', {n: item.packQty.toLocaleString('en-IN')})}
                 </T>
               </View>
             </View>
@@ -77,13 +78,13 @@ export const RequestsTab: React.FC<{
             <View style={cell}>
               <PrimaryButton
                 variant="destructive"
-                label={s.reject}
+                 label={t('inboxReject')}
                 onPress={() => onReject(item)}
               />
             </View>
             <View style={cell}>
               <PrimaryButton
-                label={s.approve}
+                 label={t('inboxApprove')}
                 icon="check"
                 onPress={() => onApprove(item)}
               />
@@ -101,7 +102,7 @@ export const RequestsTab: React.FC<{
         live.busy ? (
           <SkeletonRows />
         ) : (
-          <EmptyState icon="circle-check" title={s.noRequests} />
+           <EmptyState icon="circle-check" title={t('inboxNoRequests')} />
         )
       }
       refreshControl={

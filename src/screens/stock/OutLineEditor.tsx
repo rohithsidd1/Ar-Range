@@ -16,7 +16,7 @@ import {
   Stack,
 } from '../../ui/primitives';
 import {QtyEditor} from '../../ui/scan/QtyEditor';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * Stock Out line editor — `21 — Line editor` and `21 — Capped`
@@ -74,6 +74,7 @@ export const OutLineEditor = ({
   onAdd: () => void;
   onDiscard: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const perBox = pack >= 1 ? pack : 1;
   const total = mode === 'box' ? boxes * perBox : units;
@@ -92,7 +93,7 @@ export const OutLineEditor = ({
               {available.toLocaleString('en-IN')}
             </T>
             <T v="caption" color="ok">
-              available
+               {t('invAvailableWord')}
             </T>
           </View>
         </View>
@@ -129,20 +130,20 @@ export const OutLineEditor = ({
               />
             </View>
             <View style={styles.text}>
-              <T v="h2" numberOfLines={1}>
-                {atCap ? s.maxHere(available) : s.reservedNow}
+               <T v="h2" numberOfLines={2}>
+                 {atCap ? t('stockMaxHereFmt', {n: available.toLocaleString('en-IN')}) : t('stockReservedNow')}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {atCap
-                  ? s.pickAnother
-                  : `${total.toLocaleString('en-IN')} ${s.units}`}
+                   ? t('stockPickAnother')
+                   : `${total.toLocaleString('en-IN')} ${t('units')}`}
               </T>
             </View>
           </View>
         </Card>
 
         <PrimaryButton
-          label={s.reserve(total)}
+           label={t('stockReserveFmt', {units: total.toLocaleString('en-IN')})}
           icon="lock"
           onPress={onAdd}
           busy={editorBusy}

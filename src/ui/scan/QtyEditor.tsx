@@ -8,6 +8,7 @@ import {Icon} from '../Icon';
 import {Segmented, Stack, Stepper} from '../primitives';
 import {T} from '../T';
 import {tapLight} from '../../platform';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The quantity block every stock line editor draws.
@@ -55,6 +56,7 @@ export const QtyEditor: React.FC<{
   max?: number;
 }> = ({mode, onMode, qty, onQty, pack, onPack, boxes, onBoxes, max}) => {
   const {color} = useTheme();
+  const tr = useStrings();
   const isBox = mode === 'box';
   const perBox = pack >= 1 ? pack : 1;
   const total = isBox ? boxes * perBox : qty;
@@ -93,8 +95,8 @@ export const QtyEditor: React.FC<{
       <Segmented
         variant="pills"
         options={[
-          {label: 'Boxes', value: 'box'},
-          {label: 'Units', value: 'unit'},
+           {label: tr('boxesWord'), value: 'box'},
+           {label: tr('units'), value: 'unit'},
         ]}
         value={mode}
         onChange={v => {
@@ -104,7 +106,7 @@ export const QtyEditor: React.FC<{
       />
       <View style={styles.block}>
         <T v="caption" color="secondary">
-          {isBox ? 'Boxes' : 'Units'}
+           {tr(isBox ? 'boxesWord' : 'units')}
         </T>
         <Stepper
           editable
@@ -112,7 +114,7 @@ export const QtyEditor: React.FC<{
           onChange={isBox ? onBoxes : onQty}
           min={1}
           max={stepMax}
-          unit={isBox ? (boxes === 1 ? 'box' : 'boxes') : 'units'}
+           unit={tr(isBox && boxes === 1 ? 'boxOne' : isBox ? 'boxesWord' : 'units')}
         />
         {quick.length > 1 ? (
           <Segmented
@@ -137,7 +139,7 @@ export const QtyEditor: React.FC<{
       {isBox ? (
         <View style={styles.block}>
           <T v="caption" color="secondary">
-            Units per box
+             {tr('unitsPerBox')}
           </T>
           <Stepper
             editable
@@ -145,7 +147,7 @@ export const QtyEditor: React.FC<{
             onChange={onPack}
             min={1}
             max={999999}
-            unit={perBox === 1 ? 'unit' : 'units'}
+             unit={tr('units')}
           />
         </View>
       ) : null}
@@ -157,17 +159,17 @@ export const QtyEditor: React.FC<{
       <View style={styles.mathLine}>
         <T v="caption" color={over ? 'warn' : 'secondary'}>
           {over
-            ? `Max ${max?.toLocaleString('en-IN')} here`
+             ? tr('maxHereFmt', {max})
             : isBox
               ? `${boxes.toLocaleString('en-IN')} × ${perBox}`
-              : `${qty.toLocaleString('en-IN')} ${qty === 1 ? 'unit' : 'units'}`}
+               : `${qty.toLocaleString('en-IN')} ${tr('units')}`}
         </T>
         <View style={styles.total}>
           <T v="amount" numeric>
             {total.toLocaleString('en-IN')}
           </T>
           <T v="caption" color="secondary">
-            units
+             {tr('units')}
           </T>
         </View>
       </View>
@@ -176,8 +178,8 @@ export const QtyEditor: React.FC<{
           <Icon name="alert-triangle" size={16} color={color.statusText.amber} />
           <T v="caption" color="warn" numberOfLines={2}>
             {isBox
-              ? `${(boxes * perBox).toLocaleString('en-IN')} units — this rack holds ${max?.toLocaleString('en-IN')}.`
-              : `This rack holds ${max?.toLocaleString('en-IN')} units.`}
+               ? tr('rackHoldsCountFmt', {count: boxes * perBox, max})
+               : tr('rackHoldsFmt', {max})}
           </T>
         </View>
       ) : null}

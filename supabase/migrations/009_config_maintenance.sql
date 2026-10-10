@@ -1,4 +1,4 @@
--- AR Range migration 009 — app_config + notification purge.
+-- InWhen migration 009 — app_config + notification purge.
 -- Run AFTER 008 succeeded. Additive and idempotent.
 
 create table if not exists public.app_config (

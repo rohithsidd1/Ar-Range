@@ -5,8 +5,8 @@ import {StyleSheet} from 'react-native';
  *
  * Source of truth: `design/pages/` (the Claude Design Round 5 exports).
  * Every value below was extracted from the rendered frames and cross-checked
- * against the designer's own `ar-range-tokens-v2.json`; see
- * `design/tokens/ar-range-tokens.json` for the extraction, the measured
+ * against the designer's own `inwhen-tokens-v2.json`; see
+ * `design/tokens/inwhen-tokens.json` for the extraction, the measured
  * occurrence counts and the list of browser-UA colours that are NOT tokens.
  *
  * Do not hand-tune anything here. If a value is wrong, the design is wrong:
@@ -181,7 +181,7 @@ export const border = {
    * The outlined black rack-code pill. Measured at 2 px on the Components
    * board and on every picker phone frame — the designer's own token board
    * says 3 px, which does not render. See `borders.rackCodePill` in
-   * `design/tokens/ar-range-tokens.json`.
+   * `design/tokens/inwhen-tokens.json`.
    */
   rackCode: 2,
 } as const;
@@ -540,7 +540,7 @@ export const pillCentring = {
  * of inventing padding, and `anatomy.test.ts` asserts each one against the
  * frame value recorded here.
  *
- * There is no `slots` block in `design/tokens/ar-range-tokens.json` — the
+ * There is no `slots` block in `design/tokens/inwhen-tokens.json` — the
  * extraction only carries `size` — so this object is the executable form of
  * the board's slot geometry. Where a `buttonMetrics` value already names the
  * height, the slot references it rather than repeating the number.

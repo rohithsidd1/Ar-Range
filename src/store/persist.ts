@@ -1,9 +1,9 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import {setCurrentLang} from '../i18n/langStore';
+import {currentLang, setCurrentLang} from '../i18n/langStore';
+import {tr} from '../i18n/dict';
 
-export const LEGACY_STORAGE_KEY = '@arrange/local/v1';
-const PREFS_KEY = '@arrange/prefs';
+const PREFS_KEY = '@inwhen/prefs';
 
 export type CountMode = 'unit' | 'box';
 
@@ -15,18 +15,13 @@ export type Prefs = {
   lang: Lang;
 };
 
-export async function clearLegacyInventory(): Promise<void> {
-  try {
-    await AsyncStorage.removeItem(LEGACY_STORAGE_KEY);
-  } catch {
-    // ignore
-  }
-}
-
 export async function loadPrefs(): Promise<Prefs> {
   try {
     const raw = await AsyncStorage.getItem(PREFS_KEY);
-    if (!raw) return {lastUsedRack: '', countMode: 'unit', lang: 'en'};
+    if (!raw) {
+      setCurrentLang('en');
+      return {lastUsedRack: '', countMode: 'unit', lang: 'en'};
+    }
     const parsed = JSON.parse(raw) as Partial<Prefs>;
     const lang: Lang =
       parsed.lang === 'te' || parsed.lang === 'hi' ? parsed.lang : 'en';
@@ -40,6 +35,7 @@ export async function loadPrefs(): Promise<Prefs> {
       lang,
     };
   } catch {
+    setCurrentLang('en');
     return {lastUsedRack: '', countMode: 'unit', lang: 'en'};
   }
 }
@@ -48,30 +44,34 @@ export async function savePrefs(prefs: Prefs): Promise<void> {
   await AsyncStorage.setItem(PREFS_KEY, JSON.stringify(prefs));
 }
 
-const MONTHS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+const localeOf = (): string => {
+  const l = currentLang();
+  return l === 'te' ? 'te-IN-u-nu-latn' : l === 'hi' ? 'hi-IN-u-nu-latn' : 'en-IN';
+};
 
-const pad = (n: number) => (n < 10 ? `0${n}` : `${n}`);
+const dtf = (opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat => {
+  try {
+    return new Intl.DateTimeFormat(localeOf(), opts);
+  } catch {
+    return new Intl.DateTimeFormat('en-IN', opts);
+  }
+};
 
-export const stamp = (d = new Date()) => ({
-  time: `${pad(d.getHours())}:${pad(d.getMinutes())}`,
-  day: `${d.getDate()} ${MONTHS[d.getMonth()]}`,
-  last: `Today ${pad(d.getHours())}:${pad(d.getMinutes())}`,
-});
+const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
-export const todayLabel = () => stamp().day;
+export const stamp = (d = new Date()) => {
+  const time = dtf({hour: '2-digit', minute: '2-digit', hour12: false}).format(d);
+  const day = dtf({day: 'numeric', month: 'short'}).format(d);
+  const last = sameDay(d, new Date())
+    ? `${tr(currentLang(), 'today')} ${time}`
+    : `${day} ${time}`;
+  return {time, day, last};
+};
+
+export const todayLabel = (d: Date = new Date()) => stamp(d).day;
+
+export const yesterdayLabel = () =>
+  stamp(new Date(Date.now() - 86400000)).day;
 
 export const clockLabel = (ms?: number) =>
   stamp(ms == null ? new Date() : new Date(ms)).time;

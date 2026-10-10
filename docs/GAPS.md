@@ -1,4 +1,4 @@
-# AR Range — SPEC audit (Prompt 12, re-walked in Prompt 14)
+# InWhen — SPEC audit (Prompt 12, re-walked in Prompt 14)
 
 Walked SPEC §2–§14 against `src/`, `supabase/migrations/004–006`,
 `supabase/verify/*`. Status: `done` · `partial` (works, noted deviation) ·
@@ -87,7 +87,7 @@ closed it, or left open with a reason. See "Prompt 14 re-walk" at the end.
 
 | Req | Status | Note |
 |---|---|---|
-| `qr_token`, `ARR-RACK:` prefix, rotation kills old labels | done | `ScanChrome.tsx:79` prefix routing; `rotateRackQr` + NEW CODE confirm |
+| `qr_token`, `INW-RACK:` prefix, rotation kills old labels | done | `ScanChrome.tsx:79` prefix routing; `rotateRackQr` + NEW CODE confirm |
 | Fill 0–4, colours 0–1 green / 2–3 orange / 4 red, picker + manager set | done | `rackFillColor`, picker step 3, RackDetail SET FILL |
 | No capacity numbers | done | nowhere in UI |
 
@@ -135,7 +135,7 @@ closed it, or left open with a reason. See "Prompt 14 re-walk" at the end.
 - Hardcoded label-card hex → named `CARD` print-stable constants (`RackQrScreen.tsx`); picker flash uses theme fill with alpha.
 - Fix-up 3: all scan-screen banners auto-clear via `flashBanner` (3 s).
 - Fix-up 4: `skuPhotoUrl` delegates to `storage.publicUrl` (single builder).
-- Versions bumped to 2.0.0 / 2.0 (3) / 2.0 (code 2); test label → `AR Range`; duplicate xcscheme deleted; `.gitignore` keystore deduped.
+- Versions bumped to 2.0.0 / 2.0 (3) / 2.0 (code 2); test label → `InWhen`; duplicate xcscheme deleted; `.gitignore` keystore deduped.
 
 ## Known gaps left (proposal each)
 

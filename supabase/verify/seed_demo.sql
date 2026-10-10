@@ -1,4 +1,4 @@
--- AR Range demo seed. TEST PROJECTS ONLY — creates real rows, NOT rolled back.
+-- InWhen demo seed. TEST PROJECTS ONLY — creates real rows, NOT rolled back.
 --
 -- What it creates (only if no rack named A-01 exists in the godown):
 --   racks: A-01, A-02, A-03 (zone A), B-12, B-13 (zone B, "fast movers"),

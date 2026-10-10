@@ -3,7 +3,7 @@ import React, {useRef} from 'react';
 import type {Rack} from '../../store/types';
 import {useAppData} from '../../store/AppStore';
 import {BottomSheetAction} from '../../ui/primitives';
-import {racksStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * THE SET FILL SHEET — the five levels the gauge can take.
@@ -20,6 +20,8 @@ export const SetFillSheet = ({
   rack: Rack;
   onClose: () => void;
 }) => {
+  const t = useStrings();
+  const words = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'].map(t);
   const app = useAppData();
   const busy = useRef(false);
 
@@ -29,12 +31,12 @@ export const SetFillSheet = ({
     onClose();
     const err = await app.setRackFill({rack: rack.id, level});
     busy.current = false;
-    app.say(err || s.fillSet(s.fillWords[level]));
+     app.say(err || t('racksFillSetFmt', {word: words[level]}));
   };
 
   return (
     <>
-      {s.fillWords.map((word, level) => (
+       {words.map((word, level) => (
         <BottomSheetAction
           key={word}
           label={word}

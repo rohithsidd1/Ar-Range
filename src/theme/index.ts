@@ -317,7 +317,7 @@ export const labelSmStyle = (textColor: string): TextStyle => {
   };
 };
 
-const THEME_KEY = '@arrange/theme';
+const THEME_KEY = '@inwhen/theme';
 
 /**
  * Onest (SIL OFL 1.1) — the design's typeface. Only 400/500/600 exist, so

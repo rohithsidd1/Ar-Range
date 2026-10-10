@@ -9,68 +9,13 @@ import {Icon} from '../ui/Icon';
 import {Banner, Field, PrimaryButton, Screen, Stack} from '../ui/primitives';
 import {T} from '../ui/T';
 import {pressedStyle, rippleFor} from '../platform';
-import {sharedTr} from '../i18n/langStore';
+import {useStrings} from '../i18n/useStrings';
 
 /**
- * Copy for this screen. The word `AR Range` and the brand glyph are the
- * product's name and stay as they are in every language; everything a picker
- * can read comes from the shared strings map, in Telugu and Hindi as well as
- * English.
- *
- * `Sign in` is one of the three screens that render BEFORE the store exists —
- * there is no session, so there is nothing to read a language out of — so it
- * goes through `sharedTr`, which reads the resolved language from the module
- * cache `loadPrefs` fills. See `src/i18n/langStore.ts`.
- *
- * The English map is kept beside the screen so the frame's own words stay
- * readable next to the keys that now carry them.
+ * Copy comes from the auth keys through the store's language hook. Before
+ * login the store holds the device language `loadPrefs` resolved, so the
+ * first paint already speaks it. See `src/i18n/langStore.ts`.
  */
-const en = {
-  title: 'Sign in',
-  brand: 'AR Range',
-  email: 'Email',
-  password: 'Password',
-  showPassword: 'Show password',
-  hidePassword: 'Hide password',
-  signIn: 'Sign in',
-  signingIn: 'Signing in',
-  footer: 'No account? Ask your manager.',
-  wrongPassword: 'Wrong password',
-  sessionEnded: 'Session ended',
-  sessionAgain: 'Sign in again',
-  accountOff: 'Account off',
-  accountManager: 'Ask your manager',
-  noInternet: 'No internet',
-  tryAgain: 'Try again',
-} as const;
-
-const KEYS = {
-  title: 'loginTitle',
-  email: 'loginEmail',
-  password: 'loginPassword',
-  showPassword: 'loginShowPassword',
-  hidePassword: 'loginHidePassword',
-  signIn: 'loginTitle',
-  signingIn: 'loginSigningIn',
-  footer: 'loginFooter',
-  wrongPassword: 'loginWrongPassword',
-  sessionEnded: 'loginSessionEnded',
-  sessionAgain: 'loginSessionAgain',
-  accountOff: 'loginAccountOff',
-  accountManager: 'loginAccountManager',
-  noInternet: 'loginNoInternet',
-  tryAgain: 'loginTryAgain',
-} as const;
-
-/** The screen's copy in the active language. */
-export const loginStrings = () => ({
-  ...en,
-  ...Object.fromEntries(
-    Object.entries(KEYS).map(([field, key]) => [field, sharedTr(key)]),
-  ),
-  title: sharedTr(KEYS.title),
-  brand: en.brand,
-});
 
 /**
  * Staff shell — Login.
@@ -88,7 +33,7 @@ export const loginStrings = () => ({
  * the login error; `Signing in` is the busy pill.
  */
 export const LoginScreen = () => {
-  const s = loginStrings();
+  const t = useStrings();
   const {login, sessionExpired, accountDisabled} = useAppData();
   const {color} = useTheme();
   const insets = useSafeAreaInsets();
@@ -131,8 +76,8 @@ export const LoginScreen = () => {
       bodyBottom={insets.bottom + space.x4}
       header={
         <View style={[styles.header, {paddingTop: insets.top}]}>
-          <T v="h1" numberOfLines={1}>
-            {s.title}
+           <T v="h1" numberOfLines={2}>
+            {t('loginTitle')}
           </T>
         </View>
       }>
@@ -141,8 +86,8 @@ export const LoginScreen = () => {
             <View style={styles.disc}>
               <Icon name="warehouse" size={20} color={color.onInk} />
             </View>
-            <T v="h1" numberOfLines={1}>
-              {s.brand}
+             <T v="h1" numberOfLines={2}>
+              {t('brand')}
             </T>
           </View>
 
@@ -150,30 +95,30 @@ export const LoginScreen = () => {
             <Banner
               tone="warn"
               icon="clock"
-              text={s.sessionEnded}
-              sub={s.sessionAgain}
+              text={t('loginSessionEnded')}
+              sub={t('loginSessionAgain')}
             />
           ) : null}
           {accountDisabled ? (
             <Banner
               tone="bad"
               icon="lock"
-              text={s.accountOff}
-              sub={s.accountManager}
+              text={t('loginAccountOff')}
+              sub={t('loginAccountManager')}
             />
           ) : null}
           {offline ? (
             <Banner
               tone="bad"
               icon="wifi-off"
-              text={s.noInternet}
-              sub={s.tryAgain}
+              text={t('loginNoInternet')}
+              sub={t('loginTryAgain')}
             />
           ) : null}
           {otherError ? <Banner tone="bad" text={otherError} /> : null}
 
           <Field
-            label={s.email}
+            label={t('loginEmail')}
             value={email}
             testID="login-email"
             onChange={t => {
@@ -190,7 +135,7 @@ export const LoginScreen = () => {
             textContentType="emailAddress"
           />
           <Field
-            label={s.password}
+            label={t('loginPassword')}
             value={password}
             testID="login-password"
             inputRef={passwordRef}
@@ -208,14 +153,14 @@ export const LoginScreen = () => {
             textContentType="password"
             autoCapitalize="none"
             autoCorrect={false}
-            error={wrongPassword ? s.wrongPassword : undefined}
+            error={wrongPassword ? t('loginWrongPassword') : undefined}
             trailing={
               <Pressable
                 onPress={() => setShowPassword(v => !v)}
                 hitSlop={8}
                 accessibilityRole="button"
                 accessibilityLabel={
-                  showPassword ? s.hidePassword : s.showPassword
+                  showPassword ? t('loginHidePassword') : t('loginShowPassword')
                 }
                 accessibilityState={{selected: showPassword}}
                 android_ripple={rippleFor('icon', color.divider)}
@@ -232,14 +177,14 @@ export const LoginScreen = () => {
             }
           />
           <PrimaryButton
-            label={busy ? s.signingIn : s.signIn}
+            label={busy ? t('loginSigningIn') : t('loginTitle')}
             testID="login-submit"
             onPress={submit}
             busy={busy}
             disabled={!canSubmit}
           />
           <T v="caption" color="secondary" align="center">
-            {s.footer}
+            {t('loginFooter')}
           </T>
         </Stack>
     </Screen>

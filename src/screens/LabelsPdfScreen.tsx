@@ -22,7 +22,7 @@ import {
 import {SummaryCard} from './racks/RackCards';
 import {RackLabelTile} from './racks/RackLabel';
 import {zonesOf} from './racks/RackForm';
-import {racksStrings as s} from './racks/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'RackLabels'>;
 
@@ -43,6 +43,7 @@ const PER_PAGE = 6;
  * this is going to be.
  */
 export const LabelsPdfScreen = ({navigation}: Props) => {
+  const t = useStrings();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const [zone, setZone] = useState('all');
@@ -80,7 +81,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
     return rows;
   }, [active]);
   /** The chip that is on, for the empty state's copy. */
-  const zoneLabel = zone === 'all' ? s.allZones : zone;
+   const zoneLabel = zone === 'all' ? t('racksAllZones') : zone;
 
   const buildAndShare = useCallback(async () => {
     if (busy || active.length === 0) return;
@@ -98,13 +99,13 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
         {name: app.godownName, slug: godownSlug(app.godownName)},
       );
     } catch (err) {
-      const msg = err instanceof Error ? err.message : s.labelsFailedBody;
-      app.setBanner({title: s.labelsFailed, text: msg});
+       const msg = err instanceof Error ? err.message : t('racksLabelsFailedBody');
+       app.setBanner({title: t('racksLabelsFailed'), text: msg});
       reportError(err, {screen: 'LabelsPdf'});
     } finally {
       setBusy(false);
     }
-  }, [busy, active, app]);
+   }, [busy, active, app, t]);
 
   /**
    * The Save bar, FIXED, in `Screen`'s `footer` slot.
@@ -121,8 +122,8 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
   const saveBar = (
     <BottomBar>
       <PrimaryButton
-        label={s.savePdf}
-        secondLine={s.pages(pages)}
+         label={t('racksSavePdf')}
+         secondLine={pages === 1 ? `1 ${t('racksPageOne')}` : t('racksPagesFmt', {n: pages})}
         onPress={() => void buildAndShare()}
         busy={busy}
         disabled={active.length === 0}
@@ -139,7 +140,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
       header={
         <AppHeader
           variant="child"
-          title={s.labelsTitle}
+           title={t('racksLabelsTitle')}
           closeIcon="chevron-left"
           onBack={() => navigation.goBack()}
         />
@@ -148,7 +149,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
         <ChipRow
           equal
           items={[
-            {label: s.allZones, value: 'all'},
+             {label: t('racksAllZones'), value: 'all'},
             ...zones.map(z => ({label: z, value: z})),
           ]}
           selected={zone}
@@ -162,22 +163,22 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
           // nothing to create.
           <EmptyState
             icon="printer"
-            title={zone === 'all' ? s.noRacksToPrint : s.noRacksInZone(zoneLabel)}
-            body={zone === 'all' ? s.noRacksToPrintBody : s.noRacksInZoneBody(zoneLabel)}
+             title={zone === 'all' ? t('racksNoRacksToPrint') : t('racksNoRacksInZoneFmt', {zone: zoneLabel})}
+             body={zone === 'all' ? t('racksNoRacksToPrintBody') : t('racksNoRacksInZoneBodyFmt', {zone: zoneLabel})}
           />
         ) : (
           <>
             <SummaryCard
               columns={[
                 {
-                  label: s.labelsTitle,
+                   label: t('racksLabelsTitle'),
                   value: active.length.toLocaleString('en-IN'),
-                  unit: s.labelsCount,
+                   unit: t('racksLabelsCount'),
                 },
                 {
-                  label: s.pagesLabel,
+                   label: t('racksPagesLabel'),
                   value: pages.toLocaleString('en-IN'),
-                  unit: s.pagesUnit,
+                   unit: t('racksPagesUnit'),
                 },
               ]}
             />
@@ -196,7 +197,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
                   row
                   top={space.x0}
                   bottom={space.x0}
-                  title={s.pageOf(pageIndex + 1, pages)}
+                   title={t('racksPageOfFmt', {a: pageIndex + 1, b: pages})}
                 />
                 <Card gapless>
                   <View style={styles.grid}>
@@ -204,7 +205,7 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
                       <RackLabelTile
                         key={r.code}
                         code={r.code}
-                        zone={r.zone ? s.zoneGroup(r.zone) : s.noZone}
+                         zone={r.zone ? (/^zone\b/i.test(r.zone.trim()) ? r.zone.trim() : t('racksZoneFmt', {name: r.zone.trim()})) : t('racksNoZone')}
                         godown={app.godownName}
                         token={r.qrToken}
                       />

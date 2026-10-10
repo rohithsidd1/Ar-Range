@@ -6,7 +6,7 @@ import {space} from '../../theme/tokens';
 import {BottomSheet, Card, Pill, PrimaryButton, Stack} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {liveLines, unitsOf} from './shared';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The sheets and cards the `20 — *` and `21 — *` frames draw around the scan
@@ -24,27 +24,28 @@ export const DraftResumeSheet = ({
   onContinue: () => void;
   onStartNew: () => void;
 }) => {
+  const t = useStrings();
   const lines = liveLines(sheet);
   return (
-    <BottomSheet title={s.draftFound} onClose={onStartNew}>
+     <BottomSheet title={t('stockDraftFound')} onClose={onStartNew}>
       <Stack gap="x4">
         <Card>
           <View style={styles.row}>
             <View style={styles.text}>
-              <T v="h2" numberOfLines={1}>
+               <T v="h2" numberOfLines={2}>
                 {sheet.number}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {s.draftBody(lines.length, unitsOf(sheet.lines))}
+               <T v="caption" color="secondary" numberOfLines={2}>
+                 {t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockDraftBodyFmt', {n: lines.length, units: unitsOf(sheet.lines).toLocaleString('en-IN')})}
               </T>
             </View>
-            <Pill text={s.draftTag} />
+             <Pill text={t('stockDraftTag')} />
           </View>
         </Card>
-        <PrimaryButton label={s.continue(sheet.number)} onPress={onContinue} />
+         <PrimaryButton label={t('stockContinueFmt', {number: sheet.number})} onPress={onContinue} />
         <PrimaryButton
           variant="outline"
-          label={s.startNew}
+           label={t('stockStartNew')}
           onPress={onStartNew}
         />
       </Stack>
@@ -68,29 +69,30 @@ export const CloseDraftSheet = ({
   onKeep: () => void;
   onRelease: () => void;
 }) => {
+  const t = useStrings();
   const held = sheet.lines
     .filter(l => l.status === 'pending')
     .reduce((n, l) => n + l.qtyUnits, 0);
   return (
-    <BottomSheet title={s.closeTitle(sheet.number)} onClose={onKeep}>
+     <BottomSheet title={t('stockCloseTitleFmt', {number: sheet.number})} onClose={onKeep}>
       <Stack gap="x4">
         <View style={styles.row}>
           <T v="caption" color="secondary">
-            {s.reserved}
+             {t('stockReserved')}
           </T>
           <View style={styles.value}>
             <T v="amount" color="warn" numeric>
               {held.toLocaleString('en-IN')}
             </T>
             <T v="caption" color="warn">
-              {s.units}
+               {t('units')}
             </T>
           </View>
         </View>
-        <PrimaryButton label={s.keepDraft} onPress={onKeep} busy={busy} />
+         <PrimaryButton label={t('stockKeepDraft')} onPress={onKeep} busy={busy} />
         <PrimaryButton
           variant="destructive"
-          label={s.release(held)}
+           label={t('stockReleaseFmt', {units: held.toLocaleString('en-IN')})}
           onPress={onRelease}
           disabled={busy || held === 0}
         />

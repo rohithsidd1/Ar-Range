@@ -15,7 +15,7 @@ import {
 import {Icon} from '../../ui/Icon';
 import {Banner, Field, PhotoFrame, PrimaryButton, RackTag} from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {racksStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 export type AdjustTarget = {
   rackId: string;
@@ -50,6 +50,7 @@ export const AdjustPanel = ({
   target: AdjustTarget;
   onDone: () => void;
 }) => {
+  const t = useStrings();
   const app = useAppData();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
@@ -76,7 +77,7 @@ export const AdjustPanel = ({
       setError(err);
       return;
     }
-    app.say(s.adjustedTo(qty));
+     app.say(t('racksAdjustedToFmt', {n: qty.toLocaleString('en-IN')}));
     onDone();
   };
 
@@ -101,15 +102,15 @@ export const AdjustPanel = ({
       {/* 2 — where it stands, and what it owes */}
       <View style={styles.card}>
         <StatPair
-          left={{label: s.onHand, value: target.onHand}}
-          right={{label: s.reservedLabel, value: target.reserved, tone: 'warn'}}
+           left={{label: t('racksOnHand'), value: target.onHand}}
+           right={{label: t('racksReservedLabel'), value: target.reserved, tone: 'warn'}}
         />
       </View>
 
       {/* 3 — the new count, and the keys that move it */}
       <View style={styles.card}>
-        <T v="caption" color="secondary" numberOfLines={1}>
-          {s.newCount}
+         <T v="caption" color="secondary" numberOfLines={2}>
+           {t('racksNewCount')}
         </T>
         <View style={styles.readout}>
           <T
@@ -117,11 +118,11 @@ export const AdjustPanel = ({
             color={changed ? 'warn' : 'primary'}
             numeric
             align="center"
-            numberOfLines={1}>
+             numberOfLines={2}>
             {qty.toLocaleString('en-IN')}
           </T>
-          <T v="caption" color={changed ? 'warn' : 'secondary'} numberOfLines={1}>
-            {s.units}
+           <T v="caption" color={changed ? 'warn' : 'secondary'} numberOfLines={2}>
+             {t('units')}
           </T>
         </View>
         <View style={styles.keys}>
@@ -138,14 +139,14 @@ export const AdjustPanel = ({
 
       {/* 4 — why */}
       <Field
-        label={s.reason}
+         label={t('racksReason')}
         value={reason}
         onChange={t => {
           setReason(t);
           setError('');
         }}
-        placeholder={s.reasonPlaceholder}
-        helper={reasonOk ? undefined : s.required}
+         placeholder={t('racksReasonPlaceholder')}
+         helper={reasonOk ? undefined : t('racksRequired')}
       />
 
       {/* 5 — what the write will do, said before it is done */}
@@ -154,18 +155,18 @@ export const AdjustPanel = ({
           <Icon name="pencil" size={20} color={color.statusText.amber} />
         </View>
         <View style={styles.consequence}>
-          <T v="h3" numberOfLines={1}>
-            {s.adjustConsequence(target.onHand, qty)}
+           <T v="h3" numberOfLines={2}>
+             {t('racksAdjustConsequenceFmt', {from: target.onHand.toLocaleString('en-IN'), to: qty.toLocaleString('en-IN')})}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {s.adjustAvailable(Math.max(0, qty - target.reserved))}
+           <T v="caption" color="secondary" numberOfLines={2}>
+             {t('racksAdjustAvailableFmt', {n: Math.max(0, qty - target.reserved).toLocaleString('en-IN')})}
           </T>
         </View>
       </View>
 
       {error ? <Banner tone="bad" text={error} /> : null}
       <PrimaryButton
-        label={s.confirmAdjust(delta)}
+         label={t('racksConfirmAdjustFmt', {delta: `${delta > 0 ? '+' : '−'}${Math.abs(delta).toLocaleString('en-IN')}`})}
         onPress={() => void save()}
         busy={busy}
         disabled={!changed || !reasonOk}
@@ -182,18 +183,19 @@ const StatPair = ({
   left: {label: string; value: number; tone?: TextTone};
   right: {label: string; value: number; tone?: TextTone};
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const col = (c: typeof left) => (
     <View style={styles.statCol}>
-      <T v="caption" color="secondary" numberOfLines={1}>
+       <T v="caption" color="secondary" numberOfLines={2}>
         {c.label}
       </T>
       <View style={styles.statValue}>
-        <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={1}>
+         <T v="amount" color={c.tone ?? 'primary'} numeric numberOfLines={2}>
           {c.value.toLocaleString('en-IN')}
         </T>
-        <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={1}>
-          {s.units}
+         <T v="caption" color={c.tone ?? 'secondary'} numberOfLines={2}>
+           {t('units')}
         </T>
       </View>
     </View>
@@ -232,7 +234,7 @@ const StepKey = ({
         disabled && styles.keyDisabled,
         pressedStyle('pill')(state),
       ]}>
-      <T v="h3" color={disabled ? 'secondary' : 'primary'} align="center" numberOfLines={1}>
+       <T v="h3" color={disabled ? 'secondary' : 'primary'} align="center" numberOfLines={2}>
         {label}
       </T>
     </Pressable>
@@ -260,13 +262,13 @@ const makeStyles = (color: Colors) => ({
   statRow: {flexDirection: 'row' as const, gap: space.x3},
   statCol: {flex: 1, gap: space.x1, minWidth: 0},
   statValue: {
-    height: slots.summaryValue,
+    minHeight: slots.summaryValue,
     flexDirection: 'row' as const,
     alignItems: 'baseline' as const,
     gap: 6,
   },
   readout: {
-    height: slots.statValue,
+    minHeight: slots.statValue,
     flexDirection: 'row' as const,
     alignItems: 'baseline' as const,
     justifyContent: 'center' as const,

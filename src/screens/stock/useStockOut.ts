@@ -3,6 +3,7 @@ import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
+import {useStrings} from '../../i18n/useStrings';
 import type {Sku} from '../../store/types';
 import {
   liveLines,
@@ -21,7 +22,6 @@ import {
 } from './flows';
 import {findFreshDraft} from './shared';
 import {rackCells, reservingSheets, wordFor} from './selectors';
-import {stockStrings as s} from './strings';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -38,6 +38,7 @@ export const useStockOut = (
   paramSku: string | undefined,
   paramRack: string | undefined,
 ) => {
+  const t = useStrings();
   const app = useAppData();
   const appRef = useRef(app) as React.MutableRefObject<StockApp>;
   appRef.current = app;
@@ -80,7 +81,7 @@ export const useStockOut = (
     app.sheets,
   );
   const flashBanner = useFlashBanner(appRef);
-  useParamSheet('out', paramSheetId, setSheetId, navigation, appRef, app.sheets, s.notOutSheet);
+   useParamSheet('out', paramSheetId, setSheetId, navigation, appRef, app.sheets, t('stockNotOutSheet'));
 
   const accept = useCallback(
     (code: string) => {
@@ -115,10 +116,10 @@ export const useStockOut = (
         targetId,
         targetNumber,
         p,
-        {notAdded: s.notAdded, reserved: s.reservedSpoken},
+         {notAdded: t('stockNotAdded'), reserved: (u, n, r, number) => t('stockReservedSpokenFmt', {units: u, name: n, rack: r, number})},
       );
     },
-    [appRef, flashBanner],
+     [appRef, flashBanner, t],
   );
   const finishAddLineRef = useRef(finishAddLine);
   finishAddLineRef.current = finishAddLine;
@@ -174,7 +175,7 @@ export const useStockOut = (
     const err = await a.createSheet({type: 'out'});
     if (err) {
       setBusy(false);
-      flashBanner(s.notCreated, err);
+       flashBanner(t('stockNotCreated'), err);
       return;
     }
     const created = findFreshDraft(appRef, 'out', args.beforeIds);
@@ -188,11 +189,11 @@ export const useStockOut = (
 
   const removeLine = (lineId: string, name: string) => {
     void confirmRemoveLine(appRef, () => undefined, flashBanner, {
-      title: s.removeTitle,
-      body: s.removeLine(name),
-      ok: s.remove,
-      cancel: s.cancel,
-      notRemoved: s.notRemoved,
+       title: t('stockRemoveTitle'),
+       body: t('stockRemoveLineFmt', {name}),
+       ok: t('stockRemove'),
+       cancel: t('cancel'),
+       notRemoved: t('stockNotRemoved'),
     }, lineId);
   };
 
@@ -204,7 +205,7 @@ export const useStockOut = (
       setBusy,
       flashBanner,
       () => undefined,
-      {notOpened: s.notOpened, isOpen: s.isOpen(sheet?.number ?? '')},
+       {notOpened: t('stockNotOpened'), isOpen: t('stockIsOpenFmt', {number: sheet?.number ?? ''})},
     );
     navigation.goBack();
   };
@@ -231,10 +232,10 @@ export const useStockOut = (
     }
     const err = await appRef.current.cancelSheet({
       sheet: target.id,
-      reason: s.draftCancelled,
+       reason: t('stockDraftCancelled'),
     });
     if (err) {
-      flashBanner(s.notCancelled, err);
+       flashBanner(t('stockNotCancelled'), err);
       return;
     }
     navigation.goBack();
@@ -242,7 +243,7 @@ export const useStockOut = (
 
   const keepDraft = () => {
     setClosing(false);
-    if (sheet) {appRef.current.say(s.draftKept(sheet.number));}
+     if (sheet) {appRef.current.say(t('stockDraftKeptFmt', {number: sheet.number}));}
     navigation.goBack();
   };
 

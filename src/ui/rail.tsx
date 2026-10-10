@@ -8,6 +8,7 @@ import {pressedStyle, rippleFor} from '../platform';
 import {Icon, type IconName} from './Icon';
 import {T} from './T';
 import {useLayout} from './responsive';
+import {useStrings} from '../i18n/useStrings';
 
 /**
  * THE NAV RAIL — the wide-window navigation the `08-responsive.html` frames
@@ -45,11 +46,11 @@ export const RAIL_ORDER: RailKey[] = ['home', 'sheets', 'inbox', 'stock', 'more'
 
 /** The design's own five names, in the frames' own order. */
 export const RAIL_LABELS: Record<RailKey, string> = {
-  home: 'Home',
-  sheets: 'Sheets',
-  inbox: 'Inbox',
-  stock: 'Stock',
-  more: 'More',
+  home: 'homeWord',
+  sheets: 'navSheets',
+  inbox: 'navInbox',
+  stock: 'navStock',
+  more: 'navMore',
 };
 
 /**
@@ -94,6 +95,7 @@ export const NavRail: React.FC<{
   /** Accessible names; the design's own words. */
   labels?: Partial<Record<RailKey, string>>;
 }> = ({active, onSelect, brand, dot, labels}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {railWidth, railItemWidth, isTwoPane} = useLayout();
@@ -121,7 +123,7 @@ export const NavRail: React.FC<{
             key={key}
             accessibilityRole="tab"
             accessibilityState={{selected: on}}
-            accessibilityLabel={labels?.[key] ?? RAIL_LABELS[key]}
+             accessibilityLabel={labels?.[key] ?? tr(RAIL_LABELS[key])}
             testID={`rail-${key}`}
             onPress={() => onSelect(key)}
             android_ripple={rippleFor('row', color.divider)}
@@ -131,8 +133,8 @@ export const NavRail: React.FC<{
               pressedStyle('row')(press),
             ]}>
             <Icon name={RAIL_ICONS[key]} size={22} color={tint} />
-            <T v="tab" color={on ? 'ok' : 'secondary'} align="center" numberOfLines={1} style={styles.label}>
-              {labels?.[key] ?? RAIL_LABELS[key]}
+             <T v="tab" color={on ? 'ok' : 'secondary'} align="center" numberOfLines={2} style={styles.label}>
+               {labels?.[key] ?? tr(RAIL_LABELS[key])}
             </T>
             {dot ? (
               <View

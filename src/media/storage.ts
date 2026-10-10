@@ -1,7 +1,8 @@
 import RNFS from 'react-native-fs';
 import {decode} from 'base64-arraybuffer';
 
-import {friendlyError} from '../lib/cloud';
+import {translateError} from '../lib/cloud';
+import {currentLang} from '../i18n/langStore';
 import {supabase} from '../lib/supabase';
 
 export type UploadOk = {ok: true; path: string};
@@ -55,19 +56,19 @@ export const uploadFile = async (
         })(),
         UPLOAD_TIMEOUT_MS,
       );
-      if (error) return {ok: false, error: friendlyError(error, 'Could not upload.')};
+      if (error) return {ok: false, error: translateError(error, currentLang())};
       return {ok: true, path};
     } catch (err) {
       if (isNetworkError(err)) return {ok: false, error: '__retry__'};
       const msg = err instanceof Error ? err.message : '';
-      return {ok: false, error: msg || 'Could not upload.'};
+      return {ok: false, error: translateError({message: msg}, currentLang())};
     }
   };
   const first = await attempt();
   if (first.ok || first.error !== '__retry__') return first;
   const second = await attempt();
   if (!second.ok && second.error === '__retry__') {
-    return {ok: false, error: 'No internet. Try again.'};
+    return {ok: false, error: translateError({message: 'Network timeout.'}, currentLang())};
   }
   return second;
 };

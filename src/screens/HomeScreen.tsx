@@ -5,6 +5,7 @@ import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useThemedStyles, type Colors} from '../theme';
 import {layout, space} from '../theme/tokens';
@@ -24,7 +25,6 @@ import {PaneRow, RailShell, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
 import {AttentionCard, HomeTiles, RecentSheetCard} from './home/parts';
 import {buildAttention, buildRecent, sheetTags} from './home/data';
-import {greetingFor, homeStrings as s} from './home/strings';
 
 type Props = BottomTabScreenProps<TabParamList, 'HomeTab'>;
 
@@ -43,6 +43,7 @@ type Props = BottomTabScreenProps<TabParamList, 'HomeTab'>;
  * a frame, and the two quick actions are cards, not pills.
  */
 export const HomeScreen = ({}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -58,8 +59,8 @@ export const HomeScreen = ({}: Props) => {
   }, [refreshTodayCount, syncedAt]);
 
   const attention = useMemo(
-    () => (me ? buildAttention(app, go) : []),
-    [app, me, go],
+    () => (me ? buildAttention(app, go, t) : []),
+    [app, me, go, t],
   );
   const recent = useMemo(() => (me ? buildRecent(app, 2) : []), [app, me]);
   // `7 — Home, tablet` closes its body 24 under the last card; the 800 × 360
@@ -76,7 +77,7 @@ export const HomeScreen = ({}: Props) => {
     busy: live.busy,
     failed: live.failed,
     clock: live.clock,
-    syncBit: s.live,
+    syncBit: t('live'),
   };
 
   if (!me) {
@@ -86,15 +87,19 @@ export const HomeScreen = ({}: Props) => {
   const unitsOnHand = app.racks.reduce((n, r) => n + app.rackUnits(r.code), 0);
   const noRacks = app.racks.length === 0;
   const attentionTotal = attention.reduce((n, a) => n + a.count, 0);
+  const hour = new Date().getHours();
+  const greeting = t(
+    hour < 12 ? 'homeMorning' : hour < 17 ? 'homeAfternoon' : 'homeEvening',
+  );
 
   const syncState = live.busy
-    ? {kind: 'syncing' as const, label: s.syncing}
+    ? {kind: 'syncing' as const, label: t('syncing')}
     : live.failed
-      ? {kind: 'offline' as const, onRetry: live.onReload, label: `${s.tapToRetry}`}
+      ? {kind: 'offline' as const, onRetry: live.onReload, label: t('homeOfflineRetry')}
       : {
           kind: 'live' as const,
           clock: live.clock,
-          label: s.live,
+          label: t('live'),
         };
 
   // Round 12: the header goes in through `Screen`'s `header` slot and the body
@@ -103,10 +108,13 @@ export const HomeScreen = ({}: Props) => {
   // hairline, which is the defect the device showed.
   const headerNode = (
     <AppHeader
-      title={s.title}
-      sub={greetingFor(me.name.trim().split(' ')[0] ?? me.name, new Date())}
+      title={t('homeTitle')}
+      sub={t('homeGreetFmt', {
+        greet: greeting,
+        name: me.name.trim().split(' ')[0] ?? me.name,
+      })}
       actions={[
-        {icon: 'search', label: 'Search', onPress: () => go('Stock', {tab: 'find'})},
+        {icon: 'search', label: t('homeSearch'), onPress: () => go('Stock', {tab: 'find'})},
       ]}
       // The bell is always parked beside search; the red badge only counts
       // when there is something to count (`7 — Manager` draws it at 4).
@@ -133,7 +141,7 @@ export const HomeScreen = ({}: Props) => {
 
   const offline = live.failed ? (
     <View style={styles.offline}>
-      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+      <OfflineState synced={`${t('synced')} ${live.clock}`} onRetry={live.onReload} />
     </View>
   ) : null;
 
@@ -146,30 +154,30 @@ export const HomeScreen = ({}: Props) => {
 
   const attentionBlock = attention.length > 0 ? (
     <>
-      <Kicker title={s.needsAttention} meta={String(attentionTotal)} />
+      <Kicker title={t('homeNeedsAttention')} meta={String(attentionTotal)} />
       <AttentionCard rows={attention} go={row => row.go()} />
     </>
   ) : null;
 
   const statsBlock = (
     <>
-      <Kicker title={s.today} />
+      <Kicker title={t('today')} />
       <StatRow>
         <Stat
-          label={s.racks}
+          label={t('homeRacks')}
           value={app.racks.length.toLocaleString('en-IN')}
-          unit={s.racksUnit}
+          unit={t('homeRacksUnit')}
         />
         <Stat
-          label={s.onHand}
+          label={t('homeOnHand')}
           value={unitsOnHand.toLocaleString('en-IN')}
-          unit={s.units}
+          unit={t('units')}
           tone="ok"
         />
         <Stat
-          label={s.moved}
+          label={t('homeMoved')}
           value={app.todayCount.toLocaleString('en-IN')}
-          unit={s.units}
+          unit={t('units')}
         />
       </StatRow>
     </>
@@ -182,18 +190,18 @@ export const HomeScreen = ({}: Props) => {
           <Banner
             tone="in"
             icon="arrow-down-to-line"
-            text={s.incoming}
-            sub={`${app.incomingUnits.toLocaleString('en-IN')} ${s.units}`}
-            action={{label: 'Open', onPress: () => go('Sheets', {filter: 'in'})}}
+            text={t('homeIncoming')}
+            sub={`${app.incomingUnits.toLocaleString('en-IN')} ${t('units')}`}
+            action={{label: t('homeOpen'), onPress: () => go('Sheets', {filter: 'in'})}}
           />
         ) : null}
         {app.reservedUnits > 0 ? (
           <Banner
             tone="out"
             icon="arrow-up-from-line"
-            text={s.reserved}
-            sub={`${app.reservedUnits.toLocaleString('en-IN')} ${s.units}`}
-            action={{label: 'Open', onPress: () => go('Sheets', {filter: 'out'})}}
+            text={t('homeReserved')}
+            sub={`${app.reservedUnits.toLocaleString('en-IN')} ${t('units')}`}
+            action={{label: t('homeOpen'), onPress: () => go('Sheets', {filter: 'out'})}}
           />
         ) : null}
       </View>
@@ -203,25 +211,25 @@ export const HomeScreen = ({}: Props) => {
     <View style={styles.emptyWrap}>
       <EmptyState
         icon="warehouse"
-        title={s.noRacksYet}
+        title={t('homeNoRacksYet')}
         action={
           app.can('create_rack')
-            ? {label: s.createRack, onPress: () => go('CreateRack')}
+            ? {label: t('homeCreateRack'), onPress: () => go('CreateRack')}
             : undefined
         }
       />
     </View>
   ) : recent.length > 0 ? (
     <>
-      <Kicker title={s.recentSheets} />
+      <Kicker title={t('homeRecentSheets')} />
       <Stack gap="x3">
         {recent.map(r => (
           <RecentSheetCard
             key={r.id}
             number={r.number}
-            caption={`${r.who}, ${r.count} ${s.lines(r.count)}`}
+            caption={`${r.who}, ${r.count} ${t(r.count === 1 ? 'homeLineOne' : 'homeLinePlural')}`}
             units={r.units}
-            tags={sheetTags(r)}
+            tags={sheetTags(r, t)}
             go={() => go('SheetDetail', {id: r.id})}
           />
         ))}
@@ -317,11 +325,11 @@ const Kicker = ({title, meta}: {title: string; meta?: string}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.kicker}>
-      <T v="section" numberOfLines={1}>
+      <T v="section" numberOfLines={2}>
         {title}
       </T>
       {meta ? (
-        <T v="caption" color="secondary" numberOfLines={1}>
+        <T v="caption" color="secondary" numberOfLines={2}>
           {meta}
         </T>
       ) : null}

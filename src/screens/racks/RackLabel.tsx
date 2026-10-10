@@ -64,7 +64,7 @@ export const RackLabel = ({
   const s = makeStyles();
   return (
     <View style={[s.label, s.paper, s.hairline]}>
-      <QRCode value={`ARR-RACK:${token}`} size={slots.labelQr} ecl="M" />
+      <QRCode value={`INW-RACK:${token}`} size={slots.labelQr} ecl="M" />
       <View style={s.type}>
         {/* `labelCode`, the 41 pt PRINTED size — not the UI `code` role, which
             is the 13 pt of the rack capsule. */}
@@ -100,7 +100,7 @@ export const RackLabelTile = ({
   const s = makeStyles();
   return (
     <View style={[s.tile, s.paper, s.hairline]}>
-      <QRCode value={`ARR-RACK:${token}`} size={slots.labelTileQr} ecl="M" />
+      <QRCode value={`INW-RACK:${token}`} size={slots.labelTileQr} ecl="M" />
       <View style={s.tileType}>
         <T v="tileCode" style={s.ink} numberOfLines={1}>
           {code}

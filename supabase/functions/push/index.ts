@@ -1,12 +1,76 @@
-// AR Range push fan-out (Prompt 11).
+// InWhen push fan-out. Copy mirrors src/i18n/notifications.ts.
 //
 // Chain: notifications INSERT → DB webhook → here → FCM HTTP v1 → device.
 // Returns 200 after processing so the webhook never retries forever;
 // 5xx only for server misconfiguration. Reads/writes with the service role.
 
 import {createClient} from 'https://esm.sh/@supabase/supabase-js@2';
+import strings from './strings.json' with {type: 'json'};
 
 const FCM_SCOPE = 'https://www.googleapis.com/auth/firebase.messaging';
+
+type Copy = {title: string; body: string};
+type Params = Record<string, string | number | null | undefined>;
+type LangPack = Record<string, Copy | string | Record<string, string>> & {
+  issueKind: Record<string, string>;
+  resolution: Record<string, string>;
+  line_escalated: Copy;
+  issue_resolved: Copy;
+  takenTitle: string;
+  takenBody: string;
+};
+
+const fill = (tpl: string, params: Params): string =>
+  tpl.replace(/\{(\w+)\}/g, (_, k: string) => {
+    const v = params[k];
+    return v == null ? '' : String(v);
+  });
+
+// Same rendering as src/i18n/notifications.ts; keep the two in step.
+const renderPush = (kind: string, params: Params, lang: string): Copy => {
+  const pack =
+    (strings as Record<string, LangPack>)[lang] ??
+    (strings as Record<string, LangPack>).en;
+  const p: Params = Object.create(null);
+  if (params && typeof params === 'object' && !Array.isArray(params)) {
+    for (const [key, value] of Object.entries(params)) {
+      if (typeof value === 'string' ||
+          (typeof value === 'number' && Number.isFinite(value)) || value == null) {
+        p[key] = value;
+      }
+    }
+  }
+  if (kind === 'line_escalated' && typeof p.kind === 'string') {
+    p.kind = Object.prototype.hasOwnProperty.call(pack.issueKind, p.kind)
+      ? pack.issueKind[p.kind] : p.kind;
+    if (p.counted != null && p.counted !== '') {
+      return {title: fill(pack.line_escalated.title, p), body: `${fill(pack.line_escalated.body, p)} · ${p.counted}`};
+    }
+  }
+  if (kind === 'issue_resolved') {
+    if (typeof p.resolution === 'string') {
+      p.resolution = Object.prototype.hasOwnProperty.call(pack.resolution, p.resolution)
+        ? pack.resolution[p.resolution] : p.resolution;
+    }
+    if (p.newRack != null && p.newRack !== '') {
+      return {
+        title: fill(pack.issue_resolved.title, p),
+        body: `${p.item ?? ''}: ${p.rack ?? ''} → ${p.newRack}`,
+      };
+    }
+    const base = fill(pack.issue_resolved.body, p);
+    return {
+      title: fill(pack.issue_resolved.title, p),
+      body: p.note ? `${base} · ${p.note}` : base,
+    };
+  }
+  if (kind === 'sheet_reassigned' && (p.picker == null || p.picker === '')) {
+    return {title: fill(pack.takenTitle, p), body: fill(pack.takenBody, p)};
+  }
+  const tpl = pack[kind];
+  if (!tpl || typeof tpl === 'string' || !('title' in tpl)) return {title: kind, body: ''};
+  return {title: fill(tpl.title, p), body: fill(tpl.body, p)};
+};
 
 interface ServiceAccount {
   project_id: string;
@@ -99,8 +163,7 @@ interface WebhookRecord {
   id: number;
   user_id: string;
   kind: string;
-  title: string;
-  body: string | null;
+  params: Record<string, string | number | null> | null;
   sheet_id: string | null;
   line_id: string | null;
   issue_id: string | null;
@@ -198,6 +261,18 @@ Deno.serve(async (req: Request): Promise<Response> => {
     });
   }
 
+  const {data: profile} = await supabase
+    .from('profiles')
+    .select('lang')
+    .eq('id', record.user_id)
+    .maybeSingle();
+  const lang = (profile as {lang?: unknown} | null)?.lang;
+  const copy = renderPush(
+    record.kind,
+    record.params ?? {},
+    lang === 'te' || lang === 'hi' ? lang : 'en',
+  );
+
   let ok = 0;
   let fail = 0;
   for (const token of list) {
@@ -205,8 +280,8 @@ Deno.serve(async (req: Request): Promise<Response> => {
       message: {
         token,
         notification: {
-          title: record.title,
-          body: record.body ?? '',
+          title: copy.title,
+          body: copy.body,
         },
         data: {
           kind: record.kind ?? '',
@@ -217,7 +292,7 @@ Deno.serve(async (req: Request): Promise<Response> => {
         },
         android: {
           priority: 'HIGH',
-          notification: {channel_id: 'arrange-default'},
+          notification: {channel_id: 'inwhen-default'},
         },
       },
     };

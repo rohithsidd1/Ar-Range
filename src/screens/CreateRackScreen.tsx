@@ -13,7 +13,7 @@ import {
   Stack,
 } from '../ui/primitives';
 import {NoteField, RackCodeField, ZoneField, zonesOf} from './racks/RackForm';
-import {racksStrings as s} from './racks/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
 
@@ -25,6 +25,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
  * without a printed label is not yet a rack anyone can find.
  */
 export const CreateRackScreen = ({navigation}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const [code, setCode] = useState('');
@@ -42,7 +43,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
   const trimmed = code.trim();
   const codeError =
     error || (trimmed && app.racks.some(r => r.code === trimmed)
-      ? s.codeTaken(trimmed)
+      ? t('racksCodeTakenFmt', {code: trimmed})
       : undefined);
 
   const save = async () => {
@@ -74,7 +75,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
   const actionBar = (
     <BottomBar>
       <PrimaryButton
-        label={s.createRack}
+        label={t('racksCreateRack')}
         onPress={() => void save()}
         busy={busy}
         disabled={!trimmed || !!codeError}
@@ -92,7 +93,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
       header={
         <AppHeader
           variant="child"
-          title={s.newRackTitle}
+          title={t('racksNewRackTitle')}
           onBack={() => navigation.goBack()}
         />
       }>

@@ -1,4 +1,4 @@
--- Run once in SQL Editor on the existing ArRange project (after 001_init.sql).
+-- Run once in SQL Editor on the existing InWhen project (after 001_init.sql).
 -- Adds: undo that can subtract stock, and admin-created staff logins.
 
 drop function if exists public.apply_movement(uuid, uuid, uuid, public.move_type, integer, boolean);

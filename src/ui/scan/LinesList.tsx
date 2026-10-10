@@ -10,6 +10,7 @@ import {SkuPhoto} from '../SkuPhoto';
 import {SkuThumb} from './CatalogPicker';
 import {T} from '../T';
 import {pressedStyle, rippleFor} from '../../platform';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The lines list on the stock screens — `20 — Scanning`, `21 — Close draft`
@@ -50,13 +51,14 @@ export const LinesList: React.FC<{
 }> = ({
   lines,
   meta,
-  title = 'Lines',
+  title,
   skuByCode,
   reserved,
   onPressLine,
   onAddItem,
-  addLabel = 'Add item',
+  addLabel,
 }) => {
+  const tr = useStrings();
   // No lines, nothing to draw: the screen shows the CATALOG in the body then,
   // and the `+` capsule appears at the moment there is a list whose rows delete.
   if (lines.length === 0) return null;
@@ -69,11 +71,11 @@ export const LinesList: React.FC<{
       title at 409.5, 28 apart, which is that one 24 plus the line's leading.
     */}
     <SectionHeader
-      title={title}
+      title={title ?? tr('linesTitle')}
       meta={meta}
       top={0}
       accessory={
-        onAddItem ? <AddLineButton label={addLabel} onPress={onAddItem} /> : undefined
+        onAddItem ? <AddLineButton label={addLabel ?? tr('addItem')} onPress={onAddItem} /> : undefined
       }
     />
       <Stack gap="x3">
@@ -146,20 +148,28 @@ export const LineCard: React.FC<{
         </T>
         <Stack gap="x2" direction="row" style={styles.tags}>
           <RackTag code={line.rackCode} />
-          {reserved ? <Pill text="Reserved" tone="warn" /> : null}
+           {reserved ? <ReservedPill /> : null}
         </Stack>
       </View>
       <View style={styles.qty}>
         <T v="amount" numeric>
           {line.qtyUnits.toLocaleString('en-IN')}
         </T>
-        <T v="caption" color="secondary">
-          units
-        </T>
+         <UnitLabel />
       </View>
     </View>
   </Card>
 );
+
+const ReservedPill = () => {
+  const tr = useStrings();
+  return <Pill text={tr('reservedWord')} tone="warn" />;
+};
+
+const UnitLabel = () => {
+  const tr = useStrings();
+  return <T v="caption" color="secondary">{tr('units')}</T>;
+};
 
 const makeAddStyles = (color: Colors) => ({
   /**

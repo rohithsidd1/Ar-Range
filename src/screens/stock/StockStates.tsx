@@ -6,7 +6,7 @@ import {space} from '../../theme/tokens';
 import {Icon, type IconName} from '../../ui/Icon';
 import {Card, Pill, PrimaryButton, Stack} from '../../ui/primitives';
 import {T} from '../../ui/T';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The two inline cards the `20 — *` and `21 — *` frames draw under the finder
@@ -34,6 +34,7 @@ export const UnknownCodeCard = ({
   onAction?: () => void;
   onScanAgain: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   return (
     <Card>
@@ -56,13 +57,13 @@ export const UnknownCodeCard = ({
         {actionLabel ? (
           <PrimaryButton
             label={actionLabel}
-            icon={actionLabel === s.createItem ? 'plus' : undefined}
+             icon={actionLabel === t('stockCreateItem') ? 'plus' : undefined}
             onPress={onAction ?? (() => undefined)}
           />
         ) : null}
         <PrimaryButton
           variant="outline"
-          label={s.scanAgain}
+           label={t('stockScanAgain')}
           onPress={onScanAgain}
         />
       </Stack>
@@ -78,6 +79,7 @@ export const RequestedCard = ({
   at: string;
   onScanAgain: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   return (
     <Card>
@@ -85,14 +87,14 @@ export const RequestedCard = ({
         <View style={[styles.disc, {borderColor: color.divider}]}>
           <Icon name="clock" size={28} color={color.statusText.amber} />
         </View>
-        <T v="h2">{s.requested}</T>
+         <T v="h2">{t('stockRequested')}</T>
         <T v="caption" color="secondary">
           {at}
         </T>
-        <Pill text={s.requested} tone="warn" />
+         <Pill text={t('stockRequested')} tone="warn" />
         <PrimaryButton
           variant="outline"
-          label={s.scanAgain}
+           label={t('stockScanAgain')}
           onPress={onScanAgain}
         />
       </Stack>
@@ -112,6 +114,7 @@ export const ReadyCard = ({
   lines: number;
   units: number;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   return (
     <Card>
@@ -120,11 +123,11 @@ export const ReadyCard = ({
           <Icon name="check" size={20} color={color.statusText.green} />
         </View>
         <View style={styles.text}>
-          <T v="h2" numberOfLines={1}>
-            {s.sheetReady}
+           <T v="h2" numberOfLines={2}>
+             {t('stockSheetReady')}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
-            {s.linesMeta(lines, units)}
+           <T v="caption" color="secondary" numberOfLines={2}>
+             {t(lines === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines, units: units.toLocaleString('en-IN')})}
           </T>
         </View>
       </View>

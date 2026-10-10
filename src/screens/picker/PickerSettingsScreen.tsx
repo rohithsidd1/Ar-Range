@@ -6,7 +6,7 @@ import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
-import {LANGS, type Lang} from '../../i18n/strings';
+import {LANGS} from '../../i18n/langStore';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
@@ -16,7 +16,6 @@ import {hapticsEnabled, setHapticsEnabled, tapLight} from '../../platform/haptic
 import {scrollDefaults} from '../../platform';
 import {
   BottomSheet,
-  BottomSheetAction,
   Card,
   ChildHeader,
   Pill,
@@ -44,11 +43,11 @@ const SettingRow: React.FC<{
         <Icon name={icon} size={20} color={color.ink} />
       </View>
       <View style={styles.mid}>
-        <T v="h3" scale="picker" numberOfLines={1}>
+        <T v="h3" scale="picker" numberOfLines={2}>
           {title}
         </T>
         {sub ? (
-          <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+          <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
             {sub}
           </T>
         ) : null}
@@ -95,7 +94,7 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
     return null;
   }
 
-  const langLabel = LANGS.find(l => l.code === app.lang)?.label ?? 'English';
+  const langLabel = LANGS.find(l => l.code === app.lang)?.label ?? LANGS[0].label;
 
   const signOut = async () => {
     if (signingOut) return;
@@ -138,10 +137,10 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
               </T>
             </View>
             <View style={styles.mid}>
-              <T v="h3" scale="picker" numberOfLines={1}>
+              <T v="h3" scale="picker" numberOfLines={2}>
                 {me.name}
               </T>
-              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+              <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
                 {tr('rolePicker')}
               </T>
             </View>
@@ -160,7 +159,7 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
             title={tr('cameraTitle')}
             trailing={
               hasPermission ? (
-                <Pill text="ON" tone="ok" />
+                <Pill text={tr('on')} tone="ok" />
               ) : (
                 <Pressable
                   onPress={() => {
@@ -169,7 +168,7 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={tr('openSettingsBtn')}>
-                  <Pill text="OFF" tone="neutral" />
+                  <Pill text={tr('off')} tone="neutral" />
                 </Pressable>
               )
             }
@@ -207,18 +206,25 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
       </ScrollView>
       {sheet === 'lang' ? (
         <BottomSheet title={tr('language')} onClose={() => setSheet(null)}>
-          {LANGS.map(l => (
-            <BottomSheetAction
-              key={l.code}
-              label={l.label}
-              kind={app.lang === l.code ? 'accent' : 'plain'}
-              onPress={() => {
-                app.setLang(l.code as Lang);
-                tapLight();
-                setSheet(null);
-              }}
-            />
-          ))}
+          <View style={styles.langChips}>
+            {LANGS.map(l => (
+              <Pressable
+                key={l.code}
+                accessibilityRole="button"
+                accessibilityLabel={l.label}
+                accessibilityState={{selected: app.lang === l.code}}
+                style={[styles.langChip, app.lang === l.code && styles.langChipSelected]}
+                onPress={() => {
+                  void app.setLang(l.code).then(err => {
+                    if (err) app.say(err);
+                  });
+                  tapLight();
+                  setSheet(null);
+                }}>
+                <T v="caption" scale="picker" numberOfLines={2}>{l.label}</T>
+              </Pressable>
+            ))}
+          </View>
         </BottomSheet>
       ) : null}
     </View>
@@ -256,4 +262,7 @@ const makeStyles = (color: Colors) => ({
   row: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3, minHeight: 72, paddingVertical: space.x2},
   disc: {width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const},
   divider: {height: 1, backgroundColor: color.divider},
+  langChips: {flexDirection: 'row' as const, flexWrap: 'wrap' as const, gap: space.x2, padding: space.x4},
+  langChip: {minHeight: 48, justifyContent: 'center' as const, borderRadius: 24, borderWidth: 1, borderColor: color.divider, paddingHorizontal: space.x4},
+  langChipSelected: {backgroundColor: color.sunken, borderColor: color.ink},
 });

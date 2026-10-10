@@ -10,7 +10,7 @@ import {EmptyState, OfflineState, PrimaryButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {refreshControlProps, scrollDefaults} from '../../platform';
 import {content, DeskRow, SkeletonRows} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * `24 — At desk` and its three states.
@@ -27,13 +27,14 @@ export const DeskTab: React.FC<{
   onReceive: (sheet: Sheet) => void;
   onOpenSheet: (id: string) => void;
 }> = ({live, desk, receivingId, onReceive, onOpenSheet}) => {
+  const t = useStrings();
   const app = useAppData();
   const {color} = useTheme();
   const {gutter} = useLayout();
 
   if (live.failed && desk.length === 0) {
     return (
-      <OfflineState synced={`${s.synced} ${live.clock}`} onRetry={live.onReload} />
+       <OfflineState synced={`${t('inboxSynced')} ${live.clock}`} onRetry={live.onReload} />
     );
   }
 
@@ -49,7 +50,7 @@ export const DeskTab: React.FC<{
           />
           <View style={pill}>
             <PrimaryButton
-              label={s.received}
+               label={t('inboxReceived')}
               icon="check"
               onPress={() => onReceive(item)}
               busy={receivingId === item.id}
@@ -68,7 +69,7 @@ export const DeskTab: React.FC<{
         live.busy ? (
           <SkeletonRows />
         ) : (
-          <EmptyState icon="circle-check" title={s.nothingAtDesk} />
+           <EmptyState icon="circle-check" title={t('inboxNothingAtDesk')} />
         )
       }
       refreshControl={

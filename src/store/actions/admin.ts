@@ -1,7 +1,8 @@
 import {supabase} from '../../lib/supabase';
 import * as api from '../../lib/api';
+import {currentLang} from '../../i18n/langStore';
 import {
-  friendlyError,
+  translateError,
   mapRack,
   mapSku,
   toDbTemplate,
@@ -44,7 +45,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         })
         .select('id, code, zone, note, fill_level, qr_token, fill_updated_at, archived_at')
         .single();
-      if (error) return friendlyError(error, 'Could not create rack.');
+      if (error) return translateError(error, currentLang());
       const rack = mapRack(data);
       setters.setRacks(prev => [...prev, rack]);
       snap.current = {...snap.current, racks: [...snap.current.racks, rack]};
@@ -64,7 +65,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         .from('racks')
         .update({zone: zone.trim(), note: note.trim()})
         .eq('id', rack.id);
-      if (error) return friendlyError(error, 'Could not save rack.');
+      if (error) return translateError(error, currentLang());
       const next = snap.current.racks.map(r =>
         r.id === rack.id
           ? {...r, zone: zone.trim(), note: note.trim()}
@@ -88,7 +89,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         return `Empty the rack before archive. ${held} units remain.`;
       }
       const {error} = await supabase.rpc('archive_rack', {p_rack_id: rack.id});
-      if (error) return friendlyError(error, 'Could not archive rack.');
+      if (error) return translateError(error, currentLang());
       const next = snap.current.racks.filter(r => r.id !== rack.id);
       snap.current = {...snap.current, racks: next};
       setters.setRacks(next);
@@ -136,7 +137,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         .from('profiles')
         .update({active})
         .eq('id', userId);
-      if (error) return friendlyError(error, 'Could not update user.');
+      if (error) return translateError(error, currentLang());
       return refreshPeople(snap, setters);
     },
     resetPassword: async (
@@ -185,7 +186,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         })
         .select('id, barcode, sku_code, name, pack_qty, image_path')
         .single();
-      if (error) return friendlyError(error, 'Could not create item.');
+      if (error) return translateError(error, currentLang());
       const sku = mapSku(data);
       const next = [...s.skus, sku];
       snap.current.skus = next;
@@ -207,7 +208,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         .from('skus')
         .update({name: n, pack_qty: input.pack})
         .eq('id', input.id);
-      if (error) return friendlyError(error, 'Could not save item.');
+      if (error) return translateError(error, currentLang());
       const next = snap.current.skus.map(s =>
         s.id === input.id ? {...s, name: n, pack: input.pack} : s,
       );
@@ -227,12 +228,25 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         say('You can apply a template only with manage_users.');
         return 'Missing manage_users.';
       }
+      if (userId === actor.id) {
+        say('You cannot change your own role');
+        return 'You cannot change your own role';
+      }
+      if (template === 'Admin' && actor.template !== 'Admin') {
+        say('Only an admin can make an admin');
+        return 'Only an admin can make an admin';
+      }
+      const target = s.users.find(u => u.id === userId);
+      if (target?.template === 'Admin' && actor.template !== 'Admin') {
+        say('Only an admin can change an admin');
+        return 'Only an admin can change an admin';
+      }
       const {error} = await supabase.rpc('apply_role_template', {
         p_user: userId,
         p_template: toDbTemplate(template),
       });
       if (error) {
-        const msg = friendlyError(error, 'Could not apply template.');
+        const msg = translateError(error, currentLang());
         say(msg);
         return msg;
       }
@@ -268,7 +282,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
         p_granted: !on,
       });
       if (error) {
-        const msg = friendlyError(error, 'Could not change permission.');
+        const msg = translateError(error, currentLang());
         say(msg);
         return msg;
       }

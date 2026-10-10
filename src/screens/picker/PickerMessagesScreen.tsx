@@ -11,6 +11,8 @@ import {
 } from '../../push/routing';
 import {clockLabel, useAppData} from '../../store/AppStore';
 import {useStrings} from '../../i18n/useStrings';
+import {currentLang} from '../../i18n/langStore';
+import {renderNotification} from '../../i18n/notifications';
 import {useLiveReload} from '../../store/useCloudRefresh';
 import type {AppNotification} from '../../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
@@ -72,7 +74,7 @@ export const PickerMessagesScreen = ({navigation}: Props) => {
       <View style={styles.header}>
         <RoundButton icon="chevron-left" onPress={() => navigation.goBack()} label={tr('back')} />
         <View style={styles.headerMid}>
-          <T v="label" scale="picker" align="center" numberOfLines={1}>
+          <T v="label" scale="picker" align="center" numberOfLines={2}>
             {tr('messagesTitle')}
           </T>
         </View>
@@ -107,6 +109,7 @@ export const PickerMessagesScreen = ({navigation}: Props) => {
                 : color.statusText.blue;
           const ms = Date.parse(item.createdAt);
           const time = Number.isFinite(ms) ? clockLabel(ms) : clockLabel();
+          const copy = renderNotification(item.kind, item.params, currentLang());
           return (
             <Card scale="picker" gapless onPress={() => open(item)}>
               <View style={styles.rowInner}>
@@ -115,11 +118,11 @@ export const PickerMessagesScreen = ({navigation}: Props) => {
                 </View>
                 <View style={styles.rowText}>
                   <T v="h3" scale="picker" numberOfLines={2}>
-                    {item.title}
+                    {copy.title}
                   </T>
-                  {item.body ? (
+                  {copy.body ? (
                     <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
-                      {item.body}
+                      {copy.body}
                     </T>
                   ) : null}
                 </View>

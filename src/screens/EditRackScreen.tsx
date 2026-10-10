@@ -18,7 +18,7 @@ import {
   Stack,
 } from '../ui/primitives';
 import {NoteField, RackCodeField, ZoneField, zonesOf} from './racks/RackForm';
-import {racksStrings as s} from './racks/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'EditRack'>;
 
@@ -37,6 +37,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'EditRack'>;
  * anyway; the frame refuses it before the tap.
  */
 export const EditRackScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const rack = app.racks.find(r => r.code === route.params.code);
@@ -52,11 +53,11 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   if (!rack) {
     return (
       <View style={styles.root}>
-        <AppHeader title="Rack" onBack={() => navigation.goBack()} />
+        <AppHeader title={t('racksZoneOne')} onBack={() => navigation.goBack()} />
         <EmptyState
           icon="alert-triangle"
-          title={s.rackGoneTitle}
-          body={s.rackGoneBody}
+          title={t('racksGoneTitle')}
+          body={t('racksGoneBody')}
         />
       </View>
     );
@@ -87,7 +88,7 @@ export const EditRackScreen = ({navigation, route}: Props) => {
       app.say(err);
       return;
     }
-    app.say(s.archived(rack.code));
+    app.say(t('racksArchivedFmt', {code: rack.code}));
     navigation.goBack();
   };
 
@@ -121,9 +122,9 @@ export const EditRackScreen = ({navigation, route}: Props) => {
           {error ? <Banner tone="bad" text={error} /> : null}
           {app.can('archive_rack') ? (
             <View style={styles.archive}>
-              <SectionHeader row top={space.x2} title={s.archiveSection} />
+               <SectionHeader row top={space.x2} title={t('racksArchiveSection')} />
               <PrimaryButton
-                label={s.archiveRack}
+                 label={t('racksArchiveRack')}
                 icon="archive"
                 variant="destructive"
                 onPress={() => setArchiveOpen(true)}
@@ -132,32 +133,32 @@ export const EditRackScreen = ({navigation, route}: Props) => {
           ) : null}
         </Stack>
       <BottomBar>
-        <PrimaryButton label={s.save} onPress={() => void save()} busy={busy} />
+         <PrimaryButton label={t('save')} onPress={() => void save()} busy={busy} />
       </BottomBar>
       <BottomSheet
         visible={archiveOpen}
-        title={s.archiveTitle(rack.code)}
+         title={t('racksArchiveTitleFmt', {code: rack.code})}
         onClose={() => setArchiveOpen(false)}>
         <View style={styles.sheetStack}>
           {!empty ? (
             <Banner
               tone="warn"
               icon="lock"
-              text={s.rackNotEmpty}
-              sub={s.unitPill(units)}
+               text={t('racksNotEmpty')}
+               sub={t('racksUnitPillFmt', {n: units.toLocaleString('en-IN')})}
             />
           ) : null}
           <View style={styles.twoUp}>
             <View style={styles.half}>
               <PrimaryButton
-                label={s.keep}
+                 label={t('racksKeep')}
                 variant="outline"
                 onPress={() => setArchiveOpen(false)}
               />
             </View>
             <View style={styles.half}>
               <PrimaryButton
-                label={s.archiveSection}
+                 label={t('racksArchiveSection')}
                 variant="outline"
                 disabled={!empty}
                 busy={archiveBusy}

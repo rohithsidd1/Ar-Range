@@ -4,8 +4,10 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
+import {renderError} from '../i18n/errors';
+import {roleKey} from '../i18n/strings/users';
 import {
-  ROLE_LABEL,
   type Permission,
   type RoleTemplate,
 } from '../store/types';
@@ -25,8 +27,8 @@ import {
   Stack,
 } from '../ui/primitives';
 import {tapLight} from '../platform';
+import {T} from '../ui/T';
 import {AccountTag, PermissionCard} from './inventory/UserCards';
-import {invStrings as s} from './inventory/strings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'UserDetail'>;
 
@@ -43,32 +45,34 @@ const TEMPS: RoleTemplate[] = ['Picker', 'FloorManager', 'Manager', 'Admin'];
  * store's `PERMS` list carries the long sentence form for the API docs, which
  * is not what a 16/22 row in a card is for.
  */
-const GROUPS: Array<{
+type Group = {
   title: string;
   rows: Array<{key: Permission; label: string}>;
-}> = [
+};
+
+const groups = (tr: (key: string) => string): Group[] => [
   {
-    title: s.sheets,
+    title: tr('usersSheets'),
     rows: [
-      {key: 'create_sheet', label: s.permCreateSheets},
-      {key: 'assign_sheet', label: s.permAssign},
-      {key: 'pick_sheet', label: s.permPick},
-      {key: 'resolve_issue', label: s.permResolve},
+      {key: 'create_sheet', label: tr('usersPermCreateSheets')},
+      {key: 'assign_sheet', label: tr('usersPermAssign')},
+      {key: 'pick_sheet', label: tr('usersPermPick')},
+      {key: 'resolve_issue', label: tr('usersPermResolve')},
     ],
   },
   {
-    title: s.racksAndItems,
+    title: tr('usersRacksItems'),
     rows: [
-      {key: 'create_rack', label: s.permCreateRacks},
-      {key: 'create_sku', label: s.permCreateItems},
-      {key: 'undo_any', label: s.permAdjust},
+      {key: 'create_rack', label: tr('usersPermCreateRacks')},
+      {key: 'create_sku', label: tr('usersPermCreateItems')},
+      {key: 'undo_any', label: tr('usersPermAdjust')},
     ],
   },
   {
-    title: s.admin,
+    title: tr('usersAdmin'),
     rows: [
-      {key: 'view_history', label: s.permHistory},
-      {key: 'manage_users', label: s.permUsers},
+      {key: 'view_history', label: tr('usersPermHistory')},
+      {key: 'manage_users', label: tr('usersPermUsers')},
     ],
   },
 ];
@@ -90,7 +94,9 @@ const GROUPS: Array<{
  */
 export const UserDetailScreen = ({navigation, route}: Props) => {
   const app = useAppData();
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
+  const GROUPS = groups(tr);
   const u = app.users.find(x => x.id === route.params.id);
   const [permBusy, setPermBusy] = useState(false);
   const [activeBusy, setActiveBusy] = useState(false);
@@ -101,11 +107,11 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
   if (!u) {
     return (
-      <Screen header={<AppHeader title={s.users} onBack={() => navigation.goBack()} />}>
+      <Screen header={<AppHeader title={tr('usersTitle')} onBack={() => navigation.goBack()} />}>
         <EmptyState
           icon="alert-triangle"
-          title={s.userGoneTitle}
-          body={s.userGoneBody}
+          title={tr('usersGoneTitle')}
+          body={tr('usersGoneBody')}
         />
       </Screen>
     );
@@ -117,6 +123,19 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
 
   const canManage = app.can('manage_users') && u.id !== app.me?.id;
 
+  // Template chips follow the server's apply_role_template guards: the Admin
+  // chip exists only for an admin viewer, and no chip is live on the viewer's
+  // own row or on an admin row seen by a non-admin.
+  const isAdminViewer = app.me?.template === 'Admin';
+  const isSelf = u.id === app.me?.id;
+  const adminRowLocked = u.template === 'Admin' && !isAdminViewer;
+  const visibleTemps = isAdminViewer ? TEMPS : TEMPS.filter(x => x !== 'Admin');
+  const chipsDisabledReason = isSelf
+    ? renderError(app.lang, 'CANNOT_CHANGE_OWN_ROLE')
+    : adminRowLocked
+      ? renderError(app.lang, 'CHANGE_ADMIN_ONLY')
+      : null;
+
   const toggle = (key: Permission) => {
     if (permBusy || lockedFor(key)) return;
     setPermBusy(true);
@@ -127,6 +146,14 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   };
 
   const applyTemplate = (t: RoleTemplate) => {
+    if (chipsDisabledReason) {
+      app.say(chipsDisabledReason);
+      return;
+    }
+    if (!isAdminViewer && t === 'Admin') {
+      app.say(renderError(app.lang, 'MAKE_ADMIN_ONLY'));
+      return;
+    }
     if (permBusy || t === u.template) return;
     tapLight();
     setPermBusy(true);
@@ -155,7 +182,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
     }
     setPassword('');
     setSheetOpen(false);
-    app.say(s.passwordReset);
+    app.say(tr('usersPasswordReset'));
   };
 
   /**
@@ -176,7 +203,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
   const saveBar = (
     <BottomBar>
       <PrimaryButton
-        label={s.save}
+        label={tr('save')}
         onPress={() => navigation.goBack()}
         busy={activeBusy || permBusy}
       />
@@ -195,7 +222,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
         variant="inverted"
         title={u.name}
         onBack={() => navigation.goBack()}
-        tags={[ROLE_LABEL[u.template], u.active ? s.on : s.off]}
+        tags={[tr(roleKey(u.template)), u.active ? tr('on') : tr('off')]}
         tagTones={['neutral', u.active ? 'ok' : 'neutral']}
         sub={u.email}
         metaIcon="mail"
@@ -204,7 +231,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             ? [
                 {
                   icon: 'key-round',
-                  label: s.resetPassword,
+                  label: tr('usersResetPassword'),
                   onPress: () => {
                     setError('');
                     setSheetOpen(true);
@@ -228,13 +255,20 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
           ) : null}
 
           <View style={styles.group}>
-            <SectionHeader row title={s.role} />
-            <ChipRow
-              equal
-              items={TEMPS.map(t => ({label: ROLE_LABEL[t], value: t as string}))}
-              selected={u.template}
-              onSelect={v => applyTemplate(v as RoleTemplate)}
-            />
+            <SectionHeader row title={tr('usersRole')} />
+            <View style={chipsDisabledReason ? styles.chipsDisabled : undefined}>
+              <ChipRow
+                equal
+                items={visibleTemps.map(x => ({label: tr(roleKey(x)), value: x as string}))}
+                selected={u.template}
+                onSelect={v => applyTemplate(v as RoleTemplate)}
+              />
+            </View>
+            {chipsDisabledReason ? (
+              <T v="caption" color="secondary" numberOfLines={2}>
+                {chipsDisabledReason}
+              </T>
+            ) : null}
           </View>
 
           {GROUPS.map(g => (
@@ -244,7 +278,7 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
                 rows={g.rows.map(r => ({
                   key: r.key,
                   label: r.label,
-                  caption: u.template === 'Admin' ? s.adminLocked : undefined,
+                  caption: u.template === 'Admin' ? tr('usersAdminLocked') : undefined,
                   on: !!u.perms[r.key],
                   locked: lockedFor(r.key) || permBusy,
                   onToggle: () => toggle(r.key),
@@ -255,12 +289,12 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
       </Stack>
       {sheetOpen ? (
         <BottomSheet
-      title={s.resetPasswordTitle}
+      title={tr('usersResetTitle')}
       onClose={() => setSheetOpen(false)}
       detents={['content', 'full']}>
           <View style={styles.sheet}>
             <Field
-              label={s.tempPassword}
+              label={tr('usersTempPassword')}
               value={password}
               onChange={t => {
                 setPassword(t);
@@ -272,10 +306,10 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
                 void reset();
               }}
               autoCapitalize="none"
-              helper={s.passwordHint}
+              helper={tr('usersPasswordHint')}
             />
             {error ? <Banner tone="bad" text={error} /> : null}
-            <PrimaryButton label={s.resetPassword} onPress={reset} busy={resetBusy} />
+            <PrimaryButton label={tr('usersResetPassword')} onPress={reset} busy={resetBusy} />
           </View>
         </BottomSheet>
       ) : null}
@@ -293,5 +327,6 @@ const makeStyles = (color: Colors) => ({
   /** The account tag, then each group under its own 14-high title. */
   tagRow: {paddingBottom: space.x2},
   group: {gap: layout.cardGap, paddingTop: space.x1},
+  chipsDisabled: {opacity: 0.5},
   sheet: {gap: space.x4, paddingBottom: space.x3},
 });

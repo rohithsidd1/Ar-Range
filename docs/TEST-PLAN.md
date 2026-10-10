@@ -1,4 +1,4 @@
-# AR Range — Test plan
+# InWhen — Test plan
 
 **Step 12 rewrite.** Two parts: **A** walks every screen against the frame
 that defines it, and **B** walks the 33 flow scenarios end to end. A failure

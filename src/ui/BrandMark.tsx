@@ -23,7 +23,7 @@ export const BrandMark = ({size = 40, tight, style}: Props) => {
     source,
     resizeMode: 'contain' as const,
     accessibilityIgnoresInvertColors: true,
-    accessibilityLabel: 'AR Range',
+    accessibilityLabel: 'InWhen',
   };
   if (!tight) {
     return (

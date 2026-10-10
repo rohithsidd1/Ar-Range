@@ -1,18 +1,23 @@
-# AR Range
+# InWhen
 
 Godown inventory control. A Floor Manager writes Inward and Outward sheets;
 each sheet is assigned to one Picker who walks the racks, scans, counts, and
-confirms — stock moves at that confirmation and nowhere else. Outward sheets
-close when the FM confirms receipt of the trolley. Nothing is ever deleted.
+confirms — stock moves at that confirmation, and managers can also correct
+counts directly with `adjust_stock`. Outward sheets close when the FM
+confirms receipt of the trolley. Nothing is ever deleted.
 
 ## Architecture
 
 React Native (iOS + Android) talks to Supabase (Auth, Postgres, Storage,
-Edge Functions). The app holds no business rules of its own: every write
-goes through a `security definer` RPC in `supabase/migrations/006_rpcs.sql`
-that enforces permissions, state machines, and stock invariants
-(`0 ≤ qty_reserved ≤ on_hand`, one `movements` row per stock change). The
-store (`src/store/`) composes those RPCs into actions and refreshes via
+Edge Functions). The app holds no business rules of its own: writes go
+through `security definer` RPCs (`supabase/migrations/006_rpcs.sql`,
+`007_adjust.sql`) that enforce permissions, state machines, and stock
+invariants (`0 ≤ qty_reserved ≤ on_hand`, one `movements` row per stock
+change), or through direct table writes under RLS. RPC writes cover sheets,
+lines, issues, catalog requests, notifications, device tokens, rack fill,
+rack QR rotation and stock adjustments. Direct table writes cover racks,
+SKUs, `profiles.active`, `godowns.name` and `skus.image_path`. The
+store (`src/store/`) composes those calls into actions and refreshes via
 focus + foreground + 20 s polling — no Realtime. Push (Android FCM) is
 additive; the in-app notification centre always works. Scanning is
 camera-only (Vision Camera); there is no hardware-scanner ingress.
@@ -21,7 +26,7 @@ camera-only (Vision Camera); there is no hardware-scanner ingress.
 
 ```bash
 cp src/lib/env.example.ts src/lib/env.ts   # fill in SUPABASE_URL + ANON_KEY
-npm install
+yarn install
 npx playwright install chromium  # design frame renderer only (Step 5b+)
 cd ios && pod install && cd ..             # iOS only
 ```
@@ -36,7 +41,7 @@ needed — do not run it, it would rewrite the Xcode project):
 
 - **Onest** 400 / 500 / 600 — the app's typeface. Three static instances cut
   from the Onest variable font, in `assets/fonts/`, copied into
-  `android/app/src/main/assets/fonts/` and `ios/ARRangeScanner/Fonts/`, and
+  `android/app/src/main/assets/fonts/` and `ios/InWhen/Fonts/`, and
   listed in `UIAppFonts` in `Info.plist`. SIL OFL 1.1
   (`assets/fonts/Onest-OFL.txt`).
 - **Noto Sans** Telugu + Devanagari, 400 / 500 — because Onest carries no

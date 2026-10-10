@@ -20,7 +20,7 @@ import {
 } from '../ui/primitives';
 import {CameraOffCard} from '../ui/scan/ScanChrome';
 import {tapLight} from '../platform';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
 
@@ -43,6 +43,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
  */
 export const FindScanScreen = ({navigation, route}: Props) => {
   const go = useGo();
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();
   const device = useCameraDevice('back');
@@ -91,7 +92,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
       header={
         <AppHeader
           variant="child"
-          title={s.scanTitle}
+          title={t('invScanTitle')}
           onBack={() => navigation.goBack()}
           closeIcon="x"
         />
@@ -108,7 +109,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
             <FinderPlate
               size="staff"
               fill
-              hint={s.scanHint}
+              hint={t('invScanHint')}
               hintIcon="scan-line"
               state="live"
               camera={
@@ -122,7 +123,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
             />
           </View>
         ) : (
-          <CameraOffCard title={s.cameraOffTitle} body={s.cameraOffBody} />
+          <CameraOffCard title={t('invCameraOffTitle')} body={t('invCameraOffBody')} />
         )}
       </View>
     </Screen>

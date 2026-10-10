@@ -1,32 +1,29 @@
-// Idempotent-success detection. When a screen re-submits an action that the
-// server already recorded (double-tap, retry after a lost response, stale
-// screen), the RPC raises a specific error. Treat that as success instead of
-// showing an error banner.
+// Repeat-success is a protocol decision: inspect the server code and JSON
+// details, never a translated display string.
 
-const PATTERNS: RegExp[] = [
-  /^line already (done|cancelled)/,
-  /^already raised/,
-  /^nothing to receive/,
-  /^sheet is already (completed|cancelled|picked)/,
-  /^request already (approved|rejected)/,
-];
+export type IdempotentError = {
+  code?: string | null;
+  params?: {name?: string | number | null};
+};
 
-const ASSIGNED = /^already assigned to (.+)$/;
+const DONE_CODES = new Set([
+  'LINE_ALREADY_DONE',
+  'ALREADY_RAISED',
+  'NOTHING_TO_RECEIVE',
+  'SHEET_ALREADY_TERMINAL',
+  'REQUEST_ALREADY_REVIEWED',
+]);
 
 export const isAlreadyDone = (
-  msg: string | null | undefined,
+  error: IdempotentError | string | null | undefined,
   chosenName?: string | null,
 ): boolean => {
-  if (!msg) {
-    return false;
+  if (!error || typeof error === 'string' || !error.code) return false;
+  if (error.code === 'ALREADY_ASSIGNED') {
+    return typeof error.params?.name === 'string' && !!chosenName &&
+      error.params.name.trim().toLowerCase() === chosenName.trim().toLowerCase();
   }
-  const m = msg.toLowerCase();
-  if (PATTERNS.some(p => p.test(m))) {
-    return true;
-  }
-  const match = ASSIGNED.exec(m);
-  if (match && chosenName) {
-    return match[1].trim().toLowerCase() === chosenName.trim().toLowerCase();
-  }
-  return false;
+  return DONE_CODES.has(error.code);
 };
+
+export const isAlreadyDoneCode = isAlreadyDone;

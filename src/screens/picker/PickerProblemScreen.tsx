@@ -148,7 +148,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
       return;
     }
     setBusy(true);
-    const err = await app.raiseIssue({
+    const result = await app.raiseIssueResult({
       line: line.id,
       kind,
       note: '',
@@ -156,21 +156,21 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
       countedQty: showCount ? Math.max(0, counted) : null,
     });
     setBusy(false);
-    if (!err) {
+    if (!result.error) {
       hapticSuccess();
       app.say(tr('sentManager'));
       setSent(true);
       sentTimer.current = setTimeout(() => navigation.goBack(), 1200);
       return;
     }
-    if (isAlreadyDone(err)) {
+    if (isAlreadyDone(result)) {
       hapticSuccess();
       void app.refreshSheets();
       app.say(tr('alreadyRecorded'));
       navigation.goBack();
       return;
     }
-    app.say(err);
+    app.say(result.error);
   };
 
   const send = async () => {
@@ -315,7 +315,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
         ) : line ? (
           <View style={styles.col}>
             <LineItemCard line={line} packLine={packLine} verbLine={verbLine} photoSku={photoSku} />
-            <T v="h3" scale="picker" color="primary" numberOfLines={1}>
+             <T v="h3" scale="picker" color="primary" numberOfLines={2}>
               {tr('whatWrong')}
             </T>
             <View style={styles.kinds}>
@@ -413,7 +413,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
                 <Pressable
                   onPress={() => voice.discard()}
                   accessibilityRole="button"
-                  accessibilityLabel="Discard recording"
+                   accessibilityLabel={tr('discardRecording')}
                   android_ripple={press.android_ripple}
                   style={s => [styles.trashBtn, press.style(s)]}>
                   <Icon name="trash-2" size={20} color={color.ink} />
@@ -436,7 +436,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
             {sent ? (
               <View style={[styles.sentPill, {backgroundColor: color.ink}]}>
                 <Icon name="send" size={20} color={color.onInk} />
-                <T v="btn" scale="picker" color="inverse" numberOfLines={1}>
+                 <T v="btn" scale="picker" color="inverse" numberOfLines={2}>
                   {tr('sentManager')}
                 </T>
               </View>

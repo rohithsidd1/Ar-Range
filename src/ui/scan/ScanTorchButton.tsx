@@ -4,6 +4,7 @@ import {Pressable, View} from 'react-native';
 import {useTheme} from '../../theme';
 import {Icon} from '../Icon';
 import {pressedStyle, rippleFor, tapLight} from '../../platform';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The torch disc on the finder plate — `20 — Scanning` / `21 — Rack tiles`
@@ -19,6 +20,7 @@ export const ScanTorchButton: React.FC<{
   onToggle: () => void;
 }> = ({lit, onToggle}) => {
   const {color} = useTheme();
+  const tr = useStrings();
   return (
     <Pressable
       onPress={() => {
@@ -27,7 +29,7 @@ export const ScanTorchButton: React.FC<{
       }}
       hitSlop={4}
       accessibilityRole="button"
-      accessibilityLabel={lit ? 'Torch off' : 'Torch on'}
+       accessibilityLabel={lit ? tr('torchOff') : tr('torchOn')}
       accessibilityState={{selected: lit}}
       android_ripple={rippleFor('pill', color.paper)}
       style={state => [hit, pressedStyle('icon')(state)]}>

@@ -10,11 +10,11 @@ if (file('google-services.json').exists()) {
 
 // Release signing: credentials live in ~/.gradle/gradle.properties (never
 // committed). Falls back to the debug keystore with a loud warning.
-def arrangeStoreFile = project.hasProperty('ARRANGE_UPLOAD_STORE_FILE') ? ARRANGE_UPLOAD_STORE_FILE : null
-def arrangeStorePassword = project.hasProperty('ARRANGE_UPLOAD_STORE_PASSWORD') ? ARRANGE_UPLOAD_STORE_PASSWORD : null
-def arrangeKeyAlias = project.hasProperty('ARRANGE_UPLOAD_KEY_ALIAS') ? ARRANGE_UPLOAD_KEY_ALIAS : null
-def arrangeKeyPassword = project.hasProperty('ARRANGE_UPLOAD_KEY_PASSWORD') ? ARRANGE_UPLOAD_KEY_PASSWORD : null
-def arrangeReleaseSigning = arrangeStoreFile != null && arrangeStorePassword != null && arrangeKeyAlias != null && arrangeKeyPassword != null
+def inwhenStoreFile = project.hasProperty('INWHEN_UPLOAD_STORE_FILE') ? INWHEN_UPLOAD_STORE_FILE : null
+def inwhenStorePassword = project.hasProperty('INWHEN_UPLOAD_STORE_PASSWORD') ? INWHEN_UPLOAD_STORE_PASSWORD : null
+def inwhenKeyAlias = project.hasProperty('INWHEN_UPLOAD_KEY_ALIAS') ? INWHEN_UPLOAD_KEY_ALIAS : null
+def inwhenKeyPassword = project.hasProperty('INWHEN_UPLOAD_KEY_PASSWORD') ? INWHEN_UPLOAD_KEY_PASSWORD : null
+def inwhenReleaseSigning = inwhenStoreFile != null && inwhenStorePassword != null && inwhenKeyAlias != null && inwhenKeyPassword != null
 
 /**
  * This is the configuration block to customize your React Native Android app.
@@ -71,7 +71,7 @@ react {
 /**
  * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
  */
-def enableProguardInReleaseBuilds = false
+def enableProguardInReleaseBuilds = true
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -91,13 +91,13 @@ android {
     buildToolsVersion rootProject.ext.buildToolsVersion
     compileSdk rootProject.ext.compileSdkVersion
 
-    namespace "com.arrangescanner"
+    namespace "com.inwhen.app"
     defaultConfig {
-        applicationId "com.arrangescanner"
+        applicationId "com.inwhen.app"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "2.1.1"
+        versionCode 5
+        versionName "2.2.0"
     }
     signingConfigs {
         debug {
@@ -106,12 +106,12 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
-        if (arrangeReleaseSigning) {
+        if (inwhenReleaseSigning) {
             release {
-                storeFile file(arrangeStoreFile)
-                storePassword arrangeStorePassword
-                keyAlias arrangeKeyAlias
-                keyPassword arrangeKeyPassword
+                storeFile file(inwhenStoreFile)
+                storePassword inwhenStorePassword
+                keyAlias inwhenKeyAlias
+                keyPassword inwhenKeyPassword
             }
         }
     }
@@ -120,7 +120,7 @@ android {
             signingConfig signingConfigs.debug
         }
         release {
-            if (arrangeReleaseSigning) {
+            if (inwhenReleaseSigning) {
                 signingConfig signingConfigs.release
             } else {
                 signingConfig signingConfigs.debug

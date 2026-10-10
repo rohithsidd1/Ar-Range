@@ -9,7 +9,7 @@ import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
 import {BottomSheet, refreshControlProps, scrollDefaults} from '../../platform';
 import {savedLabel, tagToneFor} from './shared';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The child header the two stock screens draw — `Stock In`, `Stock Out` — plus
@@ -30,6 +30,7 @@ export const StockHeader: React.FC<{
   sheet: Sheet | undefined;
   onClose: () => void;
 }> = ({direction, sheet, onClose}) => {
+  const t = useStrings();
   // Round 3 #11: the ⋯ opens a menu — Keep draft, Cancel draft — instead of
   // silently clearing the refusal card.
   const [menuOpen, setMenuOpen] = useState(false);
@@ -38,23 +39,23 @@ export const StockHeader: React.FC<{
     <>
       <AppHeader
         variant="child"
-        title={direction === 'in' ? s.in : s.out}
+         title={t(direction === 'in' ? 'stockIn' : 'stockOut')}
         onBack={onClose}
-        actions={[{icon: 'more-horizontal', label: 'More', onPress: () => setMenuOpen(true)}]}
+         actions={[{icon: 'more-horizontal', label: t('stockMore'), onPress: () => setMenuOpen(true)}]}
       />
       {menuOpen ? (
         <BottomSheet
           visible={menuOpen}
-          title={s.overflowTitle}
+           title={t('stockOverflowTitle')}
           onClose={() => setMenuOpen(false)}>
           <Stack gap="x2">
             <SecondaryButton
-              label={s.keepDraft}
+               label={t('stockKeepDraft')}
               onPress={() => setMenuOpen(false)}
             />
             {sheet ? (
               <SecondaryButton
-                label={s.cancelDraft}
+                 label={t('stockCancelDraft')}
                 icon="x"
                 onPress={() => {
                   setMenuOpen(false);
@@ -112,6 +113,7 @@ export const StockBody: React.FC<{
   onSearchFocus,
   body,
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
 
@@ -126,17 +128,17 @@ export const StockBody: React.FC<{
       <View style={styles.chromeWrap}>
         <ScanCaption
           number={sheet?.number ?? ''}
-          tag={sheet && sheet.status !== 'draft' ? s.needsPicker : s.draftTag}
+           tag={t(sheet && sheet.status !== 'draft' ? 'stockNeedsPicker' : 'stockDraftTag')}
           tone={sheet ? tagToneFor(sheet.status) : 'neutral'}
           saved={
             sheet ? savedLabel(sheet.updatedAt ?? sheet.createdAt) : undefined
           }
         />
         <ScanChrome
-          hint={s.pointAtBarcode}
+           hint={t('stockPointAtBarcode')}
           paused={paused}
           box={plateBox}
-          pausedHint={s.paused}
+           pausedHint={t('stockPaused')}
           query={query}
           onQuery={onQuery}
           onCode={onCode}

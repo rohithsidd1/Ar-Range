@@ -8,10 +8,11 @@ import {
   routeForPush,
   type PushData,
 } from '../push/routing';
-import {clockLabel, todayLabel, useAppData} from '../store/AppStore';
+import {clockLabel, useAppData} from '../store/AppStore';
 import {useStrings} from '../i18n/useStrings';
+import {currentLang} from '../i18n/langStore';
+import {renderNotification} from '../i18n/notifications';
 import {useLiveReload} from '../store/useCloudRefresh';
-import {stamp} from '../store/persist';
 import type {AppNotification} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {layout, radius, slots, space} from '../theme/tokens';
@@ -28,20 +29,7 @@ import {pressedStyle, rippleFor} from '../platform';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Notifications'>;
 
-/**
- * Copy for this screen, in one map. Staff screens stay English until
- * Step 10; nothing outside this map may carry screen copy. The picker
- * branches below read `tr()` instead, as today.
- */
-export const notificationStrings = {
-  title: 'NOTIFICATIONS',
-  markRead: 'Mark all read',
-  new: 'New',
-  earlier: 'Earlier',
-  empty: 'All caught up',
-  synced: 'Synced',
-  neverSynced: 'Not synced yet',
-};
+
 
 /** Kind disc: glyph + tint, off the `5 — List` frame. */
 const KIND: Record<AppNotification['kind'], {icon: IconName; tone: 'red' | 'green' | 'amber' | 'blue' | 'grey'}> = {
@@ -60,8 +48,10 @@ const KIND: Record<AppNotification['kind'], {icon: IconName; tone: 'red' | 'gree
 const stampOf = (iso: string): string => {
   const d = new Date(iso);
   if (!Number.isFinite(d.getTime())) return '';
-  const s = stamp(d);
-  return s.day === todayLabel() ? s.time : `${s.day} ${s.time}`;
+  const time = new Intl.DateTimeFormat(undefined, {hour: 'numeric', minute: '2-digit', numberingSystem: 'latn'}).format(d);
+  return d.toDateString() === new Date().toDateString()
+    ? time
+    : `${new Intl.DateTimeFormat(undefined, {day: 'numeric', month: 'short', numberingSystem: 'latn'}).format(d)} ${time}`;
 };
 
 /**
@@ -76,7 +66,6 @@ const stampOf = (iso: string): string => {
  * offline is the retry card. Taps route through `routeForPush` as today.
  */
 export const NotificationsScreen = ({navigation}: Props) => {
-  const s = notificationStrings;
   const app = useAppData();
   const tr = useStrings();
   const picker = app.isPickerOnly();
@@ -133,30 +122,31 @@ export const NotificationsScreen = ({navigation}: Props) => {
         const meta = KIND[item.kind] ?? {icon: 'info' as IconName, tone: 'grey' as const};
         const glyph =
           meta.tone === 'amber' ? color.statusIcon.amber : toneColor(color, meta.tone);
+        const copy = renderNotification(item.kind, item.params, currentLang());
         return (
           <View key={String(item.id)}>
             {i > 0 ? <View style={styles.hairline} /> : null}
             <Pressable
               onPress={() => open(item)}
               accessibilityRole="button"
-              accessibilityLabel={item.title}
+              accessibilityLabel={copy.title}
               android_ripple={rippleFor('row', color.divider)}
               style={state => [styles.row, pressedStyle('row')(state)]}>
               <View style={[styles.disc, {backgroundColor: color.tint[meta.tone]}]}>
                 <Icon name={meta.icon} size={20} color={glyph} />
               </View>
               <View style={styles.rowText}>
-                <T v="h3" numberOfLines={1}>
-                  {item.title}
+                 <T v="h3" numberOfLines={2}>
+                  {copy.title}
                 </T>
-                {item.body ? (
-                  <T v="caption" color="secondary" numberOfLines={1}>
-                    {item.body}
+                {copy.body ? (
+                   <T v="caption" color="secondary" numberOfLines={2}>
+                    {copy.body}
                   </T>
                 ) : null}
               </View>
               <View style={styles.rowMeta}>
-                <T v="caption" color="secondary" numberOfLines={1}>
+                 <T v="caption" color="secondary" numberOfLines={2}>
                   {stampOf(item.createdAt) || clockLabel()}
                 </T>
                 {!item.readAt ? <View style={styles.dot} /> : null}
@@ -175,7 +165,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
   const headerNode = (
     <AppHeader
       variant="child"
-      title={picker ? tr('notifications') : s.title}
+      title={picker ? tr('notifications') : tr('inboxCenterTitle')}
       onBack={() => navigation.goBack()}
       closeIcon="chevron-left"
       actions={
@@ -183,7 +173,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
           ? [
               {
                 icon: 'check-check',
-                label: picker ? tr('markAllRead') : s.markRead,
+                label: tr('markAllRead'),
                 onPress: markAll,
               },
             ]
@@ -200,7 +190,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
       header={headerNode}>
       {live.failed && rows.length === 0 ? (
         <OfflineState
-          synced={live.syncedAt ? `${s.synced} ${live.clock}` : s.neverSynced}
+          synced={live.syncedAt ? `${tr('synced')} ${live.clock}` : tr('notSynced')}
           onRetry={live.onReload}
         />
       ) : rows.length === 0 && live.busy ? (
@@ -212,16 +202,16 @@ export const NotificationsScreen = ({navigation}: Props) => {
       ) : rows.length === 0 ? (
         <EmptyState
           icon="bell"
-          title={picker ? tr('nothingYet') : s.empty}
+          title={picker ? tr('nothingYet') : tr('allCaughtUp')}
         />
       ) : (
         <View style={styles.list}>
           {fresh.length > 0 ? (
             <View style={[styles.kicker, styles.kickerFirst]}>
-              <T v="section" numberOfLines={1}>
-                {s.new}
+               <T v="section" numberOfLines={2}>
+                {tr('newWord')}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {String(fresh.length)}
               </T>
             </View>
@@ -229,10 +219,10 @@ export const NotificationsScreen = ({navigation}: Props) => {
           {fresh.length > 0 ? card(fresh) : null}
           {earlier.length > 0 ? (
             <View style={[styles.kicker, fresh.length > 0 && styles.kickerGap]}>
-              <T v="section" numberOfLines={1}>
-                {s.earlier}
+               <T v="section" numberOfLines={2}>
+                {tr('earlierWord')}
               </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
+               <T v="caption" color="secondary" numberOfLines={2}>
                 {String(earlier.length)}
               </T>
             </View>

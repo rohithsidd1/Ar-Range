@@ -7,7 +7,7 @@ import {pressedStyle, rippleFor} from '../../platform';
 import {Card, PhotoFrame, Pill} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {ValueUnit} from './RackCards';
-import {racksStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 export type RackLine = {
   code: string;
@@ -47,6 +47,7 @@ export const RackContentsCard = ({
   onPress: () => void;
   onPressCount?: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const tone = availableTone(line);
@@ -64,24 +65,24 @@ export const RackContentsCard = ({
               disabled={!onPressCount}
               hitSlop={8}
               accessibilityRole={onPressCount ? 'button' : undefined}
-              accessibilityLabel={onPressCount ? s.newCount : undefined}
+               accessibilityLabel={onPressCount ? t('racksNewCount') : undefined}
               android_ripple={rippleFor('pill', color.divider)}
               style={state => [pressedStyle('pill')(state)]}>
               <ValueUnit
                 value={line.available.toLocaleString('en-IN')}
-                unit={s.available}
+                 unit={t('racksAvailable')}
                 tone={tone}
               />
             </Pressable>
           </View>
           <View style={styles.barcodeRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {line.barcode}
             </T>
           </View>
           <View style={styles.tagRow}>
-            {line.reserved > 0 ? <Pill text={s.reserved} tone="warn" /> : null}
-            {line.incoming > 0 ? <Pill text={s.incoming} tone="in" /> : null}
+             {line.reserved > 0 ? <Pill text={t('racksReserved')} tone="warn" /> : null}
+             {line.incoming > 0 ? <Pill text={t('racksIncoming')} tone="in" /> : null}
           </View>
         </View>
       </View>
@@ -120,7 +121,7 @@ export const RackMoveCard = ({
             {title}
           </T>
           <View style={styles.captionRow}>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {caption}
             </T>
           </View>
@@ -130,7 +131,7 @@ export const RackMoveCard = ({
         </View>
         <View style={styles.trail}>
           {qty ? (
-            <T v="amount" numeric numberOfLines={1}>
+             <T v="amount" numeric numberOfLines={2}>
               {qty}
             </T>
           ) : null}
@@ -151,8 +152,8 @@ const makeStyles = (_color: Colors) => ({
   /** Name and count share the title line (round 3 #12). */
   titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
   title: {flex: 1, minWidth: 0},
-  barcodeRow: {height: slots.statLabel, justifyContent: 'center' as const},
-  captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  barcodeRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
+  captionRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
   tagRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

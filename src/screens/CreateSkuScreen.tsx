@@ -23,7 +23,7 @@ import {
 import {T} from '../ui/T';
 import {pressedStyle, tapLight} from '../platform';
 import {SkuPhotoBlock} from './inventory/SkuPhotoBlock';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
 
@@ -49,6 +49,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
 export const CreateSkuScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const isRequest = route.params?.mode === 'request';
@@ -73,10 +74,10 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   }, [existing, passedBarcode]);
 
   const title = isRequest
-    ? s.requestItemTitle
+    ? t('invRequestItemTitle')
     : isEdit
-      ? s.editItemTitle
-      : s.createItemTitle;
+      ? t('invEditItemTitle')
+      : t('invCreateItemTitle');
 
   const header = (
     <AppHeader
@@ -89,18 +90,18 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
 
   const deny = (body: string) => (
     <Screen keyboard header={header}>
-      <EmptyState icon="alert-triangle" title={s.notAllowedTitle} body={body} />
+      <EmptyState icon="alert-triangle" title={t('invNotAllowedTitle')} body={body} />
     </Screen>
   );
 
   if (isRequest && !app.can('request_catalog') && !app.can('create_sku')) {
-    return deny(s.notAllowedBody);
+    return deny(t('invNotAllowedBody'));
   }
   if (isEdit && !app.can('edit_sku')) {
-    return deny(s.notAllowedBody);
+    return deny(t('invNotAllowedBody'));
   }
   if (!isRequest && !isEdit && !app.can('create_sku')) {
-    return deny(s.notAllowedBody);
+    return deny(t('invNotAllowedBody'));
   }
 
   const sendRequest = async () => {
@@ -117,7 +118,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
       setError(err);
       return;
     }
-    app.say(s.itemRequested);
+    app.say(t('invItemRequested'));
     navigation.goBack();
   };
 
@@ -141,12 +142,12 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
       if (created) {
         const up = await photo.upload(created.id, photoUri);
         if (!up.ok) {
-          app.say(`${s.saveItem}. ${up.error}`);
+          app.say(t('invPhotoSaveErrorFmt', {reason: up.error}));
           navigation.goBack();
           return;
         }
         const photoErr = await app.setSkuPhoto({sku: created.id, path: up.path});
-        if (photoErr) app.say(`${s.saveItem}. ${photoErr}`);
+        if (photoErr) app.say(t('invPhotoSaveErrorFmt', {reason: photoErr}));
       }
     }
     navigation.goBack();
@@ -161,7 +162,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
       }}
       hitSlop={0}
       accessibilityRole="button"
-      accessibilityLabel={s.scanBarcode}
+      accessibilityLabel={t('invScanBarcode')}
       style={state => [styles.fieldGlyph, pressedStyle('pill')(state)]}>
       <Icon name="scan-line" size={20} color={color.ink} />
     </Pressable>
@@ -184,7 +185,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const actionBar = (
     <BottomBar>
       <PrimaryButton
-        label={isRequest ? s.sendRequest : isEdit ? s.saveItem : s.createItem}
+        label={isRequest ? t('invSendRequest') : isEdit ? t('invSaveItem') : t('invCreateItem')}
         onPress={isRequest ? sendRequest : save}
         busy={busy}
       />
@@ -207,15 +208,15 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
                 <View style={styles.bannerDisc}>
                   <Icon name="send" size={20} color={color.statusText.blue} />
                 </View>
-                <T v="h3" numberOfLines={1}>
-                  {s.goesTo(s.yourManager)}
+                <T v="h3" numberOfLines={2} style={styles.bannerText}>
+                  {t('invGoesToFmt', {who: t('invYourManager')})}
                 </T>
               </View>
             </Card>
           ) : null}
 
           <Field
-            label={s.barcode}
+            label={t('invBarcode')}
             value={barcode}
             onChange={t => {
               setBarcode(t);
@@ -227,7 +228,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
             trailing={barcodeEditable ? scanGlyph : undefined}
           />
           <Field
-            label={s.name}
+            label={t('invName')}
             value={name}
             onChange={t => {
               setName(t);
@@ -237,7 +238,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           <View style={styles.pair}>
             <View style={styles.pairCol}>
               <Field
-                label={s.code}
+                label={t('invCode')}
                 value={code}
                 onChange={t => {
                   setCode(t.toUpperCase());
@@ -250,7 +251,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
             </View>
             <View style={styles.pairCol}>
               <Field
-                label={s.perBoxField}
+                label={t('invPerBoxField')}
                 value={pack}
                 onChange={t => {
                   setPack(t.replace(/[^0-9]/g, ''));
@@ -291,6 +292,7 @@ const makeStyles = (color: Colors) => ({
     justifyContent: 'center' as const,
   },
   banner: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
+  bannerText: {flex: 1, minWidth: 0},
   /** The request banner's 36 px tinted circle. */
   bannerDisc: {
     width: 36,

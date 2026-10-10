@@ -1,4 +1,4 @@
-# AR Range — App Architecture
+# InWhen — App Architecture
 
 **After Step 12 (cleanup, parity audit, docs).** What each directory is
 responsible for, the tab → stack → screen map, and the three rules a screen

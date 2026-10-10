@@ -1,4 +1,4 @@
--- Wipe AR Range tables so you can run 001_init.sql once, cleanly.
+-- Wipe InWhen tables so you can run 001_init.sql once, cleanly.
 -- Does NOT delete Authentication users.
 -- SQL Editor → New query → paste → Run.
 

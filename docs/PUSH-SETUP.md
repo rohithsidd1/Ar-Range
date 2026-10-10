@@ -1,4 +1,4 @@
-# AR Range — Push setup (Android FCM via Supabase Edge Function)
+# InWhen — Push setup (Android FCM via Supabase Edge Function)
 
 Status: app code is done (Prompt 11). The human steps below need a Firebase
 project and an Android device; until then the app works on polling alone and
@@ -8,7 +8,7 @@ is absent.
 ## 0. Prerequisites (human, Firebase console — not done yet)
 
 - Create a Firebase project, add an Android app with package
-  `com.arrangescanner`, download `google-services.json` into
+  `com.inwhen.app`, download `google-services.json` into
   `android/app/google-services.json` (safe to commit; an `.example` is tracked).
 - Project settings → Service accounts → Generate new private key → save as
   `sa.json` **outside the repo** (never commit).

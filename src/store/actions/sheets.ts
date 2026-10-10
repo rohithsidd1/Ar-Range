@@ -5,12 +5,14 @@ import type {
   IssueResolution,
   SheetEvent,
   SheetType,
+  ActionResult,
 } from '../types';
 import {
   apiCtxOf,
   makeMergers,
   permOf,
   refreshInventory,
+  sheetActionResult,
   sheetResult,
   type ActionCtx,
 } from './ctx';
@@ -25,7 +27,7 @@ export const makeSheetActions = (ctx: ActionCtx) => {
   const apiCtx = () => apiCtxOf(snap.current);
   const perm = (p: Permission) => permOf(snap.current, p);
 
-  return {
+  const actions = {
     createSheet: async (input: {
       type: SheetType;
       note?: string;
@@ -61,21 +63,21 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       if (blocked) return blocked;
       return sheetResult(await api.openSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
     },
-    assignSheet: async (input: {
+    assignSheetResult: async (input: {
       sheet: string;
       picker: string;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('assign_sheet');
-      if (blocked) return blocked;
-      return sheetResult(await api.assignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+      if (blocked) return {error: blocked};
+      return sheetActionResult(await api.assignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
     },
-    reassignSheet: async (input: {
+    reassignSheetResult: async (input: {
       sheet: string;
       picker: string;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('assign_sheet');
-      if (blocked) return blocked;
-      return sheetResult(await api.reassignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+      if (blocked) return {error: blocked};
+      return sheetActionResult(await api.reassignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
     },
     unassignSheet: async (input: {
       sheet: string;
@@ -84,70 +86,70 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       if (blocked) return blocked;
       return sheetResult(await api.unassignSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
     },
-    cancelSheet: async (input: {
+    cancelSheetResult: async (input: {
       sheet: string;
       reason: string;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const s = snap.current;
       const actor = s.users.find(u => u.id === s.meId);
       if (!actor?.perms.create_sheet && !actor?.perms.assign_sheet) {
-        return 'Missing assign_sheet.';
+        return {error: 'Missing assign_sheet.'};
       }
-      return sheetResult(await api.cancelSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+      return sheetActionResult(await api.cancelSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
     },
-    confirmReceipt: async (input: {
+    confirmReceiptResult: async (input: {
       sheet: string;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('confirm_receipt');
-      if (blocked) return blocked;
-      const err = await sheetResult(
+      if (blocked) return {error: blocked};
+      const result = await sheetActionResult(
         await api.confirmReceipt(input, apiCtx()),
         mergeSheetRow,
         refreshSheets,
       );
-      if (!err) await refreshInventory(snap, setters);
-      return err;
+      if (!result.error) await refreshInventory(snap, setters);
+      return result;
     },
-    confirmLine: async (input: {
+    confirmLineResult: async (input: {
       line: string;
       rackToken: string;
       countedQty: number;
       fillLevel: number;
       itemBarcode?: string | null;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('pick_sheet');
-      if (blocked) return blocked;
-      const err = await sheetResult(await api.confirmLine(input), mergeLineRow, refreshSheets);
-      if (!err) await refreshInventory(snap, setters);
-      return err;
+      if (blocked) return {error: blocked};
+      const result = await sheetActionResult(await api.confirmLine(input), mergeLineRow, refreshSheets);
+      if (!result.error) await refreshInventory(snap, setters);
+      return result;
     },
-    raiseIssue: async (input: {
+    raiseIssueResult: async (input: {
       line: string;
       kind: IssueKind;
       note?: string;
       voicePath?: string | null;
       countedQty?: number | null;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('pick_sheet');
-      if (blocked) return blocked;
-      return sheetResult(await api.raiseIssue(input, apiCtx()), mergeIssueRow, refreshSheets);
+      if (blocked) return {error: blocked};
+      return sheetActionResult(await api.raiseIssue(input, apiCtx()), mergeIssueRow, refreshSheets);
     },
-    resolveIssue: async (input: {
+    resolveIssueResult: async (input: {
       issue: string;
       resolution: IssueResolution;
       newRack?: string | null;
       note?: string;
       fillLevel?: number | null;
-    }): Promise<string | null> => {
+    }): Promise<ActionResult> => {
       const blocked = perm('resolve_issue');
-      if (blocked) return blocked;
-      const err = await sheetResult(
+      if (blocked) return {error: blocked};
+      const result = await sheetActionResult(
         await api.resolveIssue(input, apiCtx()),
         mergeIssueRow,
         refreshSheets,
       );
-      if (!err) await refreshInventory(snap, setters);
-      return err;
+      if (!result.error) await refreshInventory(snap, setters);
+      return result;
     },
     fetchSheetEvents: async (
       sheetId: string,
@@ -159,5 +161,22 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       if ('error' in loaded) return loaded.error;
       return loaded;
     },
+  };
+  return {
+    ...actions,
+    assignSheet: async (input: Parameters<typeof actions.assignSheetResult>[0]) =>
+      (await actions.assignSheetResult(input)).error,
+    reassignSheet: async (input: Parameters<typeof actions.reassignSheetResult>[0]) =>
+      (await actions.reassignSheetResult(input)).error,
+    cancelSheet: async (input: Parameters<typeof actions.cancelSheetResult>[0]) =>
+      (await actions.cancelSheetResult(input)).error,
+    confirmReceipt: async (input: Parameters<typeof actions.confirmReceiptResult>[0]) =>
+      (await actions.confirmReceiptResult(input)).error,
+    confirmLine: async (input: Parameters<typeof actions.confirmLineResult>[0]) =>
+      (await actions.confirmLineResult(input)).error,
+    raiseIssue: async (input: Parameters<typeof actions.raiseIssueResult>[0]) =>
+      (await actions.raiseIssueResult(input)).error,
+    resolveIssue: async (input: Parameters<typeof actions.resolveIssueResult>[0]) =>
+      (await actions.resolveIssueResult(input)).error,
   };
 };

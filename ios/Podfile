@@ -15,9 +15,9 @@ if linkage != nil
   use_frameworks! :linkage => linkage.to_sym
 end
 
-project 'ARRangeScanner.xcodeproj'
+project 'InWhen.xcodeproj'
 
-target 'ARRangeScanner' do
+target 'InWhen' do
   config = use_native_modules!
 
   use_react_native!(
@@ -25,7 +25,7 @@ target 'ARRangeScanner' do
     :app_path => "#{Pod::Config.instance.installation_root}/.."
   )
 
-  target 'ARRangeScannerTests' do
+  target 'InWhenTests' do
     inherit! :complete
   end
 

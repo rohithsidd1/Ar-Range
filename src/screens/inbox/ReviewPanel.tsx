@@ -20,7 +20,7 @@ import {
 import {T} from '../../ui/T';
 import {success as hapticSuccess} from '../../platform';
 import {atTime} from './shared';
-import {inboxStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * `24 — Approve` — the sheet a manager approves a request from.
@@ -43,6 +43,7 @@ export const ReviewPanel = ({
   request: CatalogRequest;
   onClose: () => void;
 }) => {
+  const t = useStrings();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
   const photo = useSkuPhoto();
@@ -68,17 +69,17 @@ export const ReviewPanel = ({
       });
       setBusy(false);
       if (res.error) {
-        if (isAlreadyDone(res.error)) {
+        if (isAlreadyDone(res)) {
           hapticSuccess();
-          app.say(s.alreadyDone);
+           app.say(t('inboxAlreadyDone'));
           onClose();
           return;
         }
-        if (/sku code/i.test(res.error)) {
+        if (res.code === 'SKU_TAKEN') {
           setCodeError(res.error);
           return;
         }
-        setBanner(`${s.notApproved} · ${res.error}`);
+         setBanner(`${t('inboxNotApproved')}: ${res.error}`);
         return;
       }
       if (res.sku && photoUri) {
@@ -87,7 +88,7 @@ export const ReviewPanel = ({
           ? await app.setSkuPhoto({sku: res.sku.id, path: up.path})
           : up.error;
         if (photoErr) {
-          app.say(`${s.photoFailed} · ${photoErr}`);
+           app.say(`${t('inboxPhotoFailed')}: ${photoErr}`);
           onClose();
           return;
         }
@@ -100,32 +101,32 @@ export const ReviewPanel = ({
   const reject = (why: string) => {
     void (async () => {
       setBusy(true);
-      const err = await app.rejectCatalogRequest({request: request.id, reason: why});
+      const result = await app.rejectCatalogRequestResult({request: request.id, reason: why});
       setBusy(false);
-      if (err) {
-        if (isAlreadyDone(err)) {
+      if (result.error) {
+        if (isAlreadyDone(result)) {
           hapticSuccess();
-          app.say(s.alreadyDone);
+           app.say(t('inboxAlreadyDone'));
           onClose();
           return;
         }
-        setBanner(`${s.notRejected} · ${err}`);
+         setBanner(`${t('inboxNotRejected')}: ${result.error}`);
         return;
       }
-      app.say(s.recentRejected);
+       app.say(t('inboxRecentRejected'));
       onClose();
     })();
   };
 
   return (
-    <BottomSheet title={s.approveTitle} onClose={onClose} detents={['content', 'full']}>
+     <BottomSheet title={t('inboxApproveTitle')} onClose={onClose} detents={['content', 'full']}>
       <Stack gap="x4">
         {banner ? <Banner tone="bad" text={banner} /> : null}
         <Card>
           <Stack gap="x2">
             <T v="mono">{request.barcode}</T>
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {`${request.requestedByName} · ${atTime(request.createdAt)}`}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {`${request.requestedByName}, ${atTime(request.createdAt)}`}
             </T>
             {request.note ? <T v="body">{request.note}</T> : null}
           </Stack>
@@ -148,13 +149,13 @@ export const ReviewPanel = ({
               <Image source={{uri: photoUri}} style={styles.shot} />
             ) : null}
             <T v="caption" color="secondary" align="center">
-              {photoUri ? s.photoAdded : s.photoAdd}
+               {t(photoUri ? 'inboxPhotoAdded' : 'inboxPhotoAdd')}
             </T>
           </View>
 
-          <Field label={s.name} value={name} onChange={setName} />
+           <Field label={t('inboxName')} value={name} onChange={setName} />
           <Field
-            label={s.code}
+             label={t('inboxCode')}
             value={code}
             onChange={t => {
               setCode(t.toUpperCase());
@@ -164,7 +165,7 @@ export const ReviewPanel = ({
             error={codeError || undefined}
           />
           <Field
-            label={s.perBoxLabel}
+             label={t('inboxPerBoxLabel')}
             value={pack}
             onChange={t => setPack(t.replace(/[^0-9]/g, ''))}
             keyboard="number-pad"
@@ -172,12 +173,12 @@ export const ReviewPanel = ({
           />
 
           <PrimaryButton
-            label={s.approve.toUpperCase()}
+             label={t('inboxApprove')}
             onPress={approve}
             busy={busy}
           />
           <BottomSheetAction
-            label={`${s.reject}…`}
+             label={`${t('inboxReject')}…`}
             kind="accent"
             onPress={() => setRejecting(true)}
           />
@@ -185,9 +186,9 @@ export const ReviewPanel = ({
       </Stack>
 
       {rejecting ? (
-        <BottomSheet title={s.rejectTitle} onClose={() => setRejecting(false)}>
+         <BottomSheet title={t('inboxRejectTitle')} onClose={() => setRejecting(false)}>
           <T v="body" color="secondary">
-            {s.rejectBody(request.name)}
+             {t('inboxRejectBodyFmt', {name: request.name})}
           </T>
           <RejectForm busy={busy} onReject={reject} />
         </BottomSheet>
@@ -204,17 +205,18 @@ const RejectForm = ({
   busy: boolean;
   onReject: (why: string) => void;
 }) => {
+  const t = useStrings();
   const [why, setWhy] = useState('');
   return (
     <Stack gap="x3">
       <Field
-        label={s.rejectReason}
+         label={t('inboxRejectReason')}
         value={why}
         onChange={setWhy}
-        placeholder={s.rejectPlaceholder}
+         placeholder={t('inboxRejectPlaceholder')}
       />
       <PrimaryButton
-        label={s.rejectCta.toUpperCase()}
+         label={t('inboxRejectCta')}
         onPress={() => onReject(why.trim())}
         busy={busy}
         disabled={busy || why.trim().length < 3}

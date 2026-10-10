@@ -7,7 +7,7 @@ import {space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
 import type {Sheet} from '../../store/types';
 import {statusTone, statusWord} from '../home/data';
-import {sheetsStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * SHEETS BOARD — the card anatomy the `22 — All` frame draws: one bordered
@@ -34,6 +34,7 @@ export const SheetListCard = ({
   problem?: boolean;
   stale?: boolean;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     /*
@@ -62,7 +63,7 @@ export const SheetListCard = ({
           <T v="h3" numberOfLines={1}>
             {number}
           </T>
-          <T v="caption" color="secondary" numberOfLines={1}>
+          <T v="caption" color="secondary" numberOfLines={2}>
             {caption}
           </T>
         </View>
@@ -71,8 +72,8 @@ export const SheetListCard = ({
             <T v="amount" numeric numberOfLines={1}>
               {units.toLocaleString('en-IN')}
             </T>
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {s.units}
+            <T v="caption" color="secondary" numberOfLines={2}>
+              {t('units')}
             </T>
           </View>
           {/* `seamless`: the tags are ONE strip. The padding belongs to the
@@ -87,10 +88,10 @@ export const SheetListCard = ({
             align="end"
             seamless
             items={[
-              {text: sheet === 'out' ? 'OUT' : 'IN', tone: sheet === 'out' ? 'out' : 'in'},
-              {text: statusWord(status), tone: statusTone(status)},
-              ...(problem ? [{text: s.problemTag, tone: 'bad' as const}] : []),
-              ...(stale ? [{text: s.staleTag, tone: 'warn' as const}] : []),
+              {text: t(sheet === 'out' ? 'moveOut' : 'moveIn'), tone: sheet === 'out' ? 'out' : 'in'},
+              {text: statusWord(status, t), tone: statusTone(status)},
+              ...(problem ? [{text: t('sheetsProblemTag'), tone: 'bad' as const}] : []),
+              ...(stale ? [{text: t('sheetsStaleTag'), tone: 'warn' as const}] : []),
             ]}
           />
         </View>
@@ -107,20 +108,21 @@ export const FreePickersCard = ({
   names: Array<{key: string; initial: string; free: boolean; sheet: string}>;
   tone: PillTone;
 }) => {
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   return (
     <Card>
       <View style={styles.pickerRow}>
         <View style={styles.main}>
-          <T v="h3" numberOfLines={1}>
-            {s.freePickers}
+          <T v="h3" numberOfLines={2}>
+            {t('sheetsFreePickers')}
           </T>
         </View>
         <Stack gap="x2" direction="row">
           {names.map(n => (
             <InitialDisc key={n.key} initial={n.initial} free={n.free} />
           ))}
-          <Pill text={s.freeTag} tone={tone} />
+          <Pill text={t('sheetsFreeTag')} tone={tone} />
         </Stack>
       </View>
     </Card>

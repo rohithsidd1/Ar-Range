@@ -5,6 +5,7 @@ import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {useThemedStyles} from '../theme';
 import type {IconName} from '../ui/Icon';
@@ -15,7 +16,6 @@ import {CatalogScreen} from './CatalogScreen';
 import {FindStockScreen} from './FindStockScreen';
 import {HistoryScreen} from './HistoryScreen';
 import {RacksScreen} from './RacksScreen';
-import {stockShellStrings as s} from './stock/strings';
 
 type Props = BottomTabScreenProps<TabParamList, 'StockTab'>;
 
@@ -40,11 +40,13 @@ type Props = BottomTabScreenProps<TabParamList, 'StockTab'>;
 
 export type StockSubTab = 'racks' | 'catalog' | 'find' | 'history';
 
-const SUB_TABS: Array<{key: StockSubTab; label: string}> = (
-  ['racks', 'catalog', 'find', 'history'] as const
-).map(key => ({key, label: s.subTabs[key]}));
+const SUB_TABS: StockSubTab[] = ['racks', 'catalog', 'find', 'history'];
+const SUB_KEY: Record<StockSubTab, string> = {
+  racks: 'stockSubRacks', catalog: 'stockSubCatalog', find: 'stockSubFind', history: 'stockSubHistory',
+};
 
 export const StockScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -70,15 +72,15 @@ export const StockScreen = ({navigation, route}: Props) => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [paramTab]);
 
-  const title = SUB_TABS.find(t => t.key === tab)?.label ?? s.subTabs.racks;
+  const title = t(SUB_KEY[tab]);
 
   // The frame's caption is the word and the dot, not a clock: `8 — List`
   // reads `Live`. `AppHeader` draws the dot itself for the live state.
   const syncState = live.busy
-    ? {kind: 'syncing' as const, label: s.syncing}
+     ? {kind: 'syncing' as const, label: t('syncing')}
     : live.failed
-      ? {kind: 'offline' as const, onRetry: live.onReload, label: s.offline}
-      : {kind: 'live' as const, clock: live.clock, label: s.live};
+       ? {kind: 'offline' as const, onRetry: live.onReload, label: t('homeOfflineRetry')}
+       : {kind: 'live' as const, clock: live.clock, label: t('live')};
 
   const actions: Array<{
     icon: IconName;
@@ -89,13 +91,13 @@ export const StockScreen = ({navigation, route}: Props) => {
   if (tab === 'racks') {
     actions.push({
       icon: 'printer',
-      label: s.printLabels,
+       label: t('stockPrintLabels'),
       onPress: () => go('RackLabels'),
     });
     if (app.can('create_rack')) {
       actions.push({
         icon: 'plus',
-        label: s.newRack,
+         label: t('stockNewRack'),
         onPress: () => go('CreateRack'),
         filled: true,
       });
@@ -113,14 +115,14 @@ export const StockScreen = ({navigation, route}: Props) => {
     if (app.can('create_sku')) {
       actions.push({
         icon: 'plus',
-        label: s.newItem,
+         label: t('stockNewItem'),
         onPress: () => go('CreateSku', {}),
         filled: true,
       });
     } else if (app.can('request_catalog')) {
       actions.push({
         icon: 'tag',
-        label: s.requestItem,
+         label: t('stockRequestItem'),
         onPress: () => go('CreateSku', {mode: 'request'}),
       });
     }
@@ -134,7 +136,7 @@ export const StockScreen = ({navigation, route}: Props) => {
   const subTabs = (
     <ChipRow
       equal
-      items={SUB_TABS.map(t => ({label: t.label, value: t.key}))}
+       items={SUB_TABS.map(key => ({label: t(SUB_KEY[key]), value: key}))}
       selected={tab}
       onSelect={v => setTab(v as StockSubTab)}
     />
@@ -145,7 +147,6 @@ export const StockScreen = ({navigation, route}: Props) => {
       header={
         <AppHeader
           title={title}
-          sub={live.syncBit || undefined}
           syncState={syncState}
           actions={actions}
         />

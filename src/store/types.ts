@@ -1,5 +1,11 @@
 import type {CountMode, Lang} from './persist';
 
+export type ActionResult = {
+  error: string | null;
+  code?: string | null;
+  params?: Record<string, string | number | null | undefined>;
+};
+
 export type Permission =
   | 'stock_in'
   | 'stock_out'
@@ -259,8 +265,7 @@ export interface CatalogRequest {
 export interface AppNotification {
   id: number;
   kind: NotificationKind;
-  title: string;
-  body: string;
+  params: Record<string, string | number | null | undefined>;
   sheetId: string | null;
   lineId: string | null;
   issueId: string | null;
@@ -320,7 +325,7 @@ export interface AppStore {
   countMode: CountMode;
   setCountMode: (mode: CountMode) => void;
   lang: Lang;
-  setLang: (lang: Lang) => void;
+  setLang: (lang: Lang) => Promise<string | null>;
   me: User | null;
   can: (p: Permission) => boolean;
   cloudBusy: boolean;
@@ -398,10 +403,14 @@ export interface AppStore {
   removeSheetLine: (input: {line: string}) => Promise<string | null>;
   openSheet: (input: {sheet: string}) => Promise<string | null>;
   assignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  assignSheetResult: (input: {sheet: string; picker: string}) => Promise<ActionResult>;
   reassignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;
+  reassignSheetResult: (input: {sheet: string; picker: string}) => Promise<ActionResult>;
   unassignSheet: (input: {sheet: string}) => Promise<string | null>;
   cancelSheet: (input: {sheet: string; reason: string}) => Promise<string | null>;
+  cancelSheetResult: (input: {sheet: string; reason: string}) => Promise<ActionResult>;
   confirmReceipt: (input: {sheet: string}) => Promise<string | null>;
+  confirmReceiptResult: (input: {sheet: string}) => Promise<ActionResult>;
   confirmLine: (input: {
     line: string;
     rackToken: string;
@@ -409,6 +418,13 @@ export interface AppStore {
     fillLevel: number;
     itemBarcode?: string | null;
   }) => Promise<string | null>;
+  confirmLineResult: (input: {
+    line: string;
+    rackToken: string;
+    countedQty: number;
+    fillLevel: number;
+    itemBarcode?: string | null;
+  }) => Promise<ActionResult>;
   raiseIssue: (input: {
     line: string;
     kind: IssueKind;
@@ -416,6 +432,13 @@ export interface AppStore {
     voicePath?: string | null;
     countedQty?: number | null;
   }) => Promise<string | null>;
+  raiseIssueResult: (input: {
+    line: string;
+    kind: IssueKind;
+    note?: string;
+    voicePath?: string | null;
+    countedQty?: number | null;
+  }) => Promise<ActionResult>;
   resolveIssue: (input: {
     issue: string;
     resolution: IssueResolution;
@@ -423,6 +446,13 @@ export interface AppStore {
     note?: string;
     fillLevel?: number | null;
   }) => Promise<string | null>;
+  resolveIssueResult: (input: {
+    issue: string;
+    resolution: IssueResolution;
+    newRack?: string | null;
+    note?: string;
+    fillLevel?: number | null;
+  }) => Promise<ActionResult>;
   requestCatalogItem: (input: {
     barcode: string;
     name: string;
@@ -435,12 +465,13 @@ export interface AppStore {
     name?: string | null;
     skuCode?: string | null;
     packQty?: number | null;
-  }) => Promise<{sku?: Sku; error?: string}>;
+  }) => Promise<{sku?: Sku; error?: string; code?: string | null; params?: ActionResult['params']}>;
   setSkuPhoto: (input: {sku: string; path: string}) => Promise<string | null>;
   rejectCatalogRequest: (input: {
     request: string;
     reason: string;
   }) => Promise<string | null>;
+  rejectCatalogRequestResult: (input: {request: string; reason: string}) => Promise<ActionResult>;
   setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
   rotateRackQr: (input: {rack: string}) => Promise<string | null>;
   adjustStock: (input: {

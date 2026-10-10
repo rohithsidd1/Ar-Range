@@ -108,10 +108,11 @@ const BoundaryFallback: React.FC<{
   // on the card underneath it, and COPY takes the stack.
   const code = errorFingerprint(error);
 
-  const clock = new Date(errorAt).toLocaleTimeString('en-GB', {
+  const clock = new Intl.DateTimeFormat(undefined, {
     hour: '2-digit',
     minute: '2-digit',
-  });
+    numberingSystem: 'latn',
+  }).format(new Date(errorAt));
 
   /** The slice `goHome` needs from a navigator, root or otherwise. */
 type ResettableNavigation = {

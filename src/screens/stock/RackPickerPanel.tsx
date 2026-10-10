@@ -16,7 +16,7 @@ import {
   Stack,
 } from '../../ui/primitives';
 import {pressedStyle, rippleFor, tapLight} from '../../platform';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /** One rack holding the item, with everything its tile draws. */
 export type RackCell = {
@@ -59,6 +59,7 @@ export const RackPickerPanel = ({
   reservingSheets: string[];
   onPick: (code: string) => void;
 }) => {
+  const t = useStrings();
   const onHand = cells.reduce((n, c) => n + c.onHand, 0);
   const available = cells.reduce((n, c) => n + c.available, 0);
 
@@ -71,7 +72,7 @@ export const RackPickerPanel = ({
             <T v="h2" numberOfLines={2}>
               {sku.name}
             </T>
-            <T v="caption" color="secondary" numberOfLines={1}>
+             <T v="caption" color="secondary" numberOfLines={2}>
               {sku.barcode}
             </T>
           </View>
@@ -81,12 +82,12 @@ export const RackPickerPanel = ({
       {available === 0 ? (
         <EmptyState
           icon="package"
-          title={cells.length === 0 ? s.notOnAnyRack : s.allReserved}
-          body={s.allReservedBody(onHand, reservingSheets)}
+           title={t(cells.length === 0 ? 'stockNotOnAnyRack' : 'stockAllReserved')}
+           body={reservingSheets.length > 0 ? t('stockAllReservedFmt', {n: onHand.toLocaleString('en-IN'), sheets: reservingSheets.join(', ')}) : t('stockAllReservedOther', {n: onHand.toLocaleString('en-IN')})}
         />
       ) : (
         <>
-          <SectionHeader title={s.takeFrom} />
+           <SectionHeader title={t('stockTakeFrom')} />
           <Stack gap="x3">
             {cells.map(c => (
               <RackTile
@@ -116,6 +117,7 @@ const RackTile = ({
   selected: boolean;
   onPress: () => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   const dead = cell.available === 0;
   const availableTone = dead ? 'bad' : selected ? 'inverse' : 'ok';
@@ -124,7 +126,7 @@ const RackTile = ({
       onPress={dead ? undefined : onPress}
       disabled={dead}
       accessibilityRole="radio"
-      accessibilityLabel={`Rack ${cell.code}, ${cell.available} available`}
+       accessibilityLabel={t('stockRackAvailFmt', {code: cell.code, avail: cell.available})}
       accessibilityState={{disabled: dead, checked: selected}}
       android_ripple={rippleFor('card', color.divider)}
       style={state => [
@@ -137,14 +139,14 @@ const RackTile = ({
       ]}>
       <View style={styles.tileBody}>
         <View style={[styles.tileLeft, dead && !selected && styles.dim]}>
-          <T v="h2" color={selected ? 'inverse' : 'primary'} numberOfLines={1}>
+           <T v="h2" color={selected ? 'inverse' : 'primary'} numberOfLines={2}>
             {cell.code}
           </T>
           <T
             v="caption"
             color={selected ? 'inverse' : 'secondary'}
-            numberOfLines={1}>
-            {s.onHand(cell.onHand)}
+             numberOfLines={2}>
+             {t('stockOnHandFmt', {n: cell.onHand.toLocaleString('en-IN')})}
           </T>
           <FillBar
             level={cell.level}
@@ -152,11 +154,11 @@ const RackTile = ({
             wordOverride={cell.word}
             onInk={selected}
           />
-          {cell.reserved > 0 ? <Pill text="Reserved" tone="warn" /> : null}
-          {cell.incoming > 0 ? <Pill text="Incoming" tone="in" /> : null}
+           {cell.reserved > 0 ? <Pill text={t('stockReserved')} tone="warn" /> : null}
+           {cell.incoming > 0 ? <Pill text={t('racksIncoming')} tone="in" /> : null}
           {cell.reservedOn ? (
-            <T v="caption" color="secondary" numberOfLines={1}>
-              {s.reservedOn(cell.reservedOn)}
+             <T v="caption" color="secondary" numberOfLines={2}>
+               {t('stockReservedOnFmt', {number: cell.reservedOn})}
             </T>
           ) : null}
         </View>
@@ -166,7 +168,7 @@ const RackTile = ({
               {cell.available.toLocaleString('en-IN')}
             </T>
             <T v="caption" color={availableTone}>
-              {s.available}
+               {t('invAvailableWord')}
             </T>
           </View>
           <Radio on={selected} />

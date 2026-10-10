@@ -5,25 +5,13 @@ import type {BottomTabScreenProps} from '@react-navigation/bottom-tabs';
 
 import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {useStrings} from '../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
 import {AppHeader, Card, Row, Screen} from '../ui/primitives';
 
 type Props = BottomTabScreenProps<TabParamList, 'MoreTab'>;
-
-/**
- * Copy for this screen, in one map. Staff screens stay English until
- * Step 10; nothing outside this map may carry screen copy.
- */
-export const moreStrings = {
-  title: 'More',
-  users: 'Users',
-  labels: 'Labels',
-  settings: 'Settings',
-  notifications: 'Notifications',
-  gallery: 'Design gallery',
-};
 
 /**
  * MORE — the fifth tab's root.
@@ -40,7 +28,7 @@ export const moreStrings = {
  * The theme toggle is deliberately absent: it lives on Home.
  */
 export const MoreScreen = ({}: Props) => {
-  const s = moreStrings;
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const {color} = useTheme();
@@ -58,7 +46,7 @@ export const MoreScreen = ({}: Props) => {
     {
       key: 'users',
       icon: 'users',
-      title: s.users,
+       title: t('usersTitle'),
       meta: String(app.users.length),
       onPress: () => go('Users'),
       hidden: !app.can('manage_users'),
@@ -66,7 +54,7 @@ export const MoreScreen = ({}: Props) => {
     {
       key: 'labels',
       icon: 'printer',
-      title: s.labels,
+       title: t('racksLabelsTitle'),
       meta: String(app.racks.length),
       onPress: () => go('RackLabels'),
       hidden: !app.can('edit_rack'),
@@ -74,20 +62,20 @@ export const MoreScreen = ({}: Props) => {
     {
       key: 'settings',
       icon: 'settings',
-      title: s.settings,
+       title: t('settingsTitle'),
       onPress: () => go('Settings'),
     },
     {
       key: 'notifications',
       icon: 'bell',
-      title: s.notifications,
+       title: t('settingsNotifications'),
       meta: String(app.unreadCount),
       onPress: () => go('Notifications'),
     },
     {
       key: 'gallery',
       icon: 'image',
-      title: s.gallery,
+       title: t('settingsGallery'),
       onPress: () => go('Gallery'),
       hidden: !__DEV__,
     },
@@ -98,9 +86,9 @@ export const MoreScreen = ({}: Props) => {
   // `ScrollView`, which is why the first row no longer touches the header.
   return (
     <Screen
-      title={s.title}
+      title={t('settingsMore')}
       bodyBottom={space.x6}
-      header={<AppHeader title={s.title} variant="root" />}>
+      header={<AppHeader title={t('settingsMore')} variant="root" />}>
       <Card gapless>
         {rows.map((r, i) => (
           <View key={r.key}>

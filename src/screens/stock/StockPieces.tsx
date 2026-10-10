@@ -8,7 +8,7 @@ import {T} from '../../ui/T';
 import {SectionHeader, Stack} from '../../ui/primitives';
 import {pressedStyle, rippleFor} from '../../platform';
 import {RequestedCard, UnknownCodeCard} from './StockStates';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 /**
  * The pickers the `20 — *` and `21 — *` frames draw: 48 pills, the chosen one
@@ -50,7 +50,7 @@ export const RackChips = ({
               },
               pressedStyle('pill')(state),
             ]}>
-            <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
+             <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={2}>
               {code}
             </T>
           </Pressable>
@@ -70,10 +70,11 @@ export const PickerChips = ({
   selected: string | null;
   onPick: (id: string) => void;
 }) => {
+  const t = useStrings();
   const {color} = useTheme();
   return (
     <Stack gap="x2">
-      <SectionHeader title={s.freePickers} meta={`${pickers.length}`} />
+       <SectionHeader title={t('stockFreePickers')} meta={`${pickers.length}`} />
       <View style={row}>
         {pickers.map(p => {
           const on = p.userId === selected;
@@ -93,7 +94,7 @@ export const PickerChips = ({
                 },
                 pressedStyle('pill')(state),
               ]}>
-              <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={1}>
+               <T v="btn" color={on ? 'inverse' : 'primary'} numberOfLines={2}>
                 {p.name}
               </T>
             </Pressable>
@@ -128,6 +129,7 @@ export const RefusalCard = ({
   onPickItem: (mode: 'create' | 'request') => void;
   onScanAgain: () => void;
 }) => {
+  const t = useStrings();
   if (requested) {
     return <RequestedCard at={at} onScanAgain={onScanAgain} />;
   }
@@ -136,8 +138,8 @@ export const RefusalCard = ({
       code={code}
       icon="tag"
       iconColor="bad"
-      title={s.newBarcode}
-      actionLabel={canCreateSku ? s.createItem : canRequest ? s.requestItem : null}
+       title={t('stockNewBarcode')}
+       actionLabel={canCreateSku ? t('stockCreateItem') : canRequest ? t('stockRequestItem') : null}
       onAction={() => onPickItem(canCreateSku ? 'create' : 'request')}
       onScanAgain={onScanAgain}
     />
@@ -156,24 +158,25 @@ export const RefusalCard = ({
  * list does not have.
  */
 export const AddAnotherItem = ({onPress}: {onPress: () => void}) => {
+  const t = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeAddStyles);
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={s.addAnother}
+       accessibilityLabel={t('stockAddAnother')}
       android_ripple={rippleFor('pill', color.divider)}
       style={state => [styles.addAnother, pressedStyle('pill')(state)]}>
       <View style={styles.addAnotherGlyph}>
         <Icon name="plus" size={16} color={color.ink} />
       </View>
       <View style={styles.addAnotherText}>
-        <T v="h3" numberOfLines={1}>
-          {s.addAnother}
+         <T v="h3" numberOfLines={2}>
+           {t('stockAddAnother')}
         </T>
-        <T v="caption" color="secondary" numberOfLines={1}>
-          {s.addAnotherHint}
+         <T v="caption" color="secondary" numberOfLines={2}>
+           {t('stockAddAnotherHint')}
         </T>
       </View>
     </Pressable>

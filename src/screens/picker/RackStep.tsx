@@ -43,6 +43,7 @@ export const PickerFinder: React.FC<{
   onRackToken: (p: string) => void;
   onCode: (c: string) => void;
 }> = ({hint, paused, pausedLabel, onRackToken, onCode}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const {finder} = useLayout();
@@ -70,7 +71,7 @@ export const PickerFinder: React.FC<{
   const accept = (raw: string) => {
     const code = raw.trim();
     if (!code || pausedRef.current) return;
-    if (code.startsWith('ARR-RACK:')) {
+    if (code.startsWith('INW-RACK:')) {
       onRackRef.current(code);
       return;
     }
@@ -134,7 +135,7 @@ export const PickerFinder: React.FC<{
             setTorch(t => !t);
             tapLight();
           }}
-          label="Torch"
+           label={tr('torch')}
           onInk
         />
       </View>
@@ -142,7 +143,7 @@ export const PickerFinder: React.FC<{
         <View style={[styles.pausedVeil, {backgroundColor: color.scanBg}]}>
           <View style={styles.pausedPill}>
             <Icon name="pause" size={20} color={color.onInk} />
-            <T v="btn" scale="picker" color="inverse" numberOfLines={1}>
+             <T v="btn" scale="picker" color="inverse" numberOfLines={2}>
               {pausedLabel}
             </T>
           </View>
@@ -151,7 +152,7 @@ export const PickerFinder: React.FC<{
         <View style={styles.hintWrap}>
           <View style={styles.hintPill}>
             <Icon name="scan-line" size={20} color={color.onInk} />
-            <T v="btn" scale="picker" color="inverse" numberOfLines={1}>
+             <T v="btn" scale="picker" color="inverse" numberOfLines={2}>
               {hint}
             </T>
           </View>
@@ -187,7 +188,7 @@ export const RackStep = ({
             <View style={[styles.wrongDisc, {backgroundColor: color.tint.red}]}>
               <Icon name="x" size={20} color={color.statusText.red} />
             </View>
-            <T v="h3" scale="picker" color="bad" numberOfLines={1}>
+           <T v="h3" scale="picker" color="bad" numberOfLines={2}>
               {tr('wrongRack')}
             </T>
           </View>
@@ -230,7 +231,7 @@ export const RackStep = ({
           <T v="h2" scale="picker" align="center" numberOfLines={2}>
             {tr('cameraOffTitle')}
           </T>
-          <T v="body" scale="picker" color="secondary" align="center" numberOfLines={1}>
+           <T v="body" scale="picker" color="secondary" align="center" numberOfLines={2}>
             {tr('turnItOn')}
           </T>
           <View style={styles.modeBtns}>

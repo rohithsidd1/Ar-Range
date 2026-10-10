@@ -75,6 +75,7 @@ import {
 } from '../platform/tabMetrics';
 import {contentColumnStyle, statsWrap, useLayout} from './responsive';
 import {T} from './T';
+import {useStrings} from '../i18n/useStrings';
 
 /* ------------------------------------------------------------------ */
 /* Design constants that are not on the 4 dp grid.                      */
@@ -313,6 +314,7 @@ const RootHeader: React.FC<{
   topInset: number;
   titleRef?: React.Ref<View>;
 }> = ({title, sub, onBack, action, bell, syncState, actions, topInset, titleRef}) => {
+  const tr = useStrings();
   const {gutter, contentMax, isWideLandscape, isTiny, width} = useLayout();
   const {color} = useTheme();
   const s = semantic(color);
@@ -374,7 +376,7 @@ const RootHeader: React.FC<{
             disabled={syncState.kind !== 'offline'}
             hitSlop={{top: 8, bottom: 8, left: 8, right: 8}}
             accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
-            accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
+             accessibilityLabel={syncState.kind === 'offline' ? tr('retrySync') : undefined}
             style={styles.syncHit}>
             {/* The green dot is the live word's other half: `8 — List` and
                 `22 — All` both draw `Live` with an 8 px green disc 6 to its
@@ -389,10 +391,10 @@ const RootHeader: React.FC<{
               style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
               {syncState.label ??
                 (syncState.kind === 'live'
-                  ? `Live · ${syncState.clock}`
+                   ? `${tr('live')} · ${syncState.clock}`
                   : syncState.kind === 'syncing'
-                    ? 'Syncing…'
-                    : 'Offline · tap to retry')}
+                     ? `${tr('syncing')}…`
+                     : `${tr('offline')} · ${tr('tapToRetry')}`)}
             </T>
           </Pressable>
         ) : null}
@@ -421,7 +423,7 @@ const RootHeader: React.FC<{
   /** The back chevron, then the column, then the buttons — one row. */
   const actionsRow = (
     <>
-      {onBack ? <RoundButton icon="chevron-left" onPress={onBack} label="Back" /> : null}
+       {onBack ? <RoundButton icon="chevron-left" onPress={onBack} label={tr('back')} /> : null}
       {action ? (
         <Pressable
           onPress={action.onPress}
@@ -457,7 +459,7 @@ const RootHeader: React.FC<{
           <RoundButton
             icon="bell"
             onPress={bell.onPress}
-            label={`${bell.count} unread notifications`}
+             label={tr('unreadFmt', {n: bell.count})}
           />
           {bell.count > 0 ? (
             <View style={styles.bellBadge} pointerEvents="none">
@@ -489,7 +491,7 @@ const RootHeader: React.FC<{
             {paddingHorizontal: gutter},
           ]}>
           {onBack ? (
-            <RoundButton icon="chevron-left" onPress={onBack} label="Back" />
+             <RoundButton icon="chevron-left" onPress={onBack} label={tr('back')} />
           ) : null}
           <View ref={titleRef} collapsable={false} style={styles.headerText}>
             <T v="h1" numberOfLines={1} style={headerTextStyle(HEADER_TITLE_SIZE.staff)}>
@@ -510,7 +512,7 @@ const RootHeader: React.FC<{
               onPress={syncState.kind === 'offline' ? syncState.onRetry : undefined}
               disabled={syncState.kind !== 'offline'}
               accessibilityRole={syncState.kind === 'offline' ? 'button' : undefined}
-              accessibilityLabel={syncState.kind === 'offline' ? 'Retry sync' : undefined}
+               accessibilityLabel={syncState.kind === 'offline' ? tr('retrySync') : undefined}
               style={styles.syncHit}>
               {syncState.kind === 'live' ? (
                 <View style={[styles.syncDot, {backgroundColor: color.statusText.green}]} />
@@ -522,10 +524,10 @@ const RootHeader: React.FC<{
                 style={headerTextStyle(HEADER_CAPTION_SIZE.staff)}>
                 {syncState.label ??
                   (syncState.kind === 'live'
-                    ? `Live · ${syncState.clock}`
+                     ? `${tr('live')} · ${syncState.clock}`
                     : syncState.kind === 'syncing'
-                      ? 'Syncing…'
-                      : 'Offline · tap to retry')}
+                       ? `${tr('syncing')}…`
+                       : `${tr('offline')} · ${tr('tapToRetry')}`)}
               </T>
             </Pressable>
           ) : null}
@@ -564,7 +566,7 @@ const RootHeader: React.FC<{
               <RoundButton
                 icon="bell"
                 onPress={bell.onPress}
-                label={`${bell.count} unread notifications`}
+                 label={tr('unreadFmt', {n: bell.count})}
               />
               {bell.count > 0 ? (
                 <View style={styles.bellBadge} pointerEvents="none">
@@ -1107,6 +1109,7 @@ export const SearchField: React.FC<{
    */
   autoFocus?: boolean;
 }> = ({value, onChange, placeholder, onScan, inputRef, onFocusChange, autoFocus}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // 48 high, 16 radius, icon 20 at 13 left. The scan/clear button is a 48
@@ -1136,7 +1139,7 @@ export const SearchField: React.FC<{
           onPress={() => onChange('')}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Clear search"
+           accessibilityLabel={tr('clearSearch')}
           android_ripple={ripple(color)}
           style={state => [styles.searchBtn, pressedStyle('pill')(state)]}>
           <Icon name="x" size={20} color={color.n600} />
@@ -1146,7 +1149,7 @@ export const SearchField: React.FC<{
           onPress={onScan}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Scan"
+           accessibilityLabel={tr('scanWord')}
           android_ripple={ripple(color)}
           style={state => [styles.searchBtn, pressedStyle('pill')(state)]}>
           <Icon name="scan-line" size={20} color={color.ink} />
@@ -1759,7 +1762,7 @@ export const PillRow: React.FC<{
  * darker `statusText.amber` used for amber *text*. The gauge is a graphic, so
  * it takes the icon tone. See `fillSegments` in tokens.ts.
  */
-const FILL_WORDS = ['Empty', 'Low', 'Half', 'High', 'Full'] as const;
+const FILL_WORDS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'] as const;
 
 const fillLevelColor = (c: Colors, level: 0 | 1 | 2 | 3 | 4) =>
   level === 0
@@ -1802,6 +1805,7 @@ export const FillBar: React.FC<{
    */
   onPress?: () => void;
 }> = ({level, showWord, wordOverride, big, inline, scale = 'staff', onInk, onPress}) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const levelColor = onInk ? color.paper : fillLevelColor(color, level);
@@ -1834,7 +1838,7 @@ export const FillBar: React.FC<{
       </View>
       {showWord ? (
         <T v="caption" scale={scale} color={wordColor}>
-          {wordOverride ?? FILL_WORDS[level]}
+           {wordOverride ?? tr(FILL_WORDS[level])}
         </T>
       ) : null}
     </View>
@@ -1844,7 +1848,7 @@ export const FillBar: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Set fill"
+       accessibilityLabel={tr('setFill')}
       hitSlop={8}
       android_ripple={ripple(color)}
       style={state => [pressedStyle('pill')(state)]}>
@@ -2002,8 +2006,9 @@ export const EmptyState: React.FC<{
 export const OfflineState: React.FC<{synced: string; onRetry: () => void; title?: string}> = ({
   synced,
   onRetry,
-  title = 'No internet',
+  title,
 }) => {
+  const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -2012,13 +2017,13 @@ export const OfflineState: React.FC<{synced: string; onRetry: () => void; title?
         <Icon name="wifi-off" size={slots.emptyIcon} color={color.statusText.red} />
       </View>
       <T v="h3" align="center">
-        {title}
+         {title ?? tr('noInternet')}
       </T>
       <T v="caption" color="secondary" align="center">
         {synced}
       </T>
       <View style={styles.emptyAction}>
-        <PrimaryButton label="Tap to retry" onPress={onRetry} icon="refresh-cw" />
+         <PrimaryButton label={tr('tapToRetry')} onPress={onRetry} icon="refresh-cw" />
       </View>
     </View>
   );
@@ -2109,6 +2114,7 @@ export const ChildHeader: React.FC<{
    */
   topInset?: number;
 }> = ({label, onClose, onMore, closeIcon = 'x', moreIcon = 'more-horizontal', moreLabel = 'More', topInset = 0, compact}) => {
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   /**
    * The tablet centring, exactly as `RootHeader` does it — and for the same
@@ -2130,16 +2136,16 @@ export const ChildHeader: React.FC<{
       style={[styles.header, {paddingTop: topInset}, {paddingHorizontal: inset}, compact && styles.childHeaderFlush]}>
       <View style={[styles.childHeaderRow, contentColumnStyle(contentMax)]}>
         <View style={styles.childHeaderSide}>
-          <RoundButton icon={closeIcon} onPress={onClose} label="Close" />
+           <RoundButton icon={closeIcon} onPress={onClose} label={tr('close')} />
         </View>
         <View style={styles.childHeaderLabel}>
-          <T v="label" color="primary" align="center" numberOfLines={1}>
+           <T v="label" color="primary" align="center" numberOfLines={2}>
             {label}
           </T>
         </View>
         <View style={[styles.childHeaderSide, styles.childHeaderSideRight]}>
           {onMore ? (
-            <RoundButton icon={moreIcon} onPress={onMore} label={moreLabel} />
+             <RoundButton icon={moreIcon} onPress={onMore} label={moreLabel === 'More' ? tr('more') : moreLabel} />
           ) : (
             <View style={styles.iconBtn} />
           )}
@@ -2194,6 +2200,7 @@ export const InvertedHeader: React.FC<{
   gauge,
   topInset = 0,
 }) => {
+  const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   // Ink block, 24 bottom radius, 20 padding, 12 gaps: 40 button row, 24/30
   // title in two lines, tag row, then the 28 meta row with its unit pill.
@@ -2201,7 +2208,7 @@ export const InvertedHeader: React.FC<{
     <View style={[styles.inverted, {paddingTop: slots.invertedPad + topInset}]}>
       <View style={styles.invertedRow}>
         {onBack ? (
-          <RoundButton icon="chevron-left" onPress={onBack} label="Back" onInk />
+           <RoundButton icon="chevron-left" onPress={onBack} label={tr('back')} onInk />
         ) : (
           <View style={styles.iconBtn} />
         )}
@@ -2210,7 +2217,7 @@ export const InvertedHeader: React.FC<{
             <RoundButton key={a.label} icon={a.icon} onPress={a.onPress} label={a.label} onInk />
           ))}
           {onMore ? (
-            <RoundButton icon="info" onPress={onMore} label="More" onInk />
+             <RoundButton icon="info" onPress={onMore} label={tr('more')} onInk />
           ) : null}
         </Stack>
       </View>
@@ -2668,7 +2675,7 @@ const rackCodeStyle = () => ({
  *
  * Ring widths, measured on the Components board: 1 px staff, 2 px picker.
  * The designer's token board declares 3 px, which renders nowhere — see
- * `borders.rackCodePill` in `design/tokens/ar-range-tokens.json`, which
+ * `borders.rackCodePill` in `design/tokens/inwhen-tokens.json`, which
  * records the same correction. (The brief's 1.5 px matches no specimen on
  * either board.)
  *

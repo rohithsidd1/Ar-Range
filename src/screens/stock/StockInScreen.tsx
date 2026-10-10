@@ -26,7 +26,7 @@ import {ReadyCard} from './StockStates';
 import {DraftResumeSheet} from './StockSheets';
 import {StockBody, StockHeader} from './StockBody';
 import {useStockIn} from './useStockIn';
-import {stockStrings as s} from './strings';
+import {useStrings} from '../../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockIn'>;
 
@@ -47,6 +47,7 @@ type Props = NativeStackScreenProps<RootStackParamList, 'StockIn'>;
  * `useStockIn`; this file is the frame.
  */
 export const StockInScreen = ({navigation, route}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const ui = useAppUi();
@@ -104,11 +105,11 @@ export const StockInScreen = ({navigation, route}: Props) => {
         header={
           <AppHeader
             variant="child"
-            title={s.in}
+             title={t('stockIn')}
             onBack={() => navigation.goBack()}
           />
         }>
-        <EmptyState icon="alert-triangle" title={s.notAllowed} body={s.noSheets} />
+         <EmptyState icon="alert-triangle" title={t('stockNotAllowed')} body={t('stockNoSheets')} />
       </Screen>
     );
   }
@@ -121,7 +122,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
         <View style={styles.cell}>
           <PrimaryButton
             variant="outline"
-            label={s.leave}
+             label={t('stockLeave')}
             onPress={() => {
               void finish();
             }}
@@ -129,7 +130,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
         </View>
         <View style={styles.cell}>
           <PrimaryButton
-            label={s.assign(picked)}
+             label={t('stockAssignFmt', {name: picked})}
             onPress={() => {
               void assign();
             }}
@@ -142,8 +143,8 @@ export const StockInScreen = ({navigation, route}: Props) => {
   ) : (
     <BottomBar>
       <PrimaryButton
-        label={s.done}
-        secondLine={s.linesMeta(lines.length, lineUnits)}
+         label={t('stockDone')}
+         secondLine={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
         onPress={() => {
           void finish();
         }}
@@ -175,7 +176,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
         query={query}
         onQuery={setQuery}
         onCode={accept}
-        onRackLabel={() => app.say(s.rackLabelIn)}
+         onRackLabel={() => app.say(t('stockRackLabelIn'))}
         onSearchFocus={focused => focused && setBrowsing(true)}
         banner={ui.banner ? ui.banner.text : null}
         refreshing={live.busy}
@@ -225,18 +226,18 @@ export const StockInScreen = ({navigation, route}: Props) => {
                     tapLight();
                     accept(sku.barcode);
                   }}
-                  emptyText={s.search}
+                   emptyText={t('stockSearch')}
                 />
               ) : (
                 <>
                   <LinesList
                     lines={lines}
-                    meta={s.linesMeta(lines.length, lineUnits)}
-                    title={s.lines}
+                     meta={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
+                     title={t('stockLines')}
                     skuByCode={app.skuByCode}
                     onPressLine={line => removeLine(line.id, line.skuName)}
                     onAddItem={() => setBrowsing(true)}
-                    addLabel={s.addItem}
+                     addLabel={t('stockAddItem')}
                   />
                   {/* The same add at the other end of the list. */}
                   <AddAnotherItem onPress={() => setBrowsing(true)} />

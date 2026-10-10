@@ -7,7 +7,7 @@ import type {TabParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
 import {useLiveReload} from '../store/useCloudRefresh';
 import {stamp} from '../store/persist';
-import {ageLabel, draftAgeMinutes, isStaleDraft} from '../store/selectors';
+import {draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
 import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
@@ -24,7 +24,7 @@ import {
   type SheetsBodyState,
 } from './sheets/SheetsListBody';
 import {SheetDetailPane} from './sheet/SheetDetailScreen';
-import {sheetsStrings as s} from './sheets/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = BottomTabScreenProps<TabParamList, 'SheetsTab'>;
 
@@ -52,6 +52,7 @@ type Props = BottomTabScreenProps<TabParamList, 'SheetsTab'>;
  * arrangement is the same code it always was.
  */
 export const SheetsScreen = ({route}: Props) => {
+  const t = useStrings();
   const go = useGo();
   const app = useAppData();
   const styles = useThemedStyles(makeStyles);
@@ -78,15 +79,22 @@ export const SheetsScreen = ({route}: Props) => {
   const captionFor = useCallback(
     (sh: Sheet): string => {
       const d = derived(sh);
-      const lines = `${d.totalLines} ${s.lines(d.totalLines)}`;
+      const lines = d.totalLines === 1
+        ? `${d.totalLines} ${t('sheetsLineOne')}`
+        : t('sheetsLinesFmt', {n: d.totalLines});
       // Drafts and unassigned sheets are read by age; everything else by who
       // holds them. The frames do both.
       if (sh.status === 'draft' || sh.status === 'open') {
-        return `${lines}, ${ageLabel(draftAgeMinutes(sh))}`;
+        const minutes = draftAgeMinutes(sh);
+        const age = minutes < 1 ? t('sheetsJustNow')
+          : minutes < 60 ? t('sheetsMinutesAgoFmt', {n: minutes})
+            : minutes < 1440 ? t('sheetsHoursAgoFmt', {n: Math.floor(minutes / 60)})
+              : t('sheetsDaysAgoFmt', {n: Math.floor(minutes / 1440)});
+        return `${lines}, ${age}`;
       }
       return `${sh.assignedToName || sh.createdByName}, ${lines}`;
     },
-    [derived],
+    [derived, t],
   );
 
   if (!me) return null;
@@ -138,13 +146,13 @@ export const SheetsScreen = ({route}: Props) => {
   const cancelled = inVisible(sh => sh.status === 'cancelled');
 
   const sections = [
-    {title: s.drafts, rows: drafts},
-    {title: s.needsPicker, rows: needsPicker},
-    {title: s.inProgress, rows: inProgress},
-    {title: s.desk, rows: atDesk},
-    {title: s.doneToday, rows: doneToday},
-    {title: s.done, rows: done},
-    {title: s.cancelled, rows: cancelled},
+    {title: t('sheetsDrafts'), rows: drafts},
+    {title: t('sheetsNeedsPicker'), rows: needsPicker},
+    {title: t('sheetsInProgress'), rows: inProgress},
+    {title: t('sheetsDesk'), rows: atDesk},
+    {title: t('sheetsDoneToday'), rows: doneToday},
+    {title: t('sheetsDone'), rows: done},
+    {title: t('sheetsCancelled'), rows: cancelled},
   ].filter(sec => sec.rows.length > 0);
 
   const pickerNames = app.pickers.map(p => ({
@@ -178,10 +186,10 @@ export const SheetsScreen = ({route}: Props) => {
   );
 
   const syncState = live.busy
-    ? {kind: 'syncing' as const, label: s.syncing}
+    ? {kind: 'syncing' as const, label: t('syncing')}
     : live.failed
-      ? {kind: 'offline' as const, onRetry: live.onReload, label: s.offline}
-      : {kind: 'live' as const, clock: live.clock, label: s.live};
+      ? {kind: 'offline' as const, onRetry: live.onReload, label: t('sheetsOffline')}
+      : {kind: 'live' as const, clock: live.clock, label: t('live')};
 
   const filtered = !!q.trim() || chip !== 'all';
   const state: SheetsBodyState =
@@ -195,10 +203,10 @@ export const SheetsScreen = ({route}: Props) => {
 
   const header = (
     <AppHeader
-      title={s.title}
+      title={t('sheetsTitle')}
       actions={
         app.can('create_sheet')
-          ? [{icon: 'plus', label: s.newSheet, onPress: () => setNewOpen(true), filled: true}]
+          ? [{icon: 'plus', label: t('sheetsNewSheet'), onPress: () => setNewOpen(true), filled: true}]
           : undefined
       }
       syncState={syncState}
@@ -209,15 +217,15 @@ export const SheetsScreen = ({route}: Props) => {
   // 16 above them and the 12 below are `Screen`'s, not this file's padding.
   const filters = (
     <View style={styles.filters}>
-      <SearchField value={q} onChange={setQ} placeholder={s.search} />
+      <SearchField value={q} onChange={setQ} placeholder={t('sheetsSearch')} />
       <ChipRow
         items={[
-          {label: s.all, value: 'all'},
-          {label: s.in, value: 'in'},
-          {label: s.out, value: 'out'},
-          {label: s.mine, value: 'mine'},
-          {label: `${s.needPicker} ${needsPicker.length}`, value: 'needs'},
-          {label: `${s.atDesk} ${atDesk.length}`, value: 'desk'},
+          {label: t('sheetsAll'), value: 'all'},
+          {label: t('sheetsIn'), value: 'in'},
+          {label: t('sheetsOut'), value: 'out'},
+          {label: t('sheetsMine'), value: 'mine'},
+          {label: `${t('sheetsNeedPicker')} ${needsPicker.length}`, value: 'needs'},
+          {label: `${t('sheetsAtDesk')} ${atDesk.length}`, value: 'desk'},
         ]}
         selected={chip}
         onSelect={v => setChip(v as BoardChip)}
@@ -232,10 +240,10 @@ export const SheetsScreen = ({route}: Props) => {
       pickerNames={pickerNames}
       empty={
         filtered
-          ? {title: s.noMatchTitle, body: s.noMatchBody}
-          : {title: s.emptyTitle, body: s.emptyBody}
+          ? {title: t('sheetsNoMatchTitle'), body: t('sheetsNoMatchBody')}
+          : {title: t('sheetsEmptyTitle'), body: t('sheetsEmptyBody')}
       }
-      offlineSynced={live.syncedAt ? `${s.synced} ${live.clock}` : s.notSynced}
+      offlineSynced={live.syncedAt ? `${t('synced')} ${live.clock}` : t('notSynced')}
       busy={live.busy}
       onRetry={live.onReload}
       onRefresh={live.onReload}
@@ -246,9 +254,9 @@ export const SheetsScreen = ({route}: Props) => {
   const newSheetSheet = (
     <NewSheetSheet
       visible={newOpen}
-      title={s.newSheet}
-      stockIn={s.stockIn}
-      stockOut={s.stockOut}
+      title={t('sheetsNewSheet')}
+      stockIn={t('sheetsStockIn')}
+      stockOut={t('sheetsStockOut')}
       onClose={() => setNewOpen(false)}
       onStockIn={() => {
         setNewOpen(false);

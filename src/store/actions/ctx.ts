@@ -4,6 +4,7 @@ import type {ApiResult} from '../../lib/api';
 import {loadInventory, loadPeople} from '../../lib/cloud';
 import type {
   AppNotification,
+  ActionResult,
   CatalogRequest,
   Movement,
   Permission,
@@ -148,6 +149,19 @@ export const sheetResult = async <
   merge(res.data);
   void refreshSheets();
   return null;
+};
+
+export const sheetActionResult = async <
+  T extends Sheet | Sheet['lines'][number] | SheetIssue | CatalogRequest,
+>(
+  res: ApiResult<T>,
+  merge: (row: T) => void,
+  refreshSheets: () => Promise<string | null>,
+): Promise<ActionResult> => {
+  if (!res.ok) return {error: res.error, code: res.code, params: res.params};
+  merge(res.data);
+  void refreshSheets();
+  return {error: null};
 };
 
 export const refreshPeople = async (

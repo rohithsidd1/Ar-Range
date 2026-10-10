@@ -21,7 +21,7 @@ import {
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {hit} from '../utils/search';
 import {ArrivingCard, CountCard, RackLocationCard, SkuListCard} from './inventory/ItemCards';
-import {invStrings as s} from './inventory/strings';
+import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Find'>;
 
@@ -64,6 +64,7 @@ type Arriving = {
 export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded?: boolean}) => {
   const go = useGo();
   const app = useAppData();
+  const t = useStrings();
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   /** Round 12: the shell draws the `RefreshControl`, so the state is handed to it. */
@@ -149,7 +150,7 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
 
   const header = embedded ? null : (
     <AppHeader
-      title={s.find}
+      title={t('invFind')}
       onBack={() => navigation.goBack()}
       syncState={
         live.busy
@@ -175,19 +176,15 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
    * Only when embedded. Standalone, the shell's own `BodyTop` still supplies it,
    * and a second 16 would make 32.
    */
-  const search = useMemo(
-    () => (
-      <View style={embedded ? styles.searchTop : null}>
-        <SearchField
-          value={query}
-          onChange={setQuery}
-          placeholder={s.findSearch}
-          onScan={() => go('FindScan', {})}
-        />
-      </View>
-    ),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [query],
+  const search = (
+    <View style={embedded ? styles.searchTop : null}>
+      <SearchField
+        value={query}
+        onChange={setQuery}
+        placeholder={t('invFindSearch')}
+        onScan={() => go('FindScan', {})}
+      />
+    </View>
   );
 
   const head = <View style={styles.head}>{search}</View>;
@@ -233,8 +230,8 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
   if (!app.can('find_stock')) {
     return emptyBody({
       icon: 'alert-triangle',
-      title: s.notAllowedTitle,
-      body: s.notAllowedBody,
+      title: t('invNotAllowedTitle'),
+      body: t('invNotAllowedBody'),
     });
   }
 
@@ -243,9 +240,9 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
       <Screen embedded={embedded} header={header}>
         <View style={styles.head}>{search}</View>
         <OfflineState
-          synced={live.syncedAt ? s.synced(live.clock) : s.notSynced}
+          synced={live.syncedAt ? t('invSyncedFmt', {clock: live.clock}) : t('notSynced')}
           onRetry={live.onReload}
-          title={s.offlineTitle}
+          title={t('noInternet')}
         />
       </Screen>
     );
@@ -258,12 +255,12 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     catalog.length === 0 ? (
       <EmptyState
         icon="search"
-        title={s.findStartTitle}
-        action={{label: s.searchScan, onPress: () => go('FindScan', {})}}
+        title={t('invFindStartTitle')}
+        action={{label: t('stockScanBox'), onPress: () => go('FindScan', {})}}
       />
     ) : (
       <View style={styles.group}>
-        <SectionHeader row title={s.catalog} meta={String(catalog.length)} />
+        <SectionHeader row title={t('invCatalog')} meta={String(catalog.length)} />
         <View style={styles.stack}>
           {catalog.map(({sku, onHand, incoming}) => (
             <SkuListCard
@@ -285,11 +282,11 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
     <EmptyState
       icon="circle-x"
       iconTone="bad"
-      title={s.notInCatalogTitle}
+      title={t('invNotInCatalogTitle')}
       action={
         app.can('request_catalog') || app.can('create_sku')
           ? {
-              label: s.requestItem,
+              label: t('invRequestItem'),
               onPress: () =>
                 go('CreateSku', {mode: 'request', barcode: query.trim()}),
               outline: true,
@@ -339,9 +336,9 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
             ) : (
               <CountCard
                 columns={[
-                  {label: s.onHandLabel, value: onHand, tone: onHand > 0 ? 'ok' : 'bad'},
-                  {label: s.availableLabel, value: totals?.available ?? 0, tone: 'ok'},
-                  {label: s.incomingLabel, value: incoming},
+                  {label: t('invOnHandLabel'), value: onHand, tone: onHand > 0 ? 'ok' : 'bad'},
+                  {label: t('invAvailableLabel'), value: totals?.available ?? 0, tone: 'ok'},
+                  {label: t('invIncomingLabel'), value: incoming},
                 ]}
               />
             )}
@@ -350,15 +347,15 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
               <View style={styles.bare}>
                 <EmptyState
                   icon="warehouse"
-                  title={s.onNoRackTitle}
-                  body={`${onHand.toLocaleString('en-IN')} ${s.units}`}
+                  title={t('invOnNoRackTitle')}
+                  body={`${onHand.toLocaleString('en-IN')} ${t('units')}`}
                 />
               </View>
             ) : null}
 
             {locs.length > 0 ? (
               <View style={styles.group}>
-                <SectionHeader row title={s.onRacks} meta={String(locs.length)} />
+                <SectionHeader row title={t('invOnRacks')} meta={String(locs.length)} />
                 <View style={styles.stack}>
                   {locs.map(l => (
                     <RackLocationCard
@@ -373,13 +370,13 @@ export const FindStockScreen = ({navigation, route, embedded}: Props & {embedded
 
             {arriving.length > 0 ? (
               <View style={styles.group}>
-                <SectionHeader row title={s.arriving} meta={String(arriving.length)} />
+                <SectionHeader row title={t('invArriving')} meta={String(arriving.length)} />
                 <View style={styles.stack}>
                   {arriving.map(a => (
                     <ArrivingCard
                       key={a.id}
                       number={a.number}
-                      caption={`${a.actor}, ${a.units.toLocaleString('en-IN')} ${s.units}`}
+                      caption={`${a.actor}, ${a.units.toLocaleString('en-IN')} ${t('units')}`}
                       rack={a.rack}
                       onPress={() => go('SheetDetail', {id: a.id})}
                     />

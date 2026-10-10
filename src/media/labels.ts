@@ -144,7 +144,7 @@ function drawLabelBody(
   const qrX = cx - qrSize / 2;
   const qrTop = oy + cellH - 10 * MM_TO_PT;
   const qrY = qrTop - qrSize;
-  const matrix = qrMatrix(`ARR-RACK:${rack.qrToken}`);
+  const matrix = qrMatrix(`INW-RACK:${rack.qrToken}`);
   drawQr(page, matrix, qrX, qrY, qrSize);
 
   let cursor = qrY - 4 * MM_TO_PT;
@@ -180,7 +180,7 @@ function drawLabelBody(
   });
 
   if (withFooter) {
-    const footer = 'ARR-RACK';
+    const footer = 'INW-RACK';
     const footerSize = 7;
     const tracking = 2;
     const advances = [...footer].map(ch =>
