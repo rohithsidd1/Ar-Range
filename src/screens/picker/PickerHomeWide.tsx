@@ -11,9 +11,10 @@ import {
   PrimaryButton,
   Progress,
   RackTag,
-  toneForTag,
 } from '../../ui/primitives';
 import {T} from '../../ui/T';
+import {useStrings} from '../../i18n/useStrings';
+import {statusTone, statusWord} from '../home/data';
 
 /**
  * MY WORK IN THE 800 × 360 LANDSCAPE ARRANGEMENT.
@@ -60,18 +61,18 @@ export const WideSheetCard: React.FC<{
   progress: number;
 }> = ({sheet, number, done, progress}) => {
   const styles = useThemedStyles(makeStyles);
-  const status =
-    sheet.status === 'in_progress' ? 'IN PROGRESS' : sheet.status.toUpperCase();
+  const tr = useStrings();
+  const status = statusWord(sheet.status, tr);
   return (
     <Card scale="picker" gapless>
       <View style={styles.sheetRow}>
         <PillRow
           items={[
             {
-              text: sheet.type === 'in' ? 'IN' : 'OUT',
+              text: sheet.type === 'in' ? tr('pickerTagIn') : tr('pickerTagOut'),
               tone: sheet.type === 'in' ? 'in' : 'out',
             },
-            {text: status, tone: toneForTag(status)},
+            {text: status, tone: statusTone(sheet.status)},
           ]}
         />
         <T v="h2" scale="picker" numberOfLines={1}>
@@ -101,7 +102,7 @@ export const WideLineRow: React.FC<{row: WideRow}> = ({row}) => {
             this row while the rack pill and the name beside it are centred. */}
         {row.waiting ? (
           <View style={styles.tagSlot}>
-            <Pill text="PROBLEM" tone="bad" />
+            <Pill text={tr('pickerTagProblem')} tone="bad" />
           </View>
         ) : (
           <View style={styles.units}>

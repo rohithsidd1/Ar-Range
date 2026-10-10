@@ -2762,6 +2762,7 @@ export const PhotoFrame: React.FC<{
   onPress?: () => void;
 }> = ({size = 48, editable, icon = 'package', onPress}) => {
   const {color} = useTheme();
+  const tr = useStrings();
   const radiusFor =
     size === 48 ? radius.photoStaff : radius.photoPicker;
   const frame = (
@@ -2802,7 +2803,7 @@ export const PhotoFrame: React.FC<{
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel="Photo"
+      accessibilityLabel={tr('photoWord')}
       android_ripple={ripple(color)}
       style={state => [pressedStyle('card')(state)]}>
       {frame}
@@ -3267,6 +3268,7 @@ export const Stepper: React.FC<{
 }> = ({value, onChange, min, max, step = 1, big, unit, editable}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const tr = useStrings();
   const timer = useRef<(() => void) | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
   /**
@@ -3351,7 +3353,7 @@ export const Stepper: React.FC<{
       // The 320 / 130 % budget rule, same as `T`: the OS scale is capped so a
       // typed figure cannot grow past the box the keys give it.
       maxFontSizeMultiplier={maxFontScale}
-      accessibilityLabel={unit ? `Number of ${unit}` : 'Number'}
+      accessibilityLabel={unit ? tr('numberOf', {unit}) : tr('numberPlain')}
       style={[
         typedNumberStyle(color, big ? 'hero' : 'numeral'),
         styles.stepInput,
@@ -3369,7 +3371,7 @@ export const Stepper: React.FC<{
   );
   return (
     <View style={styles.stepper}>
-      {btn(-1, 'minus', 'Decrease')}
+      {btn(-1, 'minus', tr('decrease'))}
       <View style={big ? styles.stepValueBig : styles.stepValue}>
         {readout}
         {unit ? (
@@ -3378,7 +3380,7 @@ export const Stepper: React.FC<{
           </T>
         ) : null}
       </View>
-      {btn(1, 'plus', 'Increase')}
+      {btn(1, 'plus', tr('increase'))}
     </View>
   );
 };
@@ -3537,6 +3539,7 @@ export const Banner: React.FC<{
 }> = ({tone, text, icon, sub, action, onDismiss}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const tr = useStrings();
   const name = pillStatus(tone);
   const stripe = color.statusText[name];
   const glyph: IconName =
@@ -3579,7 +3582,7 @@ export const Banner: React.FC<{
           onPress={onDismiss}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Dismiss"
+          accessibilityLabel={tr('dismiss')}
           android_ripple={ripple(color)}
           style={state => [styles.clearBtn, pressedStyle('card')(state)]}>
           <Icon name="x" size={20} color={color.n600} />

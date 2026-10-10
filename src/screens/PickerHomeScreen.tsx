@@ -19,7 +19,6 @@ import {
   Screen,
   TertiaryButton,
   TextButton,
-  toneForTag,
 } from '../ui/primitives';
 import {useLayout} from '../ui/responsive';
 import {T} from '../ui/T';
@@ -27,6 +26,7 @@ import {Icon} from '../ui/Icon';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {tapLight, success as hapticSuccess} from '../platform/haptics';
+import {statusTone, statusWord} from '../home/data';
 import {WideCta, WideLineRow, WideSheetCard, type WideRow} from './picker/PickerHomeWide';
 import {FinishedCard, NoSheetBody, type Finished} from './picker/PickerHomeEmpty';
 
@@ -225,8 +225,8 @@ export const PickerHomeScreen = ({}: Props) => {
         {active.number}
       </T>
       <View style={styles.tagRow}>
-        <Pill text={active.type === 'in' ? 'IN' : 'OUT'} tone={active.type === 'in' ? 'in' : 'out'} />
-        <Pill text={active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase()} tone={toneForTag(active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase())} />
+        <Pill text={active.type === 'in' ? tr('pickerTagIn') : tr('pickerTagOut')} tone={active.type === 'in' ? 'in' : 'out'} />
+        <Pill text={statusWord(active.status, tr)} tone={statusTone(active.status)} />
       </View>
       <T v="body" scale="picker" color="secondary" numberOfLines={1}>
         {`${d.totalLines} ${tr('linesWord')}, ${d.totalUnits} ${tr('units')}`}
@@ -366,7 +366,7 @@ export const PickerHomeScreen = ({}: Props) => {
                     ) : null}
                   </View>
                   {waiting ? (
-                    <Pill text="PROBLEM" tone="bad" />
+                    <Pill text={tr('pickerTagProblem')} tone="bad" />
                   ) : (
                     <View style={styles.unitsCol}>
                       <T v="h2" scale="picker" numeric numberOfLines={1}>

@@ -65,7 +65,7 @@ export const FinishedCard: React.FC<{
         {done ? tr('allShelved') : tr('takeTrolley')}
       </T>
       <Pill
-        text={finished.type === 'in' ? 'IN' : 'OUT'}
+        text={finished.type === 'in' ? tr('pickerTagIn') : tr('pickerTagOut')}
         tone={finished.type === 'in' ? 'in' : 'out'}
       />
       <T v="h2" scale="picker" align="center" numberOfLines={1}>

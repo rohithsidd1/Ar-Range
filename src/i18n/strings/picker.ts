@@ -111,6 +111,9 @@ const en: Dict = {
   confirmedFmt: '{count} on {rack} ✓',
   discardRecording: 'Discard recording',
   inProgressWord: 'In progress',
+  pickerTagIn: 'IN',
+  pickerTagOut: 'OUT',
+  pickerTagProblem: 'Problem',
 };
 
 const te: Dict = {
@@ -216,6 +219,9 @@ const te: Dict = {
   confirmedFmt: '{rack} మీద {count} ✓',
   discardRecording: 'రికార్డింగ్ తీసేయండి',
   inProgressWord: 'జరుగుతోంది',
+  pickerTagIn: 'లోపల',
+  pickerTagOut: 'బయట',
+  pickerTagProblem: 'సమస్య',
 };
 
 const hi: Dict = {
@@ -321,6 +327,9 @@ const hi: Dict = {
   confirmedFmt: '{rack} पर {count} ✓',
   discardRecording: 'रिकॉर्डिंग हटाएँ',
   inProgressWord: 'चल रहा है',
+  pickerTagIn: 'अंदर',
+  pickerTagOut: 'बाहर',
+  pickerTagProblem: 'दिक्कत',
 };
 
 export const picker: Record<Lang, Dict> = {en, te, hi};
