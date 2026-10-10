@@ -372,8 +372,8 @@ export const serverErrorCode = (err: CodedError | null | undefined): string | nu
 
 export const translateError = (err: CodedError | null | undefined, lang: Lang): string => {
   const message = err?.message ?? '';
-  const code = serverErrorCode(err);
-  if (code) {
+  const code = serverErrorCode(err) ?? message.trim();
+  if (/^[A-Z_]+$/.test(code)) {
     if (!Object.prototype.hasOwnProperty.call(ERROR_STRINGS.en, code)) {
       return __DEV__ ? code : tr(lang, 'somethingWrong');
     }
