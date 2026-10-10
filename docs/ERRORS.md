@@ -1,8 +1,8 @@
 # InWhen — Server error codes
 
-Every `raise` in `supabase/migrations/011_i18n.sql` carries a stable
-`UPPER_SNAKE` code in `message` with JSON params in `detail`
-(`errcode = 'P0001'`). Clients render their own copy from
+Every `raise` in `supabase/migrations/011_i18n.sql` and `012_sku_racks.sql`
+carries a stable `UPPER_SNAKE` code in `message` with JSON params in
+`detail` (`errcode = 'P0001'`). Clients render their own copy from
 `src/i18n/errors.ts` (same codes, same params) and push from
 `supabase/functions/push`. English below is the dashboard/reference text.
 The migration also codes trigger errors from 001/005; `params` on notification
@@ -87,6 +87,10 @@ stored notifications retain their English `title` and `body` as fallback.
 | ROWS_NEVER_DELETED | table | {table} rows are never deleted |
 | CONFIRMED_LINE_IMMUTABLE | — | Confirmed lines are immutable |
 | NOTIFICATION_READ_ONLY | — | Notifications are read-only except read_at |
+| RACKS_REQUIRED | — | Pick at least one rack |
+| RACK_NOT_LINKED | rack, item | {item} is not linked to {rack} |
+| RACK_ALREADY_LINKED | rack, item | {item} is already linked to {rack} |
+| NEED_SHEET | — | Pick a sheet for a one-time rack |
 
 Notification helpers accept a final optional `p_params jsonb` argument;
 the old overloads are removed and both helpers remain internal (no client

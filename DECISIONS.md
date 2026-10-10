@@ -78,3 +78,12 @@
 25. Printed label codes and user-provided names remain data. On-screen label
     controls are translated; existing PDF-generator copy is not silently expanded
     beyond the requested screen/UI inventory.
+
+# Decisions (feat/p3-sku-racks)
+
+26. Migration 012a SQL was rendered from the prompt's shorthand using the
+    repo's existing enum-migration conventions from
+    `supabase/migrations/004_enums.sql`: `public.`-qualified type names,
+    `add value if not exists` for idempotent re-runs, and a `do $$` guard for
+    the new `rack_request_scope` type. Header mirrors 004's
+    "run FIRST, alone" note pointing at 012b.

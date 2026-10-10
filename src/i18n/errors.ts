@@ -83,6 +83,10 @@ const en: Dict = {
   ROWS_NEVER_DELETED: '{table} rows are never deleted',
   CONFIRMED_LINE_IMMUTABLE: 'Confirmed lines are immutable',
   NOTIFICATION_READ_ONLY: 'Notifications are read-only except read_at',
+  RACKS_REQUIRED: 'Pick at least one rack',
+  RACK_NOT_LINKED: '{item} is not linked to {rack}',
+  RACK_ALREADY_LINKED: '{item} is already linked to {rack}',
+  NEED_SHEET: 'Pick a sheet for a one-time rack',
 };
 
 const te: Dict = {
@@ -162,6 +166,10 @@ const te: Dict = {
   ROWS_NEVER_DELETED: '{table} రికార్డులను తొలగించలేరు',
   CONFIRMED_LINE_IMMUTABLE: 'నిర్ధారించిన లైన్‌ను మార్చలేరు',
   NOTIFICATION_READ_ONLY: 'నోటీసు చదివిన స్థితిని మాత్రమే మార్చగలరు',
+  RACKS_REQUIRED: 'కనీసం ఒక ర్యాక్ ఎంచుకోండి',
+  RACK_NOT_LINKED: '{item} కు {rack} లింక్ చేయలేదు',
+  RACK_ALREADY_LINKED: '{item} కు {rack} ఇప్పటికే లింక్ ఉంది',
+  NEED_SHEET: 'వన్-టైమ్ ర్యాక్ కోసం షీట్ ఎంచుకోండి',
 };
 
 const hi: Dict = {
@@ -241,6 +249,10 @@ const hi: Dict = {
   ROWS_NEVER_DELETED: '{table} रिकॉर्ड मिटा नहीं सकते',
   CONFIRMED_LINE_IMMUTABLE: 'पुष्टि की हुई लाइन नहीं बदल सकते',
   NOTIFICATION_READ_ONLY: 'सूचना में केवल पढ़ने की स्थिति बदल सकते हैं',
+  RACKS_REQUIRED: 'कम से कम एक रैक चुनें',
+  RACK_NOT_LINKED: '{item} से {rack} लिंक नहीं है',
+  RACK_ALREADY_LINKED: '{item} से {rack} पहले से लिंक है',
+  NEED_SHEET: 'वन-टाइम रैक के लिए शीट चुनें',
 };
 
 export const ERROR_STRINGS: Record<Lang, Dict> = {en, te, hi};
