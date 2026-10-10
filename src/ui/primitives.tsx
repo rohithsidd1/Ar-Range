@@ -15,6 +15,7 @@ import {
   type ViewStyle,
 } from 'react-native';
 import {useGo, useTabRoot} from '../navigation/go';
+import {useInkHeaderStatusBar} from '../navigation/statusBar';
 
 import {useAppData} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
@@ -38,6 +39,7 @@ import {
   inputTextStyle,
   labelSmStyle,
   semantic,
+  typedNumberStyle,
   useTheme,
   useThemedStyles,
   type Colors,
@@ -47,6 +49,7 @@ import {
   buttonMetrics,
   fillSegments,
   layout,
+  maxFontScale,
   mono,
   onInk as onInkToken,
   tagTone,
@@ -256,6 +259,17 @@ const ChildHeaderWithCaption: React.FC<{
   // Title and caption share one column with a 4 px gap (`childHeaderWrap`);
   // the caption row carries the header's 12 px bottom padding and no top
   // margin, so the title-to-caption distance is exactly the column gap.
+  //
+  // `compact` stands that 12 down ONLY when the caption row is actually drawn.
+  // Passed unconditionally it left a caption-less child header with no bottom
+  // padding at all, so the caps title and the two round buttons sat on the
+  // hairline — Stock In and Stock Out draw no caption row, and neither did
+  // Find Scan.
+  const captioned = !!(captionLeft || captionRight);
+  // The caption sits outside the bordered box, so it needs the content column
+  // itself — `ChildHeader` gets it through the inset on its own box. See the
+  // centring note there.
+  const {contentMax} = useLayout();
   return (
     <View style={styles.childHeaderWrap}>
       <ChildHeader
@@ -266,10 +280,10 @@ const ChildHeaderWithCaption: React.FC<{
         moreIcon={moreIcon}
         moreLabel={moreLabel}
         topInset={topInset}
-        compact
+        compact={captioned}
       />
-      {captionLeft || captionRight ? (
-        <View style={styles.childCaptionRow}>
+      {captioned ? (
+        <View style={[styles.childCaptionRow, contentColumnStyle(contentMax)]}>
           {captionLeft ? (
             <T v="amount" numberOfLines={1}>
               {captionLeft}
@@ -600,13 +614,31 @@ const RootHeader: React.FC<{
  *
  * `flush` stands it down where the toolbar is the first element under the
  * header — the toolbar carries its own 16, and both applying would make 28.
+ *
+ * `fill` is the regression Round 13 shipped with, and the reason this has to be
+ * a box at all rather than a padding. On the **non-scroll** body branch the
+ * shell's box is `flex: 1` and so is the screen's own child — a `SectionList`, a
+ * `ScrollView`, a camera plate. As an auto-height box this wrapper sat between
+ * the two, so that `flex: 1` had no definite parent height to resolve against
+ * and the child laid out at **zero**: mounted, virtualised, fed its data, and
+ * invisible. Racks, Catalog, History, Users and the three Inbox tabs all
+ * rendered as blank pages under a correct header.
+ *
+ * So on that branch it is `flex: 1` and passes the height through. The scroll
+ * branch leaves it content-sized: there the content container grows with the
+ * content, and a flexed wrapper would fight `bodyGrow` rather than help it.
  */
-const BodyTop: React.FC<{flush?: boolean; children: React.ReactNode}> = ({
+const BodyTop: React.FC<{flush?: boolean; fill?: boolean; children: React.ReactNode}> = ({
   flush,
+  fill,
   children,
 }) => {
   const styles = useThemedStyles(makeStyles);
-  return <View style={flush ? styles.bodyTopFlush : styles.bodyTop}>{children}</View>;
+  return (
+    <View style={[fill && styles.bodyTopFill, flush ? styles.bodyTopFlush : styles.bodyTop]}>
+      {children}
+    </View>
+  );
 };
 
 export type LiveState = {
@@ -633,6 +665,23 @@ export const Screen: React.FC<{
   liveState?: LiveState;
   compact?: boolean;
   headerAction?: {label: string; onPress: () => void; disabled?: boolean};
+  /**
+   * Round actions for the header's trailing discs, when a screen uses the
+   * shell's own `AppHeader`.
+   *
+   * `AppHeader` has always taken an `actions` array, but `Screen` could only
+   * pass a bell and ONE `headerAction`, so a screen that wanted a bell plus a
+   * second disc had to hand-roll its whole header — which is how the picker's
+   * `My work` ended up with a bell and NO WAY TO SETTINGS, while its settings
+   * screen sat registered and unreachable on the same stack. Staff reach Settings
+   * through the More tab; a picker has no tabs.
+   */
+  headerActions?: Array<{
+    icon: IconName;
+    label: string;
+    onPress: () => void;
+    filled?: boolean;
+  }>;
   toolbar?: React.ReactNode;
   toolbar2?: React.ReactNode;
   /**
@@ -715,6 +764,7 @@ export const Screen: React.FC<{
   list,
   liveState,
   headerAction,
+  headerActions,
   toolbar,
   toolbar2,
   header,
@@ -728,12 +778,36 @@ export const Screen: React.FC<{
   const {gutter, contentMax} = useLayout();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  /**
+   * The ink block is a DARK surface, so it needs light system-bar glyphs — and
+   * that is read off the header itself rather than left to each screen to
+   * remember. All four detail headers (`UserDetailScreen`, `SkuDetailScreen`,
+   * `RackDetailScreen`, `MovementDetailScreen`) pass `variant="inverted"` and
+   * none of them passed `dark`, so the status bar drew dark glyphs on ink: the
+   * clock and the battery were invisible, on iOS and Android alike.
+   *
+   * Read from the element rather than declared per screen, because a fifth
+   * detail screen would then have to know about the system bar to be legible —
+   * and `systemBars.tsx` says this registry is "waiting for the first dark
+   * one". This is that one, and there are four of them. `dark` still wins, so a
+   * screen with a dark body and a light header can say so.
+   */
+  const inkHeader =
+    React.isValidElement(header) &&
+    (header.props as {variant?: string} | undefined)?.variant === 'inverted';
   // The system-bar style is declared here, by the screen, and applied in one
   // place at the root — see `platform/systemBars.tsx`. `dark` is the one prop
   // that says which surface the top of this window is.
   // An embedded screen declares nothing: its host already declared the surface
   // for this window, and two declarations would have the last one win.
-  useScreenBars(dark ? 'dark' : 'light', !embedded);
+  useScreenBars((dark ?? inkHeader) ? 'dark' : 'light', !embedded);
+  /**
+   * The same declaration, for iOS — which the registry above does NOT reach.
+   * `useScreenBars` is the Android window flag and `edges.ts` says outright that
+   * iOS ignores it; iOS reads `statusBarStyle` off the screen's OPTIONS, so an
+   * ink block that did not push one kept dark glyphs and an invisible clock.
+   */
+  useInkHeaderStatusBar(inkHeader && !embedded);
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, syncBit} = liveState ?? internal;
@@ -753,7 +827,21 @@ export const Screen: React.FC<{
         : bell;
   const [pulling, setPulling] = useState(false);
   const bg = dark ? color.scanBg : color.ground;
-  const navSub = [sub, liveOn ? syncBit : ''].filter(Boolean).join(' · ');
+  /**
+   * The header caption is `sub` and NOTHING else.
+   *
+   * It used to be `[sub, syncBit].join(' · ')`, which printed the clock twice on
+   * every screen that lets the shell build its header with `live`: `syncBit` in
+   * the caption, and then the SAME string again from `syncState` beside the green
+   * dot. The picker's read `Picker One · LIVE 00:54 ● Live · LIVE 00:54`.
+   *
+   * The clock belongs to `syncState` — it is the sync state, and it renders next
+   * to the dot that says what that state is. `sub` is the screen's own subtitle
+   * (the picker's name, the godown), and the two are different facts. A screen
+   * that wants a clock in its caption and no dot builds its own `AppHeader` and
+   * passes it as `header`, which is what `StockScreen` already does.
+   */
+  const navSub = sub;
   const onPull = async () => {
     setPulling(true);
     try {
@@ -824,7 +912,13 @@ export const Screen: React.FC<{
                 ? [
                     props.contentContainerStyle,
                     {
-                      paddingHorizontal: listPad.horizontal ?? gutter,
+                      // An EMBEDDED list brings no gutter of its own: its host's
+                      // body box is already padded by it, and both applying put
+                      // every row 40 in on the stock sub-tabs while the sub-tab
+                      // chips above them sat at 20 — the same two-column split
+                      // the sheets board had. `0`, not a subtraction: the host
+                      // owns the one gutter and this child is inside it.
+                      paddingHorizontal: embedded ? 0 : (listPad.horizontal ?? gutter),
                       paddingBottom: listPad.bottom ?? clearance,
                     },
                   ]
@@ -847,22 +941,58 @@ export const Screen: React.FC<{
       contentContainerStyle={[
         styles.bodyGrow,
         contentColumnStyle(contentMax),
-        {paddingHorizontal: gutter, paddingBottom: clearance},
+        // See the note on the list clone above: embedded contributes no
+        // horizontal padding, because its host's body box is the gutter.
+        {paddingHorizontal: embedded ? 0 : gutter, paddingBottom: clearance},
       ]}
       {...scrollDefaults}
       refreshControl={refreshControl}>
-      <BodyTop flush={hasToolbar}>{bodyContent}</BodyTop>
+      <BodyTop flush={hasToolbar || embedded}>{bodyContent}</BodyTop>
     </ScrollView>
   ) : (
+    /*
+     * NO `paddingBottom` HERE, and that is the whole point of this branch.
+     *
+     * This box wraps the body, so bottom padding on it does not clear the last
+     * row — it SHORTENS THE VIEWPORT the body scrolls in, and the difference
+     * becomes a band of dead surface between the bottom of the scroll and the
+     * tab bar that no amount of scrolling reaches. It is the same defect Round
+     * 13 fixed on the scroll branch (the clearance was a sibling View below the
+     * scroll, in the surface colour, covering the last rows) reached from the
+     * other side: same white gap, same symptom, one branch over.
+     *
+     * So the clearance belongs to whatever scrolls, or to the bottom-most
+     * element, and every body on this branch already owns it: the stock editors
+     * and the sheets board put it on their own scroll's content container, the
+     * four stock sub-screens hand it to their `list` content, and a filling
+     * body (Find Scan's camera plate) clears itself through its `BottomBar`.
+     *
+     * `bodyBottom` is therefore a SCROLL-branch override from here on: it still
+     * sets the clearance on the scroll's content container, and on this branch
+     * there is nothing left for it to override, because the wrapper no longer
+     * pads the bottom. Nothing on this branch passes a non-zero one.
+     */
     <View
       style={[
         styles.body,
         contentColumnStyle(contentMax),
         list && contentPadding
           ? null
-          : {paddingHorizontal: gutter, paddingBottom: clearance},
+          : embedded
+            ? null
+            : {paddingHorizontal: gutter},
       ]}>
-      <BodyTop flush={hasToolbar}>{bodyContent}</BodyTop>
+      {/* `fill`: the body's child is `flex: 1` and needs this box to pass the
+          height down. Without it every list on this branch renders at zero.
+
+          `flush` when embedded, for the same reason the toolbar flushes: there
+          is no header hairline of the child's own above it, and the host's
+          toolbar already carries its 12 below the sub-tab chips. The child's own
+          16 stacked on that and drew a white band across the top of the list —
+          the gap looked like it was cutting the view in half. */}
+      <BodyTop flush={hasToolbar || embedded} fill>
+        {bodyContent}
+      </BodyTop>
     </View>
   );
 
@@ -886,6 +1016,7 @@ export const Screen: React.FC<{
             onBack={onBack}
             action={headerAction}
             bell={autoBell && autoBell.count > 0 ? autoBell : undefined}
+            actions={headerActions}
             syncState={syncState}
           />
         ) : null)}
@@ -960,7 +1091,22 @@ export const SearchField: React.FC<{
    * clear affordance while the field is empty, matching the design.
    */
   onScan?: () => void;
-}> = ({value, onChange, placeholder, onScan}) => {
+  /**
+   * The input itself, so a caller can put the caret in it. `Field` has the same
+   * prop for the same reason: an action elsewhere on the screen ("Add another
+   * item") has to be able to hand the user to the field rather than leave them
+   * to find it.
+   */
+  inputRef?: React.Ref<TextInput>;
+  /** Focus in or out — what a caller uses to swap a body or open a sheet. */
+  onFocusChange?: (focused: boolean) => void;
+  /**
+   * Take the caret on mount. For a field that exists to be typed into the
+   * moment it appears — the catalog sheet's search, where the keyboard coming
+   * up IS the point of opening it.
+   */
+  autoFocus?: boolean;
+}> = ({value, onChange, placeholder, onScan, inputRef, onFocusChange, autoFocus}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // 48 high, 16 radius, icon 20 at 13 left. The scan/clear button is a 48
@@ -970,8 +1116,12 @@ export const SearchField: React.FC<{
     <View style={styles.search}>
       <Icon name="search" size={20} color={color.n600} />
       <TextInput
+        ref={inputRef}
         value={value}
         onChangeText={onChange}
+        autoFocus={autoFocus}
+        onFocus={() => onFocusChange?.(true)}
+        onBlur={() => onFocusChange?.(false)}
         placeholder={placeholder}
         placeholderTextColor={color.n600}
         autoCapitalize="none"
@@ -1132,18 +1282,48 @@ export const Card: React.FC<{
   hostsRows?: boolean;
   /** Picker cards pad 20 instead of 16. */
   scale?: Scale;
+  /**
+   * Override the body's BOTTOM padding, for a card whose last row wants less
+   * air under it than the other three sides get.
+   *
+   * A list card whose last row is a row of tags reads as bottom-heavy on all
+   * four sides at 16: `22 — All` draws the tag pills ending ~12 above the card's
+   * border. The horizontal and top padding are untouched, so the card's column
+   * and its first line do not move.
+   */
+  padBottom?: number;
+  /**
+   * The gap between this card's own children, when it has more than one.
+   *
+   * `cardBody` is a plain box with a padding and NO gap, so every component a
+   * card stacks — title over caption, number over counts, caption over capsule
+   * over divider — sat on the line boxes' own leading and nothing else. On a
+   * large scale (the picker roles, where every type role is bigger) that reads as
+   * no spacing at all: the picker's sheet card ran its number, two status pills,
+   * two count lines, a progress bar and an action with nothing between any of
+   * them.
+   *
+   * Opt-in and per card, deliberately, not a default on `cardBody`: most cards in
+   * this app have exactly one child and manage their own internal spacing, and a
+   * default gap would land on top of that spacing everywhere. A card that stacks
+   * things says so.
+   */
+  gap?: number;
   /** Ink card for dark-on-light blocks. Borderless, radius kept. */
   inverted?: boolean;
-  /**
-   * Draw the trailing chevron. Defaults to true whenever the card navigates,
-   * which is every card in the design that has one. A screen whose frame puts
-   * the chevron somewhere else — beside the count, on `9 — Rack detail`'s
-   * contents card — sets this false and draws its own, so the 8 px gap the
-   * frame uses is the gap it gets.
-   */
-  chevron?: boolean;
   children: React.ReactNode;
-}> = ({onPress, emphasis = 'none', bleed, gapless, hostsRows, scale, inverted, chevron, children}) => {
+}> = ({
+  onPress,
+  emphasis = 'none',
+  bleed,
+  gapless,
+  hostsRows,
+  scale,
+  inverted,
+  padBottom,
+  gap,
+  children,
+}) => {
   const {color} = useTheme();
   const {gutter} = useLayout();
   const styles = useThemedStyles(makeStyles);
@@ -1170,12 +1350,11 @@ export const Card: React.FC<{
           styles.cardBody,
           scale === 'picker' && {padding: layout.cardPaddingPicker},
           isRows && styles.cardBodyRows,
+          padBottom == null ? null : {paddingBottom: padBottom},
+          gap == null ? null : {gap},
         ]}>
         {children}
       </View>
-      {onPress && chevron !== false ? (
-        <Icon name="chevron-right" size={20} color={color.n600} />
-      ) : null}
     </View>
   );
   if (!onPress) {
@@ -1215,13 +1394,6 @@ export const Row: React.FC<{
     scale === 'picker' && {minHeight: slots.rowMinPicker},
     bleed && {marginHorizontal: -gutter},
   ];
-  // The chevron sits top-right when the row has a bottom (sub) row to clear,
-  // centred to the title when the row is a single line.
-  const chevron = onPress ? (
-    <View style={sub ? styles.rowChevronTop : styles.rowChevron}>
-      <Icon name="chevron-right" size={20} color={color.n600} />
-    </View>
-  ) : null;
   const inner = (
     <>
       {leading}
@@ -1235,8 +1407,20 @@ export const Row: React.FC<{
           </T>
         ) : null}
       </View>
-      {trailing}
-      {chevron}
+      {/* `trailing` gets a slot of its own, and that is not tidiness.
+
+          `Pill` and `RackTag` both set `alignSelf: 'flex-start'`, which exists so
+          a pill in a COLUMN keeps its content width instead of stretching. But a
+          `Row` is a flexDirection: 'row', so on a direct child that same
+          `alignSelf` lands on the VERTICAL axis — and every pill used as a row's
+          trailing was pinned to the TOP of the row while the title and the icon
+          beside it were centred. The Settings camera row's ON tag is where it
+          showed; nineteen `trailing=` call sites share the trap.
+
+          In this slot the pill's `alignSelf` applies to the wrapper's horizontal
+          axis instead, where it is what we want, and the wrapper is centred
+          vertically by the row's own `alignItems: 'center'`. */}
+      {trailing ? <View style={styles.rowTrail}>{trailing}</View> : null}
     </>
   );
   if (!onPress) {
@@ -1391,7 +1575,13 @@ export const Pill: React.FC<{
   a11yLabel?: string;
   /** Label measurement — `PillRow` uses it to decide row against column. */
   onTextLayout?: (e: NativeSyntheticEvent<TextLayoutEventData>) => void;
-}> = ({text, tone = 'neutral', outline, onInk, onPress, a11yLabel, onTextLayout}) => {
+  /**
+   * Last word on the box, applied after the tone's own fill and radius.
+   * `PillRow` uses it to draw a row of tags as ONE strip: the row owns the
+   * edges, so the tags inside it take none.
+   */
+  style?: StyleProp<ViewStyle>;
+}> = ({text, tone = 'neutral', outline, onInk, onPress, a11yLabel, onTextLayout, style}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   // Design status tag: 24 high, 12 pt caps on 0.6 tracking, tint fill with
@@ -1409,6 +1599,7 @@ export const Pill: React.FC<{
           : outline
             ? {backgroundColor: color.paper, borderWidth: 1, borderColor: color.ink}
             : {backgroundColor: color.tint[name]},
+        style,
       ]}>
       <T
         v="tag"
@@ -1452,11 +1643,51 @@ export const Pill: React.FC<{
  * width it was given (`onLayout`), and drops to one tag per row when they
  * would clip.
  */
+/**
+ * One tag's share of a seamless row. `n` is the whole row's length, so a lone
+ * tag is both ends and gets both round caps.
+ */
+const segment = (i: number, n: number, stacked: boolean): ViewStyle => {
+  if (stacked) {
+    return {paddingHorizontal: buttonMetrics.tagPadding};
+  }
+  const first = i === 0;
+  const last = i === n - 1;
+  return {
+    paddingHorizontal:
+      (first ? buttonMetrics.tagPadding : 0) + (last ? buttonMetrics.tagPadding : 0),
+    borderTopLeftRadius: first ? radius.pill : 0,
+    borderBottomLeftRadius: first ? radius.pill : 0,
+    borderTopRightRadius: last ? radius.pill : 0,
+    borderBottomRightRadius: last ? radius.pill : 0,
+  };
+};
+
 export const PillRow: React.FC<{
   items: Array<{text: string; tone?: PillTone}>;
   /** Gap between the tags, and between them once stacked. */
   gap?: number;
-}> = ({items, gap = space.x2}) => {
+  /**
+   * Which edge the pills sit on ONCE THEY STACK — `start` everywhere else, and
+   * `end` for a card whose tag row is the right-hand column. A row that fits is
+   * placed by its parent, so this only has an opinion once `PillRow` has
+   * wrapped: left-aligned pills under a right-aligned column read as a mistake.
+   */
+  align?: 'start' | 'end';
+  /**
+   * Draw the row as ONE strip rather than as separate tags: no gap between
+   * them, no padding inside them, and the round ends only on the two outside
+   * tags — a middle one is square, because a fully rounded tag in the middle of
+   * a flush row scallops the edge it is supposed to be part of.
+   *
+   * What separates one tag's TEXT from the next tag's text is the tone fill's
+   * own boundary, not air: this is a segmented row, not a row of tags. A
+   * `seamless` row that has to WRAP gives the strip up — each line is then its
+   * own strip and takes both edges back, because a lone tag pinned to the
+   * group's edge and nothing at the other reads as clipped.
+   */
+  seamless?: boolean;
+}> = ({items, gap = space.x2, align = 'start', seamless}) => {
   const styles = useThemedStyles(makeStyles);
   const [box, setBox] = useState(0);
   const [widths, setWidths] = useState<number[]>([]);
@@ -1471,23 +1702,44 @@ export const PillRow: React.FC<{
       return next;
     });
   };
+  // The row it is TRYING to be: one line, so the row's own padding — the first
+  // tag's left and the last tag's right, and nothing between them. Measured
+  // before `stacked` is known, and deliberately the un-stacked shape: that is
+  // the question being asked.
+  const pads = items.reduce((n, _it, i) => {
+    if (!seamless) {
+      return n + buttonMetrics.tagPadding * 2;
+    }
+    return (
+      n +
+      (i === 0 ? buttonMetrics.tagPadding : 0) +
+      (i === items.length - 1 ? buttonMetrics.tagPadding : 0)
+    );
+  }, 0);
+  // A seamless row has no gap at all: the `gap` prop is for the row of separate
+  // tags, and honouring it here would put the air back that the strip exists to
+  // remove. The measurement asks the same question the layout does.
+  const rowGap = seamless ? 0 : gap;
   const total =
-    widths.reduce((n, w) => n + w, 0) +
-    items.length * buttonMetrics.tagPadding * 2 +
-    gap * Math.max(0, items.length - 1);
+    widths.reduce((n, w) => n + w, 0) + pads + rowGap * Math.max(0, items.length - 1);
   // Only once both the box and the labels have reported: before that a zero
   // width would read as "fits" and the row would stay a row it cannot keep.
   const stacked = box > 0 && widths.length === items.length && total > box;
   return (
     <View
       onLayout={e => setBox(e.nativeEvent.layout.width)}
-      style={[styles.tagRow, {gap}, stacked && styles.tagRowStacked]}>
+      style={[
+        styles.tagRow,
+        {gap: rowGap},
+        stacked && (align === 'end' ? styles.tagRowStackedEnd : styles.tagRowStacked),
+      ]}>
       {items.map((it, i) => (
         <Pill
           key={it.text}
           text={it.text}
           tone={it.tone}
           onTextLayout={measure(i)}
+          style={seamless ? segment(i, items.length, stacked) : undefined}
         />
       ))}
     </View>
@@ -1525,6 +1777,18 @@ export const FillBar: React.FC<{
   wordOverride?: string;
   /** Picker gauge: 8 x 12 segments instead of 8 x 8. */
   big?: boolean;
+  /**
+   * Segments and word on ONE line, instead of the word under the bar.
+   *
+   * The stacked shape is right where the gauge is the subject — a card's own
+   * second row, where it gets the column's full width and reads as a label with a
+   * bar over it. It is wrong BESIDE the rack capsule. `RackTag` puts the two in a
+   * row and centres them, so a 38-tall stacked gauge against a 52-tall pill put
+   * the segments ~12 px ABOVE the capsule's midline and the word ~5 px BELOW it:
+   * the capsule's centre line ran through the 8 px GAP between them, so nothing
+   * in the gauge shared a line with the capsule. One band, one centre line.
+   */
+  inline?: boolean;
   scale?: Scale;
   /**
    * On the ink tile (`21 — Rack tiles`, the selected rack): the filled
@@ -1537,7 +1801,7 @@ export const FillBar: React.FC<{
    * sheet from the header gauge. Purely a hit area; nothing is drawn.
    */
   onPress?: () => void;
-}> = ({level, showWord, wordOverride, big, scale = 'staff', onInk, onPress}) => {
+}> = ({level, showWord, wordOverride, big, inline, scale = 'staff', onInk, onPress}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const levelColor = onInk ? color.paper : fillLevelColor(color, level);
@@ -1555,7 +1819,7 @@ export const FillBar: React.FC<{
         ? 'bad'
         : 'primary';
   const gauge = (
-    <View style={styles.fillWrap}>
+    <View style={inline ? styles.fillWrapInline : styles.fillWrap}>
       <View style={styles.fillSegs}>
         {[0, 1, 2, 3, 4].map(i => (
           <View
@@ -1605,17 +1869,64 @@ export const SectionHeader: React.FC<{
    * Components-board specimen, which puts the count on its own line.
    */
   row?: boolean;
-  /** `row` only: the gap above the row. 14 in the list groups, 8 on the
-   *  archive block of `10 — Edit, archive blocked`. */
+  /** The gap above the title. 14 in the `row` list groups, 8 on the archive
+   *  block of `10 — Edit, archive blocked`, 24 stacked. `0` stands it down for
+   *  a title that is the FIRST thing in a body which already carries the
+   *  separation itself — see `LinesList`. */
   top?: number;
-}> = ({title, meta, scale = 'staff', row, top}) => {
+  /**
+   * The gap below the title, `row` only: 16, which is what closes a group
+   * heading off from the cards under it.
+   *
+   * `0` stands it down for a heading that is a top-level SIBLING in a stack that
+   * already spaces its children — `All labels` puts `Page 1 of 1` between the
+   * summary card and the preview card, and with the heading's own 16 on top of
+   * the stack's 12 the line of text sat 28 from the thing it introduces.
+   */
+  bottom?: number;
+  /**
+   * `row` only: a control in the heading's right slot, after the meta.
+   *
+   * The meta is a fact about the section; this is the way to change it. A group
+   * that can grow wants its add in the heading rather than in a row beneath the
+   * list, because a row beneath the list MOVES as the list grows — the control
+   * you were aiming at is not where it was one tap ago.
+   */
+  accessory?: React.ReactNode;
+}> = ({title, meta, scale = 'staff', row, top, bottom, accessory}) => {
   const styles = useThemedStyles(makeStyles);
   if (row) {
     return (
-      <View style={[styles.sectionHeaderRow, top === undefined ? null : {paddingTop: top}]}>
+      <View
+        style={[
+          styles.sectionHeaderRow,
+          top === undefined ? null : {paddingTop: top},
+          bottom === undefined ? null : {paddingBottom: bottom},
+        ]}>
         {/* The `section` role, not `label`: every group title the frames draw —
             `Zone A`, `Contents`, `Page 1 of 25` — is 15/20 medium in sentence
             case. The caps `child` role is the header and the picker kicker. */}
+        <T v="section" scale={scale} color="primary" numberOfLines={1}>
+          {title}
+        </T>
+        <View style={styles.sectionHeaderRight}>
+          {meta ? (
+            <T v="caption" scale={scale} color="secondary" numberOfLines={1}>
+              {meta}
+            </T>
+          ) : null}
+          {accessory}
+        </View>
+      </View>
+    );
+  }
+  return (
+    <View
+      style={[
+        accessory ? styles.sectionHeaderStacked : styles.sectionHeader,
+        top === undefined ? null : {paddingTop: top},
+      ]}>
+      <View style={accessory ? styles.sectionHeaderText : undefined}>
         <T v="section" scale={scale} color="primary" numberOfLines={1}>
           {title}
         </T>
@@ -1625,18 +1936,7 @@ export const SectionHeader: React.FC<{
           </T>
         ) : null}
       </View>
-    );
-  }
-  return (
-    <View style={styles.sectionHeader}>
-      <T v="section" scale={scale} color="primary" numberOfLines={1}>
-        {title}
-      </T>
-      {meta ? (
-        <T v="caption" scale={scale} color="secondary" numberOfLines={1}>
-          {meta}
-        </T>
-      ) : null}
+      {accessory}
     </View>
   );
 };
@@ -1810,26 +2110,40 @@ export const ChildHeader: React.FC<{
   topInset?: number;
 }> = ({label, onClose, onMore, closeIcon = 'x', moreIcon = 'more-horizontal', moreLabel = 'More', topInset = 0, compact}) => {
   const styles = useThemedStyles(makeStyles);
+  /**
+   * The tablet centring, exactly as `RootHeader` does it — and for the same
+   * reason. The paper and the hairline stay full-bleed on the OUTER box, and
+   * the row is capped to the content column and centred inside it, so the
+   * title lands on the same 20 gutter the body does at every ratio. Without it
+   * the row hugged the window edge while the body sat in the 640 column, which
+   * is what a full-bleed child header on an 800 × 1280 frame looked like.
+   * A phone has no `contentMax`, so this is inert there and the row is
+   * unchanged.
+   */
+  const {contentMax, width} = useLayout();
+  const inset = contentMax ? Math.max(0, (width - contentMax) / 2) : 0;
   // Three columns — 92 px sides, centred caps label between — with 20 sides
   // and 12 below, as the board draws the child header. `compact` drops the
   // 12 below when a caption row follows in the same column.
   return (
     <View
-      style={[styles.header, {paddingTop: topInset}, styles.childHeaderRow, compact && styles.childHeaderFlush]}>
-      <View style={styles.childHeaderSide}>
-        <RoundButton icon={closeIcon} onPress={onClose} label="Close" />
-      </View>
-      <View style={styles.childHeaderLabel}>
-        <T v="label" color="primary" align="center" numberOfLines={1}>
-          {label}
-        </T>
-      </View>
-      <View style={[styles.childHeaderSide, styles.childHeaderSideRight]}>
-        {onMore ? (
-          <RoundButton icon={moreIcon} onPress={onMore} label={moreLabel} />
-        ) : (
-          <View style={styles.iconBtn} />
-        )}
+      style={[styles.header, {paddingTop: topInset}, {paddingHorizontal: inset}, compact && styles.childHeaderFlush]}>
+      <View style={[styles.childHeaderRow, contentColumnStyle(contentMax)]}>
+        <View style={styles.childHeaderSide}>
+          <RoundButton icon={closeIcon} onPress={onClose} label="Close" />
+        </View>
+        <View style={styles.childHeaderLabel}>
+          <T v="label" color="primary" align="center" numberOfLines={1}>
+            {label}
+          </T>
+        </View>
+        <View style={[styles.childHeaderSide, styles.childHeaderSideRight]}>
+          {onMore ? (
+            <RoundButton icon={moreIcon} onPress={onMore} label={moreLabel} />
+          ) : (
+            <View style={styles.iconBtn} />
+          )}
+        </View>
       </View>
     </View>
   );
@@ -1981,8 +2295,8 @@ export const PrimaryButton: React.FC<{
   testID?: string;
   /**
    * The board shows three pills: `solid` (ink fill), `outline` (white +
-   * hairline) and `destructive` (white + hairline with a red label). Only the
-   * label changes on destructive — the pill is deliberately not red.
+   * hairline) and `destructive` (the same outline pill with a RED ring and a RED
+   * label, no fill — see `buttonStyle.ts`, which records why it is not solid).
    */
   variant?: 'solid' | 'outline' | 'destructive';
 }> = ({label, onPress, secondLine, picker, icon, disabled, busy, tall, variant, testID}) => {
@@ -2003,6 +2317,9 @@ export const PrimaryButton: React.FC<{
   // rises 6.
   const labelSize = picker ? 16 : 15;
   const labelLift = pillCentring.offset(height, labelSize);
+  // Destructive keeps the outline pill's white fill, so its label and icon are the
+  // red they were: red text on red would be unreadable, but there is no red behind
+  // them.
   const labelColor = disabled
     ? 'primary'
     : destructive
@@ -2228,8 +2545,8 @@ export const Tile: React.FC<{
 
 /**
  * Round icon button — a bordered 40 px disc with a 20 px glyph, sitting in a
- * 48 px hit area that overhangs by 4. Header actions, row chevrons and the
- * sheet close all use this.
+ * 48 px hit area that overhangs by 4. Header actions and the sheet close use
+ * this.
  */
 export const RoundButton: React.FC<{
   icon: IconName;
@@ -2322,13 +2639,28 @@ const headerTextStyle = (fontSize: number) => ({
  * exception: the 32 pt code in a 52 px pill is cap-centred, because the usual
  * 0.62 x baseline ratio would sit it 5 px high.
  */
-const rackCodeStyle = (h: number) => {
-  const off = pillCentring.offset(h, 32);
-  return {
-    includeFontPadding: false,
-    ...(off !== 0 ? {marginTop: off} : null),
-  };
-};
+/**
+ * The rack code inside the CAPSULE, centred by its BOX rather than by the
+ * baseline — and the box is already centred, by the pill's `minHeight` plus
+ * `justifyContent: 'center'`, so this adds nothing at all.
+ *
+ * WHY NOT `pillCentring`, which every other pill in the app uses:
+ *
+ * `pillCentring.offset` puts a label's BASELINE at 62 % of the pill's height.
+ * That ratio was fitted to the STAFF pill — 28 high with a 13 pt code, where it
+ * lands within a pixel of right (the board nudges -1.08 and it returns -1). It is
+ * not a universal constant, and on the capsule it is simply the wrong number:
+ * 52 high with a 32 pt code, it targets a baseline at 32.2 while a centred 36 px
+ * line box needs about 37, so the code rode FOUR PIXELS HIGH in a 52 px capsule.
+ *
+ * Four pixels is invisible on the small pill and obvious on this one: a picker
+ * reads this code off a printed label at arm's length, where "sitting near the
+ * top" is a different thing from "centred". The staff capsule keeps its measured
+ * -1, because there the ratio is right.
+ */
+const rackCodeStyle = () => ({
+  includeFontPadding: false,
+});
 
 /**
  * The rack code as an outlined pill — 28 high on staff, 52 on picker.
@@ -2356,7 +2688,9 @@ export const RackTag: React.FC<{
       style={[
         styles.rackPill,
         {
-          height: h,
+          // `minHeight`, NOT `height` — see `rackPill`. At the 1.3 ceiling the
+          // picker's 32 pt code is a 61 px line box, and a 52-high box cuts it.
+          minHeight: h,
           borderWidth: picker ? border.rackCode : 1,
           paddingHorizontal: picker ? space.x4 : buttonMetrics.tagPadding,
         },
@@ -2378,7 +2712,7 @@ export const RackTag: React.FC<{
         minimumFontScale={0.8}
         style={
           picker
-            ? rackCodeStyle(h)
+            ? rackCodeStyle()
             : {marginTop: pillCentring.offset(h, 13), includeFontPadding: false}
         }>
         {code}
@@ -2395,6 +2729,8 @@ export const RackTag: React.FC<{
           showWord
           wordOverride={word}
           big={picker}
+          // Beside the capsule, on one line — see `inline`.
+          inline
           scale={picker ? 'picker' : 'staff'}
         />
       ) : null}
@@ -2552,8 +2888,8 @@ export const FinderPlate: React.FC<{
             <View style={corner('top', 'right')} />
             <View style={corner('bottom', 'left')} />
             <View style={corner('bottom', 'right')} />
+            {state === 'live' ? <View style={styles.scanLine} /> : null}
           </View>
-          {state === 'live' ? <View style={styles.scanLine} /> : null}
           {state === 'paused' ? <View style={styles.finderVeil} /> : null}
           <View
             style={[
@@ -2577,37 +2913,6 @@ export const FinderPlate: React.FC<{
   );
 };
 
-/**
- * Gun plate — the gun card: 48 mic disc, 16/22 name, LIVE/OFF tag and the
- * 13/18 hint. The listening state is the tag, nothing else.
- */
-export const GunPlate: React.FC<{
-  title: string;
-  listening: boolean;
-  hint: string;
-}> = ({title, listening, hint}) => {
-  const {color} = useTheme();
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <Card>
-      <View style={styles.gunPlate}>
-        <View style={[styles.gunDisc, {backgroundColor: color.ink}]}>
-          <Icon name="mic" size={20} color={color.onInk} />
-        </View>
-        <View style={styles.gunText}>
-          <T v="h3" numberOfLines={1}>
-            {title}
-          </T>
-          <Pill text={listening ? 'LIVE' : 'OFF'} tone={listening ? 'ok' : 'neutral'} />
-        </View>
-        <T v="caption" color="secondary" numberOfLines={1}>
-          {hint}
-        </T>
-      </View>
-    </Card>
-  );
-};
-
 /** Progress bar — 4 high, radius 2, green fill on the grey track. */
 export const Progress: React.FC<{value: number}> = ({value}) => {
   const styles = useThemedStyles(makeStyles);
@@ -2624,10 +2929,16 @@ export const Progress: React.FC<{value: number}> = ({value}) => {
 };
 
 /**
- * The five-item tab bar — green icon, label and a 4 px dot for the active
- * item. The board specimen for the shell's own bar: same metrics
- * (`tabMetrics`), driven by props instead of navigation state so the Gallery
- * can show every state. The shell renders `platform/TabBar`.
+ * The five-item tab bar — ORANGE icon and label for the active item, and no dot.
+ * The board specimen for the shell's own bar: same metrics (`tabMetrics`),
+ * driven by props instead of navigation state so the Gallery can show every
+ * state. The shell renders `platform/TabBar`.
+ *
+ * It carries the same treatment the shell does — `statusText.amber` for the
+ * label's `warn` tone and the palette's orange-for-graphics for the icon — because
+ * a specimen that disagreed with the thing it specimens is worse than no
+ * specimen: the Gallery is where the design is reviewed, so a green-and-dotted
+ * bar here would have kept the old design alive on paper.
  */
 export const TabBar: React.FC<{
   items: Array<{key: string; label: string; icon: IconName}>;
@@ -2662,25 +2973,17 @@ export const TabBar: React.FC<{
               <Icon
                 name={it.icon}
                 size={TAB_BAR_ICON}
-                color={on ? color.statusText.green : color.n700}
+                color={on ? color.statusIcon.amber : color.n700}
               />
             </View>
             <T
               v="tab"
-              color={on ? 'ok' : 'secondary'}
+              color={on ? 'warn' : 'secondary'}
               align="center"
               numberOfLines={1}
               style={tabBarStyles.label}>
               {it.label}
             </T>
-            <View
-              style={[
-                tabBarStyles.dot,
-                {
-                  backgroundColor: on ? color.statusText.green : 'transparent',
-                },
-              ]}
-            />
           </Pressable>
         );
       })}
@@ -2930,6 +3233,10 @@ const repeat = (fn: () => void) => {
   return () => clearInterval(t);
 };
 
+/** Whole numbers only: digits survive, a leading zero does not. */
+const wholeNumber = (raw: string) =>
+  raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+
 export const Stepper: React.FC<{
   value: number;
   onChange: (v: number) => void;
@@ -2939,20 +3246,63 @@ export const Stepper: React.FC<{
   big?: boolean;
   /** Unit under the value, 13/18 — the board's `18 units` cell. */
   unit?: string;
-}> = ({value, onChange, min, max, step = 1, big, unit}) => {
+  /**
+   * Let the value be TYPED as well as stepped.
+   *
+   * Counting boxes on a warehouse floor is not a matter of tapping `+` forty
+   * times, so the number itself is a numeric field: tap it, the keypad comes
+   * up with the value selected, type the whole number, done. `−`/`+` stay
+   * exactly as they were, and the two agree — a step rewrites what is typed.
+   *
+   * Off by default, so every other `Stepper` in the app is untouched.
+   */
+  editable?: boolean;
+}> = ({value, onChange, min, max, step = 1, big, unit, editable}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const timer = useRef<(() => void) | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
+  /**
+   * The value the keys move FROM, held in a ref rather than read off props.
+   *
+   * A long press repeats on a timer, and the timer closes over whatever `value`
+   * was when the press started — so holding `+` used to write the same number
+   * over and over, counting to nothing. The ref advances on every tick, so a
+   * held key counts, and it is also what the typed field commits against, so a
+   * step immediately after a keystroke steps from what was typed.
+   */
+  const from = useRef(value);
+  from.current = value;
+  /**
+   * What is IN the field while it has focus, and what was committed.
+   *
+   * Held apart from `value` on purpose: an empty field is a legitimate state
+   * mid-edit (you backspace to clear and type `120`), and clamping `value` to
+   * `min` on every keystroke would fight the caret. So the text is free while
+   * focused and normalised on blur — an empty field then commits the floor,
+   * and a number past the ceiling commits the ceiling.
+   */
+  const [draft, setDraft] = useState<string | null>(null);
   const stop = () => {
     timer.current?.();
     timer.current = null;
   };
+  /**
+   * One step. A step while the field is focused also rewrites the typed text,
+   * so `+` never leaves `12` sitting under a value of 13.
+   */
+  const bump = (dir: 1 | -1) => {
+    stop();
+    setDraft(null);
+    const next = clamp(from.current + dir * step);
+    from.current = next;
+    onChange(next);
+  };
   const btn = (dir: 1 | -1, glyph: IconName, a11y: string) => (
     <Pressable
-      onPress={() => onChange(clamp(value + dir * step))}
+      onPress={() => bump(dir)}
       onLongPress={() => {
-        timer.current = repeat(() => onChange(clamp(value + dir * step)));
+        timer.current = repeat(() => bump(dir));
       }}
       onPressOut={stop}
       disabled={(dir === 1 && value >= max) || (dir === -1 && value <= min)}
@@ -2967,18 +3317,54 @@ export const Stepper: React.FC<{
       <Icon name={glyph} size={big ? 32 : 20} color={color.ink} />
     </Pressable>
   );
+  const commit = (n: number) => {
+    const next = clamp(n);
+    from.current = next;
+    onChange(next);
+  };
+  const readout = editable ? (
+    <TextInput
+      value={draft ?? value.toLocaleString('en-IN')}
+      onChangeText={raw => {
+        const next = wholeNumber(raw);
+        setDraft(next);
+        // Empty is mid-edit, not zero — wait for the rest of the number.
+        if (next !== '') commit(Number(next));
+      }}
+      onFocus={() => setDraft(null)}
+      onBlur={() => {
+        setDraft(null);
+        // Cleared and left: put the floor back rather than an empty sheet.
+        if (draft === '') commit(min);
+      }}
+      keyboardType="number-pad"
+      {...returnKeyFor('numeric')}
+      selectTextOnFocus
+      underlineColorAndroid="transparent"
+      // The 320 / 130 % budget rule, same as `T`: the OS scale is capped so a
+      // typed figure cannot grow past the box the keys give it.
+      maxFontSizeMultiplier={maxFontScale}
+      accessibilityLabel={unit ? `Number of ${unit}` : 'Number'}
+      style={[
+        typedNumberStyle(color, big ? 'hero' : 'numeral'),
+        styles.stepInput,
+      ]}
+    />
+  ) : (
+    <T
+      v={big ? 'hero' : 'numeral'}
+      align="center"
+      numberOfLines={1}
+      adjustsFontSizeToFit
+      minimumFontScale={0.8}>
+      {value.toLocaleString('en-IN')}
+    </T>
+  );
   return (
     <View style={styles.stepper}>
       {btn(-1, 'minus', 'Decrease')}
       <View style={big ? styles.stepValueBig : styles.stepValue}>
-        <T
-          v={big ? 'hero' : 'numeral'}
-          align="center"
-          numberOfLines={1}
-          adjustsFontSizeToFit
-          minimumFontScale={0.8}>
-          {value.toLocaleString('en-IN')}
-        </T>
+        {readout}
         {unit ? (
           <T v="caption" color="secondary" align="center" numberOfLines={1}>
             {unit}
@@ -3054,8 +3440,7 @@ export const CountBox: React.FC<{value: string; unit?: string}> = ({
  * `boxed` (default) is one 48 pill with a hairline ring and the selected
  * segment filled ink: the `31 — Count` fill-level chooser. `pills` is the
  * staff two-up the stock frames draw — a 48 row holding two independent 40
- * pills 8 apart with no outer ring (`20 — Line editor`'s Boxes/Units,
- * `20 — Scanning`'s Camera/Gun).
+ * pills 8 apart with no outer ring (`20 — Line editor`'s Boxes/Units).
  */
 export const Segmented: React.FC<{
   options: Array<{label: string; value: string}>;
@@ -3358,6 +3743,13 @@ const makeStyles = (color: Colors) => {
     bodyTop: {paddingTop: space.x4},
     /** With a toolbar, the toolbar is the first element and owns that 16. */
     bodyTopFlush: {},
+    /**
+     * The non-scroll branch only. `BodyTop` wraps the body's child, and that
+     * child is `flex: 1` (a list, a `ScrollView`, a camera plate) — so the
+     * wrapper itself has to be `flex: 1` or that flex resolves against an
+     * auto-height parent and the child collapses to nothing. See `BodyTop`.
+     */
+    bodyTopFill: {flex: 1},
 
     /* AppHeader — white, hairline under, no shadow. */
     header: {
@@ -3518,10 +3910,20 @@ const makeStyles = (color: Colors) => {
     },
     childCaptionSpacer: {flex: 1},
     /* Inverted header — the ink sheet header. */
+    /**
+     * The ink block, and NO bottom radius — it used to be 24, which drew the
+     * detail headers as a rounded black card floating above the body with paper
+     * showing in the two corners beside it.
+     *
+     * That radius was the one place in the app where a full-bleed surface was
+     * not full bleed: the block is `color.ink` from edge to edge and runs under
+     * the status bar, so the corners exposed the screen behind it and the block
+     * read as a card rather than as the top of the page. Nothing else in the app
+     * rounds the bottom of a surface that reaches both edges — `radius.card` is
+     * for boxes that sit INSIDE the gutter.
+     */
     inverted: {
       backgroundColor: color.ink,
-      borderBottomLeftRadius: radius.invertedHeaderBottom,
-      borderBottomRightRadius: radius.invertedHeaderBottom,
       padding: slots.invertedPad,
       gap: slots.invertedGap,
     },
@@ -3707,13 +4109,21 @@ const makeStyles = (color: Colors) => {
        * what grows a two-line row past its 60 min.
        */
       paddingHorizontal: space.x2,
+      /**
+       * The trailing slot: a COLUMN, so a pill's `alignSelf: 'flex-start'` means
+       * "content width" rather than "top", and `justifyContent: 'center'` puts it
+       * on the row's centre line. `flexShrink: 0` keeps the pill its own size and
+       * lets the text column be the thing that gives way.
+       */
+      rowTrail: {
+        flexDirection: 'column' as const,
+        alignItems: 'flex-start' as const,
+        justifyContent: 'center' as const,
+        flexShrink: 0,
+      },
       paddingVertical: space.x3,
     },
     rowText: {flex: 1, minWidth: 0},
-    /** Chevron centred to a single-line row. */
-    rowChevron: {justifyContent: 'center' as const},
-    /** Chevron top-right when the row has a bottom (sub) row. */
-    rowChevronTop: {alignSelf: 'flex-start' as const},
     /** 20 px glyph in a 36 px circle. */
     listIconFrame: {
       width: buttonMetrics.listIconFrame,
@@ -3748,8 +4158,9 @@ const makeStyles = (color: Colors) => {
     statRowWrap: {flexWrap: 'wrap' as const, alignItems: 'flex-start' as const},
     statCardWrap: {flex: 0, flexGrow: 0, alignSelf: 'flex-start' as const},
 
-    /* Tag — 24 high, fully rounded, tint fill, 10 px sides (measured). */    pill: {
-      height: buttonMetrics.tag,
+    /* Tag — 24 high, fully rounded, tint fill, 10 px sides (measured). */    /** A floor, not a height — see `rackPill`. */
+    pill: {
+      minHeight: buttonMetrics.tag,
       paddingHorizontal: buttonMetrics.tagPadding,
       borderRadius: radius.pill,
       justifyContent: 'center' as const,
@@ -3759,8 +4170,17 @@ const makeStyles = (color: Colors) => {
     /** Tags side by side, and the one-per-row fallback at 130 % / 320. */
     tagRow: {flexDirection: 'row' as const, alignItems: 'center' as const},
     tagRowStacked: {flexDirection: 'column' as const, alignItems: 'flex-start' as const},
+    tagRowStackedEnd: {flexDirection: 'column' as const, alignItems: 'flex-end' as const},
 
     /* Rack code — outlined pill. Sides: 10 staff, 16 picker. */
+    /**
+     * `minHeight` here, never `height`. A rack code is the one string a picker
+     * reads off a label and it is never abbreviated, so the pill has to be able
+     * to GROW with it: at the 1.3 text ceiling the 32 pt code needs a 61 px line
+     * box inside a 52 px slot, and a fixed height silently cut the glyphs off at
+     * the top and bottom. A floor renders identically at 100 % (the content is
+     * smaller than the floor) and cannot clip at any scale.
+     */
     rackPill: {
       borderRadius: radius.pill,
       borderColor: color.ink,
@@ -3769,7 +4189,14 @@ const makeStyles = (color: Colors) => {
       alignItems: 'center' as const,
       alignSelf: 'flex-start' as const,
     },
-    /** Rack tag with gauge: pill left, gauge + word right, centred. */
+    /**
+     * Rack tag with gauge: pill left, gauge right, both centred on ONE line.
+     *
+     * The gauge is `inline` here, so the whole band — segments and word side by
+     * side — centres against the capsule's midline. `alignItems: 'center'` is what
+     * makes that true; with the stacked gauge it put the capsule's centre through
+     * the gap between the segments and the word instead.
+     */
     rackTagRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
@@ -3817,12 +4244,22 @@ const makeStyles = (color: Colors) => {
       marginLeft: -slots.reticleW / 2,
       marginTop: -slots.reticleH / 2,
     },
-    /** Live scan line. */
+    /**
+     * Live scan line — a child of the RETICLE, not a sibling across the plate.
+     *
+     * `20 — Scanning` measures it on the reticle's own centre line, running
+     * between the two corner arms: the arms sit at y 140 and 219.5 (a 200 × 80
+     * reticle) and the line at 179.5, dead centre, inset 12 a side. Positioned
+     * against the plate instead it crossed the full 372 of the plate at 39 %,
+     * lined up with no corner and sitting 5 % above the reticle's middle —
+     * which is what "the line is not in the middle of the corners" was.
+     */
     scanLine: {
       position: 'absolute' as const,
-      left: space.x3 - 2,
-      right: space.x3 - 2,
-      top: '39%' as const,
+      left: space.x3,
+      right: space.x3,
+      top: '50%',
+      marginTop: -1,
       height: 2,
       borderRadius: 1,
       backgroundColor: color.paper,
@@ -3837,7 +4274,9 @@ const makeStyles = (color: Colors) => {
     hintPill: {
       position: 'absolute' as const,
       bottom: space.x3,
-      height: slots.hintPill,
+      // A floor, not a height — see `rackPill`. The hint is a real sentence and
+      // it grows with the user's text size.
+      minHeight: slots.hintPill,
       paddingHorizontal: space.x4 - 2,
       borderRadius: radius.pill,
       borderWidth: 1,
@@ -3845,21 +4284,6 @@ const makeStyles = (color: Colors) => {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       justifyContent: 'center' as const,
-      gap: space.x2,
-    },
-
-    /* Gun plate — mic disc, name + tag, hint. */
-    gunPlate: {alignItems: 'center' as const, gap: space.x2},
-    gunDisc: {
-      width: buttonMetrics.roundHit,
-      height: buttonMetrics.roundHit,
-      borderRadius: buttonMetrics.roundHit / 2,
-      alignItems: 'center' as const,
-      justifyContent: 'center' as const,
-    },
-    gunText: {
-      flexDirection: 'row' as const,
-      alignItems: 'center' as const,
       gap: space.x2,
     },
 
@@ -3888,6 +4312,12 @@ const makeStyles = (color: Colors) => {
 
     /* FillBar — five 8 px blocks on the grey track, 2 apart. */
     fillWrap: {gap: space.x2, alignItems: 'center' as const},
+    /** Beside the rack capsule: one band, so it shares the capsule's centre. */
+    fillWrapInline: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x2,
+    },
     fillSegs: {flexDirection: 'row' as const, gap: 2},
     fillSeg: {width: 8, height: 8, borderRadius: 2},
     /** Picker gauge segments: 8 x 12. */
@@ -3899,7 +4329,28 @@ const makeStyles = (color: Colors) => {
       paddingBottom: space.x2,
       gap: 2,
     },
+    /**
+     * The stacked heading as a ROW, so an accessory has a slot: the title and
+     * its caption stacked on the left, the control on the right. Without one it
+     * lays out identically to the plain column — the text column takes the
+     * width, so nothing shifts.
+     */
+    sectionHeaderStacked: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x3,
+      paddingTop: space.x6,
+      paddingBottom: space.x2,
+    },
+    sectionHeaderText: {flex: 1, minWidth: 0, gap: 2},
     /** `row`: the frame's own 20-high line, title left, count right. */
+    /**
+     * ...and 16 below itself, which it did not have. Every `row` heading is a
+     * LIST heading — it is always followed by rows of cards — and with only the
+     * gap above it, the title sat flush on the first card and the two read as
+     * one block. `22 — All` draws the group title's line ending at 349 and the
+     * next card's border at 364.5: 15.5 below.
+     */
     sectionHeaderRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
@@ -3907,6 +4358,14 @@ const makeStyles = (color: Colors) => {
       gap: space.x3,
       minHeight: slots.sectionRowH,
       paddingTop: slots.sectionRowTop,
+      paddingBottom: space.x4,
+    },
+    /** The right slot: the meta and whatever control the heading carries. */
+    sectionHeaderRight: {
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x2,
+      flexShrink: 0,
     },
 
     /* Empty — 66 disc (64 + its 1 px ring), 16/22 title, 20-sided block with
@@ -4025,8 +4484,35 @@ const makeStyles = (color: Colors) => {
       justifyContent: 'center' as const,
       backgroundColor: color.paper,
     },
-    stepValue: {minWidth: slots.stepperValueMin, alignItems: 'center' as const},
-    stepValueBig: {minWidth: 112, alignItems: 'center' as const},
+    /**
+     * The value cell: 80 minimum, and the number and its unit word 4 apart —
+     * `space.x1`, the same gap the card list gives a title and its subheading.
+     * The cell's width is the frame's (`slots.stepperValueMin`), so the `−`/`+`
+     * keys sit 8 from it either way; the 4 is the space INSIDE, between the two
+     * lines of text.
+     */
+    stepValue: {
+      minWidth: slots.stepperValueMin,
+      alignItems: 'center' as const,
+      gap: space.x1,
+    },
+    stepValueBig: {
+      minWidth: 112,
+      alignItems: 'center' as const,
+      gap: space.x1,
+    },
+    /**
+     * The typed value: the numeral's own box, so an editable `Stepper` occupies
+     * the same space the read-only one did. `minWidth` matches `stepValue` so
+     * the `−`/`+` keys do not move when the field gains focus, and `padding: 0`
+     * drops the inset Android gives an input — with it, the number sat in a box
+     * far taller than its line and pushed the unit word away from it.
+     */
+    stepInput: {
+      minWidth: slots.stepperValueMin,
+      padding: 0,
+      textAlign: 'center' as const,
+    },
     /* Counter keys — four equal 60 pills. */
     counterKeys: {
       flexDirection: 'row' as const,
@@ -4076,13 +4562,16 @@ const makeStyles = (color: Colors) => {
     },
     /** `variant="pills"`: a 48 row of independent 40 pills, 8 apart. */
     pillRow: {
-      height: buttonMetrics.secondaryHeight,
+      // A floor, not a height — see `rackPill`, so a segment can grow with its
+      // own label instead of being cut by the row around it.
+      minHeight: buttonMetrics.secondaryHeight,
       flexDirection: 'row' as const,
       gap: slots.stepperGap,
     },
     pillSeg: {
       flex: 1,
-      height: slots.pillSegH,
+      // A floor, not a height — see `rackPill`.
+      minHeight: slots.pillSegH,
       borderRadius: radius.pill,
       borderWidth: 1,
       alignItems: 'center' as const,

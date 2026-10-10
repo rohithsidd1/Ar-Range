@@ -186,10 +186,12 @@ describe('platform/scroll — per-OS defaults', () => {
     expect(scrollDefaults.overScrollMode).toBe('auto');
   });
 
-  it('over-scrolls and clips on Android', async () => {
+  it('over-scrolls on Android and never clips on either platform', async () => {
     const {scrollDefaults} = await loadFor('android');
     expect(scrollDefaults.bounces).toBe(false);
-    expect(scrollDefaults.removeClippedSubviews).toBe(true);
+    // Must stay false: TrueSheet's native host is off-screen by design and
+    // lives inside these scrollers — clipping detaches it so no sheet opens.
+    expect(scrollDefaults.removeClippedSubviews).toBe(false);
     expect(scrollDefaults.overScrollMode).toBe('always');
     expect(scrollDefaults.contentInsetAdjustmentBehavior).toBe('never');
   });

@@ -14,12 +14,14 @@ import {
 } from '../../ui/primitives';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
-import {tapLight} from '../../platform';
 import {OutLineEditor} from './OutLineEditor';
 import {RackPickerPanel} from './RackPickerPanel';
+import {tapLight} from '../../platform';
+import {AddItemsSheet} from './AddItemsSheet';
+import {AddAnotherItem} from './StockPieces';
 import {UnknownCodeCard} from './StockStates';
 import {CloseDraftSheet, DraftResumeSheet} from './StockSheets';
-import {StockBody} from './StockBody';
+import {StockBody, StockHeader} from './StockBody';
 import {canFinish} from './shared';
 import {useStockOut} from './useStockOut';
 import {stockStrings as s} from './strings';
@@ -45,6 +47,14 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   const ui = useAppUi();
   const live = useLiveReload(true, 'sheets');
   const [query, setQuery] = useState('');
+  /**
+   * The catalog sheet. It is a SHEET because it is a mode, not content, and
+   * because the lines it would sit beside are destructive: a line card's tap
+   * removes that line and a catalog card's tap adds one, so as siblings in one
+   * scroll they were the same card with the same gesture and opposite outcomes.
+   * The `Lines` heading's `+` is the only door between them.
+   */
+  const [browsing, setBrowsing] = useState(false);
 
   const flow = useStockOut(
     navigation,
@@ -109,18 +119,24 @@ export const StockOutScreen = ({navigation, route}: Props) => {
 
   return (
     // Round 13: `Screen` is the shell, so the 16 under the chrome's top bar is
-    // the primitive's — see StockInScreen for the same change.
-    <Screen keyboard>
+    // the primitive's. Round 14: the header and the bar are the shell's `header`
+    // and `footer`, so neither takes the body's gutter or bottom clearance on
+    // top of its own. See StockInScreen.
+    <Screen
+      keyboard
+      scroll={false}
+      bodyBottom={0}
+      footer={bar}
+      header={<StockHeader direction="out" sheet={sheet} onClose={close} />}>
       <StockBody
-        direction="out"
         sheet={sheet}
         paused={!!identified || !!editor || !!ui.banner || !!neverReceived}
         plateBox={neverReceived ? 'bare' : 'full'}
         query={query}
         onQuery={setQuery}
-        onClose={close}
         onCode={accept}
         onRackLabel={() => app.say(s.rackLabelOut)}
+        onSearchFocus={focused => focused && setBrowsing(true)}
         banner={ui.banner ? ui.banner.text : null}
         refreshing={live.busy}
         onRefresh={live.onReload}
@@ -144,35 +160,70 @@ export const StockOutScreen = ({navigation, route}: Props) => {
             />
           ) : (
             <Stack gap="x3">
-              <LinesList
-                lines={lines}
-                meta={s.linesMeta(lines.length, lineUnits)}
-                title={s.lines}
-                reserved
-                skuByCode={app.skuByCode}
-                onPressLine={line => removeLine(line.id, line.skuName)}
-              />
-              <CatalogPicker
-                skus={app.skus}
-                query={query}
-                right={sku =>
-                  app.racks.reduce(
-                    (n, r) =>
-                      n + (app.stock[r.code]?.[sku.code]?.available || 0),
-                    0,
-                  )
-                }
-                onPick={sku => {
-                  tapLight();
-                  accept(sku.barcode);
-                }}
-                emptyText={s.search}
-                linesEmpty={lines.length === 0}
-              />
+              {lines.length === 0 ? (
+                /*
+                  Nothing counted yet, so there is no list of rows that DELETE:
+                  the catalog can sit in the body without anything destructive
+                  beside it. The search field above filters this list, which is
+                  how a sheet starts — `21 — Start` with no lines.
+                */
+                <CatalogPicker
+                  skus={app.skus}
+                  query={query}
+                  right={sku =>
+                    app.racks.reduce(
+                      (n, r) => n + (app.stock[r.code]?.[sku.code]?.available || 0),
+                      0,
+                    )
+                  }
+                  onPick={sku => {
+                    tapLight();
+                    accept(sku.barcode);
+                  }}
+                  emptyText={s.search}
+                />
+              ) : (
+                <>
+                  <LinesList
+                    lines={lines}
+                    meta={s.linesMeta(lines.length, lineUnits)}
+                    title={s.lines}
+                    reserved
+                    skuByCode={app.skuByCode}
+                    onPressLine={line => removeLine(line.id, line.skuName)}
+                    onAddItem={() => setBrowsing(true)}
+                    addLabel={s.addItem}
+                  />
+                  {/* The same add at the other end of the list. */}
+                  <AddAnotherItem onPress={() => setBrowsing(true)} />
+                </>
+              )}
             </Stack>
           )
         }
-        bar={bar}
+      />
+
+      <AddItemsSheet
+        visible={browsing && !editor && !identified}
+        onClose={() => setBrowsing(false)}
+        skus={app.skus}
+        query={query}
+        onQuery={setQuery}
+        right={sku =>
+          app.racks.reduce(
+            (n, r) => n + (app.stock[r.code]?.[sku.code]?.available || 0),
+            0,
+          )
+        }
+        lineCount={lines.length}
+        lineUnits={lineUnits}
+        onPick={sku => {
+          // The sheet hands over to the rack tiles: it goes down, and the
+          // decision it was leading to takes its place. Never a sheet on a
+          // sheet — `RackPickerPanel` is inline by design.
+          setBrowsing(false);
+          accept(sku.barcode);
+        }}
       />
 
       {editor ? (
@@ -183,6 +234,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
           units={editor.units}
           boxes={editor.boxes}
           pack={editor.pack}
+          onPack={editor.setPackQty}
           rackCode={editor.rack}
           rackLevel={editor.level}
           rackWord={editor.word}

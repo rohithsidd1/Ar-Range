@@ -2,9 +2,9 @@ import React from 'react';
 import {View} from 'react-native';
 
 import type {Sheet, Sku} from '../../store/types';
-import {useThemedStyles, type Colors} from '../../theme';
+import {useThemedStyles} from '../../theme';
 import {space, type PillTone} from '../../theme/tokens';
-import {Card, Pill, Stack} from '../../ui/primitives';
+import {Card, Pill, RackTag, Stack} from '../../ui/primitives';
 import {SkuPhoto} from '../../ui/SkuPhoto';
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {T} from '../../ui/T';
@@ -58,7 +58,7 @@ export const SheetLineRow = ({
             {counted ?? moved ?? line.barcode}
           </T>
           <Stack gap="x2" direction="row" style={styles.tags}>
-            <RackPill code={line.rackCode} />
+            <RackTag code={line.rackCode} />
             <Pill text={STATUS_WORD[line.status] ?? 'Pending'} tone={STATUS_TONE[line.status]} />
           </Stack>
         </View>
@@ -77,18 +77,6 @@ export const SheetLineRow = ({
   );
 };
 
-/** The outlined rack pill, as the frames draw it on a line. */
-const RackPill = ({code}: {code: string}) => {
-  const styles = useThemedStyles(makeStyles);
-  return (
-    <View style={styles.rack}>
-      <T v="code" numberOfLines={1}>
-        {code}
-      </T>
-    </View>
-  );
-};
-
 /** `23 — In progress`: pending, done, problem, cancelled. */
 const STATUS_WORD: Record<string, string> = {
   pending: s.linePending,
@@ -104,20 +92,10 @@ const STATUS_TONE: Record<string, PillTone> = {
   cancelled: 'neutral',
 };
 
-const makeStyles = (color: Colors) => ({
+const makeStyles = () => ({
   row: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
   middle: {flex: 1, minWidth: 0},
   side: {flexShrink: 0},
   qty: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 4},
   tags: {paddingTop: space.x2},
-  rack: {
-    height: 28,
-    paddingHorizontal: 10,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: color.ink,
-    backgroundColor: color.paper,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-  },
 });

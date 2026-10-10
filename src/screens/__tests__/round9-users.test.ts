@@ -80,9 +80,13 @@ describe('Round 9 #2 — `26 — User detail` scrolls to the bottom', () => {
     expect(userDetail).not.toMatch(/bottomClearance/);
   });
 
-  it('keeps the Save CTA in the in-flow BottomBar', () => {
+  it('keeps the Save CTA in a BottomBar, in the footer slot', () => {
+    // It used to be an in-flow child, which put it inside the body's scroll: the
+    // bar scrolled away with the permission groups and came back from the
+    // bottom. `Screen` draws `footer` after the body and outside it.
     expect(userDetail).toMatch(/<BottomBar>/);
     expect(userDetail).toMatch(/<PrimaryButton\s*\n\s*label=\{s\.save\}/);
+    expect(userDetail).toMatch(/footer=\{saveBar\}/);
   });
 });
 

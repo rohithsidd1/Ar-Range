@@ -46,6 +46,13 @@ export const useStockOut = (
   const [busy, setBusy] = useState(false);
   const [units, setUnits] = useState(1);
   const [boxes, setBoxes] = useState(1);
+  /**
+   * Units in one box, for THIS line — the catalog's pack size on open, and the
+   * user's to change while the sheet is up. State, not a read of `sku.pack`,
+   * because it is written: the line carries the pack it was reserved with, so a
+   * sheet that said 12 units a box must not collapse into the catalog's 10.
+   */
+  const [packQty, setPackQty] = useState(1);
   /** The item the rack tiles are showing — `21 — Rack tiles`. */
   const [identified, setIdentified] = useState<Sku | null>(null);
   /** The rack the line editor is reserving from — `21 — Line editor`. */
@@ -62,7 +69,7 @@ export const useStockOut = (
   const sheet = sheetId ? app.sheetById(sheetId) : undefined;
   const lines = liveLines(sheet);
   const lineUnits = unitsOf(sheet?.lines || []);
-  const pack = editor && editor.sku.pack >= 1 ? editor.sku.pack : 1;
+  const pack = editor ? (packQty >= 1 ? packQty : 1) : 1;
   const total = app.countMode === 'box' ? boxes * pack : units;
 
   const [offer, clearOffer] = useOfferDraft(
@@ -255,6 +262,7 @@ export const useStockOut = (
       units,
       boxes,
       pack,
+      setPackQty,
       total,
       level: levelOf(app, editor.rack),
       word: wordFor(levelOf(app, editor.rack)),
@@ -275,6 +283,7 @@ export const useStockOut = (
     openEditor: (sku: Sku, rack: string) => {
       setUnits(1);
       setBoxes(1);
+      setPackQty(sku.pack >= 1 ? sku.pack : 1);
       setEditor({sku, rack});
     },
     addLine,

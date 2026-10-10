@@ -1,5 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
-import {Linking, Pressable, StyleSheet, View} from 'react-native';
+import {Linking, Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
@@ -8,9 +8,6 @@ import {
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
 
-import {HardwarePlate} from '../../scan/HardwarePlate';
-import {useScanIngress} from '../../scan/useScanIngress';
-import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useAppData} from '../../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {layout, space, slots} from '../../theme/tokens';
@@ -21,10 +18,8 @@ import {
   FinderPlate,
   PrimaryButton,
   SearchField,
-  SecondaryButton,
-  Segmented,
 } from '../primitives';
-import {pressedStyle, rippleFor, tapLight} from '../../platform';
+import {pressedStyle, rippleFor} from '../../platform';
 import {ScanTorchButton} from './ScanTorchButton';
 
 /**
@@ -34,23 +29,20 @@ import {ScanTorchButton} from './ScanTorchButton';
  * `Stock Out` (renders: `design/renders/step8/20-*.png`, `21-*.png`). It is an
  * **inset** plate on a white screen, not a full-bleed dark camera header: a
  * 320-wide plate inset by the 20 gutter, 20 radius, the torch disc 4 from its
- * top-right corner, the Camera/Gun two-up beneath it and the catalog search
- * under that. `box="bare"` drops the two rows and the plate shrinks to 120,
- * exactly as `20 — New barcode, FM` draws it.
+ * top-right corner and the catalog search under it. `box="bare"` drops the
+ * search and the plate shrinks to 120, exactly as `20 — New barcode, FM`
+ * draws it.
  *
  * The top safe-area inset belongs to the child `AppHeader`, which both stock
  * screens draw above this block — the same single-owner rule as the light
  * screens. Nothing here pads the top.
- *
- * The two-up is the real scan preference (`ScanSourceProvider`), so `Gun` is
- * the same preference the picker screens and `FindScanScreen` read.
  */
 export const ScanChrome: React.FC<{
   /** Barcode hint on the plate's hint pill. */
   hint: string;
   /** A panel owns the screen: the plate veils and stops reading. */
   paused: boolean;
-  /** `full` = 168 with the two-up and search beneath; `bare` = 120 alone. */
+  /** `full` = 168 with the search beneath; `bare` = 120 alone. */
   box?: 'full' | 'bare';
   /** Replaces the hint pill while paused — `Paused` on every frame. */
   pausedHint?: string;
@@ -61,6 +53,10 @@ export const ScanChrome: React.FC<{
   onQuery: (q: string) => void;
   /** The search field's scan glyph — the same read path as the plate. */
   onScanTap?: () => void;
+  /** Handed to the search field so a caller can focus it. See `SearchField`. */
+  searchRef?: React.RefObject<TextInput>;
+  /** The field gained or lost the caret — what swaps the stock body's list. */
+  onSearchFocus?: (focused: boolean) => void;
 }> = ({
   hint,
   paused,
@@ -71,6 +67,8 @@ export const ScanChrome: React.FC<{
   query,
   onQuery,
   onScanTap,
+  searchRef,
+  onSearchFocus,
 }) => {
   const app = useAppData();
   const {color} = useTheme();
@@ -78,15 +76,6 @@ export const ScanChrome: React.FC<{
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
-  /**
-   * The permission as the OS reports it, not the boolean. `hasPermission`
-   * conflates "never asked" with "refused": the first launch must ask (the
-   * old launch-time request is gone), while a refusal must show the
-   * Camera-off card with Open settings instead of asking again.
-   */
-  const [perm, setPerm] = useState<ReturnType<typeof Camera.getCameraPermissionStatus>>(
-    () => Camera.getCameraPermissionStatus(),
-  );
 
   const lastAt = useRef(0);
   const lastCode = useRef('');
@@ -103,8 +92,8 @@ export const ScanChrome: React.FC<{
     const code = raw.trim();
     if (!code) return;
     const now = Date.now();
-    // The same 800 ms guard the old chrome carried: a gun fires the same
-    // label twice and a camera re-reads a resting barcode.
+    // The same 800 ms guard the old chrome carried: the camera re-reads
+    // a resting barcode.
     if (code === lastCode.current && now - lastAt.current < 800) return;
     lastCode.current = code;
     lastAt.current = now;
@@ -120,20 +109,16 @@ export const ScanChrome: React.FC<{
 
   const acceptRef = useRef(accept);
   acceptRef.current = accept;
-  const ingress = useScanIngress(c => acceptRef.current(c), focused && !paused);
 
   // The launch-time permission request is gone, so this screen asks on
   // mount when the OS has never been asked. A refusal is never re-asked —
-  // the plate shows the Camera-off card with Open settings instead.
+  // the plate shows the Camera-off card with Open settings instead. The answer
+  // is no longer printed on the plate: it was a development-only readout drawn
+  // over the live preview, and on a device that line is the first thing anyone
+  // sees with the camera on.
   useEffect(() => {
     if (Camera.getCameraPermissionStatus() !== 'not-determined') return;
-    let live = true;
-    void requestPermission().then(() => {
-      if (live) setPerm(Camera.getCameraPermissionStatus());
-    });
-    return () => {
-      live = false;
-    };
+    void requestPermission();
   }, [requestPermission]);
 
   const scanner = useCodeScanner({
@@ -144,18 +129,7 @@ export const ScanChrome: React.FC<{
     },
   });
 
-  if (!ingress.useCamera) {
-    // The gun wins, so there is no camera to pause or torch: the plate
-    // carries the hardware card instead, as it always has.
-    return (
-      <View style={styles.root}>
-        <View style={styles.plateBox}>
-          <HardwarePlate kind={ingress.kind} accent={color.white} hint={hint} />
-        </View>
-        {box === 'bare' ? null : <SourceRow gun />}
-      </View>
-    );
-  }
+  const plateHeight = box === 'bare' ? slots.finderStaffBare : slots.finderStaff;
 
   return (
     <View style={styles.root}>
@@ -167,76 +141,50 @@ export const ScanChrome: React.FC<{
             // dark plate colour. The Camera fills it as FinderPlate's first
             // layer (above this background, below reticle/hint) — never as
             // a preceding sibling under the plate's opaque body. Round 3 #3.
-            height: box === 'bare' ? slots.finderStaffBare : slots.finderStaff,
+            height: plateHeight,
             backgroundColor: color.scanField,
           },
         ]}>
-        <FinderPlate
-          size="staff"
-          height={box === 'bare' ? slots.finderStaffBare : slots.finderStaff}
-          hint={paused ? pausedHint ?? 'Paused' : hint}
-          hintIcon={paused ? 'pause' : 'scan-line'}
-          state={paused ? 'paused' : 'live'}
-          camera={
-            device && hasPermission ? (
-              <Camera
-                style={StyleSheet.absoluteFill}
-                device={device}
-                isActive={focused && !paused}
-                torch={lit ? 'on' : 'off'}
-                codeScanner={scanner}
-              />
-            ) : (
-              <CameraOff />
-            )
-          }
-        />
-        <ScanTorchButton lit={lit} onToggle={() => setLit(v => !v)} />
-        {/*
-          Device-only readout: permission, resolved source, camera device and
-          the isActive gate — the four links in "no preview", in order.
-        */}
-        {__DEV__ ? (
-          <View pointerEvents="none" style={styles.devOverlay}>
-            <T v="caption" color="inverse" numberOfLines={1}>
-              {`perm:${perm} src:${ingress.kind} dev:${device ? 'y' : 'n'} active:${
-                focused && !paused ? 'y' : 'n'
-              }`}
-            </T>
-          </View>
-        ) : null}
-      </View>
-      {box === 'bare' ? null : (
         <>
-          <SourceRow gun={false} />
-          <SearchField
-            value={query}
-            onChange={onQuery}
-            placeholder="Search catalog"
-            onScan={onScanTap}
+          <FinderPlate
+            size="staff"
+            height={plateHeight}
+            hint={paused ? pausedHint ?? 'Paused' : hint}
+            hintIcon={paused ? 'pause' : 'scan-line'}
+            state={paused ? 'paused' : 'live'}
+            camera={
+              device && hasPermission ? (
+                <Camera
+                  style={StyleSheet.absoluteFill}
+                  device={device}
+                  isActive={focused && !paused}
+                  torch={lit ? 'on' : 'off'}
+                  codeScanner={scanner}
+                />
+              ) : (
+                <CameraOff />
+              )
+            }
           />
+          <ScanTorchButton lit={lit} onToggle={() => setLit(v => !v)} />
         </>
+      </View>
+      {/*
+        The catalog search sits under the plate in `full`. There used to be a
+        Camera/Gun source switch beside it; the gun is gone, so the camera is
+        the only source and the switch with it.
+      */}
+      {box === 'bare' ? null : (
+        <SearchField
+          value={query}
+          onChange={onQuery}
+          placeholder="Search catalog"
+          onScan={onScanTap}
+          inputRef={searchRef}
+          onFocusChange={onSearchFocus}
+        />
       )}
     </View>
-  );
-};
-
-/** Camera / Gun, wired to the scan preference the whole app shares. */
-const SourceRow: React.FC<{gun: boolean}> = ({gun}) => {
-  const source = useScanSource();
-  return (
-    <Segmented
-      variant="pills"
-      value={gun ? 'gun' : 'camera'}
-      options={[
-        {label: 'Camera', value: 'camera'},
-        {label: 'Gun', value: 'gun'},
-      ]}
-      onChange={v => {
-        source.setPreference(v === 'gun' ? 'hardware' : 'camera');
-        tapLight();
-      }}
-    />
   );
 };
 
@@ -271,21 +219,14 @@ export const CameraOff: React.FC = () => {
  * `CameraOff` above is the overlay the stock flows draw ON the dark plate; the
  * Find scanner replaces the plate entirely when the permission is refused, so
  * it draws the same explanation on white: the 66 disc with a crossed camera,
- * the title, the caption, then `Open settings` and `Use gun` as two 56 pills.
+ * the title, the caption, then `Open settings` as one 56 pill.
  */
 type CameraOffCardProps = {
   title: string;
   body: string;
-  useGunLabel: string;
-  onUseGun: () => void;
 };
 
-export const CameraOffCard: React.FC<CameraOffCardProps> = ({
-  title,
-  body,
-  useGunLabel,
-  onUseGun,
-}) => {
+export const CameraOffCard: React.FC<CameraOffCardProps> = ({title, body}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
@@ -302,7 +243,6 @@ export const CameraOffCard: React.FC<CameraOffCardProps> = ({
         </T>
         <View style={styles.offActions}>
           <PrimaryButton label="Open settings" onPress={() => Linking.openSettings()} />
-          <SecondaryButton label={useGunLabel} icon="bluetooth" onPress={onUseGun} />
         </View>
       </View>
     </Card>
@@ -327,15 +267,6 @@ const makeStyles = (color: Colors) => ({
     borderColor: color.paper,
     paddingHorizontal: space.x4,
     justifyContent: 'center' as const,
-  },
-  /** Dev-only scan-state readout, top-left of the plate, never interactive. */
-  devOverlay: {
-    position: 'absolute' as const,
-    top: space.x2,
-    left: space.x3,
-    backgroundColor: color.scanField,
-    paddingHorizontal: space.x2,
-    borderRadius: 6,
   },
   /** `17 — Camera off`: the card's own 8/12 padded column. */
   offCard: {paddingVertical: space.x2, gap: space.x3, alignItems: 'center' as const},

@@ -30,8 +30,6 @@ export interface GalleryState {
   tab: string;
   setTab: (v: string) => void;
   /* Toggles */
-  gun: boolean;
-  setGun: (v: boolean) => void;
   auto: boolean;
   setAuto: (v: boolean) => void;
   /* Sheets and dialogs */
@@ -65,7 +63,6 @@ export const useGalleryState = (): GalleryState => {
   const [seg, setSeg] = useState('one');
   const [step, setStep] = useState(18);
   const [tab, setTab] = useState('home');
-  const [gun, setGun] = useState(true);
   const [auto, setAuto] = useState(false);
   const [sheet, setSheet] = useState(false);
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -80,7 +77,6 @@ export const useGalleryState = (): GalleryState => {
     seg, setSeg,
     step, setStep,
     tab, setTab,
-    gun, setGun,
     auto, setAuto,
     sheet, setSheet,
     sheetOpen, setSheetOpen,

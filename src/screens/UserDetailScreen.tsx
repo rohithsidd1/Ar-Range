@@ -158,12 +158,38 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
     app.say(s.passwordReset);
   };
 
+  /**
+   * The Save bar, FIXED.
+   *
+   * It was a child of `Screen`, and `Screen` renders its children INSIDE the
+   * body's scroll — so the bar scrolled away with the permission groups and came
+   * back up from the bottom. For the one control that commits every change on
+   * the screen that is wrong twice over: it was unreachable while editing the
+   * last group, and it moved under the thumb as you scrolled.
+   *
+   * `Screen`'s `footer` slot is drawn after the body and outside it, which is
+   * where a bar belongs. `BottomBar` keeps its own hairline top border and its
+   * bottom clearance for the home indicator and the Android navigation bar, so
+   * the bar still sits on paper with a rule above it instead of floating over
+   * the rows.
+   */
+  const saveBar = (
+    <BottomBar>
+      <PrimaryButton
+        label={s.save}
+        onPress={() => navigation.goBack()}
+        busy={activeBusy || permBusy}
+      />
+    </BottomBar>
+  );
+
   // Round 12: the inverted header goes in through `Screen`'s `header` slot and
   // the body through its children, so the 16 under the header's bottom edge is
   // the primitive's. `keyboard` because the reset sheet's field lives here.
   return (
     <Screen
       keyboard
+      footer={saveBar}
       header={
         <AppHeader
         variant="inverted"
@@ -227,13 +253,6 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             </View>
           ))}
       </Stack>
-      <BottomBar>
-        <PrimaryButton
-          label={s.save}
-          onPress={() => navigation.goBack()}
-          busy={activeBusy || permBusy}
-        />
-      </BottomBar>
       {sheetOpen ? (
         <BottomSheet
       title={s.resetPasswordTitle}

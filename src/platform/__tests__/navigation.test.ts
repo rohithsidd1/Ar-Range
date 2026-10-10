@@ -285,9 +285,13 @@ describe('the sheet closes on back, and the screen behind it survives', () => {
     expect(app).toMatch(/ref=\{rootNav\}/);
   });
 
-  it('enables predictive back in the manifest', () => {
+  it('keeps predictive back OFF in the manifest', () => {
+    // With it on, the system consumed the press without consulting the JS
+    // BackHandler and without popping the native stack — back on any pushed
+    // screen finished the activity instead of returning to the previous
+    // screen. Off, the press routes through the handlers and `false` pops.
     const manifest = read('android', 'app', 'src', 'main', 'AndroidManifest.xml');
-    expect(manifest).toContain('android:enableOnBackInvokedCallback="true"');
+    expect(manifest).toContain('android:enableOnBackInvokedCallback="false"');
   });
 });
 

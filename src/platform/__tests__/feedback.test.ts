@@ -176,7 +176,8 @@ describe('scroll defaults on every list', () => {
     expect(ios.overScrollMode).toBe('auto');
     expect(android.bounces).toBe(false);
     expect(android.overScrollMode).toBe('always');
-    expect(android.removeClippedSubviews).toBe(true);
+    // Never clip: sheet hosts live inside these scrollers (see scroll.ts).
+    expect(android.removeClippedSubviews).toBe(false);
     // iOS must not add the notch a second time — `AppHeader` owns it.
     expect(ios.contentInsetAdjustmentBehavior).toBe('never');
     expect(android.contentInsetAdjustmentBehavior).toBe('never');

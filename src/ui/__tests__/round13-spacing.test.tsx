@@ -2,7 +2,7 @@ import fs from 'fs';
 import path from 'path';
 
 import React from 'react';
-import {Dimensions} from 'react-native';
+import {Dimensions, View} from 'react-native';
 import renderer from 'react-test-renderer';
 
 import {
@@ -114,6 +114,11 @@ jest.mock('../../store/useCloudRefresh', () => ({
  * `mock`-prefixed so jest allows the factory to close over it.
  */
 let mockTabRoot = false;
+// `Screen` pushes the iOS half of the status bar declaration through the screen's
+// options, which needs a navigation object these tests do not have.
+jest.mock('../../navigation/statusBar', () => ({
+  useInkHeaderStatusBar: () => {},
+}));
 jest.mock('../../navigation/go', () => ({
   useGo: () => () => {},
   useTabRoot: () => mockTabRoot,
@@ -404,7 +409,10 @@ describe('round 13 #3 — the first element is 16 down, in every mode', () => {
     // Exactly one 16 under the hairline: the toolbar's.
     expect(topsOf(tree).filter(v => v === 16)).toHaveLength(1);
     expect(PRIMITIVES).toMatch(/bodyTopFlush: \{\}/);
-    expect(PRIMITIVES).toMatch(/<BodyTop flush=\{hasToolbar\}>/);
+    // `|| embedded` as well as `hasToolbar`: an embedded child has no header
+    // hairline of its own, and its host's toolbar already carries the 12 below
+    // the sub-tab chips — so the child's own 16 stood down too.
+    expect(PRIMITIVES).toMatch(/<BodyTop flush=\{hasToolbar \|\| embedded\}>/);
   });
 
   it('leaves no first-in-body paddingTop in a screen', () => {
@@ -437,6 +445,115 @@ describe('round 13 #3 — the first element is 16 down, in every mode', () => {
     };
     walk(path.join(ROOT, 'src', 'screens'));
     expect(offenders).toEqual([]);
+  });
+
+  /**
+   * THE REGRESSION ROUND 13 SHIPPED WITH: `BodyTop` was an auto-height `View`
+   * between the `flex: 1` body box and the body's `flex: 1` child, so the
+   * child's flex had no definite height to resolve against and every list-mode
+   * screen — Racks, Catalog, History, Users, the three Inbox tabs — laid out at
+   * zero height. Mounted, virtualised, fed data, invisible.
+   *
+   * Pinned as *behaviour* rather than source text: every `View` on the path
+   * from the shell root down to the list must be `flex: 1`, because a single
+   * auto-height link in that chain is all it takes. The screens themselves are
+   * covered by the "renders a list" suites, so this is the shell half.
+   */
+  describe('the body wrapper passes its height down', () => {
+    /** Merged styles of the nodes on the root→leaf path, root first. */
+    const pathStyles = (tree: renderer.ReactTestRenderer): Array<Record<string, unknown>> => {
+      const chain: Array<Record<string, unknown>> = [];
+      const merged = (v: unknown): Record<string, unknown> => {
+        const out: Record<string, unknown> = {};
+        const flat = (x: unknown): void => {
+          if (!x) return;
+          if (Array.isArray(x)) return x.forEach(flat);
+          if (typeof x === 'object') Object.assign(out, x);
+        };
+        flat(v);
+        return out;
+      };
+      const visit = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        const n = node as {
+          type?: unknown;
+          props?: {style?: unknown};
+          children?: unknown[];
+        };
+        const style = merged(n.props?.style);
+        chain.push(style);
+        (n.children ?? []).forEach(visit);
+      };
+      visit(tree.toJSON());
+      return chain;
+    };
+
+    /** The styles between the shell root and the first host element below it. */
+    const wrapperChain = (
+      tree: renderer.ReactTestRenderer,
+    ): Array<Record<string, unknown>> => {
+      const chain = pathStyles(tree);
+      // Everything before the last `View`-style box is chrome (the header).
+      const start = chain.findIndex(s => s.flex === 1);
+      return chain.slice(start).filter(s => Object.keys(s).length > 0);
+    };
+
+
+    it('keeps a list-mode body resolvable from root to the list', () => {
+      const tree = render(
+        <Screen list contentPadding={{horizontal: 20, bottom: 24}}>
+          <ListProbe style={{flex: 1}} />
+        </Screen>,
+      );
+      // The wrapper between the shell body and the list must be `flex: 1`:
+      // an auto-height box here is what made every list render at zero height.
+      const wrapper = wrapperChain(tree);
+      expect(wrapper.length).toBeGreaterThan(0);
+      expect(wrapper.some(s => s.flex === 1 && s.paddingTop === 16)).toBe(true);
+    });
+
+    it('keeps a custom (scroll=false) body resolvable too', () => {
+      // FindScan's camera plate and Stock's sub-screen host are `flex: 1`
+      // children of this branch; Stock In's body is not, and must not be forced.
+      const flexed = render(
+        <Screen scroll={false}>
+          <View style={{flex: 1}}>
+            <T v="body">plate</T>
+          </View>
+        </Screen>,
+      );
+      expect(
+        wrapperChain(flexed).some(s => s.flex === 1 && s.paddingTop === 16),
+      ).toBe(true);
+
+      const contentSized = render(
+        <Screen scroll={false}>
+          <T v="body">DRAFT</T>
+        </Screen>,
+      );
+      // The 16 is still the only thing added — no forced height on a body that
+      // sizes itself.
+      expect(wrapperChain(contentSized).some(s => s.flex === 1 && s.paddingTop === 16)).toBe(
+        true,
+      );
+    });
+
+    it('does not flex the scroll branch, whose container grows with content', () => {
+      // The scroll body is sized by its content container (`bodyGrow`), so a
+      // flexed wrapper there would fight it rather than help it.
+      const tree = render(
+        <Screen>
+          <T v="body">first</T>
+        </Screen>,
+      );
+      const scroll = findWhere(tree.toJSON(), n => n.type === 'RCTScrollView');
+      expect(scroll).toBeTruthy();
+      const flexedInScroll = pathStyles(tree).filter(
+        s => s.flex === 1 && s.paddingTop === 16,
+      );
+      // Only the shell body is flexed on this branch, and it is not the wrapper.
+      expect(flexedInScroll).toHaveLength(0);
+    });
   });
 });
 
@@ -533,10 +650,32 @@ describe('round 13 #4 — an embedded screen contributes only its body', () => {
     }
   });
 
-  it('declares no system-bar surface when embedded', () => {
-    // Two declarations for one window means the last one wins.
+  it('brings no gutter of its own when embedded, because its host holds it', () => {
+    // `StockScreen`'s body box is padded by the shell's 20. Every embedded child
+    // then padded its own body — or handed its list a `contentPadding.horizontal`
+    // — so all four sub-tabs sat at 40 while the sub-tab chips above them sat at
+    // 20. `0`, not a subtraction: the host owns the one gutter.
+    expect(PRIMITIVES).toMatch(/paddingHorizontal: embedded \? 0 : \(listPad\.horizontal \?\? gutter\)/);
+    expect(PRIMITIVES).toMatch(/paddingHorizontal: embedded \? 0 : gutter, paddingBottom: clearance/);
+    // The non-scroll wrapper stands down the same way.
     expect(PRIMITIVES).toMatch(
-      /useScreenBars\(dark \? 'dark' : 'light', !embedded\)/,
+      /list && contentPadding\s*\? null\s*: embedded\s*\? null\s*: \{paddingHorizontal: gutter\}/,
+    );
+    // ...and the host is what keeps the gutter: it is a `scroll={false}` shell
+    // with no `contentPadding` of its own.
+    const stock = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'screens', 'StockScreen.tsx'),
+      'utf8',
+    );
+    expect(stock).toMatch(/<Screen[\s\S]{0,400}?scroll=\{false\}>/);
+  });
+
+  it('declares no system-bar surface when embedded', () => {
+    // Two declarations for one window means the last one wins. The surface is
+    // `dark ?? inkHeader` — the ink block declares its own, so a screen does not
+    // have to remember — and `!embedded` is what stands the whole call down.
+    expect(PRIMITIVES).toMatch(
+      /useScreenBars\(\(dark \?\? inkHeader\) \? 'dark' : 'light', !embedded\)/,
     );
   });
 });
@@ -559,3 +698,11 @@ const findWhere = (
   }
   return null;
 };
+
+/**
+ * A stand-in for a `FlatList`, as a host element name — a string type renders
+ * to the test tree, so the box the shell wrapped it in is observable without
+ * mounting a virtualised list in a unit test. It takes a `style` so the test
+ * can assert the case that broke: a `flex: 1` child with no flexed parent.
+ */
+const ListProbe = 'ListProbe' as unknown as React.FC<{style?: unknown}>;

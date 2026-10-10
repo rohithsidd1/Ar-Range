@@ -105,6 +105,11 @@ jest.mock('../../store/useCloudRefresh', () => ({
   }),
 }));
 
+// `Screen` pushes the iOS half of the status bar declaration through the screen's
+// options, which needs a navigation object these tests do not have.
+jest.mock('../../navigation/statusBar', () => ({
+  useInkHeaderStatusBar: () => {},
+}));
 jest.mock('../../navigation/go', () => ({
   useGo: () => () => {},
   // Round 13: `Screen` reads the route to tell a tab root from a root-stack
@@ -378,7 +383,10 @@ describe('round 12 #3 — the body top is 16 on every screen, toolbar or not', (
     expect(bodyTops(withToolbar).filter(v => v === space.x4)).toHaveLength(1);
     // The toolbar's own 16 is present, so the gap did not simply disappear.
     expect(bodyTops(withToolbar)).toContain(space.x4);
-    expect(PRIMITIVES).toMatch(/<BodyTop flush=\{hasToolbar\}>/);
+    // `|| embedded` as well as `hasToolbar`: an embedded child has no header
+    // hairline of its own, and its host's toolbar already carries the 12 below
+    // the sub-tab chips — so the child's own 16 stood down too.
+    expect(PRIMITIVES).toMatch(/<BodyTop flush=\{hasToolbar \|\| embedded\}>/);
     expect(PRIMITIVES).toMatch(/bodyTopFlush: \{\}/);
   });
 

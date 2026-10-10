@@ -72,7 +72,13 @@ describe('round 3 #3 — the Camera layers inside the plate', () => {
 
   it('keeps an explicit numeric height on the plate container', () => {
     expect(primitives).toMatch(/height: height \?\? slots\.finderPlate,/);
-    expect(chrome).toMatch(/height: box === 'bare' \? slots\.finderStaffBare : slots\.finderStaff,/);
+    // One height for the plate box and the plate inside it, so the two cannot
+    // drift — `plateHeight` is the bare/full choice both are given.
+    expect(chrome).toMatch(
+      /const plateHeight = box === 'bare' \? slots\.finderStaffBare : slots\.finderStaff;/,
+    );
+    expect(chrome).toMatch(/height: plateHeight,/);
+    expect(chrome).toMatch(/<FinderPlate\s*\n\s*size="staff"\s*\n\s*height=\{plateHeight\}/);
   });
 });
 
@@ -233,12 +239,12 @@ describe('round 3 #10 — role chips filter Users', () => {
 describe('round 3 #11 — the stock overflow opens a menu', () => {
   const body = read('screens', 'stock', 'StockBody.tsx');
 
-  it('opens a BottomSheet with keep, switch-source and cancel-draft', () => {
+  it('opens a BottomSheet with keep and cancel-draft', () => {
     expect(body).toMatch(/<BottomSheet\s*\n\s*visible=\{menuOpen\}/);
     expect(body).toMatch(/label=\{s\.keepDraft\}/);
-    expect(body).toMatch(/label=\{switchLabel\}/);
     expect(body).toMatch(/label=\{s\.cancelDraft\}/);
-    expect(body).toMatch(/scan\.setPreference\(scan\.useCamera \? 'hardware' : 'camera'\)/);
+    // No source switch any more: the camera is the only source.
+    expect(body).not.toMatch(/switchLabel|setPreference|useCamera/);
   });
 
   it('no longer no-ops on the header action', () => {
@@ -252,10 +258,16 @@ describe('round 3 #12 — one list-card anatomy, no double padding', () => {
   const recent = read('screens', 'home', 'parts.tsx');
   const sheetCard = read('screens', 'sheets', 'SheetCard.tsx');
 
-  it('lays the catalog row inline in the Card, numeral on the title line', () => {
+  it('lays the catalog row inline in the Card, numeral trailing the text', () => {
     expect(picker).not.toMatch(/<Row/);
-    expect(picker).toMatch(/titleLine/);
     expect(picker).toMatch(/<Numeral value=\{qty\} unit="units" \/>/);
+    // The numeral is a two-line column (16/22 over 13/18). Nested in the title
+    // line it made that line 40 tall and pushed the barcode to the bottom of
+    // it, so the name and its subheading sat ~19 apart while the number and
+    // `units` sat 5. It is the trailing element now — one padding layer, and
+    // the heading/subheading gap is the 4 the numeral's own two lines keep.
+    expect(picker).not.toMatch(/titleLine/);
+    expect(picker).toMatch(/text: \{flex: 1, minWidth: 0, gap: space\.x1\}/);
   });
 
   it('uses the 48 package frame for a missing photo', () => {
@@ -270,7 +282,16 @@ describe('round 3 #12 — one list-card anatomy, no double padding', () => {
 
   it('puts the Home and Sheets numerals on the title line', () => {
     expect(recent).toMatch(/styles\.recentRow/);
-    expect(sheetCard).toMatch(/styles\.titleLine/);
+    // The boards were told to put the subhead DOWN from the heading and the
+    // count and tags UP against the card's right edge, so the numeral's line is
+    // now `main`, the left column. #12's claim is unchanged — the numeral is the
+    // FIRST thing in the column, not a row of its own above it — and this is the
+    // assertion for it.
+    const left = sheetCard.slice(
+      sheetCard.indexOf('<View style={styles.main}>'),
+      sheetCard.indexOf('<View style={styles.side}>'),
+    );
+    expect(left).toMatch(/<T v="h3" numberOfLines=\{1\}>\s*\{number\}/);
   });
 });
 
@@ -288,7 +309,10 @@ describe('round 3 #13 — history row anatomy', () => {
       cards.indexOf('export const MoveRowCard'),
       cards.indexOf('export const ArrivingCard'),
     );
-    const trail = moveRow.slice(moveRow.indexOf('styles.trail'));
+    // The right column is `side` now — the two-column shape — and the rack tag
+    // is still not in it. Slicing from `styles.trail` would have quietly passed
+    // on an index of -1, which tests nothing at all.
+    const trail = moveRow.slice(moveRow.indexOf('styles.side'));
     expect(moveRow).toMatch(/<RackTag code=\{rack\} picker=\{false\} \/>/);
     expect(trail).not.toMatch(/RackTag/);
   });
@@ -306,12 +330,12 @@ describe('round 3 #13 — history row anatomy', () => {
 describe('round 3 #14 — the camera row is a status, not a toggle', () => {
   const settings = read('screens', 'SettingsScreen.tsx');
 
-  it('shows the ON / OFF tag and opens system Settings', () => {
+  it('shows the ON tag and opens system Settings', () => {
     // Round 10 parity re-measured `6 — Settings` off the DOM: the row draws
-    // `Camera` with the ON tag alone (no caption) and `OFF` when denied.
+    // `Camera` with the ON tag alone (no caption). The camera is the only
+    // source, so there is no OFF state driven by a preference any more.
     expect(settings).toMatch(/on: 'ON',/);
-    expect(settings).toMatch(/text=\{scan\.useCamera \? s\.on : s\.off\}/);
+    expect(settings).toMatch(/text=\{s\.on\}/);
     expect(settings).toMatch(/onPress=\{\(\) => void Linking\.openSettings\(\)\}/);
-    expect(settings).not.toMatch(/sub=\{scan\.useCamera/);
   });
 });

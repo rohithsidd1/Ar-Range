@@ -128,7 +128,8 @@ describe('parity — cards and rows', () => {
 describe('parity — tags', () => {
   it('are 24 high, 12/14 caps on 0.6 tracking', () => {
     expect(buttonMetrics.tag).toBe(24);
-    expect(typeForScale('staff', 'tag')).toEqual({
+    const spec = typeForScale('staff', 'tag');
+    expect(spec).toEqual({
       size: 12,
       lineHeight: 14,
       weight: 'medium',

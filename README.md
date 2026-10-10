@@ -14,9 +14,8 @@ that enforces permissions, state machines, and stock invariants
 (`0 ≤ qty_reserved ≤ on_hand`, one `movements` row per stock change). The
 store (`src/store/`) composes those RPCs into actions and refreshes via
 focus + foreground + 20 s polling — no Realtime. Push (Android FCM) is
-additive; the in-app notification centre always works. Hardware scanner
-ingress (Zebra imager / Bluetooth HID keyboard-wedge) is enabled only while
-a scan screen is focused.
+additive; the in-app notification centre always works. Scanning is
+camera-only (Vision Camera); there is no hardware-scanner ingress.
 
 ## Setup
 

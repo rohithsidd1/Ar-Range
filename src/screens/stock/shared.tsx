@@ -173,9 +173,24 @@ export const useOfferDraft = (
     if (offered.current || paramSheetId || sheetId) {
       return;
     }
+    /**
+     * A draft with no live line is NOT offered.
+     *
+     * The sheet is created BEFORE the first line lands — that is how a scan on
+     * a screen with no sheet gets one — so an empty draft is a real intermediate
+     * state, and a real leftover whenever that first write is refused or the
+     * user walks away mid-scan. `20 — Draft found` then opened on "Draft found ·
+     * 0 lines", which is not work: there is nothing in it to resume, and taking
+     * it just puts the user back on an empty sheet.
+     *
+     * Scoped here, not in `myDrafts`, on purpose. The selector also feeds
+     * `beforeIds` for the first-line write, and the draft being looked for
+     * there has zero lines BY DEFINITION — filtering the selector would make
+     * that write unfindable and silently drop the first line of every sheet.
+     */
     const drafts = appRef.current
       .myDrafts()
-      .filter(s => s.type === type)
+      .filter(s => s.type === type && liveLines(s).length > 0)
       .sort(byCreatedDesc);
     if (drafts.length === 0) {
       return;

@@ -110,10 +110,11 @@ describe('Rack: wrong-rack card names scanned and needed', () => {
     expect(src).toMatch(/tr\('buzzesNote'\)/);
   });
 
-  it('covers gun, camera-off and the Camera/Gun switch', () => {
-    expect(src).toMatch(/tr\('pressTrigger'\)/);
+  it('covers camera-off with a way out, and no source switch', () => {
+    // The gun is gone: no gun card, no Camera/Gun switch, no preference.
     expect(src).toMatch(/tr\('cameraOffTitle'\)/);
-    expect(src).toMatch(/setPreference\('hardware'\)/);
+    expect(src).toMatch(/tr\('openSettingsBtn'\)/);
+    expect(src).not.toMatch(/pressTrigger|gunTitle|setPreference|'hardware'|sourceSwitch/);
   });
 });
 
@@ -123,6 +124,77 @@ describe('Problem: full screens, kind required, voice via useVoiceNote', () => {
   it('asks which pending line first on its own screen', () => {
     expect(src).toMatch(/tr\('whichOne'\)/);
     expect(src).toMatch(/ChildHeader/);
+  });
+
+  it('centres every picker tag that sits in a row, and ends on a red sign out', () => {
+    // `Pill` sets `alignSelf: 'flex-start'` so a pill in a COLUMN keeps its content
+    // width. Every one of these is a `flexDirection: 'row'`, so on a direct child
+    // that alignSelf lands on the VERTICAL axis and pinned the tag to the top while
+    // the text beside it was centred.
+    const settings = read('PickerSettingsScreen.tsx');
+    expect(settings).toMatch(/\{trailing \? <View style=\{styles\.rowTrail\}>\{trailing\}<\/View> : null\}/);
+    // The camera row's ON tag is the one that showed it.
+    expect(settings).toMatch(/text="ON" tone="ok"/);
+    // ...and PROBLEM in a later row.
+    const wide = read('PickerHomeWide.tsx');
+    expect(wide).toMatch(/<View style=\{styles\.tagSlot\}>\s*\n\s*<Pill text="PROBLEM"/);
+    expect(wide).toMatch(
+      /tagSlot: \{\s*\n\s*flexDirection: 'column' as const,\s*\n\s*alignItems: 'flex-start' as const,\s*\n\s*justifyContent: 'center' as const,/,
+    );
+    // The picker's sign out is the same red pill the staff settings screen ends on;
+    // it was `outline`, the only button on that screen that looked like any other
+    // neutral button.
+    expect(settings).toMatch(/variant="destructive"\s*\n\s*picker/);
+    expect(settings).not.toMatch(/variant="outline"\s*\n\s*picker/);
+  });
+
+  it('fills the settings header to the top, and insets the account card', () => {
+    // The same two defects the problem screen had, one line each.
+    const settings = read('PickerSettingsScreen.tsx');
+    // `paddingTop: insets.top` on the root left a dark `ground` band above the
+    // header's `paper` — invisible on staff, obvious on the dark picker palette.
+    expect(settings).toMatch(/topInset=\{insets\.top\}/);
+    expect(settings).not.toMatch(/styles\.root, \{paddingTop: insets\.top\}/);
+    // No `paddingTop` on the body meant the account card sat against the header
+    // while carrying 20 at the sides and the bottom.
+    expect(settings).toMatch(
+      /bodyGrow: \{\s*\n\s*paddingHorizontal: space\.x5,\s*\n\s*paddingTop: space\.x5,/,
+    );
+  });
+
+  it('lets the picker reach settings, and so sign out', () => {
+    // `PickerSettingsScreen` has been registered on the picker stack as `Settings`
+    // — account card, three rows, sign out — with NOTHING in the picker linking to
+    // it. Staff get there through the More tab; the picker has no tabs, and its
+    // header carried only a bell, so a picker could not sign out at all.
+    expect(home).toMatch(/\{icon: 'settings' as const, label: tr\('settingsTitle'\), onPress: \(\) => go\('Settings'\)\}/);
+    // Both branches of the home screen carry it: the one with a sheet and the
+    // "no active sheet" one.
+    expect(home.match(/headerActions=\{settingsAction\}/g)).toHaveLength(2);
+    // `Screen` could only pass a bell and ONE action, which is why the picker's
+    // header had to be hand-rolled to get a second disc at all.
+    const primitives = fs.readFileSync(
+      path.join(__dirname, '..', '..', '..', 'ui', 'primitives.tsx'),
+      'utf8',
+    );
+    expect(primitives).toMatch(/headerActions\?: Array<\{/);
+    expect(primitives).toMatch(/actions=\{headerActions\}/);
+  });
+
+  it('fills the header to the top of the screen, and insets the cards under it', () => {
+    // `paddingTop: insets.top` on the ROOT left the header's background starting
+    // below the status bar with the page's ground above it. Invisible in the light
+    // palette, where ground and paper are both white; obvious on the picker, which
+    // runs dark with ground #0E0E0E and paper #161616 — a dark band across the
+    // very top of the screen.
+    expect(src).toMatch(/topInset=\{insets\.top\}/);
+    expect(src).not.toMatch(/styles\.root, \{paddingTop: insets\.top\}/);
+    // The body does not render through `Screen`, so nothing supplied the shell's
+    // 16 under the hairline and the first card sat against it — with 20 at the
+    // sides. 20 on all four now.
+    expect(src).toMatch(
+      /bodyGrow: \{\s*\n\s*paddingHorizontal: space\.x5,\s*\n\s*paddingTop: space\.x5,/,
+    );
   });
 
   it('gates SEND on line + kind', () => {
@@ -163,10 +235,13 @@ describe('PickerLine: rack gate and navigation', () => {
 });
 
 describe('Picker settings + messages: dedicated screens', () => {
-  it('settings carries account, five rows and sign out', () => {
+  it('settings carries account, three rows and sign out', () => {
     const src = read('PickerSettingsScreen.tsx');
     expect(src).toMatch(/ChildHeader/);
-    expect(src).toMatch(/tr\('scanWith'\)/);
+    // Language, camera, sound — the scan-source row and gun toggle are gone
+    // with the gun.
+    expect(src).not.toMatch(/tr\('scanWith'\)/);
+    expect(src).toMatch(/tr\('cameraTitle'\)/);
     expect(src).toMatch(/tr\('soundWord'\)/);
     expect(src).toMatch(/tr\('signOutBtn'\)/);
     expect(src).toMatch(/<BottomSheet/);

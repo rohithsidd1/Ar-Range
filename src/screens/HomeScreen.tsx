@@ -301,15 +301,23 @@ const makeStyles = (color: Colors) => ({
 });
 
 /**
- * KICKER — one zone's caps title with its count, as `7 — Manager` draws
- * NEEDS ATTENTION, TODAY and RECENT SHEETS: 13/16 caps on 0.8 tracking
- * with the count in 13/18 secondary on the same line.
+ * KICKER — one zone's heading with its count, over Needs attention, Today and
+ * Recent sheets.
+ *
+ * SENTENCE CASE, not caps. The frames draw these as 13 pt caps on 0.8 tracking,
+ * and set in caps they read as three more labels competing with the tags and
+ * the buttons around them — on a screen whose whole job is "what needs me".
+ * So the title is the `section` role: 15/20 medium, sentence case, the same one
+ * the list groups use for `New` and `Earlier`. That is a size UP and a weight
+ * UP from the 13 pt caps it replaces, so the hierarchy is kept by being more
+ * prominent, not by being shoutier — and the count beside it stays 13/18
+ * secondary, which is what makes the heading read as the heading.
  */
 const Kicker = ({title, meta}: {title: string; meta?: string}) => {
   const styles = useThemedStyles(makeStyles);
   return (
     <View style={styles.kicker}>
-      <T v="label" numberOfLines={1}>
+      <T v="section" numberOfLines={1}>
         {title}
       </T>
       {meta ? (

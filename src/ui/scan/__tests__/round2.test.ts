@@ -20,11 +20,14 @@ const body = fs.readFileSync(
 );
 
 describe('round 2 #2 — caption and chrome sit inside the gutter', () => {
-  it('wraps both in the body gutter, never full-bleed', () => {
-    expect(body).toMatch(
-      /<View style=\{\[styles\.chromeWrap, \{paddingHorizontal: gutter\}\]\}>/,
-    );
+  it('wraps both in one gutter, never full-bleed and never twice', () => {
+    // The gutter is `Screen`'s, and it pads the body the stock screens hand
+    // it — so `StockBody` must NOT add it again, or the caption, the plate and
+    // every body row sit 40 in. And the header is `Screen`'s `header` slot, so
+    // it is the one full-width element.
+    expect(body).toMatch(/<View style=\{styles\.chromeWrap\}>/);
     expect(body).toMatch(/styles\.chromeWrap/);
+    expect(body).not.toMatch(/paddingHorizontal: gutter/);
   });
 
   it('insets the plate itself, so only the header is full-width', () => {
@@ -33,11 +36,10 @@ describe('round 2 #2 — caption and chrome sit inside the gutter', () => {
 });
 
 describe('round 2 #3 — the camera chain asks, resolves and reports', () => {
-  it('auto resolves to camera when no gun has been heard', () => {
-    // `ScanSourceProvider` pulls native modules jest cannot mount, so the
-    // resolver is pinned as source: explicit camera wins, zebra wins over
-    // HID, an explicit hardware choice or a heard HID takes the gun, and
-    // the fallthrough is the camera.
+  it('is camera-only: no gun, no resolver, no native bridge', () => {
+    // The hardware gun (HID wedge, Zebra imager) was removed from the app:
+    // `ScanSourceProvider` is a camera-always stub, so there is no resolver
+    // chain and no native module to mock.
     const provider = fs.readFileSync(
       path.join(
         __dirname,
@@ -49,18 +51,23 @@ describe('round 2 #3 — the camera chain asks, resolves and reports', () => {
       ),
       'utf8',
     );
-    expect(provider).toMatch(/if \(preference === 'camera'\) return 'camera';/);
-    expect(provider).toMatch(/if \(zebra\) return 'zebra';/);
-    expect(provider).toMatch(
-      /if \(preference === 'hardware' \|\| hidLive\) return 'hid';/,
-    );
-    expect(provider).toMatch(/return 'camera';/);
+    expect(provider).toMatch(/useCamera: true/);
+    // Code, not comments: no resolver, no native bridge, no gun identifiers.
+    const code = provider.replace(/\/\*[\s\S]*?\*\//g, '');
+    expect(code).not.toMatch(/hardware|zebra|hid|native|NativeModules/i);
+    expect(code).not.toMatch(/setPreference|ScanPreference/);
+    expect(fs.existsSync(
+      path.join(__dirname, '..', '..', '..', 'scan', 'native.ts'),
+    )).toBe(false);
   });
 
   it('asks the OS on mount when never asked, never re-asks a refusal', () => {
     expect(chrome).toMatch(/Camera\.getCameraPermissionStatus\(\)/);
     expect(chrome).toMatch(/!== 'not-determined'/);
-    expect(chrome).toMatch(/void requestPermission\(\)\.then/);
+    // The promise is fired for its effect on the OS, not for a value to print:
+    // there is no permission readout on the plate any more (see below).
+    expect(chrome).toMatch(/void requestPermission\(\);/);
+    expect(chrome).not.toMatch(/setPerm/);
   });
 
   it('keeps the denied state on the Camera-off card with Open settings', () => {
@@ -76,11 +83,23 @@ describe('round 2 #3 — the camera chain asks, resolves and reports', () => {
     expect(chrome).toMatch(/isActive=\{focused && !paused\}/);
   });
 
-  it('prints the dev readout with permission, source, device and gate', () => {
-    expect(chrome).toMatch(/\{__DEV__ \? \(/);
-    expect(chrome).toMatch(/perm:\$\{perm\} src:\$\{ingress\.kind\}/);
-    expect(chrome).toMatch(/dev:\$\{device \? 'y' : 'n'\}/);
-    expect(chrome).toMatch(/active:\$\{/);
+  it('prints nothing over the live preview', () => {
+    // The `perm:` / `src:` / `dev:` / `active:` readout was a `__DEV__` overlay
+    // drawn on top of the camera plate. On a device that line is the first
+    // thing anyone sees with the camera on, so the plate carries no text but
+    // its own hint pill. The state it reported is still reachable: the denied
+    // case draws `CameraOff`, and the gate is on the `Camera` itself.
+    expect(chrome).not.toMatch(/__DEV__/);
+    expect(chrome).not.toMatch(/perm:/);
+    expect(chrome).not.toMatch(/devOverlay/);
+  });
+
+  it('draws the camera plate and always keeps the search', () => {
+    // The Camera/Gun two-up and the gun branch are gone with the gun: the
+    // plate is always the camera plate and the catalog search is unconditional.
+    expect(chrome).not.toMatch(/gunWins|HardwarePlate|SourceRow/);
+    expect(chrome).toMatch(/<FinderPlate/);
+    expect(chrome).toMatch(/<SearchField/);
   });
 });
 
@@ -89,9 +108,13 @@ describe('round 2 #4 — the catalog lists on an empty query', () => {
     expect(hit('', 'Detergent', '8901', 'C-03')).toBe(true);
   });
 
-  it('lists all skus while no lines exist, never on camera permission', () => {
-    expect(picker).toMatch(/linesEmpty\?: boolean/);
-    expect(picker).toMatch(/if \(!q && !linesEmpty\) \{\s*return null;\s*\}/);
+  it('lists all skus, bounded only by its own browse limit', () => {
+    expect(picker).not.toMatch(/linesEmpty/);
+    expect(picker).not.toMatch(/return null;/);
+    expect(picker).toMatch(/browseLimit\?: number/);
+    // Never bounded by the sheet's lines (the screen decides which ONE list the
+    // body holds) and never by the camera.
+    expect(picker).toMatch(/const browsing = q === '' && rows\.length > browseLimit;/);
     expect(picker).not.toMatch(/hasPermission|useCamera/);
   });
 

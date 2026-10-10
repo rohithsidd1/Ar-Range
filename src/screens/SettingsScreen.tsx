@@ -4,17 +4,17 @@ import {Linking, Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useScanSource, type ScanPreference} from '../scan/ScanSourceProvider';
 import {useAppData} from '../store/AppStore';
 import {LANGS} from '../i18n/strings';
 import {appVersion} from '../lib/version';
 import {ROLE_LABEL} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import type {ThemePref} from '../theme';
-import {buttonMetrics, layout, space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
 import {
   AppHeader,
+  BottomBar,
   BottomSheet,
   Card,
   Field,
@@ -23,7 +23,6 @@ import {
   Row,
   Screen,
   TextButton,
-  Toggle,
 } from '../ui/primitives';
 import {T} from '../ui/T';
 import {confirm} from '../platform';
@@ -38,17 +37,9 @@ type Props = NativeStackScreenProps<RootStackParamList, 'Settings'>;
 export const settingsStrings = {
   title: 'SETTINGS',
   back: 'Back',
-  cameraOff: 'Camera is off',
-  openSystemSettings: 'Settings',
   scanning: 'Scanning',
-  scanWith: 'Scan with',
-  scanAuto: 'Auto',
-  scanCamera: 'Camera',
-  scanGun: 'Gun',
-  gunCapture: 'Gun capture',
   camera: 'Camera',
   on: 'ON',
-  off: 'OFF',
   display: 'Display',
   theme: 'Theme',
   themeLight: 'Light',
@@ -65,7 +56,6 @@ export const settingsStrings = {
   signOut: 'Sign out',
   signOutTitle: 'Sign out?',
   signOutBody: 'You will need your email and password to sign back in.',
-  chooseScan: 'Scan with',
   chooseTheme: 'Theme',
   chooseLanguage: 'Language',
 };
@@ -76,27 +66,25 @@ export const settingsStrings = {
  * Matched to the `6 — Settings` / `6 — Camera off` frames in
  * `design/pages/04-shared.html` (renders:
  * `design/renders/step6/06-*.png`): a centred caps header, the profile card
- * (48 initial disc, name, email, role tag), the camera-off card when the
- * camera is off, then `Scanning` (scan-source row, gun-capture toggle,
- * camera ON/OFF tag), `Display` (theme, language) and `Godown` (godown
- * rename inline, people) — each a bordered card of chevron rows — with the
- * 56 white sign-out pill and the centred version below.
+ * (48 initial disc, name, email, role tag), then `Scanning` (camera row),
+ * `Display` (theme, language) and `Godown` (godown rename inline, people) —
+ * each a bordered card of chevron rows — with the 56 white sign-out pill
+ * and the centred version below.
  *
- * Scan source, theme and language open platform bottom sheets; sign-out
+ * Theme and language open platform bottom sheets; sign-out
  * confirms through the platform dialog. Toggles and prefs work as today.
  */
 export const SettingsScreen = ({navigation}: Props) => {
   const s = settingsStrings;
   const go = useGo();
   const app = useAppData();
-  const scan = useScanSource();
   const {color, pref, setPref} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [editing, setEditing] = useState(false);
   const [godownName, setGodownName] = useState('');
   const [saving, setSaving] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
-  const [sheet, setSheet] = useState<'scan' | 'theme' | 'lang' | null>(null);
+  const [sheet, setSheet] = useState<'theme' | 'lang' | null>(null);
 
   const me = app.me;
   if (!me) {
@@ -140,12 +128,6 @@ export const SettingsScreen = ({navigation}: Props) => {
     }
   };
 
-  const scanLabel =
-    scan.preference === 'auto'
-      ? s.scanAuto
-      : scan.preference === 'camera'
-        ? s.scanCamera
-        : s.scanGun;
   const themeLabel =
     pref === 'light' ? s.themeLight : pref === 'dark' ? s.themeDark : s.themeSystem;
   const langLabel =
@@ -177,12 +159,35 @@ export const SettingsScreen = ({navigation}: Props) => {
 
   // Round 12: the shell is `Screen`. The godown-name row is the one input here,
   // so `keyboard` asks it for the avoidance view, and the 16 under the header
+  /**
+   * Sign out, FIXED, in `Screen`'s `footer` slot.
+   *
+   * It was the last thing in the body's scroll, so it was the one control on the
+   * screen you had to scroll to reach — on a settings screen whose whole purpose
+   * is that control, and at the bottom of a long list of toggles. It also moved
+   * as you scrolled, so it was never where you last left it.
+   *
+   * The version line stays in the scroll: it is metadata about the build, not an
+   * action, and it reads as the last line of the page rather than as a bar.
+   */
+  const signOutBar = (
+    <BottomBar>
+      <PrimaryButton
+        variant="destructive"
+        label={s.signOut}
+        onPress={signOut}
+        busy={signingOut}
+      />
+    </BottomBar>
+  );
+
   // hairline comes from the primitive rather than this file's own padding.
   return (
     <>
       <Screen
         keyboard
-        bodyBottom={space.x6}
+        bodyBottom={space.x0}
+        footer={signOutBar}
         header={
           <AppHeader
             variant="child"
@@ -215,35 +220,6 @@ export const SettingsScreen = ({navigation}: Props) => {
           </View>
         </Card>
 
-        {!scan.useCamera ? (
-          <View style={styles.bannerWrap}>
-            {/* `6 — Camera off` draws this as a plain card — a 36 amber disc
-                beside the 16 title with the underlined word on the right —
-                not a tinted banner, so it is drawn here and not in Banner. */}
-            <Card>
-              <View style={styles.cameraOffRow}>
-                <View style={[styles.cameraOffDisc, {backgroundColor: color.tint.amber}]}>
-                  <Icon name="camera-off" size={20} color={color.statusIcon.amber} />
-                </View>
-                <T v="h3" numberOfLines={1} style={styles.cameraOffText}>
-                  {s.cameraOff}
-                </T>
-                <Pressable
-                  onPress={() => void Linking.openSettings()}
-                  hitSlop={8}
-                  accessibilityRole="button"
-                  accessibilityLabel={s.openSystemSettings}
-                  android_ripple={rippleFor('pill', color.divider)}
-                  style={state => [styles.cameraOffLink, pressedStyle('pill')(state)]}>
-                  <T v="btn" color="primary" style={styles.cameraOffLinkLabel}>
-                    {s.openSystemSettings}
-                  </T>
-                </Pressable>
-              </View>
-            </Card>
-          </View>
-        ) : null}
-
         {!pickerOnly ? (
           <>
             <View style={styles.kicker}>
@@ -252,33 +228,6 @@ export const SettingsScreen = ({navigation}: Props) => {
               </T>
             </View>
             <Card gapless>
-              <Row
-                leading={
-                  <View style={styles.icon}>
-                    <Icon name="scan-line" size={20} color={color.ink} />
-                  </View>
-                }
-                title={s.scanWith}
-                sub={scanLabel}
-                onPress={() => setSheet('scan')}
-              />
-              <View style={styles.hairline} />
-              <Row
-                leading={
-                  <View style={styles.icon}>
-                    <Icon name="bluetooth" size={20} color={color.ink} />
-                  </View>
-                }
-                title={s.gunCapture}
-                trailing={
-                  <Toggle
-                    value={scan.hidCapture}
-                    onChange={scan.setHidCapture}
-                    label={s.gunCapture}
-                  />
-                }
-              />
-              <View style={styles.hairline} />
               <Row
                 leading={
                   <View style={styles.icon}>
@@ -292,8 +241,8 @@ export const SettingsScreen = ({navigation}: Props) => {
                 // draws `Camera` with the ON tag alone).
                 trailing={
                   <Pill
-                    text={scan.useCamera ? s.on : s.off}
-                    tone={scan.useCamera ? 'ok' : 'neutral'}
+                    text={s.on}
+                    tone="ok"
                   />
                 }
                 onPress={() => void Linking.openSettings()}
@@ -398,14 +347,6 @@ export const SettingsScreen = ({navigation}: Props) => {
           </>
         ) : null}
 
-        <View style={styles.signOut}>
-          <PrimaryButton
-            variant="outline"
-            label={s.signOut}
-            onPress={signOut}
-            busy={signingOut}
-          />
-        </View>
         <T v="caption" color="secondary" align="center" style={styles.version}>
           {appVersion()}
         </T>
@@ -413,26 +354,12 @@ export const SettingsScreen = ({navigation}: Props) => {
         visible={sheet !== null}
         onClose={() => setSheet(null)}
         title={
-          sheet === 'scan'
-            ? s.chooseScan
-            : sheet === 'theme'
-              ? s.chooseTheme
-              : sheet === 'lang'
-                ? s.chooseLanguage
-                : undefined
+          sheet === 'theme'
+            ? s.chooseTheme
+            : sheet === 'lang'
+              ? s.chooseLanguage
+              : undefined
         }>
-        {sheet === 'scan'
-          ? ([
-              {label: s.scanAuto, value: 'auto'},
-              {label: s.scanCamera, value: 'camera'},
-              {label: s.scanGun, value: 'hardware'},
-            ] as Array<{label: string; value: ScanPreference}>).map(o =>
-              optionRow(o.label, scan.preference === o.value, () => {
-                scan.setPreference(o.value);
-                setSheet(null);
-              }),
-            )
-          : null}
         {sheet === 'theme'
           ? ([
               {label: s.themeLight, value: 'light'},
@@ -477,29 +404,6 @@ const makeStyles = (color: Colors) => ({
     flexShrink: 0,
   },
   profileText: {flex: 1, minWidth: 0},
-  bannerWrap: {paddingTop: space.x4},
-  /** The `6 — Camera off` card: one 48 row, 36 amber disc, title, link. */
-  cameraOffRow: {
-    minHeight: 48,
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x3,
-  },
-  cameraOffDisc: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
-    flexShrink: 0,
-  },
-  cameraOffText: {flex: 1, minWidth: 0},
-  /** 48 min hit, underlined 15/20 word parked at the row's right. */
-  cameraOffLink: {
-    minHeight: buttonMetrics.minTap,
-    justifyContent: 'center' as const,
-  },
-  cameraOffLinkLabel: {textDecorationLine: 'underline' as const},
   // Section title: 15/20 ink, 24 above / 10 below the card (`6 — Settings`).
   kicker: {paddingTop: space.x6, paddingBottom: layout.cardGap},
   /** 20 px glyph in a 36 px sunken circle. */
@@ -525,7 +429,6 @@ const makeStyles = (color: Colors) => ({
     gap: space.x2,
     paddingTop: space.x2,
   },
-  signOut: {paddingTop: space.x6},
   version: {paddingTop: space.x3},
   // Sheet option: 56 row, label left, check right.
   option: {

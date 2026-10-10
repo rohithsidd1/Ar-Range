@@ -96,6 +96,11 @@ jest.mock('../../store/AppStore', () => ({
  * a navigator. Nothing here is about polling, so the hook is stubbed at its
  * boundary rather than wrapped in a real `NavigationContainer`.
  */
+// `Screen` pushes the iOS half of the status bar declaration through the screen's
+// options, which needs a navigation object these tests do not have.
+jest.mock('../../navigation/statusBar', () => ({
+  useInkHeaderStatusBar: () => {},
+}));
 jest.mock('../../navigation/go', () => ({
   useGo: () => () => {},
   // Round 13: `Screen` reads the route to tell a tab root from a root-stack

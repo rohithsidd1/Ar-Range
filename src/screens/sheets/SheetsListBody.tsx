@@ -3,7 +3,13 @@ import {RefreshControl, ScrollView, View} from 'react-native';
 
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
-import {refreshControlProps, scrollDefaults} from '../../platform';
+import {useTabRoot} from '../../navigation/go';
+import {
+  refreshControlProps,
+  scrollDefaults,
+  scrollUnderClearance,
+  useEdges,
+} from '../../platform';
 import type {Sheet} from '../../store/types';
 import {
   BottomSheet,
@@ -76,7 +82,19 @@ export const SheetsListBody: React.FC<{
 }) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter, contentMax} = useLayout();
+  const {contentMax} = useLayout();
+  /**
+   * THE BOTTOM CLEARANCE IS THE SCROLL'S.
+   *
+   * The shell no longer pads the box that wraps a custom body — that box does
+   * not scroll, so padding it just shortens the viewport and leaves a band of
+   * dead surface above the tab bar that no scroll can reach (the sheets board is
+   * what that looked like). So the scroll carries it, on its content container,
+   * which is the only place it scrolls with the rows. A tab root clears 16: the
+   * tab bar is outside the content area, so the body only has to clear its own
+   * last row. Everywhere else it is the home indicator plus 16.
+   */
+  const clearance = scrollUnderClearance(useEdges().bottomInset, useTabRoot());
 
 
   if (state === 'offline') {
@@ -89,7 +107,7 @@ export const SheetsListBody: React.FC<{
   }
   if (state === 'busy') {
     return (
-      <View style={[styles.skeleton, {paddingHorizontal: gutter}]}>
+      <View style={styles.skeleton}>
         {[0, 1, 2].map(i => (
           <Skeleton key={i} h={106} />
         ))}
@@ -118,16 +136,39 @@ export const SheetsListBody: React.FC<{
       contentContainerStyle={[
         styles.body,
         contentColumnStyle(contentMax),
-        {paddingHorizontal: gutter},
+        {paddingBottom: clearance},
       ]}>
+      {/*
+        NO gutter here, and that is the point. This body goes through the shell's
+        non-scroll branch, which already pads the body box by the gutter — the
+        same one the toolbar pads itself with. The list used to add its own on
+        top of that, and each section used to add a third, so the cards sat 40 in
+        while the search field and the chip row sat 20 in. One gutter, from the
+        shell, and the board's two halves share an edge at every ratio.
+      */}
+      {/*
+        The free pickers get their own gap above, on purpose, instead of
+        inheriting the toolbar's 12 and nothing else. The strip is a SECTION —
+        the first block on the board, of several — and the sheet groups under it
+        all open with the `row` heading's 14; the strip was opening with a
+        padding that belonged to the toolbar and happened to be all it had. This
+        is the section's own top padding, and it is the one number that decides
+        how far the board breathes under the filters.
+      */}
       {pickerNames.length > 0 ? (
-        <View style={{paddingHorizontal: gutter}}>
+        <View style={styles.pickerSection}>
           <FreePickersCard names={pickerNames} tone="ok" />
         </View>
       ) : null}
       {sections.map(sec => (
-        <View key={sec.title} style={{paddingHorizontal: gutter}}>
-          <SectionHeader title={sec.title} meta={`${sec.rows.length}`} />
+        <View key={sec.title}>
+          {/*
+            `row`, because the frames draw it that way: on `22 — All` the group
+            title sits at x 21 and its count at x 385 of the SAME line, flush
+            with the cards' own edges. Stacked, the count fell under the title at
+            the left and the heading read as two unrelated words.
+          */}
+          <SectionHeader row title={sec.title} meta={`${sec.rows.length}`} />
           <CardFlow>
             {sec.rows.map(row => (
               <View key={row.id}>{renderCard(row)}</View>
@@ -162,5 +203,7 @@ export const NewSheetSheet: React.FC<{
 
 const makeStyles = (_color: Colors) => ({
   body: {paddingBottom: space.x6},
+  /** The section's own gap above the free-pickers strip. */
+  pickerSection: {paddingTop: space.x4},
   skeleton: {gap: space.x3, paddingTop: space.x2},
 });

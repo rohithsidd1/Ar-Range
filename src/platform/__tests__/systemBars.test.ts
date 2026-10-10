@@ -43,6 +43,29 @@ describe('the system bars follow the surface a screen declares', () => {
     );
   });
 
+  it('inverts the page answer for a screen topped by the ink block', async () => {
+    const nav = await loadFor('ios', 'navigation');
+    const {statusBarStyleFor, statusBarStyleForInk} = nav;
+    // The ink block IS `color.ink`, so it is the one surface whose glyphs are
+    // the OPPOSITE of the page's. Asserted as a disagreement, not as a literal
+    // expression: a copy of `statusBarStyleFor` satisfies any expression-shaped
+    // assertion and leaves an invisible clock on a black header, which is exactly
+    // what happened once.
+    //
+    //  - light theme: ink near-black -> the page wants dark glyphs, the block
+    //    wants light ones.
+    //  - dark theme: ink near-white -> the page wants light glyphs, the block
+    //    wants dark ones.
+    const lightTheme = {ink: '#111111'} as never;
+    const darkTheme = {ink: '#F2F2F2'} as never;
+    expect(statusBarStyleFor(lightTheme)).toBe(statusBarStyleForSurface('light'));
+    expect(statusBarStyleForInk(lightTheme)).toBe(statusBarStyleForSurface('dark'));
+    expect(statusBarStyleForInk(lightTheme)).not.toBe(statusBarStyleFor(lightTheme));
+    expect(statusBarStyleFor(darkTheme)).toBe(statusBarStyleForSurface('dark'));
+    expect(statusBarStyleForInk(darkTheme)).toBe(statusBarStyleForSurface('light'));
+    expect(statusBarStyleForInk(darkTheme)).not.toBe(statusBarStyleFor(darkTheme));
+  });
+
   it('hands the platform library a style, and never imports it directly', () => {
     const edges = code(read('src', 'platform', 'edges.ts'));
     expect(edges).toMatch(/require\('react-native-edge-to-edge'\)\.SystemBars/);
@@ -60,9 +83,13 @@ describe('the system bars follow the surface a screen declares', () => {
     const primitives = read('src', 'ui', 'primitives.tsx');
     // Round 13: still one call site, now with an `active` flag so an embedded
     // screen declares nothing — its host already declared this window's surface.
+    // The surface itself is `dark ?? inkHeader`: a screen whose header is the
+    // ink block declares `dark` by handing `Screen` that header, which is how
+    // the four detail screens stopped drawing dark glyphs on ink.
     expect(primitives).toMatch(
-      /useScreenBars\(dark \? 'dark' : 'light', !embedded\)/,
+      /useScreenBars\(\(dark \?\? inkHeader\) \? 'dark' : 'light', !embedded\)/,
     );
+    expect(primitives).toMatch(/variant === 'inverted'/);
     expect(primitives.match(/useScreenBars\(/g)).toHaveLength(1);
 
     // No screen reaches for the library or for Platform.OS.

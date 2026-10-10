@@ -60,7 +60,7 @@ const feedbackStyles = {
  * `FillBar` and every `Banner` is shown with the word that gives it meaning.
  */
 export const ContentGroups: React.FC<{s: GalleryState}> = ({s}) => {
-  const {auto, setAuto, gun, setGun} = s;
+  const {auto, setAuto} = s;
   const {color} = useTheme();
   return (
     <>
@@ -174,14 +174,6 @@ export const ContentGroups: React.FC<{s: GalleryState}> = ({s}) => {
               sub="Auto"
               trailing={
                 <Toggle value={auto} onChange={setAuto} label="Scan with Auto" />
-              }
-            />
-            <Hairline />
-            <SettingRow
-              icon="info"
-              title="Gun capture"
-              trailing={
-                <Toggle value={gun} onChange={setGun} label="Gun capture" />
               }
             />
           </Card>

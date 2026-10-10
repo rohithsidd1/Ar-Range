@@ -13,9 +13,26 @@ import {pressedStyle, rippleFor} from './press';
 /**
  * TAB BAR — the renderer for `@react-navigation/bottom-tabs`.
  *
- * Built here rather than styled through `tabBarStyle` because the design's bar
- * has a per-item active treatment (green icon, green label, 4 px dot) that
- * the navigator's option API cannot express.
+ * Built here rather than styled through `tabBarStyle` because the bar has a
+ * per-item active treatment — an ORANGE icon and label — that the navigator's
+ * option API cannot express.
+ *
+ * THE ACTIVE COLOUR, and the dot that is not there any more.
+ *
+ * Selection used to be green (`status.green`) plus a 4 px dot under the label,
+ * which is three signals for one fact and put the bar's only colour next to the
+ * green that also means "healthy" everywhere else in the app. It is now the
+ * palette's own orange and nothing else: the icon takes `status.amber.icon` —
+ * the amber the design reserves for orange GRAPHICS — and the label takes the
+ * `warn` tone, which is `statusText.amber`, the orange it reserves for orange
+ * TEXT. Two tokens, one meaning, chosen from the two the palette documents for
+ * those two jobs rather than picked by eye.
+ *
+ * `docs/DESIGN.md` says "there is no brand accent" and that colour appears only
+ * as a status tint, so this is a deliberate departure and worth naming: it is the
+ * first accent in the app. It is legal under the design's own rule — "every
+ * coloured element also carries an icon or a word" — because the selected tab is
+ * an icon and a word.
  *
  * Round 4 removed the flow-screen hiding: details sit above the tabs at the
  * root, so the bar is covered by structure and never needs to hide itself.
@@ -98,7 +115,9 @@ export const TabBar: React.FC<TabBarProps> = ({
             ? options.tabBarLabel
             : (options.title ?? route.name);
         const on = index === state.index;
-        const tint = on ? statusTokens.green.text : mono.textSecondary;
+        // The orange the palette holds for graphics; the label below takes the
+        // matching text amber through the `warn` tone.
+        const tint = on ? statusTokens.amber.icon : mono.textSecondary;
         const badge = options.tabBarBadge;
         return (
           <Pressable
@@ -138,20 +157,12 @@ export const TabBar: React.FC<TabBarProps> = ({
             </View>
             <T
               v="tab"
-              color={on ? 'ok' : 'secondary'}
+              color={on ? 'warn' : 'secondary'}
               align="center"
               numberOfLines={1}
               style={tabStyles.label}>
               {label}
             </T>
-            <View
-              style={[
-                tabStyles.dot,
-                {
-                  backgroundColor: on ? statusTokens.green.text : 'transparent',
-                },
-              ]}
-            />
           </Pressable>
         );
       })}

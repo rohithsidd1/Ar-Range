@@ -4,7 +4,6 @@ import {Pressable, View} from 'react-native';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {slots, space, type PillTone, type TextTone} from '../../theme/tokens';
 import {pressedStyle, rippleFor} from '../../platform';
-import {Icon} from '../../ui/Icon';
 import {Card, PhotoFrame, Pill} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {ValueUnit} from './RackCards';
@@ -52,7 +51,7 @@ export const RackContentsCard = ({
   const styles = useThemedStyles(makeStyles);
   const tone = availableTone(line);
   return (
-    <Card gapless onPress={onPress} chevron={false}>
+    <Card gapless onPress={onPress}>
       <View style={styles.row}>
         <PhotoFrame size={48} icon="package" />
         <View style={styles.main}>
@@ -85,7 +84,6 @@ export const RackContentsCard = ({
             {line.incoming > 0 ? <Pill text={s.incoming} tone="in" /> : null}
           </View>
         </View>
-        <Icon name="chevron-right" size={20} color={color.n600} />
       </View>
     </Card>
   );
@@ -113,10 +111,9 @@ export const RackMoveCard = ({
   qty?: string;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Card gapless onPress={onPress} chevron={false}>
+    <Card gapless onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.main}>
           <T v="h3" numberOfLines={2}>
@@ -137,7 +134,6 @@ export const RackMoveCard = ({
               {qty}
             </T>
           ) : null}
-          <Icon name="chevron-right" size={20} color={color.n600} />
         </View>
       </View>
     </Card>

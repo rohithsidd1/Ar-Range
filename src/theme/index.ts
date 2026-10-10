@@ -255,6 +255,32 @@ export const semantic = (c: Colors) => ({
 export type Semantic = ReturnType<typeof semantic>;
 
 /**
+ * The style for a NUMBER THE USER TYPES — the stock line editor's quantity
+ * field. It is the `numeral` role, not the `input` role `inputTextStyle` uses:
+ * a `Stepper` that becomes editable must not change size or weight, so the
+ * typed digits sit exactly where the read-only ones were. Tabular figures, so
+ * the value does not jitter sideways while it is being edited. Same reason it
+ * lives here as `inputTextStyle` — the `fontSize:`/`fontFamily:` ban in
+ * screens and ui primitives stays intact.
+ */
+export const typedNumberStyle = (
+  c: Colors,
+  role: 'numeral' | 'hero' = 'numeral',
+): TextStyle => {
+  const spec = typeFor('staff', role);
+  return {
+    fontFamily: font.medium,
+    fontSize: spec.size,
+    lineHeight: spec.lineHeight,
+    letterSpacing: spec.letterSpacing,
+    fontVariant: ['tabular-nums'],
+    color: c.ink,
+    includeFontPadding: false,
+    ...androidTextMetrics(),
+  };
+};
+
+/**
  * Body input style for TextInput. Lives here — not in src/ui — so the
  * `fontSize:`/`fontFamily:` ban in screens/ui keeps holding while inputs
  * still match the design's `input` role (15/20 regular).
@@ -277,14 +303,19 @@ export const inputTextStyle = (c: Colors): TextStyle => {
  * with 0.6 tracking, and it is the only place a 12 pt label is permitted.
  * Lives here for the same lint reason as `inputTextStyle`.
  */
-export const labelSmStyle = (textColor: string): TextStyle => ({
-  fontFamily: font.medium,
-  fontSize: 12,
-  lineHeight: 14,
-  letterSpacing: 0.6,
-  textTransform: 'uppercase',
-  color: textColor,
-});
+export const labelSmStyle = (textColor: string): TextStyle => {
+  // The `tag` role, resolved — so this is the same 12/14/0.6 as a literal would
+  // be, and can never drift from the role it stands for.
+  const spec = typeFor('staff', 'tag');
+  return {
+    fontFamily: font.medium,
+    fontSize: spec.size,
+    lineHeight: spec.lineHeight,
+    letterSpacing: spec.letterSpacing,
+    textTransform: 'uppercase',
+    color: textColor,
+  };
+};
 
 const THEME_KEY = '@arrange/theme';
 

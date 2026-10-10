@@ -52,6 +52,17 @@ export const useStockIn = (
   const [assignBusy, setAssignBusy] = useState(false);
   const [units, setUnits] = useState(1);
   const [boxes, setBoxes] = useState(1);
+  /**
+   * Units in one box, for THIS line — the catalog's pack size on open, and the
+   * user's to change while the sheet is up.
+   *
+   * It is state rather than a read of `sku.pack` because it is written: the
+   * line carries the pack it was counted with (`packQty`), so a sheet that
+   * said 12 units a box and a catalog that says 10 must not collapse into one
+   * number. Seeded from the catalog every time the editor opens, so the next
+   * scan starts from what the item really is.
+   */
+  const [packQty, setPackQty] = useState(1);
   const [editor, setEditor] = useState<{sku: Sku; rack: string} | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
@@ -62,7 +73,7 @@ export const useStockIn = (
   const sheet = sheetId ? app.sheetById(sheetId) : undefined;
   const lines = liveLines(sheet);
   const lineUnits = unitsOf(sheet?.lines || []);
-  const pack = editor && editor.sku.pack >= 1 ? editor.sku.pack : 1;
+  const pack = editor ? (packQty >= 1 ? packQty : 1) : 1;
   const total = app.countMode === 'box' ? boxes * pack : units;
   const assigning = !!sheet && sheet.status !== 'draft';
 
@@ -83,6 +94,7 @@ export const useStockIn = (
         });
         setUnits(1);
         setBoxes(1);
+        setPackQty(sku.pack >= 1 ? sku.pack : 1);
         return;
       }
       const wanted = a
@@ -244,6 +256,7 @@ export const useStockIn = (
       units,
       boxes,
       pack,
+      setPackQty,
       total,
       racks: rackChoices(app),
       existingQty: mergedOn(app, sheet, editor.sku, editor.rack, packQtyOf(app, pack)),

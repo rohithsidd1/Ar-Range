@@ -167,10 +167,34 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
     </Pressable>
   );
 
+  /**
+   * The action bar, FIXED, in `Screen`'s `footer` slot.
+   *
+   * It was a child of `Screen`, so it was inside the body's scroll: it sat
+   * directly under the photo block with its hairline cutting across that block's
+   * bottom border, and the rest of the screen below it was dead surface. On a
+   * form, the button that commits the form is the one control that must not move
+   * — a floor manager filling four fields should not have to scroll to reach
+   * `Create item`, and the button should not slide out from under their thumb
+   * when they do.
+   *
+   * `BottomBar` carries its own hairline and bottom clearance, so the body does
+   * not also need one: `bodyBottom` goes to `space.x0`, as on the stock screens.
+   */
+  const actionBar = (
+    <BottomBar>
+      <PrimaryButton
+        label={isRequest ? s.sendRequest : isEdit ? s.saveItem : s.createItem}
+        onPress={isRequest ? sendRequest : save}
+        busy={busy}
+      />
+    </BottomBar>
+  );
+
   // Round 12: the shell is `Screen`. `keyboard` because this form is mostly
   // `Field`s, and the 16 under the header hairline comes from the primitive.
   return (
-    <Screen keyboard bodyBottom={space.x6} header={header}>
+    <Screen keyboard bodyBottom={space.x0} footer={actionBar} header={header}>
       <Stack gap="x4">
           {/*
             `15 — Request item` opens with a card naming who approves the
@@ -251,13 +275,6 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
 
           {error ? <Banner tone="bad" text={error} /> : null}
       </Stack>
-      <BottomBar>
-        <PrimaryButton
-          label={isRequest ? s.sendRequest : isEdit ? s.saveItem : s.createItem}
-          onPress={isRequest ? sendRequest : save}
-          busy={busy}
-        />
-      </BottomBar>
     </Screen>
   );
 };

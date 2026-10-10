@@ -8,14 +8,12 @@ import {
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
 
-import {useScanSource} from '../../scan/ScanSourceProvider';
-import {useScanIngress} from '../../scan/useScanIngress';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {tapLight} from '../../platform/haptics';
-import {BottomBar, Field, Pill, PrimaryButton, RoundButton} from '../../ui/primitives';
+import {BottomBar, Field, PrimaryButton, RoundButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
@@ -35,8 +33,8 @@ export type RackStepProps = {
 
 /**
  * Finder plate — the dark rounded plate with corner marks, scan line,
- * torch button and hint pill. Camera-only; gun and permission-denied get
- * their own cards below.
+ * torch button and hint pill. Camera-only; permission-denied gets its own
+ * card below.
  */
 export const PickerFinder: React.FC<{
   hint: string;
@@ -90,7 +88,6 @@ export const PickerFinder: React.FC<{
     accept(code);
   };
 
-  const ingress = useScanIngress(acceptDedup, focused && !paused);
   const scanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
     onCodeScanned: codes => {
@@ -98,7 +95,7 @@ export const PickerFinder: React.FC<{
       if (value) acceptDedup(value);
     },
   });
-  const showCamera = ingress.useCamera && device && hasPermission;
+  const showCamera = !!device && hasPermission;
 
   return (
     <View
@@ -160,16 +157,6 @@ export const PickerFinder: React.FC<{
           </View>
         </View>
       )}
-      {!ingress.useCamera && !showCamera ? (
-        <View style={styles.hintWrap}>
-          <View style={styles.hintPill}>
-            <Icon name="scan-line" size={20} color={color.onInk} />
-            <T v="btn" scale="picker" color="inverse" numberOfLines={1}>
-              {hint}
-            </T>
-          </View>
-        </View>
-      ) : null}
     </View>
   );
 };
@@ -188,38 +175,9 @@ export const RackStep = ({
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const press = pressFeedback('pill', color.divider);
-  const scan = useScanSource();
   const {hasPermission} = useCameraPermission();
-  const gun = scan.preference === 'hardware';
-  const cameraOff = !gun && !hasPermission;
+  const cameraOff = !hasPermission;
   const wrong = rackBanner != null;
-
-  const sourceSwitch = (
-    <View style={styles.sourceRow}>
-      <View style={styles.sourceCell}>
-        <PrimaryButton
-          label={tr('cameraTitle')}
-          onPress={() => {
-            scan.setPreference('camera');
-            tapLight();
-          }}
-          variant={gun ? 'outline' : 'solid'}
-          picker
-        />
-      </View>
-      <View style={styles.sourceCell}>
-        <PrimaryButton
-          label={tr('gunTitle')}
-          onPress={() => {
-            scan.setPreference('hardware');
-            tapLight();
-          }}
-          variant={gun ? 'solid' : 'outline'}
-          picker
-        />
-      </View>
-    </View>
-  );
 
   return (
     <View style={styles.stepBody}>
@@ -264,22 +222,7 @@ export const RackStep = ({
           </View>
         </View>
       ) : null}
-      {gun ? (
-        <View style={styles.modeCard}>
-          <View style={[styles.gunDisc, {backgroundColor: color.ink}]}>
-            <Icon name="bluetooth" size={20} color={color.onInk} />
-          </View>
-          <View style={styles.gunTitleRow}>
-            <T v="h2" scale="picker" numberOfLines={1}>
-              {tr('gunTitle')}
-            </T>
-            <Pill text={tr('liveWord')} tone="ok" />
-          </View>
-          <T v="body" scale="picker" color="secondary" align="center" numberOfLines={1}>
-            {tr('pressTrigger')}
-          </T>
-        </View>
-      ) : cameraOff ? (
+      {cameraOff ? (
         <View style={styles.modeCard}>
           <View style={styles.offDisc}>
             <Icon name="camera-off" size={28} color={color.ink} />
@@ -294,15 +237,6 @@ export const RackStep = ({
             <PrimaryButton
               label={tr('openSettingsBtn')}
               onPress={() => void Linking.openSettings()}
-              picker
-            />
-            <PrimaryButton
-              label={tr('useGun')}
-              onPress={() => {
-                scan.setPreference('hardware');
-                tapLight();
-              }}
-              variant="outline"
               picker
             />
           </View>
@@ -357,9 +291,7 @@ export const RackStep = ({
             picker
           />
         </BottomBar>
-      ) : (
-        sourceSwitch
-      )}
+      ) : null}
     </View>
   );
 };
@@ -449,8 +381,6 @@ const makeStyles = (color: Colors) => ({
     gap: space.x3,
     alignItems: 'center' as const,
   },
-  gunDisc: {width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const},
-  gunTitleRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},
   offDisc: {
     width: 64,
     height: 64,
@@ -461,8 +391,6 @@ const makeStyles = (color: Colors) => ({
     justifyContent: 'center' as const,
   },
   modeBtns: {alignSelf: 'stretch' as const, gap: space.x3},
-  sourceRow: {flexDirection: 'row' as const, gap: space.x3},
-  sourceCell: {flex: 1, minWidth: 0},
   devRow: {
     flexDirection: 'row' as const,
     gap: space.x2,

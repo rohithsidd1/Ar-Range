@@ -1,12 +1,15 @@
 import React from 'react';
-import {View} from 'react-native';
+import {Pressable, View} from 'react-native';
 
 import type {SheetLine, Sku} from '../../store/types';
-import {space} from '../../theme/tokens';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {radius, space} from '../../theme/tokens';
 import {Card, Pill, RackTag, SectionHeader, Stack} from '../primitives';
+import {Icon} from '../Icon';
 import {SkuPhoto} from '../SkuPhoto';
 import {SkuThumb} from './CatalogPicker';
 import {T} from '../T';
+import {pressedStyle, rippleFor} from '../../platform';
 
 /**
  * The lines list on the stock screens — `20 — Scanning`, `21 — Close draft`
@@ -17,6 +20,16 @@ import {T} from '../T';
  * its unit, and the chevron `Card` draws for a pressable. `21 — Close draft`
  * adds the amber `Reserved` tag beside the rack pill, so the tag is a prop
  * rather than a second layout.
+ *
+ * The heading is the `row` arrangement, because the frames draw it that way:
+ * `Lines` at x 21 and `3 lines, 170 units` at x 287 of the same 20-high line,
+ * title left and count right. Its right slot then carries the ONE control that
+ * grows this list — the add — because a control under the list moves every time
+ * a line is added, and the button you aimed at is no longer there.
+ *
+ * The heading is drawn even with no lines, so the add stays where it always is:
+ * on a fresh sheet the heading and its button are the whole body, which says
+ * "this is where lines go" better than an empty screen does.
  */
 export const LinesList: React.FC<{
   lines: SheetLine[];
@@ -27,11 +40,42 @@ export const LinesList: React.FC<{
   /** `21 — Close draft` tags every outward line `Reserved`. */
   reserved?: boolean;
   onPressLine?: (line: SheetLine) => void;
-}> = ({lines, meta, title = 'Lines', skuByCode, reserved, onPressLine}) => {
+  /**
+   * Opens the catalog. Rendered as the heading's add button — present even with
+   * no lines, so the way to add the first one is the same way as the fifth.
+   */
+  onAddItem?: () => void;
+  /** The add button's label, so each screen can say "item" or "line". */
+  addLabel?: string;
+}> = ({
+  lines,
+  meta,
+  title = 'Lines',
+  skuByCode,
+  reserved,
+  onPressLine,
+  onAddItem,
+  addLabel = 'Add item',
+}) => {
+  // No lines, nothing to draw: the screen shows the CATALOG in the body then,
+  // and the `+` capsule appears at the moment there is a list whose rows delete.
   if (lines.length === 0) return null;
   return (
     <View>
-      <SectionHeader title={title} meta={meta} />
+    {/*
+      `top={0}`: the body's own top padding IS the separation from the search
+      field, so the title must not add a second 24 under it. Measured on
+      `20 — Scanning` — the search field's bottom border at 381.5 and this
+      title at 409.5, 28 apart, which is that one 24 plus the line's leading.
+    */}
+    <SectionHeader
+      title={title}
+      meta={meta}
+      top={0}
+      accessory={
+        onAddItem ? <AddLineButton label={addLabel} onPress={onAddItem} /> : undefined
+      }
+    />
       <Stack gap="x3">
         {lines.map(line => (
           <LineCard
@@ -44,6 +88,35 @@ export const LinesList: React.FC<{
         ))}
       </Stack>
     </View>
+  );
+};
+
+/**
+ * The heading's add: an ink CAPSULE carrying a `+` and its label.
+ *
+ * A capsule and not a bare glyph because a heading's control has to say what it
+ * does — a `+` beside `Lines` reads as "collapse" to a good half of the people
+ * who meet it, and this screen is used in a hurry. Ink, because it is the only
+ * control on the screen that creates a line, and the catalog behind it is the
+ * only way to add one. It never moves: the heading is above the list, so it sits
+ * in the same place at zero lines and at twenty.
+ */
+const AddLineButton = ({label, onPress}: {label: string; onPress: () => void}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeAddStyles);
+  return (
+    <Pressable
+      onPress={onPress}
+      hitSlop={6}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      android_ripple={rippleFor('pill', color.divider)}
+      style={state => [styles.addBtn, pressedStyle('pill')(state)]}>
+      <Icon name="plus" size={16} color={color.onInk} />
+      <T v="btn" color="inverse" numberOfLines={1}>
+        {label}
+      </T>
+    </Pressable>
   );
 };
 
@@ -87,6 +160,23 @@ export const LineCard: React.FC<{
     </View>
   </Card>
 );
+
+const makeAddStyles = (color: Colors) => ({
+  /**
+   * 32 tall — the heading's own text line is 20, so a 48 pill would be twice
+   * the height of the words beside it — and pill-radius, so it reads as a
+   * capsule and not a badge.
+   */
+  addBtn: {
+    minHeight: 32,
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x1,
+    paddingHorizontal: space.x3,
+    borderRadius: radius.pill,
+    backgroundColor: color.ink,
+  },
+});
 
 const styles = {
   row: {

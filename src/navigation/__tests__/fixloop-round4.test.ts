@@ -294,6 +294,11 @@ describe('round 4 #2 — the sheet is TrueSheet', () => {
       'screens/inbox/ReviewPanel.tsx',
       'screens/racks/RackForm.tsx',
       'screens/sheet/SheetSheets.tsx',
+      // The catalog sheet is a LIST, but a tall one: a search field and rows
+      // that grow with the catalog. `auto` would size it to the rows it
+      // happened to have and re-measure on every keystroke, so it opens
+      // `large` like the other tall bodies. See `AddItemsSheet`.
+      'screens/stock/AddItemsSheet.tsx',
       'screens/stock/InLineEditor.tsx',
       'screens/stock/OutLineEditor.tsx',
       'ui/primitives.tsx',

@@ -108,12 +108,24 @@ export const racksStrings = {
   /* ---- `12 — All labels` ----------------------------------------- */
   labelsTitle: 'Labels',
   labelsCount: 'labels',
+  /** The zone chips' own "no filter" chip. */
+  allZones: 'All',
   pagesLabel: 'Pages',
   pagesUnit: 'A4',
   pageOf: (page: number, pages: number) => `Page ${page} of ${pages}`,
   pages: (n: number) => `${n} ${n === 1 ? 'page' : 'pages'}`,
   noRacksToPrint: 'No racks to print',
   noRacksToPrintBody: 'Archived racks are skipped. Create a rack to print its label.',
+  /**
+   * A zone chip that filters down to nothing is a DIFFERENT empty state from a
+   * godown with no racks at all, and it used to show the same one — "Archived
+   * racks are skipped. Create a rack…", which is nonsense when the zone is
+   * simply empty and there is nothing to create. It also left the page count
+   * reading "Page 1 of 1" for a filter that had removed everything.
+   */
+  noRacksInZone: (zone: string) => `Nothing in ${zone}`,
+  noRacksInZoneBody: (zone: string) =>
+    `No unarchived racks in ${zone}. Pick another zone, or All.`,
   labelsFailed: 'Labels failed',
   labelsFailedBody: 'Could not generate labels.',
 } as const;

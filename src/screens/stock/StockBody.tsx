@@ -1,28 +1,85 @@
 import React, {useState} from 'react';
-import {RefreshControl, ScrollView, View} from 'react-native';
+import {RefreshControl, ScrollView, TextInput, View} from 'react-native';
 
 import type {Sheet} from '../../store/types';
-import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {AppHeader, Banner, SecondaryButton, Stack} from '../../ui/primitives';
-import {useLayout} from '../../ui/responsive';
 import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
-import {BottomSheet, refreshControlProps, scrollDefaults, tapLight} from '../../platform';
+import {BottomSheet, refreshControlProps, scrollDefaults} from '../../platform';
 import {savedLabel, tagToneFor} from './shared';
 import {stockStrings as s} from './strings';
 
 /**
- * The frame every stock screen is: child header, caption row, scan block, then
- * a scrolling body and one bottom bar. `20 — *` and `21 — *` are the same
- * frame twice — once per direction — so the two screens share this shell and
- * differ only in what the body holds and what the bar says.
+ * The child header the two stock screens draw — `Stock In`, `Stock Out` — plus
+ * the ⋯ overflow menu behind it.
  *
- * It draws nothing of its own: the body and the bar arrive as children.
+ * It is its own component because the header is NOT part of the padded body:
+ * it goes to `Screen`'s `header` slot, so it is full-bleed and its hairline
+ * sits directly under the safe-area inset. Rendered inside the body it would
+ * pick up the shell's 20 px gutter on each side and the 16 px under the
+ * hairline, which is exactly the inset-around-the-header the frames do not
+ * draw.
+ *
+ * Never a bare `ChildHeader`: only `AppHeader` applies the top safe-area
+ * inset, so the title would park under the status-bar clock.
+ */
+export const StockHeader: React.FC<{
+  direction: 'in' | 'out';
+  sheet: Sheet | undefined;
+  onClose: () => void;
+}> = ({direction, sheet, onClose}) => {
+  // Round 3 #11: the ⋯ opens a menu — Keep draft, Cancel draft — instead of
+  // silently clearing the refusal card.
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  return (
+    <>
+      <AppHeader
+        variant="child"
+        title={direction === 'in' ? s.in : s.out}
+        onBack={onClose}
+        actions={[{icon: 'more-horizontal', label: 'More', onPress: () => setMenuOpen(true)}]}
+      />
+      {menuOpen ? (
+        <BottomSheet
+          visible={menuOpen}
+          title={s.overflowTitle}
+          onClose={() => setMenuOpen(false)}>
+          <Stack gap="x2">
+            <SecondaryButton
+              label={s.keepDraft}
+              onPress={() => setMenuOpen(false)}
+            />
+            {sheet ? (
+              <SecondaryButton
+                label={s.cancelDraft}
+                icon="x"
+                onPress={() => {
+                  setMenuOpen(false);
+                  onClose();
+                }}
+              />
+            ) : null}
+          </Stack>
+        </BottomSheet>
+      ) : null}
+    </>
+  );
+};
+
+/**
+ * The frame every stock screen is: caption row, scan block, then a scrolling
+ * body. `20 — *` and `21 — *` are the same frame twice — once per direction —
+ * so the two screens share this shell and differ only in what the body holds.
+ *
+ * It draws nothing of its own: the body arrives as a child, the header is
+ * `StockHeader` and the bar is `Screen`'s `footer` — both outside this box,
+ * because the shell pads the body by the gutter and the bottom clearance, and a
+ * bar drawn in here took both on top of its own.
  */
 export const StockBody: React.FC<{
-  direction: 'in' | 'out';
   sheet: Sheet | undefined;
   /** A panel owns the screen: the plate veils and the scan pauses. */
   paused: boolean;
@@ -30,59 +87,43 @@ export const StockBody: React.FC<{
   plateBox?: 'full' | 'bare';
   query: string;
   onQuery: (q: string) => void;
-  onClose: () => void;
   onCode: (code: string) => void;
   onRackLabel: () => void;
   banner?: string | null;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** Handed to the search field: `Add another item` focuses it. */
+  searchRef?: React.RefObject<TextInput>;
+  /** The field gained or lost the caret — what swaps the body's list. */
+  onSearchFocus?: (focused: boolean) => void;
   body: React.ReactNode;
-  bar: React.ReactNode;
 }> = ({
-  direction,
   sheet,
   paused,
   plateBox = 'full',
   query,
   onQuery,
-  onClose,
   onCode,
   onRackLabel,
   banner,
   refreshing,
   onRefresh,
+  searchRef,
+  onSearchFocus,
   body,
-  bar,
 }) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const {gutter} = useLayout();
-  const scan = useScanSource();
-  // Round 3 #11: the ⋯ opens a menu — Keep draft, switch scan source,
-  // Cancel draft — instead of silently clearing the refusal card.
-  const [menuOpen, setMenuOpen] = useState(false);
-  const switchLabel = scan.useCamera ? s.switchToGun : s.switchToCamera;
 
   return (
     <View style={styles.root}>
       {/*
-        The child header through `AppHeader`, never `ChildHeader` directly:
-        only `AppHeader` applies the top safe-area inset, so a bare
-        `ChildHeader` parks the title under the status-bar clock.
+        The caption row and the scan block sit inside the 20 gutter, which is
+        `Screen`'s — the same column as the scroll body below them, so
+        `20 — Scanning` insets the DRAFT tag, the plate
+        and the search field once and only once.
       */}
-      <AppHeader
-        variant="child"
-        title={direction === 'in' ? s.in : s.out}
-        onBack={onClose}
-        actions={[{icon: 'more-horizontal', label: 'More', onPress: () => setMenuOpen(true)}]}
-      />
-      {/*
-        The caption row and the scan block sit inside the 20 gutter, exactly
-        like the scroll body below them — `20 — Scanning` insets the DRAFT
-        tag, the plate, the Camera/Gun pills and the search field. Only the
-        header itself is full-width.
-      */}
-      <View style={[styles.chromeWrap, {paddingHorizontal: gutter}]}>
+      <View style={styles.chromeWrap}>
         <ScanCaption
           number={sheet?.number ?? ''}
           tag={sheet && sheet.status !== 'draft' ? s.needsPicker : s.draftTag}
@@ -100,6 +141,8 @@ export const StockBody: React.FC<{
           onQuery={onQuery}
           onCode={onCode}
           onRackLabel={onRackLabel}
+          searchRef={searchRef}
+          onSearchFocus={onSearchFocus}
         />
       </View>
       <ScrollView
@@ -116,46 +159,13 @@ export const StockBody: React.FC<{
         }
         contentContainerStyle={[
           styles.content,
-          {paddingHorizontal: gutter, paddingBottom: space.x6},
+          {paddingTop: space.x6, paddingBottom: space.x6},
         ]}>
         <Stack gap="x3">
           {banner ? <Banner tone="bad" text={banner} /> : null}
           {body}
         </Stack>
       </ScrollView>
-      {bar}
-      {menuOpen ? (
-        <BottomSheet
-          visible={menuOpen}
-          title={s.overflowTitle}
-          onClose={() => setMenuOpen(false)}>
-          <Stack gap="x2">
-            <SecondaryButton
-              label={s.keepDraft}
-              onPress={() => setMenuOpen(false)}
-            />
-            <SecondaryButton
-              label={switchLabel}
-              icon={scan.useCamera ? 'bluetooth' : 'camera'}
-              onPress={() => {
-                scan.setPreference(scan.useCamera ? 'hardware' : 'camera');
-                tapLight();
-                setMenuOpen(false);
-              }}
-            />
-            {sheet ? (
-              <SecondaryButton
-                label={s.cancelDraft}
-                icon="x"
-                onPress={() => {
-                  setMenuOpen(false);
-                  onClose();
-                }}
-              />
-            ) : null}
-          </Stack>
-        </BottomSheet>
-      ) : null}
     </View>
   );
 };
@@ -163,9 +173,15 @@ export const StockBody: React.FC<{
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   body: {flex: 1},
-  /** Caption + scan block share the body's own gutter column. */
+  /** Caption + scan block share the shell's gutter column. */
   chromeWrap: {gap: space.x2},
-  /** The first body row sits one card gap under the plate's last row. */
-  /** The scan rows. The top is `Screen`'s 16 — see Round 13 in StockInScreen. */
+  /**
+   * The scan rows. `paddingTop` is the one separation between the fixed scan
+   * chrome (which ends at the search field) and the scrolling body, so every
+   * branch gets it — the lines list, the catalog rows, the rack tiles, the
+   * refusal and ready cards. It is a grid token, not a measured offset, so it
+   * holds at every ratio; the 24 it matches `SectionHeader`'s own default,
+   * which `LinesList` stands down (`top={0}`) so the two cannot stack into 48.
+   */
   content: {},
 });

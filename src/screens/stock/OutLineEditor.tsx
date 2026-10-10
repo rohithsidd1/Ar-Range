@@ -27,6 +27,12 @@ import {stockStrings as s} from './strings';
  * green `N available` it can still give. That number is the cap — the stepper
  * cannot go past it and the CTA cannot fire on it.
  *
+ * Freedom is the same as Stock In's, ceiling and all: the count can be typed,
+ * and in the `Boxes` lens both the number of boxes and the units in a box are
+ * editable. A pack entered here raises what one box costs, so the box ceiling
+ * falls with it — the rack still holds `N available` units either way, which is
+ * what the header row keeps saying.
+ *
  * `21 — Capped` is the same sheet at the cap: the info card turns amber and
  * reads `Max 380 here · Pick another rack`, so the way out is named rather
  * than left to be discovered by a refused write.
@@ -38,6 +44,7 @@ export const OutLineEditor = ({
   units,
   boxes,
   pack,
+  onPack,
   rackCode,
   rackLevel,
   rackWord,
@@ -53,7 +60,9 @@ export const OutLineEditor = ({
   onMode: (m: CountMode) => void;
   units: number;
   boxes: number;
+  /** Units in one box — the user's to change while the sheet is up. */
   pack: number;
+  onPack: (n: number) => void;
   rackCode: string;
   rackLevel: 0 | 1 | 2 | 3 | 4;
   rackWord: string;
@@ -94,6 +103,7 @@ export const OutLineEditor = ({
           qty={units}
           onQty={onQty}
           pack={pack}
+          onPack={onPack}
           boxes={boxes}
           onBoxes={onBoxes}
           max={available}

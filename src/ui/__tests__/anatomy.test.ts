@@ -7,9 +7,11 @@ import fs from 'fs';
 import path from 'path';
 
 import {light} from '../../theme';
+import {typeFor} from '../../theme';
 import {
   buttonMetrics,
   layout,
+  maxFontScale,
   pillCentring,
   radius,
   slots,
@@ -40,6 +42,7 @@ import {TAB_BAR_ITEMS, tabBarHeight, tabStyles} from '../../platform/tabMetrics'
  * measurements below come from decoding them, specimen by specimen.
  */
 
+const PRIMITIVES_T = fs.readFileSync(path.join(__dirname, '..', 'T.tsx'), 'utf8');
 const PRIMITIVES = fs.readFileSync(
   path.join(__dirname, '..', 'primitives.tsx'),
   'utf8',
@@ -135,7 +138,69 @@ describe('1 — RackTag', () => {
   it('is 28 staff and 52 picker with capm/pcode type', () => {
     expect(buttonMetrics.rackStaff).toBe(28);
     expect(buttonMetrics.rackPicker).toBe(52);
-    expect(PRIMITIVES).toMatch(/height: h,\n\s*borderWidth: picker \? border\.rackCode : 1/);
+    expect(PRIMITIVES).toMatch(
+      /minHeight: h,\n\s*borderWidth: picker \? border\.rackCode : 1/,
+    );
+  });
+
+  /**
+   * THE CAPSULE IS A FLOOR, NOT A HEIGHT — the clipping fix, app-wide.
+   *
+   * Every labelled capsule took a hard `height` and centred a scaled line box
+   * inside it. At the 1.3 text ceiling that stops being a fit: the picker's
+   * 32 pt rack code is a 61 px line box in a 52 px pill, so the glyphs were cut
+   * off top and bottom — a rack code is the one string a picker reads off a
+   * label, so that is the worst possible thing to truncate. `minHeight` renders
+   * identically at 100 % (the content is smaller than the floor) and cannot
+   * clip at any scale.
+   */
+  it('sizes every labelled capsule by its content, never by a fixed height', () => {
+    const block = (style: string) => {
+      const hit = PRIMITIVES.match(
+        new RegExp(`    ${style}: \\{[\\s\\S]*?\\n    \\}`),
+      );
+      expect(hit).not.toBeNull();
+      return hit![0];
+    };
+    // `rackPill` takes its size at the call site, from the staff/picker metric.
+    expect(block('rackPill')).not.toMatch(/height:/);
+    expect(PRIMITIVES).toMatch(/minHeight: h,/);
+    for (const style of ['pill', 'hintPill', 'pillSeg', 'pillRow']) {
+      expect(block(style)).toMatch(/minHeight:/);
+      expect(block(style)).not.toMatch(/\n      height:/);
+    }
+    // WHY this had to change, as the numbers actually stand at the 1.3 ceiling:
+    // a line box is not the glyph box. Android's font metrics and both platforms'
+    // line-height rounding put the drawn glyphs outside `size × lineHeight`, so
+    // what matters is the slack left OVER that line box:
+    //
+    //   rack code staff   28 box, 18 line -> 23.4 at 1.3x, 4.6 of slack
+    //   rack code picker  52 box, 36 line -> 46.8 at 1.3x, 5.2 of slack
+    //   status tag        24 box, 14 line -> 18.2 at 1.3x, 5.8 of slack
+    //
+    // Five pixels is inside the noise of a real font's ascent/descent, which is
+    // why the rack codes came out cut on a device and looked fine on the board.
+    // A floor cannot be undershot; that is the whole fix.
+    // THE ACTUAL CAUSE, which was not a height at all: `code` was registered as
+    // a PRINTED-label role, so `<T v="code">` resolved to 41 pt inside a 28 pt
+    // ring and every rack capsule in the app drew its code about three times
+    // too big. `code` is a UI role in `roleMap`; the printed size is `labelCode`.
+    const tokens = require('../../theme/tokens');
+    expect(tokens.labelRole('labelCode').size).toBe(41);
+    expect(tokens.labelType.code).toBeUndefined();
+    expect(PRIMITIVES_T).toMatch(/new Set<LabelRole>\(\[\s*'labelCode',/);
+    expect(typeFor('staff', 'code').size).toBe(13);
+    expect(typeFor('picker', 'code').size).toBe(32);
+
+    const slack = (box: number, line: number) =>
+      box - line * maxFontScale;
+    for (const [box, scale, role] of [
+      [buttonMetrics.rackStaff, 'staff', 'code'],
+      [buttonMetrics.rackPicker, 'picker', 'code'],
+      [buttonMetrics.tag, 'staff', 'tag'],
+    ] as const) {
+      expect(slack(box, typeFor(scale, role).lineHeight)).toBeGreaterThan(0);
+    }
   });
 
   it('rings 1 staff and 2 picker, and says the designer claims 3', () => {
@@ -148,7 +213,15 @@ describe('1 — RackTag', () => {
 
   it('centres staff code 1 px high and cap-centres the picker exception', () => {
     expect(pillCentring.offset(28, 13)).toBe(-1);
-    expect(PRIMITIVES).toContain('rackCodeStyle(h)');
+    // The picker capsule is the EXCEPTION this test's name claims: it is centred
+    // by its box and adds no margin. It used to run `pillCentring.offset(52, 32)`
+    // — -4 — which rode the code four pixels high in a 52 px capsule, because the
+    // 0.62 baseline ratio is fitted to the small staff pill and is not a constant.
+    expect(PRIMITIVES).toContain('rackCodeStyle()');
+    expect(PRIMITIVES).not.toContain('rackCodeStyle(h)');
+    expect(PRIMITIVES).not.toMatch(/offset\(h, 32\)/);
+    // The staff capsule keeps its measured -1, where the ratio is right.
+    expect(PRIMITIVES).toMatch(/marginTop: pillCentring\.offset\(h, 13\)/);
   });
 });
 
@@ -158,7 +231,8 @@ describe('2 — Tag', () => {
     // `0 10px`. The code follows the board.
     expect(buttonMetrics.tag).toBe(24);
     expect(buttonMetrics.tagPadding).toBe(10);
-    expect(PRIMITIVES).toMatch(/height: buttonMetrics\.tag/);
+    // A floor — see "sizes every labelled capsule by its content".
+    expect(PRIMITIVES).toMatch(/minHeight: buttonMetrics\.tag/);
   });
 
   it('tones every status word from tagTone', () => {
@@ -202,13 +276,18 @@ describe('4 — Row', () => {
     expect(PRIMITIVES).toMatch(/scale === 'picker' && \{minHeight: slots\.rowMinPicker\}/);
   });
 
-  it('centres the trailing column and parks the chevron top-right past a sub', () => {
-    expect(PRIMITIVES).toContain('rowChevronTop');
-    expect(PRIMITIVES).toContain('rowChevron');
-  });
-
-  it('uses the 20 chevron in muted', () => {
-    expect(PRIMITIVES).toMatch(/name="chevron-right" size=\{20\}/);
+  /**
+   * NO CHEVRON. The arrow used to be the only thing on a card or row saying
+   * "this is tappable" — and it was an arrow pointing off the edge of the
+   * screen, on every card in the app, for a row that had a ripple and a press
+   * state already. The affordance is the card's own press feedback and its
+   * content; the arrow goes.
+   */
+  it('draws no chevron on a row or a card', () => {
+    expect(PRIMITIVES).not.toContain('rowChevron');
+    expect(PRIMITIVES).not.toMatch(/name="chevron-right"/);
+    // The BACK affordance is a different thing entirely and stays.
+    expect(PRIMITIVES).toMatch(/<RoundButton icon="chevron-left"/);
   });
 });
 
@@ -294,7 +373,10 @@ describe('9 — Chip and Toggle', () => {
 describe('10 — Stepper, CounterKeys, CountBox', () => {
   it('steps on 48 divider-bordered pills, 8 apart, 80-min cell', () => {
     expect(PRIMITIVES).toMatch(/gap: slots\.stepperGap/);
-    expect(PRIMITIVES).toMatch(/stepValue: \{minWidth: slots\.stepperValueMin/);
+    expect(PRIMITIVES).toMatch(/stepValue: \{\s*minWidth: slots\.stepperValueMin/);
+    // And the value cell holds its two lines 4 apart — the number and its unit
+    // word, inside the cell, not the cell's width.
+    expect(PRIMITIVES).toMatch(/stepValue: \{[\s\S]*?gap: space\.x1,/);
     expect(PRIMITIVES).toMatch(/step: \{[\s\S]*?borderColor: color\.divider/);
   });
 
@@ -395,7 +477,7 @@ describe('12 — EmptyState, OfflineState, Skeleton, Toast, Banner', () => {
   });
 });
 
-describe('13 — FinderPlate and GunPlate', () => {
+describe('13 — FinderPlate', () => {
   it('finds on the 200 plate with a 200 x 80 reticle and the 32 hint', () => {
     expect(PRIMITIVES).toContain('export const FinderPlate');
     expect(PRIMITIVES).toMatch(/height: slots\.finderPlate/);
@@ -407,9 +489,9 @@ describe('13 — FinderPlate and GunPlate', () => {
     expect(PRIMITIVES).toMatch(/state === 'read' \? \(\s*<SuccessPlate/);
   });
 
-  it('guns the 48 disc with a LIVE/OFF tag for the listening state', () => {
-    expect(PRIMITIVES).toContain('export const GunPlate');
-    expect(PRIMITIVES).toMatch(/listening \? 'LIVE' : 'OFF'/);
+  it('has no gun plate: the gun is gone from the app', () => {
+    expect(PRIMITIVES).not.toContain('export const GunPlate');
+    expect(PRIMITIVES).not.toMatch(/gunPlate|gunDisc|gunText/);
   });
 });
 

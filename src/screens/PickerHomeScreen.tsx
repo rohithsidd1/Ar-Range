@@ -9,7 +9,7 @@ import {useStrings} from '../i18n/useStrings';
 import {useLiveReload} from '../store/useCloudRefresh';
 import type {SheetLine} from '../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
-import {space} from '../theme/tokens';
+import {layout, space} from '../theme/tokens';
 import {
   BottomBar,
   Card,
@@ -113,6 +113,23 @@ export const PickerHomeScreen = ({}: Props) => {
     return null;
   }
 
+  /**
+   * SETTINGS, REACHABLE.
+   *
+   * `PickerSettingsScreen` has been registered on the picker stack as `Settings`
+   * for a while — account card, five rows, sign out — and nothing in the picker
+   * linked to it. Staff get there through the More tab; the picker has no tabs,
+   * and its header carried a bell and nothing else, so the picker could not sign
+   * out at all.
+   *
+   * The disc sits beside the bell: two round controls in the header's trailing
+   * group, the bell for messages and the gear for settings, which is what every
+   * other shell in the app does.
+   */
+  const settingsAction = [
+    {icon: 'settings' as const, label: tr('settingsTitle'), onPress: () => go('Settings')},
+  ];
+
   const fillWords = [tr('fillEmpty'), tr('fillLow'), tr('fillHalf'), tr('fillHigh'), tr('fillFull')];
   const rackFill = (l: SheetLine): 0 | 1 | 2 | 3 | 4 => {
     const r = app.racks.find(x => x.id === l.rackId);
@@ -142,6 +159,7 @@ export const PickerHomeScreen = ({}: Props) => {
         sub={me.name}
         compact={false}
         live
+        headerActions={settingsAction}
         bell={{
           count: app.unreadCount,
           onPress: () => go('Notifications'),
@@ -180,21 +198,37 @@ export const PickerHomeScreen = ({}: Props) => {
     : '';
 
   const sheetCard = (
-    <Card scale="picker" gapless>
-      <View style={styles.sheetTop}>
-        <View style={styles.tagRow}>
-          <Pill text={active.type === 'in' ? 'IN' : 'OUT'} tone={active.type === 'in' ? 'in' : 'out'} />
-          <Pill text={active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase()} tone={toneForTag(active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase())} />
-        </View>
-        {live.clock ? (
-          <T v="caption" scale="picker" color="secondary" numeric numberOfLines={1}>
-            {live.clock}
-          </T>
-        ) : null}
-      </View>
+    /*
+     * `gap` 8, because `cardBody` carries no gap of its own. This card stacks six
+     * components — the number, two status pills, two count lines and the action —
+     * and they were sitting on nothing but the type scale's line boxes: on the
+     * picker scale, where every role is larger, that read as one block rather than
+     * as rows. 8 is the grid's own step and it holds at every scale.
+     */
+    <Card scale="picker" gapless gap={space.x2}>
+      {/*
+        THE NUMBER LEADS, THEN THE STATUS.
+
+        It was two pills first and the number third, so the thing that identifies
+        the job was below two words of state on a screen the picker opens to find
+        out WHICH job they are on. The number is the title; the tags are the
+        state, and the state reads fine one line under it. This is also the order
+        the staff sheets board uses, so a sheet has one anatomy across both roles
+        rather than two.
+
+        NO CLOCK IN THE CARD. It was `live.clock` — the same string the header
+        prints beside its green dot, so the same value appeared twice within forty
+        points of the same screen, and the second copy carried no fact the first
+        one did not: both are the last sync, not the sheet's age. The sync state
+        belongs to the header, where the dot explains what it means.
+      */}
       <T v="h2" scale="picker" numberOfLines={1}>
         {active.number}
       </T>
+      <View style={styles.tagRow}>
+        <Pill text={active.type === 'in' ? 'IN' : 'OUT'} tone={active.type === 'in' ? 'in' : 'out'} />
+        <Pill text={active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase()} tone={toneForTag(active.status === 'in_progress' ? 'IN PROGRESS' : active.status.toUpperCase())} />
+      </View>
       <T v="body" scale="picker" color="secondary" numberOfLines={1}>
         {`${d.totalLines} ${tr('linesWord')}, ${d.totalUnits} ${tr('units')}`}
       </T>
@@ -223,10 +257,26 @@ export const PickerHomeScreen = ({}: Props) => {
       <T v="label" scale="picker" color="primary" numberOfLines={1}>
         {tr('upNext')}
       </T>
-      <Card scale="picker" gapless onPress={() => go('PickerLine', {lineId: first.id})}>
+      {/* 12 between its four blocks: the caption, the capsule, the divider and the
+          line. The capsule is 52 tall, so it needs a real gap from the caption
+          above it — not the row's own padding, which would have been spacing the
+          row rather than the card. */}
+      <Card
+        scale="picker"
+        gapless
+        gap={space.x3}
+        onPress={() => go('PickerLine', {lineId: first.id})}>
         <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
           {active.type === 'in' ? tr('goToRack') : tr('takeFrom')}
         </T>
+        {/*
+          No padding on this row. It is a child of a `scale="picker"` card, which
+          already pads 20, so the capsule was sitting 28 from the card's top
+          border and 28 from the divider below it — 52 tall in a channel nearly
+          twice its height, which is what made the capsule look adrift in the
+          middle of the card rather than aligned with the caption above it and
+          the line row below.
+        */}
         <View style={styles.rackRow}>
           <RackTag code={first.rackCode} picker level={rackFill(first)} word={fillWords[rackFill(first)]} />
         </View>
@@ -278,9 +328,19 @@ export const PickerHomeScreen = ({}: Props) => {
               level={rackFill(g.lines[0])}
               word={fillWords[rackFill(g.lines[0])]}
             />
-            <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
-              {g.lines.length === 1 ? tr('oneLine') : `${g.lines.length} ${tr('linesWord')}`}
-            </T>
+            {/*
+              The group's own count, but ONLY when there is more than one group.
+              With a single group it is the same number the section heading
+              already printed sixty points above it — `LATER · 1 line` and then
+              `1 line` again on the same rack row, which is the same fact said
+              twice. With several groups the per-rack counts are new information
+              and the section total is not enough on its own.
+            */}
+            {restGroups.length > 1 ? (
+              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                {g.lines.length === 1 ? tr('oneLine') : `${g.lines.length} ${tr('linesWord')}`}
+              </T>
+            ) : null}
           </View>
           {g.lines.map(l => {
             const waiting = l.status === 'escalated';
@@ -464,6 +524,7 @@ export const PickerHomeScreen = ({}: Props) => {
       compact={false}
       live
       liveState={live}
+      headerActions={settingsAction}
       bell={{
         count: app.unreadCount,
         onPress: () => go('Notifications'),
@@ -501,12 +562,29 @@ const makeStyles = (color: Colors) => ({
   section: {gap: space.x3},
   laterHead: {flexDirection: 'row' as const, alignItems: 'baseline' as const, justifyContent: 'space-between' as const, gap: space.x3},
   group: {gap: space.x3},
-  groupHead: {flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: space.x3},
-  sheetTop: {flexDirection: 'row' as const, alignItems: 'center' as const, justifyContent: 'space-between' as const, gap: space.x2},
+  /**
+   * The rack group header is deliberately NOT in a card — it labels the line cards
+   * under it — so it has to borrow the card's own padding to sit on the same
+   * column as their contents.
+   *
+   * Without it the capsule started 20 px LEFT of the line cards' text: the
+   * `scale="picker"` cards pad 20 inside the shell's 20 gutter, so their content
+   * is at 40, while a bare row on the page background is at 20. The same capsule
+   * therefore appeared at two different left edges on one screen — inside the
+   * "up next" card at 40+20 and bare under "later" at 20 — which is what made it
+   * read as unresolved rather than as a deliberate label.
+   */
+  groupHead: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    justifyContent: 'space-between' as const,
+    gap: space.x3,
+    paddingHorizontal: layout.cardPaddingPicker,
+  },
   tagRow: {flexDirection: 'row' as const, gap: space.x2, alignItems: 'center' as const},
   track: {height: 4, backgroundColor: color.n200, marginTop: space.x1},
   bar: {height: 4},
-  rackRow: {flexDirection: 'row' as const, alignItems: 'center' as const, paddingVertical: space.x2},
+  rackRow: {flexDirection: 'row' as const, alignItems: 'center' as const},
   divider: {height: 1, backgroundColor: color.divider},
   lineRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
   lineMid: {flex: 1, minWidth: 0, gap: 2},

@@ -234,8 +234,14 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
 
   if (!active) {
     return (
-      <View style={[styles.root, {paddingTop: insets.top}]}>
-        <ChildHeader label={tr('problem')} onClose={() => navigation.goBack()} />
+      // Same rule as the branch below: the inset belongs to the header, so the
+      // header's own background fills the top of the screen.
+      <View style={styles.root}>
+        <ChildHeader
+          label={tr('problem')}
+          onClose={() => navigation.goBack()}
+          topInset={insets.top}
+        />
         <View style={styles.bodyGrow}>
           <T v="h2" scale="picker" numberOfLines={2}>
             {tr('lineNotFound')}
@@ -246,10 +252,23 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
   }
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top}]}>
+    /*
+     * THE INSET BELONGS TO THE HEADER, NOT TO THE PAGE.
+     *
+     * `paddingTop: insets.top` on the root left the header's own background
+     * starting BELOW the status bar, with the page's `ground` showing above it.
+     * That is invisible in the light palette — `ground` and `paper` are both white
+     * there — and obvious on the picker, which runs on the dark palette where
+     * `ground` is #0E0E0E and `paper` is #161616: a dark band across the very top
+     * of the screen, above a lighter header. `AppHeader` already takes the inset
+     * itself for exactly this reason, and `ChildHeader` has the same `topInset`
+     * prop — this screen was the one place that hand-rolled around it.
+     */
+    <View style={styles.root}>
       <ChildHeader
         label={choosing ? tr('whichOne') : tr('problem')}
         onClose={back}
+        topInset={insets.top}
       />
       <ScrollView
         style={styles.body}
@@ -289,7 +308,6 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
                   <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
                     {tr('units')}
                   </T>
-                  <Icon name="chevron-right" size={20} color={color.n600} />
                 </View>
               </Card>
             ))}
@@ -443,7 +461,21 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   body: {flex: 1},
-  bodyGrow: {paddingHorizontal: space.x5, paddingBottom: space.x5, gap: space.x3},
+  /**
+   * The body's own inset, and it is 20 on all four sides.
+   *
+   * `paddingTop` was missing: this screen does not render through `Screen`, so
+   * nothing supplied the shell's 16 under the header hairline, and the first card
+   * sat against it — while carrying 20 at the sides and 20 at the bottom. 20 at
+   * the top matches the sides, which is the number the rest of this screen is set
+   * in.
+   */
+  bodyGrow: {
+    paddingHorizontal: space.x5,
+    paddingTop: space.x5,
+    paddingBottom: space.x5,
+    gap: space.x3,
+  },
   col: {gap: space.x3},
   lineRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
   lineMid: {flex: 1, minWidth: 0, gap: space.x1},

@@ -11,17 +11,12 @@ import {useIsFocused} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
-import {useScanIngress} from '../scan/useScanIngress';
-import {useScanSource} from '../scan/ScanSourceProvider';
 import {useThemedStyles, type Colors} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
-  BottomBar,
   FinderPlate,
-  GunPlate,
   Screen,
-  Segmented,
 } from '../ui/primitives';
 import {CameraOffCard} from '../ui/scan/ScanChrome';
 import {tapLight} from '../platform';
@@ -32,20 +27,16 @@ type Props = NativeStackScreenProps<RootStackParamList, 'FindScan'>;
 /**
  * FIND SCAN — the scanner Find opens, and the form's barcode fill.
  *
- * Matched to `17 — Camera`, `17 — Gun` and `17 — Camera off` in
+ * Matched to `17 — Camera` and `17 — Camera off` in
  * `design/pages/06-staff-inventory.html` (renders:
- * `design/renders/step9/17-*.png`). The three are one screen in three states
+ * `design/renders/step9/17-*.png`). The two are one screen in two states
  * and they differ only in the block under the child header:
  *
  *   camera  the finder plate: 320 wide, the reticle centred, the torch disc
  *           at its top-right, the hint pill 12 off its bottom
- *   gun     `GunPlate` — the white card with the 48 mic disc and the LIVE tag
- *   off     `CameraOffCard` — the refusal, and `Use gun` as the way out
+ *   off     `CameraOffCard` — the refusal, with `Open settings` as the way out
  *
- * The Camera / Gun two-up sits in the BottomBar, not under the plate: the
- * frames draw it in a 12/16-padded bar with a hairline above it, which is the
- * bar. The two-up is the app-wide scan preference (`useScanSource`), so
- * choosing Gun here changes what every other scanner does too.
+ * The camera is the only scan source.
  *
  * Nothing pads the top here — `AppHeader` owns the top safe-area inset, and
  * `headerInset.test.ts` fails if a second owner appears.
@@ -56,7 +47,6 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   const focused = useIsFocused();
   const device = useCameraDevice('back');
   const {hasPermission, requestPermission} = useCameraPermission();
-  const source = useScanSource();
   const locked = useRef(false);
   const fillSku = route.params?.fill === 'CreateSku';
 
@@ -73,16 +63,14 @@ export const FindScanScreen = ({navigation, route}: Props) => {
     go('Stock', {tab: 'find', q: value});
   };
 
-  const ingress = useScanIngress(accept, focused);
-
   useEffect(() => {
     if (focused) locked.current = false;
   }, [focused]);
 
   useEffect(() => {
-    if (!ingress.useCamera || hasPermission) return;
+    if (hasPermission) return;
     requestPermission();
-  }, [hasPermission, ingress.useCamera, requestPermission]);
+  }, [hasPermission, requestPermission]);
 
   const scanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
@@ -92,8 +80,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
     },
   });
 
-  const gun = !ingress.useCamera;
-  const camera = ingress.useCamera && !!hasPermission && !!device;
+  const camera = !!hasPermission && !!device;
 
   // Round 12: `Screen` is the root, so the 16 under the header hairline comes
   // from the primitive. `scroll={false}` because the camera plate fills the
@@ -110,9 +97,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
         />
       }>
       <View style={styles.body}>
-        {gun ? (
-          <GunPlate title={s.gunName} listening hint={s.gunHint} />
-        ) : camera ? (
+        {camera ? (
           /*
             The plate box is inset by the gutter and clips, so the torch disc
             can sit 4 from the plate's own corner and the corners never show
@@ -137,28 +122,9 @@ export const FindScanScreen = ({navigation, route}: Props) => {
             />
           </View>
         ) : (
-          <CameraOffCard
-            title={s.cameraOffTitle}
-            body={s.cameraOffBody}
-            useGunLabel={s.useGun}
-            onUseGun={() => source.setPreference('hardware')}
-          />
+          <CameraOffCard title={s.cameraOffTitle} body={s.cameraOffBody} />
         )}
       </View>
-      <BottomBar>
-        <Segmented
-          variant="pills"
-          value={gun ? 'gun' : 'camera'}
-          options={[
-            {label: s.cameraName, value: 'camera'},
-            {label: s.gunName, value: 'gun'},
-          ]}
-          onChange={v => {
-            source.setPreference(v === 'gun' ? 'hardware' : 'camera');
-            tapLight();
-          }}
-        />
-      </BottomBar>
     </Screen>
   );
 };

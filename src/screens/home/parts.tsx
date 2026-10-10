@@ -108,7 +108,6 @@ const AttentionRow = ({
           <T v="h3" numberOfLines={1}>
             {String(row.count)}
           </T>
-          <Icon name="chevron-right" size={20} color={color.n600} />
         </View>
       </Pressable>
     </View>

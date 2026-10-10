@@ -64,11 +64,32 @@ export const buttonStyles = (color: Colors) => ({
     paddingHorizontal: space.x5,
     backgroundColor: color.ink,
   },
-  /** Outline and destructive: white pill, hairline divider border. */
+  /** Outline: white pill, hairline divider border. */
   primaryOutline: {
     backgroundColor: color.paper,
     borderWidth: 1,
     borderColor: color.divider,
+  },
+  /**
+   * Destructive: the OUTLINE pill with a RED ring and a RED label. No fill.
+   *
+   * `primaryOutline` is the same box with a neutral hairline, and the ring is the
+   * part that matters here: a 1 px divider around a white pill on white is nearly
+   * invisible, so the one control that ends a session could sit at the bottom of a
+   * settings screen looking exactly like a neutral one until you read the words.
+   * A red ring plus a red label says it twice, at two different sizes, without
+   * turning the screen's only button into the loudest thing on it.
+   *
+   * It was briefly a solid red pill, and that is deliberately NOT where it ended
+   * up: on both settings screens this is the last control on a long page, and a
+   * filled red pill there reads as a primary action rather than as the end of a
+   * session. Signalled, not shouted — and the confirm sheet is still in front of
+   * it, so the loudness bought nothing but the wrong impression.
+   */
+  primaryDestructive: {
+    backgroundColor: color.paper,
+    borderWidth: 1,
+    borderColor: color.statusText.red,
   },
   tile: {height: buttonMetrics.tileHeight, borderRadius: radius.card},
 
@@ -127,7 +148,10 @@ export const primaryButtonStyle = (
   const s = buttonStyles(color);
   return [
     {...s.primary, height: primaryHeightFor(flags)},
-    (flags.outline || flags.destructive) && s.primaryOutline,
+    // Destructive takes its own red ring; outline keeps the neutral hairline.
+    flags.destructive
+      ? s.primaryDestructive
+      : flags.outline && s.primaryOutline,
     flags.tall && s.tile,
     flags.disabled && s.btnDisabled,
     flags.busy && s.btnBusy,

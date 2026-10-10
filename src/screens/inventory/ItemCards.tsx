@@ -1,9 +1,8 @@
 import React from 'react';
 import {View} from 'react-native';
 
-import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {useThemedStyles, type Colors} from '../../theme';
 import {layout, slots, space, type PillTone, type TextTone} from '../../theme/tokens';
-import {Icon} from '../../ui/Icon';
 import {
   Card,
   FillBar,
@@ -36,7 +35,7 @@ export const qtyTone = (available: number, onHand: number): TextTone =>
 /**
  * The catalog card of `13 — List`, and the same card in `16 — On no rack` and
  * `16 — Arriving`: the 48 photo frame, the item name over its barcode, the
- * incoming tag, then the on-hand count and the chevron.
+ * incoming tag, then the on-hand count.
  */
 export const SkuListCard = ({
   name,
@@ -53,13 +52,15 @@ export const SkuListCard = ({
   leading?: React.ReactNode;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const tone = qtyTone(onHand, onHand);
   return (
-    <Card onPress={onPress} chevron={false}>
+    <Card onPress={onPress}>
       <View style={styles.row}>
         {leading ?? <PhotoFrame size={48} icon="package" />}
+        {/* What the item IS on the left, what it HOLDS on the right — the shape
+            the sheets card settled on. The incoming pill is a fact about the
+            item, so it crosses to the right under the count. */}
         <View style={styles.main}>
           <T v="h3" numberOfLines={2}>
             {name}
@@ -69,13 +70,8 @@ export const SkuListCard = ({
               {barcode}
             </T>
           </View>
-          {incoming > 0 ? (
-            <View style={styles.tagRow}>
-              <Pill text={s.filterIncoming} tone="in" />
-            </View>
-          ) : null}
         </View>
-        <View style={styles.trail}>
+        <View style={styles.side}>
           <View style={styles.valueUnit}>
             <T v="amount" color={tone} numeric numberOfLines={1}>
               {onHand.toLocaleString('en-IN')}
@@ -84,7 +80,11 @@ export const SkuListCard = ({
               {s.onHandWord}
             </T>
           </View>
-          <Icon name="chevron-right" size={20} color={color.n600} />
+          {incoming > 0 ? (
+            <View style={styles.tagRow}>
+              <Pill text={s.filterIncoming} tone="in" />
+            </View>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -130,7 +130,7 @@ export const CountCard = ({
 /**
  * One `On racks` line, shared by `14 — Item detail` and `16 — Found`: the
  * rack code over its on-hand count, the fill gauge with its word and the
- * reserved / incoming tags, then the available count and the chevron.
+ * reserved / incoming tags, then the available count.
  */
 export const RackLocationCard = ({
   line,
@@ -139,12 +139,15 @@ export const RackLocationCard = ({
   line: RackLine;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const tone = qtyTone(line.available, line.onHand);
   return (
-    <Card onPress={onPress} chevron={false}>
+    <Card onPress={onPress}>
       <View style={styles.row}>
+        {/* The gauge stays left under the caption: it measures the whole rack,
+            so it keeps the width it needs to read as a bar. The reserved and
+            incoming pills are facts about it, so they go right, under the
+            count. */}
         <View style={styles.main}>
           <T v="h3" numberOfLines={1}>
             {line.code}
@@ -154,13 +157,11 @@ export const RackLocationCard = ({
               {s.onHand(line.onHand)}
             </T>
           </View>
-          <View style={styles.tagRow}>
+          <View style={styles.gaugeRow}>
             <FillBar level={line.level} showWord />
-            {line.reserved > 0 ? <Pill text={s.reservedLabel} tone="warn" /> : null}
-            {line.incoming > 0 ? <Pill text={s.incomingLabel} tone="in" /> : null}
           </View>
         </View>
-        <View style={styles.trail}>
+        <View style={styles.side}>
           <View style={styles.valueUnit}>
             <T v="amount" color={tone} numeric numberOfLines={1}>
               {line.available.toLocaleString('en-IN')}
@@ -169,7 +170,12 @@ export const RackLocationCard = ({
               {s.availableWord}
             </T>
           </View>
-          <Icon name="chevron-right" size={20} color={color.n600} />
+          {line.reserved > 0 || line.incoming > 0 ? (
+            <View style={styles.tagRow}>
+              {line.reserved > 0 ? <Pill text={s.reservedLabel} tone="warn" /> : null}
+              {line.incoming > 0 ? <Pill text={s.incomingLabel} tone="in" /> : null}
+            </View>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -208,26 +214,32 @@ export const MoveRowCard = ({
   qty?: string;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Card onPress={onPress} chevron={false}>
+    <Card onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.main}>
           <T v="h3" numberOfLines={2}>
             {title}
           </T>
+          {/* The rack code LEADS the meta line, so the row starts at the card's
+              own left padding like every other row in it. It used to follow the
+              caption, and `metaText` is `flex: 1` — so the caption took the whole
+              width and pushed the code to the far end of the left column, where
+              it floated in the middle of the card with the count beside it. */}
           <View style={styles.metaRow}>
+            {rack ? <RackTag code={rack} picker={false} /> : null}
             <T v="caption" color="secondary" numberOfLines={1} style={styles.metaText}>
               {caption}
             </T>
-            {rack ? <RackTag code={rack} picker={false} /> : null}
-          </View>
-          <View style={styles.tagRow}>
-            <Pill text={direction} tone={tone} />
           </View>
         </View>
-        <View style={styles.trail}>
+        {/*
+          The right column is never empty now: the direction pill is here whether
+          or not there is a quantity, where before a row with no `qty` rendered an
+          empty `trail` and the card was all left.
+        */}
+        <View style={styles.side}>
           {qty ? (
             <View style={styles.valueUnit}>
               <T v="amount" numeric numberOfLines={1}>
@@ -238,7 +250,9 @@ export const MoveRowCard = ({
               </T>
             </View>
           ) : null}
-          <Icon name="chevron-right" size={20} color={color.n600} />
+          <View style={styles.tagRow}>
+            <Pill text={direction} tone={tone} />
+          </View>
         </View>
       </View>
     </Card>
@@ -260,10 +274,9 @@ export const ArrivingCard = ({
   rack: string;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Card onPress={onPress} chevron={false}>
+    <Card onPress={onPress}>
       <View style={styles.row}>
         <View style={styles.main}>
           <T v="h3" numberOfLines={1}>
@@ -274,14 +287,20 @@ export const ArrivingCard = ({
               {caption}
             </T>
           </View>
+        </View>
+        {/* No count here, so the destination rack takes the right column's top
+            slot and the two direction tags sit under it. */}
+        <View style={styles.side}>
+          {/* Wrapped, because `rackPill` sets `alignSelf: 'flex-start'` — left in
+              a right-aligned column, which would put the rack back on the left
+              edge of the card while everything else on that side moved right. */}
+          <View>
+            <RackTag code={rack} picker={false} />
+          </View>
           <View style={styles.tagRow}>
             <Pill text={s.filterIn} tone="in" />
             <Pill text={s.inProgress} tone="in" />
           </View>
-        </View>
-        <View style={styles.trail}>
-          <RackTag code={rack} />
-          <Icon name="chevron-right" size={20} color={color.n600} />
         </View>
       </View>
     </Card>
@@ -313,11 +332,24 @@ export const SkuSkeletonCard = () => {
 const makeStyles = (_color: Colors) => ({
   row: {
     flexDirection: 'row' as const,
-    alignItems: 'center' as const,
+    alignItems: 'flex-start' as const,
     gap: space.x3,
     minWidth: 0,
   },
-  main: {flex: 1, minWidth: 0},
+  /**
+   * The text column's own gap, which it did not have.
+   *
+   * Title, caption and tag row are three separate pieces of information, and
+   * two of the three gaps between them were 0: the caption sat directly under
+   * the title while the tag row got `tagGapAbove` below it. Uneven like that,
+   * and with the caption on an 18-high centred row, the card read as one dense
+   * block — a title and a caption so close they looked like one two-line title.
+   *
+   * `space.x2` is what the tag row was already getting, so the rhythm is now
+   * even: 8, 8. `tagRow` no longer carries a margin of its own for exactly this
+   * reason — with the gap here it would be 16 below the caption.
+   */
+  main: {flex: 1, minWidth: 0, gap: space.x2},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
   captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
   /**
@@ -332,15 +364,42 @@ const makeStyles = (_color: Colors) => ({
     minHeight: slots.statLabel,
   },
   metaText: {flex: 1, minWidth: 0},
+  /**
+   * The gauge's own row, on the left, and `alignItems: 'flex-start'` on it.
+   *
+   * The row measures the whole rack, so it keeps the left column's width rather
+   * than competing with the count for it — and that width is exactly why the
+   * level has to be pinned to the START of it. `FillBar` centres its own
+   * segments and its word (`fillWrap: alignItems: 'center'`), which is right
+   * where it IS a centred object — a rack tile, the header gauge — and wrong
+   * here: in a row that stretches, `Low`'s eight segments sat in the middle of a
+   * 250 px column while the code above them started at the card's own padding.
+   * The gauge was the one thing in the card that lined up with nothing.
+   *
+   * As a row item in the old `tagRow` it was content-sized, which hid all of it.
+   */
+  gaugeRow: {
+    minHeight: slots.tagRow,
+    justifyContent: 'center' as const,
+    alignItems: 'flex-start' as const,
+  },
+  /** RIGHT column: the value, then the tags under it, both on the card's edge. */
+  side: {
+    alignItems: 'flex-end' as const,
+    gap: space.x2,
+    flexShrink: 0,
+    maxWidth: '60%',
+  },
+  /** In the right column now, so a wrapped second line is right-aligned too. */
   tagRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'flex-end' as const,
     flexWrap: 'wrap' as const,
     gap: space.x2,
     minHeight: slots.tagRow,
-    marginTop: slots.tagGapAbove,
   },
-  /** Trailing group: the numeral and its word on one baseline, chevron 8 to
+  /** Trailing group: the numeral and its word on one baseline, 8 to
    *  the right — the frames' `data-trail` block. */
   trail: {
     flexDirection: 'row' as const,

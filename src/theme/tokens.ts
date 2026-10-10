@@ -113,6 +113,17 @@ export const tagTone = {
 export const fillSegments = [0, 1, 3, 4, 5] as const;
 
 export const space = {
+  /**
+   * A DELIBERATE nothing, and on the scale so it can be written as one.
+   *
+   * Round 11 forbids a bare numeric padding in a screen file — a literal `0` is
+   * how content ended up touching the header hairline — so "this edge is closed"
+   * and "this element stands itself down" need a name like any other value. Used
+   * where a zero is the decision: the permission card's two outer rows, a
+   * section heading that is a sibling in a stack which already spaces its
+   * children, and a body whose footer carries its own bottom clearance.
+   */
+  x0: 0,
   x1: 4,
   x2: 8,
   x3: 12,
@@ -159,7 +170,6 @@ export const radius = {
   photoPicker: 12,
   progress: 2,
   sheetTop: 28,
-  invertedHeaderBottom: 24,
 } as const;
 
 /** Borders: hairline via StyleSheet; card 1 px divider; emphasis 2 px ink. */
@@ -265,7 +275,20 @@ export const staffType = {
   child: {size: 13, lineHeight: 16, weight: 'medium', uppercase: true, letterSpacing: 0.8},
   sheet: {size: 16, lineHeight: 22, weight: 'medium'},
   ctitle: {size: 16, lineHeight: 22, weight: 'medium'},
-  section: {size: 15, lineHeight: 20, weight: 'medium'},
+  /**
+   * The SECTION heading — the title that sits beside or above a block of rows:
+   * `SectionHeader` everywhere (Lines, Catalog, Take from, Free pickers,
+   * Settings, Notifications), the list groups (`New`, `Earlier`), and Home's
+   * zone kickers.
+   *
+   * 15/20 in the frames, and too quiet for what it does: it is the only thing
+   * naming the block below it, and at 15 medium it read as a caption — which is
+   * how Home's came to be drawn as 13 pt caps in the first place. 17/23 medium
+   * is sentence case, a step above the 16 pt card titles it introduces, and
+   * still a clear step below the 24 pt screen title. This is the ONE role
+   * changed, so the size increase lands on section headings and nowhere else.
+   */
+  section: {size: 17, lineHeight: 23, weight: 'medium'},
   body: {size: 14, lineHeight: 20, weight: 'regular'},
   bodym: {size: 14, lineHeight: 20, weight: 'medium'},
   cap: {size: 13, lineHeight: 18, weight: 'regular'},
@@ -323,8 +346,14 @@ export type DesignRole = keyof typeof staffType;
  * multiplied out, so nothing here is invented.
  */
 export const labelType = {
-  /** `11 — Label`: the big rack code. */
-  code: {size: 41, lineHeight: 41, weight: 'semibold'},
+  /**
+   * `11 — Label`: the big rack code — 41 pt, printed on paper.
+   *
+   * Named `labelCode`, NOT `code`. `code` is a UI role too (the rack capsule),
+   * and while one name served both, every capsule in the app rendered its code
+   * at this size — 41 pt of type inside a 28 pt ring. See `LABEL_ROLES`.
+   */
+  labelCode: {size: 41, lineHeight: 41, weight: 'semibold'},
   zone: {size: 16, lineHeight: 21, weight: 'medium'},
   meta: {size: 14, lineHeight: 18, weight: 'regular'},
   /** `12 — All labels`: the same three lines inside the small tile. */
@@ -366,8 +395,13 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     bodyStrong: staffType.bodym,
     // Section kicker — caps, 0.8 tracking.
     label: staffType.child,
-    // Group title inside a list card (`New`, `Earlier`): 15/20 medium.
-    // Added in Step 6 off `04-shared.html` — the staff `section` role.
+    /**
+     * Group title inside a list card (`New`, `Earlier`) — the SECTION
+     * heading. See `staffType.section` for why it is 17/23 and not the frames'
+     * 15/20. Deliberately its own entry on both scales: on the picker it used
+     * to alias `pmetam`, which is that scale's `bodyStrong` as well, so raising
+     * the heading would have raised body text on every picker screen with it.
+     */
     section: staffType.section,
     // Meta line.
     caption: staffType.cap,
@@ -399,7 +433,7 @@ const roleMap: Record<Scale, Record<TypeRole, TypeSpec>> = {
     body: pickerType.pmeta,
     bodyStrong: pickerType.pmetam,
     label: pickerType.pchild,
-    section: pickerType.pmetam,
+    section: {size: 17, lineHeight: 23, weight: 'medium'},
     caption: pickerType.pmeta,
     capm: pickerType.pmetam,
     numeral: pickerType.pname,

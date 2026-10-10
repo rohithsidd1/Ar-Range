@@ -24,6 +24,7 @@ const inEditor = read('stock/InLineEditor.tsx');
 const outEditor = read('stock/OutLineEditor.tsx');
 const rackPicker = read('stock/RackPickerPanel.tsx');
 const stockSheets = read('stock/StockSheets.tsx');
+const addItems = read('stock/AddItemsSheet.tsx');
 const stockShared = read('stock/shared.tsx');
 const stockFlows = read('stock/flows.ts');
 
@@ -46,10 +47,6 @@ const linesList = fs.readFileSync(
 );
 const qtyEditor = fs.readFileSync(
   path.join(__dirname, '..', '..', 'ui', 'scan', 'QtyEditor.tsx'),
-  'utf8',
-);
-const catalogPicker = fs.readFileSync(
-  path.join(__dirname, '..', '..', 'ui', 'scan', 'CatalogPicker.tsx'),
   'utf8',
 );
 const primitives = fs.readFileSync(
@@ -76,37 +73,92 @@ describe('Stock In — the eight frames, in frame order', () => {
     expect(code(scanChrome)).not.toMatch(/scanBg[\s\S]{0,40}header/);
   });
 
-  it('draws the finder as an inset plate with the source two-up and the search', () => {
+  it('draws the finder as an inset plate with the search under it', () => {
     expect(scanChrome).toMatch(/<FinderPlate/);
     expect(scanChrome).toMatch(/size="staff"/);
-    expect(scanChrome).toMatch(/variant="pills"/);
-    expect(scanChrome).toMatch(/label: 'Camera', value: 'camera'/);
-    expect(scanChrome).toMatch(/label: 'Gun', value: 'gun'/);
-    // Wired to the shared scan preference, not a local toggle.
-    expect(scanChrome).toMatch(/source\.setPreference\(v === 'gun' \? 'hardware' : 'camera'\)/);
+    // No source switch any more: the camera is the only source.
+    expect(scanChrome).not.toMatch(/variant="pills"/);
+    expect(scanChrome).not.toMatch(/value: 'gun'|setPreference|gunWins/);
     expect(scanChrome).toMatch(/placeholder="Search catalog"/);
   });
 
   it('puts the lines list under a Lines header with the running total', () => {
     expect(stockIn).toMatch(/title=\{s\.lines\}/);
     expect(stockIn).toMatch(/meta=\{s\.linesMeta\(lines\.length, lineUnits\)\}/);
-    expect(linesList).toMatch(/<SectionHeader title=\{title\} meta=\{meta\}/);
+    // The STACKED heading — title, then `3 lines, 170 units` under it — and the
+    // add capsule in its right slot. `SectionHeader` lays the stacked variant
+    // out as a row so the accessory has somewhere to sit; without one it is the
+    // plain column again.
+    expect(linesList).toMatch(/<SectionHeader\s*\n\s*title=\{title\}/);
+    expect(linesList).toMatch(/meta=\{meta\}/);
+    expect(primitives).toMatch(/sectionHeaderStacked: \{/);
+    expect(primitives).toMatch(/accessory \? styles\.sectionHeaderStacked : styles\.sectionHeader,/);
     // Photo frame, barcode, quantity with its unit, rack pill, chevron.
     expect(linesList).toMatch(/<SkuPhoto sku=\{sku\} size=\{48\}/);
     expect(linesList).toMatch(/<RackTag code=\{line\.rackCode\}/);
     expect(linesList).toMatch(/onPress=\{onPress\}/);
   });
 
-  it('lists the full catalog on an empty query while no lines exist yet', () => {
-    // `20 — Scanning` draws the field over the lines and no catalog, so the
-    // full list shows only while the lines list is empty — otherwise the
-    // screen below a fresh search is blank. Searching still reaches every
-    // sku the moment a letter is typed.
-    expect(catalogPicker).toMatch(/if \(!q && !linesEmpty\) \{\s*return null;\s*\}/);
-    expect(stockIn).toMatch(/linesEmpty=\{lines\.length === 0\}/);
-    expect(stockOut).toMatch(/linesEmpty=\{lines\.length === 0\}/);
-    expect(stockIn).toMatch(/<CatalogPicker/);
-    expect(stockOut).toMatch(/<CatalogPicker/);
+  it('holds ONE list in the body: the lines, and the way to the catalog', () => {
+    // NOT both, and not in the body at all. A line card's tap REMOVES that
+    // line; a catalog card's tap ADDS one. Stacked in one scroll they were the
+    // same card with the same gesture and opposite outcomes — which is how a
+    // mis-tap deletes a counted line on a screen that is holding a scanner.
+    // So the catalog moved into its own sheet and the body keeps the lines.
+    for (const screen of [stockIn, stockOut]) {
+      // NEVER both. With no lines the body is the catalog and the search field
+      // above filters it — there is no list of rows that delete, so nothing
+      // destructive sits beside it. Once there is a line the catalog leaves the
+      // body for the sheet, because now there is.
+      expect(screen).toMatch(/lines\.length === 0 \? \(/);
+      expect(screen).toMatch(/<CatalogPicker/);
+      expect(screen).toMatch(/<LinesList/);
+      // Two doors to the sheet, at both ends of the lines list: the heading's
+      // capsule for someone who has not read the list yet, and the row under it
+      // for someone who has read to the bottom. Neither moves relative to what
+      // the reader is looking at.
+      expect(screen).toMatch(/onAddItem=\{\(\) => setBrowsing\(true\)\}/);
+      expect(screen).toMatch(/addLabel=\{s\.addItem\}/);
+      expect(screen).toMatch(/<AddAnotherItem onPress=\{\(\) => setBrowsing\(true\)\} \/>/);
+      // The sheet is the catalog, and it is only up when the editor and (on
+      // the way out) the rack tiles are not — never a sheet on a sheet.
+      expect(screen).toMatch(/<AddItemsSheet/);
+      expect(screen).toMatch(/visible=\{browsing && !editor/);
+      expect(screen).toMatch(/onSearchFocus=\{focused => focused && setBrowsing\(true\)\}/);
+      expect(screen).not.toMatch(/linesEmpty|searchRef/);
+    }
+    // A CAPSULE, not a bare `+`: a heading's control has to say what it does.
+    expect(linesList).toMatch(/const AddLineButton = \(\{label, onPress\}/);
+    expect(linesList).toMatch(/accessory=\{\s*onAddItem \? <AddLineButton/);
+    expect(linesList).toMatch(/<T v="btn" color="inverse"/);
+    expect(linesList).toMatch(/borderRadius: radius\.pill,/);
+    // With no lines `LinesList` draws nothing at all: the screen shows the
+    // catalog in the body then, so there is never an empty heading above it.
+    expect(linesList).toMatch(/if \(lines\.length === 0\) return null;/);
+    expect(primitives).toMatch(/accessory\?: React\.ReactNode;/);
+    // The sheet owns the one search: the screen's field is the same query, not
+    // a second one, so there is one search and one answer.
+    expect(addItems).toMatch(/query: string;/);
+    expect(addItems).toMatch(/onQuery: \(q: string\) => void;/);
+    expect(addItems).toMatch(/autoFocus/);
+    expect(stockIn).toMatch(/query=\{query\}/);
+    expect(stockOut).toMatch(/query=\{query\}/);
+    // A draft with no live line is not offered back: the sheet is created
+    // before the first line lands, so an empty one is a real leftover, and
+    // `20 — Draft found` on "0 lines" is not work to resume.
+    expect(stockShared).toMatch(
+      /\.filter\(s => s\.type === type && liveLines\(s\)\.length > 0\)/,
+    );
+    // Scoped to the OFFER, never the selector: `myDrafts` feeds the beforeIds
+    // of the first-line write, and the draft looked for there has zero lines by
+    // definition.
+    expect(read('../store/selectors.ts')).toMatch(
+      /export const myDrafts = \(sheets: Sheet\[\], meId: string \| null\): Sheet\[\] =>\s*\n?\s*sheets\.filter\(s => s\.status === 'draft' && s\.createdBy === meId\);/,
+    );
+    // And it says what it is adding to, so the list below is never read as a
+    // replacement for the lines already counted.
+    expect(addItems).toMatch(/lineCount > 0/);
+    expect(addItems).toMatch(/s\.ontoSheet\(s\.linesMeta\(lineCount, lineUnits\)\)/);
   });
 
   it('disables DONE at zero lines, with the count as its second line', () => {
@@ -191,7 +243,11 @@ describe('Stock In — the line editor', () => {
     expect(qtyEditor).toMatch(/label: 'Boxes', value: 'box'/);
     expect(qtyEditor).toMatch(/label: 'Units', value: 'unit'/);
     expect(qtyEditor).toMatch(/<Stepper/);
-    expect(qtyEditor).toMatch(/\$\{boxes\} × \$\{perBox\}/);
+    // `5 × 10` — grouped, so a five-figure box count reads like the total
+    // beside it; at the frame's own numbers it is character-for-character `5 × 10`.
+    expect(qtyEditor).toMatch(
+      /\$\{boxes\.toLocaleString\('en-IN'\)\} × \$\{perBox\}/,
+    );
     expect(qtyEditor).toMatch(/\{total\.toLocaleString\('en-IN'\)\}/);
     expect(inEditor).toMatch(/<QtyEditor/);
   });
@@ -257,8 +313,20 @@ describe('Stock Out — the six frames', () => {
     // `21 — Line editor` shows `N available` in the header row and the
     // stepper cannot pass it; `21 — Capped` names the ceiling and the way out.
     expect(outEditor).toMatch(/available: number;/);
-    expect(qtyEditor).toMatch(/max=\{max \?\? 999999\}/);
-    expect(qtyEditor).toMatch(/max=\{boxCap \?\? 999999\}/);
+    // One ceiling, resolved per lens: `cap` is `max` in units and
+    // `floor(max / perBox)` in boxes, so a cap of 380 units is 38 boxes of 10
+    // and never 380 boxes. Both steppers — there is now one, drawn for whichever
+    // lens is up — and the quick keys are held to it.
+    expect(qtyEditor).toMatch(
+      /const cap = isBox \? \(max != null \? Math\.floor\(max \/ perBox\) : null\) : \(max \?\? null\);/,
+    );
+    // A rack can hold less than one box, so the stepper's ceiling is floored at
+    // the one box it must be able to show; the over-cap note carries the truth.
+    expect(qtyEditor).toMatch(
+      /const stepMax = cap == null \? 999999 : Math\.max\(1, cap\);/,
+    );
+    expect(qtyEditor).toMatch(/max=\{stepMax\}/);
+    expect(qtyEditor).toMatch(/const next = Math\.max\(1, Math\.min\(n, cap \?\? n\)\);/);
     expect(outEditor).toMatch(/const ready = total >= 1 && total <= available;/);
     expect(outEditor).toMatch(/atCap \? s\.maxHere\(available\) : s\.reservedNow/);
     expect(outEditor).toMatch(/s\.pickAnother/);
@@ -447,8 +515,8 @@ describe('the shared scan components — built once, used by both screens', () =
   it('one lines list and one catalog picker, both screens', () => {
     expect(stockIn).toMatch(/<LinesList/);
     expect(stockOut).toMatch(/<LinesList/);
-    expect(stockIn).toMatch(/<CatalogPicker/);
-    expect(stockOut).toMatch(/<CatalogPicker/);
+    expect(stockIn).toMatch(/<AddItemsSheet/);
+    expect(stockOut).toMatch(/<AddItemsSheet/);
   });
 
   it('one qty editor, with the ceiling coming from its caller', () => {

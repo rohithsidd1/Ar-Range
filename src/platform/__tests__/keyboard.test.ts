@@ -144,6 +144,11 @@ describe('returnKeyFor — the key each kind of field deserves', () => {
       'src/ui/scan/ScanChrome.tsx',
       'src/screens/SheetsScreen.tsx',
       'src/screens/FindStockScreen.tsx',
+      // The catalog sheet's search: its ScrollView is TrueSheet's own — the
+      // wrapper that hands the native side its single scroll root — and that
+      // wrapper already sets `keyboardShouldPersistTaps="handled"`. A prop on
+      // the field as well would be the second declaration, not a second one.
+      'src/screens/stock/AddItemsSheet.tsx',
     ];
     const offenders = screens()
       .filter(f => /<SearchField|<SearchBar/.test(fs.readFileSync(f, 'utf8')))

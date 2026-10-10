@@ -76,8 +76,11 @@ describe('Android manifest and theme', () => {
     expect(manifest).toContain('android:windowSoftInputMode="adjustResize"');
   });
 
-  it('opts into predictive back and keeps the launch task single', () => {
-    expect(manifest).toContain('android:enableOnBackInvokedCallback="true"');
+  it('keeps predictive back OFF and the launch task single', () => {
+    // With predictive dispatch on, the system consumed back without
+    // consulting the JS handler and without popping the native stack — back
+    // on a pushed screen closed the app. Verified on-device.
+    expect(manifest).toContain('android:enableOnBackInvokedCallback="false"');
     // A push arrives while the app is backgrounded, so a second instance
     // would drop it.
     expect(manifest).toContain('android:launchMode="singleTask"');

@@ -123,8 +123,47 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
     />
   );
 
+  /**
+   * The Stock in / Stock out pair, FIXED, in `Screen`'s `footer` slot.
+   *
+   * It was a child of `Screen`, so it was inside the body's scroll: it scrolled
+   * away under the move history and came back from the bottom, which is the wrong
+   * behaviour for the two actions this screen exists to offer. A picker opening a
+   * rack to put stock in or out should not have to scroll to find them, and the
+   * pair should not shift under their thumb when they read the history.
+   *
+   * The permission gate moves with it, so a viewer without `create_sheet` still
+   * gets no footer at all — `footer={undefined}` renders nothing, exactly as the
+   * in-flow `null` did.
+   *
+   * `BottomBar` carries its own hairline and bottom clearance, so the body needs
+   * neither its own nor the 24 this screen was passing: `bodyBottom` goes to
+   * `space.x0`.
+   */
+  const actionBar = app.can('create_sheet') ? (
+    <BottomBar>
+      <View style={styles.twoUp}>
+        <View style={styles.half}>
+          <PrimaryButton
+            label={s.stockOut}
+            icon="arrow-up-from-line"
+            variant="outline"
+            onPress={() => go('StockOut', {rack: code})}
+          />
+        </View>
+        <View style={styles.half}>
+          <PrimaryButton
+            label={s.stockIn}
+            icon="arrow-down-to-line"
+            onPress={() => go('StockIn', {rack: code})}
+          />
+        </View>
+      </View>
+    </BottomBar>
+  ) : null;
+
   return (
-    <Screen keyboard bodyBottom={space.x6} header={headerNode}>
+    <Screen keyboard bodyBottom={space.x0} footer={actionBar} header={headerNode}>
       <Stack gap="x3">
         <SummaryCard
           columns={[
@@ -194,28 +233,6 @@ export const RackDetailScreen = ({navigation, route}: Props) => {
           </View>
         )}
       </Stack>
-
-      {app.can('create_sheet') ? (
-        <BottomBar>
-          <View style={styles.twoUp}>
-            <View style={styles.half}>
-              <PrimaryButton
-                label={s.stockOut}
-                icon="arrow-up-from-line"
-                variant="outline"
-                onPress={() => go('StockOut', {rack: code})}
-              />
-            </View>
-            <View style={styles.half}>
-              <PrimaryButton
-                label={s.stockIn}
-                icon="arrow-down-to-line"
-                onPress={() => go('StockIn', {rack: code})}
-              />
-            </View>
-          </View>
-        </BottomBar>
-      ) : null}
 
       {fillOpen ? (
         <BottomSheet title={s.setFill(code)} onClose={() => setFillOpen(false)}>

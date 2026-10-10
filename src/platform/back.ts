@@ -21,12 +21,15 @@ import {BackHandler, Platform} from 'react-native';
  *   another tab     -> the Home tab, so back never walks *through* the app
  *   Home, at root   -> exit
  *
- * Predictive back is enabled in `AndroidManifest.xml`
- * (`android:enableOnBackInvokedCallback="true"`), which routes the gesture to
- * the JS `BackHandler` on Android 13+ and to the platform's own handler
- * underneath it. `registerBackHandler` therefore IS the `onBackInvokedCallback`
- * path on Android; there is nothing further to wire, and returning `false` is
- * what hands the gesture back to the native stack so it can animate.
+ * Predictive back is DISABLED in `AndroidManifest.xml`
+ * (`android:enableOnBackInvokedCallback="false"`). When it was on, the
+ * system consumed the press without consulting the JS `BackHandler` and
+ * without popping the native stack — every back press on a pushed screen
+ * finished the activity instead of popping to the previous screen. With it
+ * off, the press routes through the JS handlers (this one, then the
+ * navigator's own): returning `false` pops the native stack with the OS's
+ * own animation. There is no predictive-back animation on this setup, and
+ * that is the price of a back key that works.
  */
 
 /** The tab back returns to. Not configurable: the design names Home. */

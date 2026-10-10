@@ -66,13 +66,29 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [app.skus, app.racks, app.stock, q, filter]);
 
+  /*
+   * THE 16 ABOVE THE FIELD, and it is the field's own.
+   *
+   * An embedded child stands its `BodyTop` down — there is no header hairline of
+   * its own above it, and the host's toolbar already carries 12 below the
+   * sub-tab chips, so the two cannot stack into 28. That stand-down took the
+   * gap away from the search field too, which is the first thing under the
+   * toolbar on all four sub-tabs, and left it touching. Putting the 16 on the
+   * field gives the gap back where it belongs: the band above a search bar is
+   * the search bar's spacing, not a margin hanging off the top of a list.
+   *
+   * Only when embedded. Standalone, the shell's own `BodyTop` still supplies it,
+   * and a second 16 would make 32.
+   */
   const search = (
-    <SearchField
-      value={q}
-      onChange={setQ}
-      placeholder={s.catalogSearch}
-      onScan={() => go('FindScan', {})}
-    />
+    <View style={embedded ? styles.searchTop : null}>
+      <SearchField
+        value={q}
+        onChange={setQ}
+        placeholder={s.catalogSearch}
+        onScan={() => go('FindScan', {})}
+      />
+    </View>
   );
 
   const filters = (
@@ -208,6 +224,8 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
 };
 
 const makeStyles = () => ({
+  /** The field’s own 16 above it; see the note at its call site. */
+    searchTop: {paddingTop: space.x4},
   /**
    * The search field and the filter row are one 10-gapped column: the frame
    * puts the field flush under the sub-tab row with the filter 10 under it

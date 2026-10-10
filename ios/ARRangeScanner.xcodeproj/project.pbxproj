@@ -8,12 +8,12 @@
 
 /* Begin PBXBuildFile section */
 		00E356F31AD99517003FC87E /* ARRangeScannerTests.m in Sources */ = {isa = PBXBuildFile; fileRef = 00E356F21AD99517003FC87E /* ARRangeScannerTests.m */; };
-		0C80B921A6F3F58F76C31292 /* libPods-ARRangeScanner.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 5DCACB8F33CDC322A6C60F78 /* libPods-ARRangeScanner.a */; };
 		13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB01A68108700A75B9A /* AppDelegate.mm */; };
 		13B07FBF1A68108700A75B9A /* Images.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 13B07FB51A68108700A75B9A /* Images.xcassets */; };
 		13B07FC11A68108700A75B9A /* main.m in Sources */ = {isa = PBXBuildFile; fileRef = 13B07FB71A68108700A75B9A /* main.m */; };
+		3C11DE16D1CC1AD2228E658C /* libPods-ARRangeScanner.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 0EAB2B404C67C831AA6C3985 /* libPods-ARRangeScanner.a */; };
 		4DE21731199C0D933403B8BF /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */; };
-		7699B88040F8A987B510C191 /* libPods-ARRangeScanner-ARRangeScannerTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 19F6CBCC0A4E27FBF8BF4A61 /* libPods-ARRangeScanner-ARRangeScannerTests.a */; };
+		762F933B0229169CEE996FFB /* libPods-ARRangeScanner-ARRangeScannerTests.a in Frameworks */ = {isa = PBXBuildFile; fileRef = 3FB0D1D2C5C51F687A68AC2D /* libPods-ARRangeScanner-ARRangeScannerTests.a */; };
 		81AB9BB82411601600AC10FF /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */; };
 		A11F0A010000000000000041 /* NotoSansTelugu-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A010000000000000051 /* NotoSansTelugu-Regular.ttf */; };
 		A11F0A010100000000000042 /* NotoSansTelugu-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A010100000000000052 /* NotoSansTelugu-Medium.ttf */; };
@@ -22,7 +22,7 @@
 		A11F0A011000000000000021 /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000031 /* Onest-Regular.ttf */; };
 		A11F0A021000000000000022 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000032 /* Onest-Medium.ttf */; };
 		A11F0A031000000000000023 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000033 /* Onest-SemiBold.ttf */; };
-		A11F0A041000000000000020 /* HardwareScanner.mm in Sources */ = {isa = PBXBuildFile; fileRef = A11F0A041000000000000021 /* HardwareScanner.mm */; };
+		/* End PBXBuildFile section */
 		A3E5E2F841AD6F40E3205245 /* SceneDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 28BF0E9EF50096501D74FFF3 /* SceneDelegate.h */; };
 		C4678E41F3D3BB390A1266FD /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 423B50B8FEBA88B5C9CA3159 /* SceneDelegate.mm */; };
 /* End PBXBuildFile section */
@@ -41,6 +41,8 @@
 		00E356EE1AD99517003FC87E /* ARRangeScannerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = ARRangeScannerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		00E356F11AD99517003FC87E /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		00E356F21AD99517003FC87E /* ARRangeScannerTests.m */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.objc; path = ARRangeScannerTests.m; sourceTree = "<group>"; };
+		08B8C5BC2579FC8207731D20 /* Pods-ARRangeScanner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner.debug.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner.debug.xcconfig"; sourceTree = "<group>"; };
+		0EAB2B404C67C831AA6C3985 /* libPods-ARRangeScanner.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07F961A680F5B00A75B9A /* ARRangeScanner.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ARRangeScanner.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		13B07FAF1A68108700A75B9A /* AppDelegate.h */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.h; name = AppDelegate.h; path = ARRangeScanner/AppDelegate.h; sourceTree = "<group>"; };
 		13B07FB01A68108700A75B9A /* AppDelegate.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = AppDelegate.mm; path = ARRangeScanner/AppDelegate.mm; sourceTree = "<group>"; };
@@ -48,15 +50,11 @@
 		13B07FB61A68108700A75B9A /* Info.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = Info.plist; path = ARRangeScanner/Info.plist; sourceTree = "<group>"; };
 		13B07FB71A68108700A75B9A /* main.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; name = main.m; path = ARRangeScanner/main.m; sourceTree = "<group>"; };
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = ARRangeScanner/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
-		19F6CBCC0A4E27FBF8BF4A61 /* libPods-ARRangeScanner-ARRangeScannerTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner-ARRangeScannerTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		28BF0E9EF50096501D74FFF3 /* SceneDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = ARRangeScanner/SceneDelegate.h; sourceTree = "<group>"; };
-		3B4392A12AC88292D35C810B /* Pods-ARRangeScanner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner.debug.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner.debug.xcconfig"; sourceTree = "<group>"; };
+		3FB0D1D2C5C51F687A68AC2D /* libPods-ARRangeScanner-ARRangeScannerTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner-ARRangeScannerTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		423B50B8FEBA88B5C9CA3159 /* SceneDelegate.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = SceneDelegate.mm; path = ARRangeScanner/SceneDelegate.mm; sourceTree = "<group>"; };
-		5709B34CF0A7D63546082F79 /* Pods-ARRangeScanner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner.release.xcconfig"; sourceTree = "<group>"; };
-		5B7EB9410499542E8C5724F5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig"; sourceTree = "<group>"; };
-		5DCACB8F33CDC322A6C60F78 /* libPods-ARRangeScanner.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-ARRangeScanner.a"; sourceTree = BUILT_PRODUCTS_DIR; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = ARRangeScanner/LaunchScreen.storyboard; sourceTree = "<group>"; };
-		89C6BE57DB24E9ADA2F236DE /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; sourceTree = "<group>"; };
+		9A0B8C65F464BC02F9CE691A /* Pods-ARRangeScanner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner.release.xcconfig"; sourceTree = "<group>"; };
 		A11F0A010000000000000051 /* NotoSansTelugu-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansTelugu-Regular.ttf"; path = "ARRangeScanner/Fonts/NotoSansTelugu-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A010100000000000052 /* NotoSansTelugu-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansTelugu-Medium.ttf"; path = "ARRangeScanner/Fonts/NotoSansTelugu-Medium.ttf"; sourceTree = "<group>"; };
 		A11F0A010200000000000053 /* NotoSansDevanagari-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansDevanagari-Regular.ttf"; path = "ARRangeScanner/Fonts/NotoSansDevanagari-Regular.ttf"; sourceTree = "<group>"; };
@@ -64,7 +62,8 @@
 		A11F0A011000000000000031 /* Onest-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Regular.ttf"; path = "ARRangeScanner/Fonts/Onest-Regular.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000032 /* Onest-Medium.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-Medium.ttf"; path = "ARRangeScanner/Fonts/Onest-Medium.ttf"; sourceTree = "<group>"; };
 		A11F0A011000000000000033 /* Onest-SemiBold.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "Onest-SemiBold.ttf"; path = "ARRangeScanner/Fonts/Onest-SemiBold.ttf"; sourceTree = "<group>"; };
-		A11F0A041000000000000021 /* HardwareScanner.mm */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.cpp.objcpp; name = HardwareScanner.mm; path = ARRangeScanner/HardwareScanner.mm; sourceTree = "<group>"; };
+		E23257583BB1B904AE8CCB97 /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig"; sourceTree = "<group>"; };
+		EC0457EE6F2F1E900BF6C5A5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig"; path = "Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
 		F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = ARRangeScanner/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -74,7 +73,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				7699B88040F8A987B510C191 /* libPods-ARRangeScanner-ARRangeScannerTests.a in Frameworks */,
+				762F933B0229169CEE996FFB /* libPods-ARRangeScanner-ARRangeScannerTests.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -82,7 +81,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
-				0C80B921A6F3F58F76C31292 /* libPods-ARRangeScanner.a in Frameworks */,
+				3C11DE16D1CC1AD2228E658C /* libPods-ARRangeScanner.a in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -111,7 +110,6 @@
 			children = (
 				13B07FAF1A68108700A75B9A /* AppDelegate.h */,
 				13B07FB01A68108700A75B9A /* AppDelegate.mm */,
-				A11F0A041000000000000021 /* HardwareScanner.mm */,
 				13B07FB51A68108700A75B9A /* Images.xcassets */,
 				13B07FB61A68108700A75B9A /* Info.plist */,
 				81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */,
@@ -133,8 +131,8 @@
 			isa = PBXGroup;
 			children = (
 				ED297162215061F000B7C4FE /* JavaScriptCore.framework */,
-				5DCACB8F33CDC322A6C60F78 /* libPods-ARRangeScanner.a */,
-				19F6CBCC0A4E27FBF8BF4A61 /* libPods-ARRangeScanner-ARRangeScannerTests.a */,
+				0EAB2B404C67C831AA6C3985 /* libPods-ARRangeScanner.a */,
+				3FB0D1D2C5C51F687A68AC2D /* libPods-ARRangeScanner-ARRangeScannerTests.a */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -175,10 +173,10 @@
 		BBD78D7AC51CEA395F1C20DB /* Pods */ = {
 			isa = PBXGroup;
 			children = (
-				3B4392A12AC88292D35C810B /* Pods-ARRangeScanner.debug.xcconfig */,
-				5709B34CF0A7D63546082F79 /* Pods-ARRangeScanner.release.xcconfig */,
-				5B7EB9410499542E8C5724F5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */,
-				89C6BE57DB24E9ADA2F236DE /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */,
+				08B8C5BC2579FC8207731D20 /* Pods-ARRangeScanner.debug.xcconfig */,
+				9A0B8C65F464BC02F9CE691A /* Pods-ARRangeScanner.release.xcconfig */,
+				EC0457EE6F2F1E900BF6C5A5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */,
+				E23257583BB1B904AE8CCB97 /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */,
 			);
 			path = Pods;
 			sourceTree = "<group>";
@@ -201,12 +199,12 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 00E357021AD99517003FC87E /* Build configuration list for PBXNativeTarget "ARRangeScannerTests" */;
 			buildPhases = (
-				A55EABD7B0C7F3A422A6CC61 /* [CP] Check Pods Manifest.lock */,
+				218B60A4ECB5D6C2AD09E1D7 /* [CP] Check Pods Manifest.lock */,
 				00E356EA1AD99517003FC87E /* Sources */,
 				00E356EB1AD99517003FC87E /* Frameworks */,
 				00E356EC1AD99517003FC87E /* Resources */,
-				C59DA0FBD6956966B86A3779 /* [CP] Embed Pods Frameworks */,
-				F6A41C54EA430FDDC6A6ED99 /* [CP] Copy Pods Resources */,
+				87F4E5767EC1D8A92B21D261 /* [CP] Embed Pods Frameworks */,
+				996B1ABC8AD35420529C6830 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -222,14 +220,14 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 13B07F931A680F5B00A75B9A /* Build configuration list for PBXNativeTarget "ARRangeScanner" */;
 			buildPhases = (
-				C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */,
+				4322A3D4647230570920C7A3 /* [CP] Check Pods Manifest.lock */,
 				13B07F871A680F5B00A75B9A /* Sources */,
 				13B07F8C1A680F5B00A75B9A /* Frameworks */,
 				13B07F8E1A680F5B00A75B9A /* Resources */,
 				00DD1BFF1BD5951E006B06BC /* Bundle React Native code and images */,
-				00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */,
-				E235C05ADACE081382539298 /* [CP] Copy Pods Resources */,
 				36B131707012E1BC844E7083 /* Headers */,
+				7266907A3883FE4AC9F6CEC7 /* [CP] Embed Pods Frameworks */,
+				77215F3ED51E755BA2FC1280 /* [CP] Copy Pods Resources */,
 			);
 			buildRules = (
 			);
@@ -320,24 +318,7 @@
 			shellPath = /bin/sh;
 			shellScript = "set -e\n\nWITH_ENVIRONMENT=\"$REACT_NATIVE_PATH/scripts/xcode/with-environment.sh\"\nREACT_NATIVE_XCODE=\"$REACT_NATIVE_PATH/scripts/react-native-xcode.sh\"\n\n/bin/sh -c \"$WITH_ENVIRONMENT $REACT_NATIVE_XCODE\"\n";
 		};
-		00EEFC60759A1932668264C0 /* [CP] Embed Pods Frameworks */ = {
-			isa = PBXShellScriptBuildPhase;
-			buildActionMask = 2147483647;
-			files = (
-			);
-			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks-${CONFIGURATION}-input-files.xcfilelist",
-			);
-			name = "[CP] Embed Pods Frameworks";
-			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks-${CONFIGURATION}-output-files.xcfilelist",
-			);
-			runOnlyForDeploymentPostprocessing = 0;
-			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks.sh\"\n";
-			showEnvVarsInLog = 0;
-		};
-		A55EABD7B0C7F3A422A6CC61 /* [CP] Check Pods Manifest.lock */ = {
+		218B60A4ECB5D6C2AD09E1D7 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -359,7 +340,7 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		C38B50BA6285516D6DCD4F65 /* [CP] Check Pods Manifest.lock */ = {
+		4322A3D4647230570920C7A3 /* [CP] Check Pods Manifest.lock */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -381,24 +362,24 @@
 			shellScript = "diff \"${PODS_PODFILE_DIR_PATH}/Podfile.lock\" \"${PODS_ROOT}/Manifest.lock\" > /dev/null\nif [ $? != 0 ] ; then\n    # print error to STDERR\n    echo \"error: The sandbox is not in sync with the Podfile.lock. Run 'pod install' or update your CocoaPods installation.\" >&2\n    exit 1\nfi\n# This output is used by Xcode 'outputs' to avoid re-running this script phase.\necho \"SUCCESS\" > \"${SCRIPT_OUTPUT_FILE_0}\"\n";
 			showEnvVarsInLog = 0;
 		};
-		C59DA0FBD6956966B86A3779 /* [CP] Embed Pods Frameworks */ = {
+		7266907A3883FE4AC9F6CEC7 /* [CP] Embed Pods Frameworks */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 			);
 			inputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks-${CONFIGURATION}-input-files.xcfilelist",
 			);
 			name = "[CP] Embed Pods Frameworks";
 			outputFileListPaths = (
-				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks-${CONFIGURATION}-output-files.xcfilelist",
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 			shellPath = /bin/sh;
-			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks.sh\"\n";
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-frameworks.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		E235C05ADACE081382539298 /* [CP] Copy Pods Resources */ = {
+		77215F3ED51E755BA2FC1280 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -415,7 +396,24 @@
 			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner/Pods-ARRangeScanner-resources.sh\"\n";
 			showEnvVarsInLog = 0;
 		};
-		F6A41C54EA430FDDC6A6ED99 /* [CP] Copy Pods Resources */ = {
+		87F4E5767EC1D8A92B21D261 /* [CP] Embed Pods Frameworks */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks-${CONFIGURATION}-input-files.xcfilelist",
+			);
+			name = "[CP] Embed Pods Frameworks";
+			outputFileListPaths = (
+				"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks-${CONFIGURATION}-output-files.xcfilelist",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"${PODS_ROOT}/Target Support Files/Pods-ARRangeScanner-ARRangeScannerTests/Pods-ARRangeScanner-ARRangeScannerTests-frameworks.sh\"\n";
+			showEnvVarsInLog = 0;
+		};
+		996B1ABC8AD35420529C6830 /* [CP] Copy Pods Resources */ = {
 			isa = PBXShellScriptBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -448,7 +446,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				13B07FBC1A68108700A75B9A /* AppDelegate.mm in Sources */,
-				A11F0A041000000000000020 /* HardwareScanner.mm in Sources */,
 				13B07FC11A68108700A75B9A /* main.m in Sources */,
 				C4678E41F3D3BB390A1266FD /* SceneDelegate.mm in Sources */,
 			);
@@ -467,7 +464,7 @@
 /* Begin XCBuildConfiguration section */
 		00E356F61AD99517003FC87E /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5B7EB9410499542E8C5724F5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */;
+			baseConfigurationReference = EC0457EE6F2F1E900BF6C5A5 /* Pods-ARRangeScanner-ARRangeScannerTests.debug.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				GCC_PREPROCESSOR_DEFINITIONS = (
@@ -494,7 +491,7 @@
 		};
 		00E356F71AD99517003FC87E /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 89C6BE57DB24E9ADA2F236DE /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */;
+			baseConfigurationReference = E23257583BB1B904AE8CCB97 /* Pods-ARRangeScanner-ARRangeScannerTests.release.xcconfig */;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				COPY_PHASE_STRIP = NO;
@@ -518,7 +515,7 @@
 		};
 		13B07F941A680F5B00A75B9A /* Debug */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 3B4392A12AC88292D35C810B /* Pods-ARRangeScanner.debug.xcconfig */;
+			baseConfigurationReference = 08B8C5BC2579FC8207731D20 /* Pods-ARRangeScanner.debug.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
@@ -548,7 +545,7 @@
 		};
 		13B07F951A680F5B00A75B9A /* Release */ = {
 			isa = XCBuildConfiguration;
-			baseConfigurationReference = 5709B34CF0A7D63546082F79 /* Pods-ARRangeScanner.release.xcconfig */;
+			baseConfigurationReference = 9A0B8C65F464BC02F9CE691A /* Pods-ARRangeScanner.release.xcconfig */;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;

@@ -1,9 +1,8 @@
 import React from 'react';
 import {View} from 'react-native';
 
-import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {useThemedStyles, type Colors} from '../../theme';
 import {layout, slots, space, type TextTone} from '../../theme/tokens';
-import {Icon} from '../../ui/Icon';
 import {Card, FillBar, Pill, Skeleton} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {racksStrings as s} from './strings';
@@ -38,12 +37,21 @@ export const RackListCard = ({
   incoming: number;
   onPress: () => void;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const tone = rackUnitTone(units, level);
   return (
-    <Card onPress={onPress} chevron={false}>
+    <Card onPress={onPress}>
       <View style={styles.row}>
+        {/*
+          TWO COLUMNS, the shape the sheets card settled on: what the thing IS on
+          the left, what it HOLDS on the right.
+
+          The gauge stays on the left under the caption because it is a graphic
+          that measures the whole rack, not a fact about it — put it in the right
+          column beside the count and it loses the width it needs to read as a
+          bar. The reserved and incoming pills are facts about the rack, so they
+          cross to the right and sit under the count, up against the card's edge.
+        */}
         <View style={styles.main}>
           <T v="h3" numberOfLines={1}>
             {code}
@@ -53,20 +61,25 @@ export const RackListCard = ({
               {items > 0 ? s.items(items) : s.noItems}
             </T>
           </View>
-          <View style={styles.tagRow}>
+          <View style={styles.gaugeRow}>
             <FillBar level={level} showWord />
-            {reserved > 0 ? <Pill text={s.reserved} tone="warn" /> : null}
-            {incoming > 0 ? <Pill text={s.incoming} tone="in" /> : null}
           </View>
         </View>
-        <View style={styles.trail}>
-          <T v="amount" color={tone} numeric numberOfLines={1}>
-            {units.toLocaleString('en-IN')}
-          </T>
-          <T v="caption" color={tone} numberOfLines={1}>
-            {s.units}
-          </T>
-          <Icon name="chevron-right" size={20} color={color.n600} />
+        <View style={styles.side}>
+          <View style={styles.valueUnit}>
+            <T v="amount" color={tone} numeric numberOfLines={1}>
+              {units.toLocaleString('en-IN')}
+            </T>
+            <T v="caption" color={tone} numberOfLines={1}>
+              {s.units}
+            </T>
+          </View>
+          {reserved > 0 || incoming > 0 ? (
+            <View style={styles.tagRow}>
+              {reserved > 0 ? <Pill text={s.reserved} tone="warn" /> : null}
+              {incoming > 0 ? <Pill text={s.incoming} tone="in" /> : null}
+            </View>
+          ) : null}
         </View>
       </View>
     </Card>
@@ -161,21 +174,61 @@ export const ValueUnit = ({
 const makeStyles = (_color: Colors) => ({
   row: {
     flexDirection: 'row' as const,
-    alignItems: 'center' as const,
+    alignItems: 'flex-start' as const,
     justifyContent: 'space-between' as const,
     gap: space.x3,
     minWidth: 0,
   },
-  main: {flex: 1, minWidth: 0},
+  /**
+   * The text column's own gap, which it did not have.
+   *
+   * Title, caption and tag row are three separate pieces of information, and
+   * two of the three gaps between them were 0: the caption sat directly under
+   * the title while the tag row got `tagGapAbove` below it. Uneven like that,
+   * and with the caption on an 18-high centred row, the card read as one dense
+   * block — a title and a caption so close they looked like one two-line title.
+   *
+   * `space.x2` is what the tag row was already getting, so the rhythm is now
+   * even: 8, 8. `tagRow` no longer carries a margin of its own for exactly this
+   * reason — with the gap here it would be 16 below the caption.
+   */
+  main: {flex: 1, minWidth: 0, gap: space.x2},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
   captionRow: {height: slots.statLabel, justifyContent: 'center' as const},
+  /**
+   * The gauge's own row, on the left, and `alignItems: 'flex-start'` on it.
+   *
+   * The row measures the whole rack, so it keeps the left column's width rather
+   * than competing with the count for it — and that width is exactly why the
+   * level has to be pinned to the START of it. `FillBar` centres its own
+   * segments and its word (`fillWrap: alignItems: 'center'`), which is right
+   * where it IS a centred object — a rack tile, the header gauge — and wrong
+   * here: in a row that stretches, `Low`'s eight segments sat in the middle of a
+   * 250 px column while the code above them started at the card's own padding.
+   * The gauge was the one thing in the card that lined up with nothing.
+   *
+   * As a row item in the old `tagRow` it was content-sized, which hid all of it.
+   */
+  gaugeRow: {
+    minHeight: slots.tagRow,
+    justifyContent: 'center' as const,
+    alignItems: 'flex-start' as const,
+  },
+  /** RIGHT column: the count, then the tags under it, both on the card's edge. */
+  side: {
+    alignItems: 'flex-end' as const,
+    gap: space.x2,
+    flexShrink: 0,
+    maxWidth: '60%',
+  },
+  /** In the right column now, so a wrapped second line is right-aligned too. */
   tagRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
+    justifyContent: 'flex-end' as const,
     flexWrap: 'wrap' as const,
     gap: space.x2,
     minHeight: slots.tagRow,
-    marginTop: slots.tagGapAbove,
   },
   /** Trailing group: the quantity and its unit on one baseline, chevron 8
    *  to their right — the frame's `data-trail` block. */

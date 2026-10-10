@@ -97,8 +97,12 @@ export const WideLineRow: React.FC<{row: WideRow}> = ({row}) => {
         <T v="body" scale="picker" numberOfLines={1}>
           {row.line.skuName}
         </T>
+        {/* In a slot, or the pill's `alignSelf: 'flex-start'` pins it to the top of
+            this row while the rack pill and the name beside it are centred. */}
         {row.waiting ? (
-          <Pill text="PROBLEM" tone="bad" />
+          <View style={styles.tagSlot}>
+            <Pill text="PROBLEM" tone="bad" />
+          </View>
         ) : (
           <View style={styles.units}>
             <T v="h3" scale="picker" numeric numberOfLines={1}>
@@ -135,6 +139,18 @@ const makeStyles = (_color: Colors) => ({
     paddingBottom: space.x2,
   },
   grow: {flex: 1, minWidth: 0},
+  /**
+   * The tag slot: a COLUMN, so a pill's `alignSelf: 'flex-start'` means "content
+   * width" rather than "top", and `justifyContent` puts it on the row's centre
+   * line. Every row here is `flexDirection: 'row'`, where that alignSelf would
+   * otherwise pin the tag to the top while the text beside it was centred.
+   */
+  tagSlot: {
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'center' as const,
+    flexShrink: 0,
+  },
   laterRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

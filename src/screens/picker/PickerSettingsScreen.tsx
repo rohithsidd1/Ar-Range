@@ -5,7 +5,6 @@ import {useCameraPermission} from 'react-native-vision-camera';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
 import type {RootStackParamList} from '../../navigation/types';
-import {useScanSource} from '../../scan/ScanSourceProvider';
 import {useAppData} from '../../store/AppStore';
 import {LANGS, type Lang} from '../../i18n/strings';
 import {useStrings} from '../../i18n/useStrings';
@@ -54,7 +53,14 @@ const SettingRow: React.FC<{
           </T>
         ) : null}
       </View>
-      {trailing}
+      {/* The trailing slot, for the same reason `Row` has one: `Pill` sets
+          `alignSelf: 'flex-start'` so a pill in a COLUMN keeps its content width,
+          and this row is `flexDirection: 'row'`, so on a direct child that
+          alignSelf lands on the vertical axis and pinned the camera row's ON tag
+          to the top of the row while the title and icon beside it were centred.
+          A COLUMN slot turns it back into "content width", and `justifyContent`
+          puts the pill on the row's centre line. */}
+      {trailing ? <View style={styles.rowTrail}>{trailing}</View> : null}
     </>
   );
   if (!onPress) {
@@ -76,12 +82,11 @@ const SettingRow: React.FC<{
 export const PickerSettingsScreen = ({navigation}: Props) => {
   const app = useAppData();
   const tr = useStrings();
-  const scan = useScanSource();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
   const {hasPermission, requestPermission} = useCameraPermission();
-  const [sheet, setSheet] = useState<'lang' | 'scan' | null>(null);
+  const [sheet, setSheet] = useState<'lang' | null>(null);
   const [sound, setSound] = useState(hapticsEnabled());
   const [signingOut, setSigningOut] = useState(false);
 
@@ -91,12 +96,6 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
   }
 
   const langLabel = LANGS.find(l => l.code === app.lang)?.label ?? 'English';
-  const scanLabel =
-    scan.preference === 'camera'
-      ? tr('cameraMode')
-      : scan.preference === 'hardware'
-        ? tr('gunMode')
-        : tr('autoMode');
 
   const signOut = async () => {
     if (signingOut) return;
@@ -111,8 +110,21 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
   };
 
   return (
-    <View style={[styles.root, {paddingTop: insets.top}]}>
-      <ChildHeader label={tr('settingsTitle')} onClose={() => navigation.goBack()} />
+    /*
+     * THE INSET BELONGS TO THE HEADER, NOT TO THE PAGE — as on the problem screen.
+     *
+     * `paddingTop: insets.top` on the root left the header's own background
+     * starting BELOW the status bar with the page's `ground` above it. Invisible in
+     * the light palette, where `ground` and `paper` are both white; obvious on the
+     * picker, which runs dark with `ground` #0E0E0E and `paper` #161616 — a dark
+     * band across the very top of the screen, above a lighter header.
+     */
+    <View style={styles.root}>
+      <ChildHeader
+        label={tr('settingsTitle')}
+        onClose={() => navigation.goBack()}
+        topInset={insets.top}
+      />
       <ScrollView
         style={styles.body}
         contentContainerStyle={styles.bodyGrow}
@@ -140,16 +152,7 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
             icon="globe"
             title={tr('language')}
             sub={langLabel}
-            trailing={<Icon name="chevron-right" size={20} color={color.n600} />}
             onPress={() => setSheet('lang')}
-          />
-          <View style={styles.divider} />
-          <SettingRow
-            icon="scan-line"
-            title={tr('scanWith')}
-            sub={scanLabel}
-            trailing={<Icon name="chevron-right" size={20} color={color.n600} />}
-            onPress={() => setSheet('scan')}
           />
           <View style={styles.divider} />
           <SettingRow
@@ -173,18 +176,6 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
           />
           <View style={styles.divider} />
           <SettingRow
-            icon="bluetooth"
-            title={tr('gunWord')}
-            trailing={
-              <Toggle
-                value={scan.hidCapture}
-                onChange={scan.setHidCapture}
-                label={tr('gunWord')}
-              />
-            }
-          />
-          <View style={styles.divider} />
-          <SettingRow
             icon="volume-2"
             title={tr('soundWord')}
             trailing={
@@ -200,13 +191,17 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
             }
           />
         </Card>
+        {/* `destructive`, not `outline`: the same red pill the staff settings
+            screen ends on. Ending your session is the one irreversible action on
+            this screen, and it was the only button here that looked like any other
+            neutral button. */}
         <PrimaryButton
           label={tr('signOutBtn')}
           icon="log-out"
           onPress={signOut}
           disabled={signingOut}
           busy={signingOut}
-          variant="outline"
+          variant="destructive"
           picker
         />
       </ScrollView>
@@ -226,34 +221,6 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
           ))}
         </BottomSheet>
       ) : null}
-      {sheet === 'scan' ? (
-        <BottomSheet title={tr('scanWith')} onClose={() => setSheet(null)}>
-          <BottomSheetAction
-            label={tr('autoMode')}
-            kind={scan.preference === 'auto' ? 'accent' : 'plain'}
-            onPress={() => {
-              scan.setPreference('auto');
-              setSheet(null);
-            }}
-          />
-          <BottomSheetAction
-            label={tr('cameraMode')}
-            kind={scan.preference === 'camera' ? 'accent' : 'plain'}
-            onPress={() => {
-              scan.setPreference('camera');
-              setSheet(null);
-            }}
-          />
-          <BottomSheetAction
-            label={tr('gunMode')}
-            kind={scan.preference === 'hardware' ? 'accent' : 'plain'}
-            onPress={() => {
-              scan.setPreference('hardware');
-              setSheet(null);
-            }}
-          />
-        </BottomSheet>
-      ) : null}
     </View>
   );
 };
@@ -261,10 +228,31 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
 const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   body: {flex: 1},
-  bodyGrow: {paddingHorizontal: space.x5, paddingBottom: space.x5, gap: space.x4},
+  /**
+   * The body's own inset, 20 on all four sides.
+   *
+   * `paddingTop` was missing, and this screen does not render through `Screen`, so
+   * nothing supplied the shell's 16 under the header hairline either: the account
+   * card sat against the header while carrying 20 at the sides and 20 at the
+   * bottom.
+   */
+  bodyGrow: {
+    paddingHorizontal: space.x5,
+    paddingTop: space.x5,
+    paddingBottom: space.x5,
+    gap: space.x4,
+  },
   accountRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
   avatar: {width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const},
   mid: {flex: 1, minWidth: 0, gap: 2},
+  /** The trailing slot: a column, so a pill's `alignSelf` means content width and
+   *  `justifyContent` centres it. `flexShrink: 0` keeps the pill its own size. */
+  rowTrail: {
+    flexDirection: 'column' as const,
+    alignItems: 'flex-start' as const,
+    justifyContent: 'center' as const,
+    flexShrink: 0,
+  },
   row: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3, minHeight: 72, paddingVertical: space.x2},
   disc: {width: 36, height: 36, borderRadius: 18, alignItems: 'center' as const, justifyContent: 'center' as const},
   divider: {height: 1, backgroundColor: color.divider},

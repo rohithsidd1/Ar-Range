@@ -66,7 +66,9 @@ export const RackLabel = ({
     <View style={[s.label, s.paper, s.hairline]}>
       <QRCode value={`ARR-RACK:${token}`} size={slots.labelQr} ecl="M" />
       <View style={s.type}>
-        <T v="code" style={s.ink} numberOfLines={1}>
+        {/* `labelCode`, the 41 pt PRINTED size — not the UI `code` role, which
+            is the 13 pt of the rack capsule. */}
+        <T v="labelCode" style={s.ink} numberOfLines={1}>
           {code}
         </T>
         <T v="zone" style={s.ink} numberOfLines={1}>

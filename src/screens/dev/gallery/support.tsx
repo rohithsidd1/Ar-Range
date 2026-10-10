@@ -94,7 +94,6 @@ style={[
 ) : null}
       </View>
       <T v="amount">{String(count)}</T>
-      <Icon name="chevron-right" size={20} color={mono.muted} />
     </View>
   );
 };

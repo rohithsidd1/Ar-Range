@@ -1,8 +1,9 @@
 import React from 'react';
 import {Pressable, View} from 'react-native';
 
-import {useTheme} from '../../theme';
-import {space} from '../../theme/tokens';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {radius, space} from '../../theme/tokens';
+import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import {SectionHeader, Stack} from '../../ui/primitives';
 import {pressedStyle, rippleFor} from '../../platform';
@@ -142,6 +143,66 @@ export const RefusalCard = ({
     />
   );
 };
+
+
+/**
+ * THE SAME ADD, AT THE END OF THE LIST.
+ *
+ * The heading carries it too — see `LinesList`. Both, deliberately: the heading
+ * is the door for someone who has just arrived at the screen and has not read
+ * the list yet, and this row is the door for someone who has read to the bottom
+ * of the list and is about to put the phone away. Neither one moves relative to
+ * what the reader is looking at, which is the property a row under a GROWING
+ * list does not have.
+ */
+export const AddAnotherItem = ({onPress}: {onPress: () => void}) => {
+  const {color} = useTheme();
+  const styles = useThemedStyles(makeAddStyles);
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={s.addAnother}
+      android_ripple={rippleFor('pill', color.divider)}
+      style={state => [styles.addAnother, pressedStyle('pill')(state)]}>
+      <View style={styles.addAnotherGlyph}>
+        <Icon name="plus" size={16} color={color.ink} />
+      </View>
+      <View style={styles.addAnotherText}>
+        <T v="h3" numberOfLines={1}>
+          {s.addAnother}
+        </T>
+        <T v="caption" color="secondary" numberOfLines={1}>
+          {s.addAnotherHint}
+        </T>
+      </View>
+    </Pressable>
+  );
+};
+
+const makeAddStyles = (color: Colors) =>
+  ({
+    /** A bordered row, not a card: it is a way in, not an item. */
+    addAnother: {
+      minHeight: 56,
+      flexDirection: 'row' as const,
+      alignItems: 'center' as const,
+      gap: space.x3,
+      paddingHorizontal: space.x3,
+      borderRadius: radius.card,
+      borderWidth: 1,
+      borderColor: color.divider,
+    },
+    addAnotherGlyph: {
+      width: 36,
+      height: 36,
+      borderRadius: radius.pill,
+      alignItems: 'center' as const,
+      justifyContent: 'center' as const,
+      backgroundColor: color.n100,
+    },
+    addAnotherText: {flex: 1, minWidth: 0},
+  }) as const;
 
 const row = {
   flexDirection: 'row' as const,

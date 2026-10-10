@@ -1,9 +1,8 @@
 import React from 'react';
 import {View} from 'react-native';
 
-import {Icon} from '../../ui/Icon';
 import {Card, Pill, PillRow, Stack} from '../../ui/primitives';
-import {useTheme, useThemedStyles, type Colors} from '../../theme';
+import {useThemedStyles, type Colors} from '../../theme';
 import {space, type PillTone} from '../../theme/tokens';
 import {T} from '../../ui/T';
 import type {Sheet} from '../../store/types';
@@ -35,31 +34,58 @@ export const SheetListCard = ({
   problem?: boolean;
   stale?: boolean;
 }) => {
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   return (
-    <Card gapless onPress={go}>
-      <View style={styles.row}>
+    /*
+      `padBottom` 12, not the card's 16: the last row here is a row of tags, and
+      `22 — All` draws those pills ending ~12 above the card's border where the
+      other three sides get 16. The horizontal and top padding are unchanged, so
+      the card's column and its first line stay exactly where they were.
+    */
+    // `gap`: the card's body has no gap of its own, and splitting this into two
+    // columns took away the `row` wrapper that used to carry the 12 between the
+    // text column and the count — so the two columns were touching.
+    <Card gapless onPress={go} padBottom={space.x3} gap={space.x3}>
+      {/*
+        TWO COLUMNS, each stacked, each on its own edge: the heading over its
+        subhead down the left, the unit count over the tags up the right. Not
+        two horizontal pairs — a number and a caption are different things and
+        read down, while the count and the tags are both facts about the sheet
+        and read up against the card's right edge, which is where a number you
+        might compare belongs.
+
+        The left column takes what it can (`flex: 1`) and truncates the subhead
+        rather than pushing the count off the card; the count never shrinks.
+      */}
+      <View style={styles.cardRow}>
         <View style={styles.main}>
-          {/* Round 3 #12: the numeral sits on the title line, not stacked
-              on a row of its own. */}
-          <View style={styles.titleLine}>
-            <T v="h3" numberOfLines={1} style={styles.title}>
-              {number}
-            </T>
-            <View style={styles.units}>
-              <T v="amount" numeric numberOfLines={1}>
-                {units.toLocaleString('en-IN')}
-              </T>
-              <T v="caption" color="secondary" numberOfLines={1}>
-                {s.units}
-              </T>
-            </View>
-          </View>
+          <T v="h3" numberOfLines={1}>
+            {number}
+          </T>
           <T v="caption" color="secondary" numberOfLines={1}>
             {caption}
           </T>
+        </View>
+        <View style={styles.side}>
+          <View style={styles.units}>
+            <T v="amount" numeric numberOfLines={1}>
+              {units.toLocaleString('en-IN')}
+            </T>
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {s.units}
+            </T>
+          </View>
+          {/* `seamless`: the tags are ONE strip. The padding belongs to the
+              row's two outer edges — the first tag's left, the last tag's right
+              — and not to every tag's own two sides: 10 inside each tag plus an
+              8 gap is air on both sides of every tag, which is what made a
+              single status read as four separate objects.
+
+              `align="end"`: once the strip runs out of width it stacks, and
+              under a right-hand column it must stack to the RIGHT. */}
           <PillRow
+            align="end"
+            seamless
             items={[
               {text: sheet === 'out' ? 'OUT' : 'IN', tone: sheet === 'out' ? 'out' : 'in'},
               {text: statusWord(status), tone: statusTone(status)},
@@ -68,7 +94,6 @@ export const SheetListCard = ({
             ]}
           />
         </View>
-        <Icon name="chevron-right" size={20} color={color.n600} />
       </View>
     </Card>
   );
@@ -114,23 +139,14 @@ const InitialDisc = ({initial, free}: {initial: string; free: boolean}) => {
 };
 
 const makeStyles = (color: Colors) => ({
-  row: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x3,
-  },
-  main: {flex: 1, minWidth: 0},
-  /** Number and numeral share the title line (round 3 #12). */
-  titleLine: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2},
-  title: {flex: 1, minWidth: 0},
-  side: {
-    flexDirection: 'row' as const,
-    alignItems: 'center' as const,
-    gap: space.x2,
-    flexShrink: 0,
-  },
-  units: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 4},
-  tags: {paddingTop: space.x2, flexWrap: 'wrap' as const},
+  /** The two columns, and the 12 between them: the count is never on top of
+      the subhead, however narrow the card gets. */
+  cardRow: {flexDirection: 'row' as const, alignItems: 'flex-start' as const, gap: space.x3},
+  /** LEFT: heading over subhead, 4 between. */
+  main: {flex: 1, minWidth: 0, gap: 4},
+  /** RIGHT: count over tags, up against the card's edge. */
+  side: {alignItems: 'flex-end' as const, gap: space.x2, flexShrink: 0, maxWidth: '60%'},
+  units: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: 4, flexShrink: 0},
   pickerRow: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

@@ -18,13 +18,23 @@ export const stockStrings = {
   pointAtBarcode: 'Point at a barcode',
   paused: 'Paused',
   search: 'Search catalog',
-  camera: 'Camera',
-  gun: 'Gun',
   torch: 'Torch',
   /** Section titles and their meta. */
   lines: 'Lines',
   takeFrom: 'Take from',
   freePickers: 'Free pickers',
+  /**
+   * The way to the catalog, which `20 — Scanning` cannot show: the frame draws
+   * the lines and no catalog, so nothing on it says how a second line is added.
+   * The `+` capsule in the `Lines` heading and this row at the end of the list
+   * are the same door.
+   */
+  addItem: 'Add item',
+  addAnother: 'Add another item',
+  addAnotherHint: 'or scan the next barcode',
+  /** The catalog sheet's title, and the line under it. */
+  addItemsTitle: 'Add items',
+  ontoSheet: (meta: string) => `Onto ${meta}`,
   linesMeta: (n: number, units: number) =>
     `${n} ${n === 1 ? 'line' : 'lines'}, ${units.toLocaleString('en-IN')} units`,
   /** Bottom bar. */
@@ -52,8 +62,6 @@ export const stockStrings = {
   startNew: 'Start new',
   /** Overflow (⋯) menu. Round 3 #11. */
   overflowTitle: 'Options',
-  switchToGun: 'Switch to gun',
-  switchToCamera: 'Switch to camera',
   cancelDraft: 'Cancel draft',
   /** Close sheet. */
   closeTitle: (number: string) => `Close ${number}`,

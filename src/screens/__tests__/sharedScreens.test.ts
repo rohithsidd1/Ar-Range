@@ -97,15 +97,15 @@ describe('Settings — the manager card', () => {
     expect(settings).toMatch(/if \(!ok\) \{\s*return;\s*\}/);
   });
 
-  it('opens sheets for scan source, theme and language', () => {
-    expect(settings).toMatch(/setSheet\('scan'\)/);
+  it('opens sheets for theme and language', () => {
     expect(settings).toMatch(/setSheet\('theme'\)/);
     expect(settings).toMatch(/setSheet\('lang'\)/);
+    expect(settings).not.toMatch(/setSheet\('scan'\)/);
     expect(settings).toMatch(/<BottomSheet/);
   });
 
   it('keeps its copy in the strings map', () => {
     expect(settings).toMatch(/export const settingsStrings = \{/);
-    expect(settings).toMatch(/cameraOff: 'Camera is off'/);
+    expect(settings).toMatch(/scanning: 'Scanning',/);
   });
 });

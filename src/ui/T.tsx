@@ -26,8 +26,18 @@ import type {Lang} from '../store/persist';
  */
 export type TVariant = TypeRole | LabelRole;
 
+/**
+ * The PRINTED-label roles — and deliberately NOT `code`.
+ *
+ * `code` is both a label role and a UI role, and the label won: `RackTag`'s
+ * `<T v="code">` resolved to the 41 pt printed size inside a 28 pt pill, so every
+ * rack capsule in the app drew its code about three times too big and spilling
+ * out of the top and bottom of its own ring. The UI role is `code` in
+ * `roleMap` — 13/18 staff, 32/36 picker — and the printed label asks for 41 pt
+ * by name, as `labelCode`.
+ */
 const LABEL_ROLES: ReadonlySet<string> = new Set<LabelRole>([
-  'code',
+  'labelCode',
   'zone',
   'meta',
   'tileCode',

@@ -61,14 +61,14 @@ describe('Catalog — `13 — List` and its states', () => {
     expect(catalog).toMatch(/ListHeaderComponent=\{\s*\n\s*<View style=\{styles\.head\}>\s*\n\s*\{search\}\s*\n\s*\{filters\}/);
   });
 
-  it('draws the card off the frame: 48 frame, name, barcode, INCOMING, on hand, chevron', () => {
+  it('draws the card off the frame: 48 frame, name, barcode, INCOMING, on hand', () => {
     expect(items).toMatch(/<PhotoFrame size=\{48\} icon="package" \/>/);
     expect(items).toMatch(/<T v="h3" numberOfLines=\{2\}>\s*\{name\}/);
     expect(items).toMatch(/<Pill text=\{s\.filterIncoming\} tone="in" \/>/);
     expect(items).toMatch(/\{s\.onHandWord\}/);
-    expect(items).toMatch(/name="chevron-right" size=\{20\} color=\{color\.n600\}/);
-    // The card draws its own chevron, so the primitive's must stand down.
-    expect(items).toMatch(/<Card onPress=\{onPress\} chevron=\{false\}>/);
+    // No trailing arrow, and nothing opting out of one — the primitive has none
+    // to opt out of. The card's press feedback is the affordance.
+    expect(items).not.toMatch(/chevron/);
   });
 
   it('keeps its copy in the strings map, with no middle dot', () => {
@@ -117,8 +117,12 @@ describe('Create / edit / request item — `15 — *`', () => {
     expect(createSku).toMatch(
       /label=\{isRequest \? s\.sendRequest : isEdit \? s\.saveItem : s\.createItem\}/,
     );
-    // The CTA is in the BottomBar, never in the header.
+    // The CTA is in the BottomBar, never in the header — and the BottomBar is in
+    // `Screen`'s `footer` slot, so it is fixed rather than sitting in the scroll
+    // under the photo block with its hairline cutting that block's bottom border.
     expect(createSku).toMatch(/<BottomBar>/);
+    expect(createSku).toMatch(/<Screen keyboard bodyBottom=\{space\.x0\} footer=\{actionBar\}/);
+    expect(createSku.match(/<BottomBar>/g)).toHaveLength(1);
   });
 
   it('shows the manager banner and drops the photo block in request mode', () => {
@@ -190,19 +194,15 @@ describe('Find — the five `16 — *` frames', () => {
   });
 });
 
-describe('Scan — the three `17 — *` frames', () => {
-  it('draws camera, gun and camera-off off one condition', () => {
-    expect(scan).toMatch(/const gun = !ingress\.useCamera;/);
-    expect(scan).toMatch(/<GunPlate title=\{s\.gunName\} listening hint=\{s\.gunHint\} \/>/);
+describe('Scan — the two `17 — *` frames', () => {
+  it('draws camera and camera-off, and nothing else', () => {
+    // The gun is gone: no preference read, no two-up, no GunPlate.
+    expect(scan).not.toMatch(/gun|Gun|hardware|ingress|useScanSource/);
+    expect(scan).toMatch(/<FinderPlate/);
     expect(scan).toMatch(/<CameraOffCard/);
-    expect(scan).toMatch(/useGunLabel=\{s\.useGun\}/);
-    // The two-up lives in the bar, as the frames draw it.
-    expect(scan).toMatch(/<BottomBar>\s*\n\s*<Segmented\s*\n\s*variant="pills"/);
-  });
-
-  it('reads the same scan preference the rest of the app does', () => {
-    expect(scan).toMatch(/const source = useScanSource\(\);/);
-    expect(scan).toMatch(/source\.setPreference\(v === 'gun' \? 'hardware' : 'camera'\)/);
+    expect(scan).not.toMatch(/<Segmented/);
+    expect(scan).not.toMatch(/footer=\{sourceBar\}/);
+    expect(scan.match(/<BottomBar>/g) || []).toHaveLength(0);
   });
 
   it('routes a read back to Find, or into the form when it was opened to fill one', () => {

@@ -5,7 +5,6 @@ import {mono, space} from '../../../../theme/tokens';
 import {
   Card,
   FinderPlate,
-  GunPlate,
   PhotoFrame,
   Progress,
   Stack,
@@ -34,7 +33,7 @@ const mediaStyles = {
  * GROUPS 10 AND 12 — MEDIA, SCANNING, NAVIGATION, AND THE ICON SET.
  *
  * The parts of the app that show something from the world: a photo frame, the
- * finder plate in its three states, the gun plate, a voice row, a printed
+ * finder plate in its three states, a voice row, a printed
  * label, and the tab bar. The icon wall is the board's own closing group — the
  * whitelist, drawn at the design's 20 px and 1.75 stroke — so a name that is
  * used but not whitelisted, or the reverse, is visible in one place.
@@ -66,12 +65,6 @@ export const MediaGroups: React.FC<{s: GalleryState}> = ({s}) => {
         </Spec>
         <Spec caption="finder, read">
           <FinderPlate hint="B‑14" state="read" />
-        </Spec>
-        <Spec caption="gun, listening">
-          <GunPlate title="Gun" listening hint="Press the trigger" />
-        </Spec>
-        <Spec caption="gun, off">
-          <GunPlate title="Gun" listening={false} hint="Pair in Bluetooth" />
         </Spec>
         <Spec caption="voice, recording">
           <VoiceRow recording />

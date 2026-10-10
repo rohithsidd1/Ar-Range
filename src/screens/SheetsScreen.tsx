@@ -303,5 +303,12 @@ const makeStyles = (color: Colors) => ({
   root: {flex: 1, backgroundColor: color.ground},
   /** The wide arrangements put the list in a pane of its own. */
   paneRoot: {flex: 1, minWidth: 0},
-  filters: {gap: space.x3, paddingBottom: space.x3},
+  /**
+   * The search field and the chip row, and NOTHING else — the 16 above them and
+   * the 12 below are the shell toolbar's, which is the whole point of handing
+   * them to it. This row used to add `paddingBottom: space.x3` as well, so the
+   * free-pickers strip below sat 24 down where `22 — All` measures 10 (the chip
+   * pills end at 188, the strip's border is at 198).
+   */
+  filters: {gap: space.x3},
 });

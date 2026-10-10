@@ -5,9 +5,8 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {moveQtyLabel, moveTypeLabel, useAppData} from '../store/AppStore';
-import {useTheme, useThemedStyles} from '../theme';
+import {useThemedStyles} from '../theme';
 import {space} from '../theme/tokens';
-import {Icon} from '../ui/Icon';
 import {
   AppHeader,
   Card,
@@ -42,7 +41,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'MoveDetail'>;
 export const MovementDetailScreen = ({navigation, route}: Props) => {
   const go = useGo();
   const app = useAppData();
-  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const m = app.movements.find(x => x.id === route.params.id);
 
@@ -117,9 +115,7 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
           no sheet, so the card is simply absent.
         */}
         {sheet ? (
-          <Card
-            onPress={() => go('SheetDetail', {id: sheet.id})}
-            chevron={false}>
+          <Card onPress={() => go('SheetDetail', {id: sheet.id})}>
             <View style={styles.sheetRow}>
               <View style={styles.sheetMain}>
                 <T v="h3" numberOfLines={1}>
@@ -130,7 +126,6 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
                 </T>
               </View>
               <Pill text={sheetTag(sheet.status)} tone={sheetTone(sheet.status)} />
-              <Icon name="chevron-right" size={20} color={color.n600} />
             </View>
           </Card>
         ) : null}

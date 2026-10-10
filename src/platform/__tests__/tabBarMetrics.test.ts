@@ -1,7 +1,8 @@
+import fs from 'fs';
+import path from 'path';
+
 import {TAB_ORDER} from '../../navigation/types';
 import {
-  TAB_BAR_DOT,
-  TAB_BAR_DOT_GAP,
   TAB_BAR_ICON,
   TAB_BAR_ITEMS,
   TAB_BAR_LABEL_GAP,
@@ -37,17 +38,33 @@ describe('tab bar metrics, as drawn in the design frame', () => {
     expect(tabBarHeight(34)).toBe(90);
   });
 
-  it('hangs the label 4 px under the icon and the dot 2 px under the label', () => {
+  it('hangs the label 4 px under the icon', () => {
     expect(TAB_BAR_LABEL_GAP).toBe(4);
-    expect(TAB_BAR_DOT_GAP).toBe(2);
     expect(tabStyles.label.marginTop).toBe(TAB_BAR_LABEL_GAP);
-    expect(tabStyles.dot.marginTop).toBe(TAB_BAR_DOT_GAP);
   });
 
-  it('uses a 22 px icon and a 4 px dot', () => {
+  it('uses a 22 px icon and draws no active dot', () => {
     expect(TAB_BAR_ICON).toBe(22);
-    expect(TAB_BAR_DOT).toBe(4);
-    expect(tabStyles.dot).toMatchObject({width: 4, height: 4, borderRadius: 2});
+    // Selection is the icon's and the label's colour and nothing else. The dot
+    // was a third signal for one fact, and its metrics are gone with it.
+    expect(tabStyles).not.toHaveProperty('dot');
+  });
+
+  it('gives the Gallery specimen the same orange, and the same absence of a dot', () => {
+    // A specimen that disagreed with the shell's bar would keep the old design
+    // alive on paper — the Gallery is where the design gets reviewed.
+    const primitives = fs.readFileSync(
+      path.join(__dirname, '..', '..', 'ui', 'primitives.tsx'),
+      'utf8',
+    );
+    const specimen = primitives.slice(
+      primitives.indexOf('export const TabBar'),
+      primitives.indexOf('/* ------', primitives.indexOf('export const TabBar')),
+    );
+    expect(specimen).toMatch(/color=\{on \? color\.statusIcon\.amber : color\.n700\}/);
+    expect(specimen).toMatch(/color=\{on \? 'warn' : 'secondary'\}/);
+    expect(specimen).not.toContain('tabBarStyles.dot');
+    expect(specimen).not.toContain('statusText.green');
   });
 
   it('names the five tabs the shell actually has', () => {
@@ -71,7 +88,7 @@ describe('the tab item takes an equal share of the row', () => {
     expect(item.minWidth).toBe(0);
   });
 
-  it('centres its icon, label and dot column', () => {
+  it('centres its icon and label column', () => {
     expect(item.flexDirection).toBeUndefined(); // the default is column
     expect(item.alignItems).toBe('center');
     expect(item.justifyContent).toBe('center');
@@ -124,9 +141,15 @@ describe('the renderer applies the item style to the pressable', () => {
     expect(src).not.toMatch(/<View style=\{tabStyles\.item\}>/);
   });
 
-  it('keeps the label on one line and the dot under it', () => {
+  it('keeps the label on one line and draws no dot under it', () => {
     expect(src).toMatch(/numberOfLines=\{1\}[\s\S]*?style=\{tabStyles\.label\}/);
-    expect(src).toContain('tabStyles.dot');
+    expect(src).not.toContain('tabStyles.dot');
+    // ...and the active colour is the palette's orange, not its green: the icon
+    // takes `status.amber.icon` (orange for graphics) and the label the `warn`
+    // tone (orange for text). Green also means "healthy" everywhere else.
+    expect(src).toMatch(/const tint = on \? statusTokens\.amber\.icon : mono\.textSecondary;/);
+    expect(src).toMatch(/color=\{on \? 'warn' : 'secondary'\}/);
+    expect(src).not.toMatch(/statusTokens\.green/);
   });
 
   it('sizes the bar from the shared metric', () => {

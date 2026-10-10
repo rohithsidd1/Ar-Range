@@ -37,6 +37,12 @@ export type RackChoice = {
  * item's photo and barcode, the Boxes/Units two-up with its stepper and math
  * line, the rack chips, the chosen rack's fill card, then the CTA.
  *
+ * In the `Boxes` lens the sheet edits BOTH numbers the count is made of — how
+ * many boxes, and how many units are in one — because a counted line is only as
+ * true as the pack it was counted against, and the catalog's pack is a
+ * default, not a fact about this pallet. The product drives the CTA label, so
+ * what gets written is what the sheet said.
+ *
  * `20 — Merged line` puts one card above the item row — a blue disc, `Merged`
  * and the running total — and the CTA becomes `Update to N`, because that
  * scan merged into a line that already existed. The running total is the
@@ -49,6 +55,7 @@ export const InLineEditor = ({
   units,
   boxes,
   pack,
+  onPack,
   rackCode,
   racks,
   existingQty,
@@ -64,7 +71,9 @@ export const InLineEditor = ({
   onMode: (m: CountMode) => void;
   units: number;
   boxes: number;
+  /** Units in one box — the user's to change while the sheet is up. */
   pack: number;
+  onPack: (n: number) => void;
   rackCode: string;
   racks: RackChoice[];
   existingQty: number;
@@ -103,6 +112,7 @@ export const InLineEditor = ({
           qty={units}
           onQty={onQty}
           pack={pack}
+          onPack={onPack}
           boxes={boxes}
           onBoxes={onBoxes}
         />

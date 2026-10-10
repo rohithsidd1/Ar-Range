@@ -4,7 +4,6 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 import {useGo} from '../navigation/go';
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
-import {useThemedStyles} from '../theme';
 import {space} from '../theme/tokens';
 import {
   AppHeader,
@@ -28,7 +27,6 @@ type Props = NativeStackScreenProps<RootStackParamList, 'CreateRack'>;
 export const CreateRackScreen = ({navigation}: Props) => {
   const go = useGo();
   const app = useAppData();
-  const styles = useThemedStyles(makeStyles);
   const [code, setCode] = useState('');
   const [zone, setZone] = useState('');
   const [note, setNote] = useState('');
@@ -59,11 +57,38 @@ export const CreateRackScreen = ({navigation}: Props) => {
     go('RackQr', {code: trimmed.toUpperCase()});
   };
 
+  /**
+   * The action bar, FIXED, in `Screen`'s `footer` slot.
+   *
+   * It was a child of `Screen`, so it was inside the body's scroll: it sat under
+   * the note field with its hairline cutting across that field's bottom border,
+   * and the form carried a 24 pad underneath purely to clear it. On a form, the
+   * button that commits the form is the one control that must not move — the code
+   * field can show a refusal under itself, and the button has to stay reachable
+   * through that.
+   *
+   * `BottomBar` carries its own hairline and bottom clearance, so the body needs
+   * neither the bar's clearance nor the form's own 24: `bodyBottom` goes to
+   * `space.x0` and the `form` style goes with it, exactly as on the stock screens.
+   */
+  const actionBar = (
+    <BottomBar>
+      <PrimaryButton
+        label={s.createRack}
+        onPress={() => void save()}
+        busy={busy}
+        disabled={!trimmed || !!codeError}
+      />
+    </BottomBar>
+  );
+
   // Round 12: the shell is `Screen`; `keyboard` because this form is all
   // `Field`s, and the 16 under the header hairline is the primitive's.
   return (
     <Screen
       keyboard
+      bodyBottom={space.x0}
+      footer={actionBar}
       header={
         <AppHeader
           variant="child"
@@ -71,7 +96,7 @@ export const CreateRackScreen = ({navigation}: Props) => {
           onBack={() => navigation.goBack()}
         />
       }>
-        <Stack gap="x4" style={styles.form}>
+        <Stack gap="x4">
           <RackCodeField
             value={code}
             onChange={t => {
@@ -83,19 +108,6 @@ export const CreateRackScreen = ({navigation}: Props) => {
           <ZoneField value={zone} onChange={setZone} zones={zones} />
           <NoteField value={note} onChange={setNote} />
         </Stack>
-      <BottomBar>
-        <PrimaryButton
-          label={s.createRack}
-          onPress={() => void save()}
-          busy={busy}
-          disabled={!trimmed || !!codeError}
-        />
-      </BottomBar>
     </Screen>
   );
 };
-
-const makeStyles = () => ({
-  /** The form's own bottom pad; the top is the shell's 16. */
-  form: {paddingBottom: space.x6},
-});

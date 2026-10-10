@@ -29,8 +29,22 @@ export const scrollDefaults = {
    * `TabBar` / `BottomBar` reading `bottomInset`.
    */
   contentInsetAdjustmentBehavior: 'never' as const,
-  /** Android clips off-screen children; iOS does not need to. */
-  removeClippedSubviews: Platform.OS === 'android',
+  /**
+   * Never clip, on either platform.
+   *
+   * `removeClippedSubviews` detaches off-screen children of a scroll view —
+   * and every `BottomSheet` in the app lives INSIDE one (Screen's body, and
+   * the screens that draw their own scroll). TrueSheet's native host is an
+   * off-screen view by design (`absolute, left: -9999`), so on Android the
+   * scroller detached it: `onAttachedToWindow` never fired, the native
+   * `onMount` never reached JS, and every `present()` queued forever — no
+   * sheet opened anywhere, in any role, with zero errors logged. iOS was
+   * unaffected (`false` there), which is why this looked Android-only.
+   *
+   * Do not turn this back on per-platform: correctness (sheets open) beats
+   * the detach optimisation, and iOS ships `false` with the same content.
+   */
+  removeClippedSubviews: false,
   showsVerticalScrollIndicator: false,
 } as const;
 

@@ -15,7 +15,6 @@ import {StyleSheet} from 'react-native';
  *   item   flex: 1 1 0, min-width: 0, column, centred, height 56
  *   icon   22 × 22, in a relatively-positioned holder (the badge hangs off it)
  *   label  500 11/14, margin-top 4, nowrap
- *   dot    4 × 4, radius 2, margin-top 2 — green when the tab is active
  *
  * `flex: 1 1 0` and `min-width: 0` belong on the **pressable**, and that is
  * the fix for the labels running together on the device: the wrapper `View`
@@ -28,13 +27,12 @@ import {StyleSheet} from 'react-native';
 /** Bar height, before the bottom inset. */
 export const TAB_BAR_HEIGHT = 56;
 
-/** Icon-to-label gap, and dot-to-label gap, as drawn in the frame. */
+/** Icon-to-label gap, as drawn in the frame. */
 export const TAB_BAR_LABEL_GAP = 4;
-export const TAB_BAR_DOT_GAP = 2;
 
-/** Icon box, and the active dot. */
+/** The icon box. There is no active dot: selection is the icon and label's
+ *  colour and nothing else. */
 export const TAB_BAR_ICON = 22;
-export const TAB_BAR_DOT = 4;
 
 /** The design's own five-item ordering, as a sanity check on the renderer. */
 export const TAB_BAR_ITEMS = ['HomeTab', 'SheetsTab', 'InboxTab', 'StockTab', 'MoreTab'];
@@ -52,7 +50,7 @@ export const tabStyles = StyleSheet.create({
     borderTopWidth: 1,
   },
   /** The measured item: an equal share of the row, free to shrink below its
-   *  label's intrinsic width, holding a centred icon / label / dot column. */
+   *  label's intrinsic width, holding a centred icon / label column. */
   item: {
     flex: 1,
     flexBasis: '0%',
@@ -64,12 +62,6 @@ export const tabStyles = StyleSheet.create({
   /** The badge hangs off the icon, so the icon needs an anchor of its own. */
   iconHolder: {position: 'relative'},
   label: {marginTop: TAB_BAR_LABEL_GAP, flexShrink: 1},
-  dot: {
-    width: TAB_BAR_DOT,
-    height: TAB_BAR_DOT,
-    borderRadius: TAB_BAR_DOT / 2,
-    marginTop: TAB_BAR_DOT_GAP,
-  },
   badge: {
     position: 'absolute',
     top: -4,

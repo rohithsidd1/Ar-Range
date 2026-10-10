@@ -84,6 +84,11 @@ jest.mock('../../store/useCloudRefresh', () => ({
   }),
 }));
 
+// `Screen` pushes the iOS half of the status bar declaration through the screen's
+// options, which needs a navigation object these tests do not have.
+jest.mock('../../navigation/statusBar', () => ({
+  useInkHeaderStatusBar: () => {},
+}));
 jest.mock('../../navigation/go', () => ({
   useGo: () => () => {},
   // Round 13: `Screen` reads the route to tell a tab root from a root-stack
@@ -280,7 +285,9 @@ describe('round 11 #2 — the body sits 16 below the header', () => {
     // screens, which take other branches, were still losing it.
     expect(space.x4).toBe(16);
     expect(PRIMITIVES).toMatch(/bodyTop: \{paddingTop: space\.x4\}/);
-    expect(PRIMITIVES.match(/<BodyTop flush=\{hasToolbar\}>/g)).toHaveLength(2);
+    // One wrapper per body branch, both naming `flush` — the two modes the
+    // shell can render its body through.
+    expect(PRIMITIVES.match(/<BodyTop flush=\{hasToolbar \|\| embedded\}/g)).toHaveLength(2);
     // No branch carries its own top padding any more.
     expect(PRIMITIVES).not.toMatch(/paddingTop: bodyTop/);
   });

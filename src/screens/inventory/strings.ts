@@ -91,13 +91,9 @@ export const invStrings = {
   /* ---- `17 — Scan` ------------------------------------------------- */
   scanTitle: 'Scan',
   scanHint: 'Point at a barcode',
-  gunName: 'Gun',
-  cameraName: 'Camera',
-  gunHint: 'Press the trigger',
   cameraOffTitle: 'Camera is off',
   cameraOffBody: 'Allow it in Settings',
   openSettings: 'Open settings',
-  useGun: 'Use gun',
 
   /* ---- `18 — List` and its states ---------------------------------- */
   historyTitle: 'History',

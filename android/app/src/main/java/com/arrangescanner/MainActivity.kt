@@ -1,6 +1,5 @@
 package com.arrangescanner
 
-import android.view.KeyEvent
 import com.facebook.react.ReactActivity
 import com.facebook.react.ReactActivityDelegate
 import com.facebook.react.defaults.DefaultNewArchitectureEntryPoint.fabricEnabled
@@ -20,9 +19,4 @@ class MainActivity : ReactActivity() {
    */
   override fun createReactActivityDelegate(): ReactActivityDelegate =
       DefaultReactActivityDelegate(this, mainComponentName, fabricEnabled)
-
-  override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-    if (HardwareScannerModule.onKeyEvent(event)) return true
-    return super.dispatchKeyEvent(event)
-  }
 }

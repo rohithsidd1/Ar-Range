@@ -159,4 +159,35 @@ describe('every button style in the sheet', () => {
       .map(([name]) => name);
     expect(floors.sort()).toEqual(['tertiary', 'textBtn']);
   });
+
+describe('a destructive pill is a RED OUTLINE, not a filled red pill', () => {
+  const color = light;
+
+  it('rings the pill red and leaves the fill alone', () => {
+    // A 1 px divider around a white pill on white is nearly invisible, so the one
+    // control that ends a session could look exactly like a neutral one until you
+    // read the words. The red ring and the red label say it twice, at two sizes.
+    //
+    // It is deliberately NOT a solid red pill: on both settings screens this is the
+    // last control on a long page, and a filled red pill there reads as a primary
+    // action rather than as the end of a session. Signalled, not shouted.
+    const destructive = flattenStyle(primaryButtonStyle(color, {destructive: true}));
+    expect(destructive.borderColor).toBe(color.statusText.red);
+    expect(destructive.backgroundColor).toBe(color.paper);
+    expect(destructive.backgroundColor).not.toBe(color.statusText.red);
+  });
+
+  it('leaves the plain outline pill on the neutral hairline', () => {
+    // Otherwise `destructive` would have been indistinguishable from `outline`
+    // at a glance, which is the only reason to have the variant at all.
+    const outline = flattenStyle(primaryButtonStyle(color, {outline: true}));
+    expect(outline.borderColor).toBe(color.divider);
+    expect(outline.borderColor).not.toBe(color.statusText.red);
+  });
+
+  it('still rings the solid primary in ink', () => {
+    const solid = flattenStyle(primaryButtonStyle(color, {}));
+    expect(solid.borderColor).toBe(color.ink);
+  });
+});
 });

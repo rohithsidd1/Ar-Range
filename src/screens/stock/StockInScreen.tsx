@@ -18,12 +18,13 @@ import {
 } from '../../ui/primitives';
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
-import {tapLight} from '../../platform';
 import {InLineEditor} from './InLineEditor';
-import {PickerChips, RefusalCard} from './StockPieces';
+import {AddAnotherItem, PickerChips, RefusalCard} from './StockPieces';
+import {tapLight} from '../../platform';
+import {AddItemsSheet} from './AddItemsSheet';
 import {ReadyCard} from './StockStates';
 import {DraftResumeSheet} from './StockSheets';
-import {StockBody} from './StockBody';
+import {StockBody, StockHeader} from './StockBody';
 import {useStockIn} from './useStockIn';
 import {stockStrings as s} from './strings';
 
@@ -52,6 +53,19 @@ export const StockInScreen = ({navigation, route}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   const [query, setQuery] = useState('');
+  /**
+   * The search field, so `Add another item` can hand the user to it. The field
+   * is the ONLY way into the catalog once the sheet has a line, so it has to be
+   * reachable from the body as well as from under the plate.
+   */
+  /**
+   * The catalog sheet. It is a SHEET because it is a mode, not content, and
+   * because the lines it would sit beside are destructive: a line card's tap
+   * removes that line and a catalog card's tap adds one, so as siblings in one
+   * scroll they were the same card with the same gesture and opposite outcomes.
+   * The `Lines` heading's `+` is the only door between them.
+   */
+  const [browsing, setBrowsing] = useState(false);
 
   const flow = useStockIn(
     navigation,
@@ -141,21 +155,28 @@ export const StockInScreen = ({navigation, route}: Props) => {
 
   return (
     // Round 13: the shell is `Screen`, so `BodyTop` puts the 16 between the
-    // chrome's own top bar and the first scan element — Stock In's DRAFT tag was
-    // the case where the first component still touched the hairline, because
-    // this screen hands the shell a custom body and every branch of the old
-    // padding missed it.
-    <Screen keyboard footer={null}>
+    // chrome's own top bar and the first scan element. Round 14: the header and
+    // the bar are the shell's `header` and `footer`, so both are full-bleed and
+    // keep their own single gutter — drawn inside the body they took the
+    // shell's 20 on each side on top of their own, and the bar also picked up
+    // the bottom clearance, so the sides read 40 and the `Done` row sat 50 px
+    // clear of the bar's hairline. `bodyBottom={0}` for the same reason: the
+    // body is the scroll, which clears its own last row.
+    <Screen
+      keyboard
+      scroll={false}
+      bodyBottom={0}
+      footer={bar}
+      header={<StockHeader direction="in" sheet={sheet} onClose={close} />}>
       <StockBody
-        direction="in"
         sheet={sheet}
         paused={!!editor || !!ui.banner || !!refusal || assigning}
         plateBox={refusal ? 'bare' : 'full'}
         query={query}
         onQuery={setQuery}
-        onClose={close}
         onCode={accept}
         onRackLabel={() => app.say(s.rackLabelIn)}
+        onSearchFocus={focused => focused && setBrowsing(true)}
         banner={ui.banner ? ui.banner.text : null}
         refreshing={live.busy}
         onRefresh={live.onReload}
@@ -189,28 +210,58 @@ export const StockInScreen = ({navigation, route}: Props) => {
                   />
                 </>
               ) : null}
-              <LinesList
-                lines={lines}
-                meta={s.linesMeta(lines.length, lineUnits)}
-                title={s.lines}
-                skuByCode={app.skuByCode}
-                onPressLine={line => removeLine(line.id, line.skuName)}
-              />
-              <CatalogPicker
-                skus={app.skus}
-                query={query}
-                right={sku => app.totalOf(sku.code)}
-                onPick={sku => {
-                  tapLight();
-                  accept(sku.barcode);
-                }}
-                emptyText={s.search}
-                linesEmpty={lines.length === 0}
-              />
+              {lines.length === 0 ? (
+                /*
+                  Nothing counted yet, so there is no list of rows that DELETE:
+                  the catalog can sit in the body without anything destructive
+                  beside it. The search field above filters this list, which is
+                  how a sheet starts — `20 — Scanning` with no lines.
+                */
+                <CatalogPicker
+                  skus={app.skus}
+                  query={query}
+                  right={sku => app.totalOf(sku.code)}
+                  onPick={sku => {
+                    tapLight();
+                    accept(sku.barcode);
+                  }}
+                  emptyText={s.search}
+                />
+              ) : (
+                <>
+                  <LinesList
+                    lines={lines}
+                    meta={s.linesMeta(lines.length, lineUnits)}
+                    title={s.lines}
+                    skuByCode={app.skuByCode}
+                    onPressLine={line => removeLine(line.id, line.skuName)}
+                    onAddItem={() => setBrowsing(true)}
+                    addLabel={s.addItem}
+                  />
+                  {/* The same add at the other end of the list. */}
+                  <AddAnotherItem onPress={() => setBrowsing(true)} />
+                </>
+              )}
             </Stack>
           )
         }
-        bar={bar}
+      />
+
+      <AddItemsSheet
+        visible={browsing && !editor}
+        onClose={() => setBrowsing(false)}
+        skus={app.skus}
+        query={query}
+        onQuery={setQuery}
+        right={sku => app.totalOf(sku.code)}
+        lineCount={lines.length}
+        lineUnits={lineUnits}
+        onPick={sku => {
+          // The sheet hands over: it goes down and the editor comes up in its
+          // place, so there is never a sheet on a sheet.
+          setBrowsing(false);
+          accept(sku.barcode);
+        }}
       />
 
       {editor ? (
@@ -221,6 +272,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
           units={editor.units}
           boxes={editor.boxes}
           pack={editor.pack}
+          onPack={editor.setPackQty}
           rackCode={editor.rack}
           racks={editor.racks}
           existingQty={editor.existingQty}

@@ -25,6 +25,30 @@ import type {Colors} from '../theme';
 export const statusBarStyleFor = (c: Colors): 'light' | 'dark' =>
   isLight(c.ink) ? 'light' : 'dark';
 
+/**
+ * The glyph style for a screen whose top is the INK block — `color.ink` itself,
+ * which is the one surface in the app that is the opposite lightness of the page
+ * below it. So the answer is the INVERSE of the page's above, and it has to be
+ * written as the inverse rather than as a copy of it:
+ *
+ *   - light theme: `ink` is near-black, so `isLight` is FALSE, so this returns
+ *     'light' — white glyphs on the black block.
+ *   - dark theme: `ink` is near-white, so `isLight` is TRUE, so this returns
+ *     'dark' — black glyphs on the white block.
+ *
+ * ('light' means light GLYPHS: `RNSScreenWindowTraits.mm` maps
+ * `RNSStatusBarStyleLight` to `UIStatusBarStyleLightContent`.) An earlier version
+ * of this function had the branches the same way round as `statusBarStyleFor`,
+ * which made it a copy of the page's answer, and the ink block kept dark glyphs
+ * on black — an invisible clock. `systemBars.test.ts` now asserts the two
+ * functions DISAGREE, so a copy cannot pass again.
+ *
+ * `Screen` calls this only when a screen hands it `variant="inverted"`; every
+ * other screen keeps the palette-derived answer above.
+ */
+export const statusBarStyleForInk = (c: Colors): 'light' | 'dark' =>
+  isLight(c.ink) ? 'dark' : 'light';
+
 /** Perceived lightness, used only to pick the status-bar glyph colour. */
 const isLight = (hex: string): boolean => {
   const n = parseInt(hex.slice(1), 16);

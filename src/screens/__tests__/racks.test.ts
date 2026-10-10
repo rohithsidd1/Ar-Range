@@ -132,6 +132,17 @@ describe('Rack detail — `9 — Rack detail`', () => {
     expect(detail).toMatch(/label=\{s\.stockIn\}/);
     expect(detail).not.toMatch(/tone="accent"/);
     expect(detail).toMatch(/app\.can\('create_sheet'\)/);
+    // ...and that bar is FIXED: it is `Screen`'s footer, not a child of the body.
+    // It scrolled away under the move history otherwise, and these two flows are
+    // the reason the screen exists.
+    expect(detail).toMatch(
+      /<Screen keyboard bodyBottom=\{space\.x0\} footer=\{actionBar\} header=\{headerNode\}>/,
+    );
+    expect(detail).toMatch(/const actionBar = app\.can\('create_sheet'\) \? \(/);
+    // The permission gate moves with the bar: a viewer with no `create_sheet` gets
+    // `footer={undefined}`, which renders nothing — as the in-flow `null` did.
+    expect(detail).toMatch(/<\/BottomBar>\n  \) : null;/);
+    expect(detail.match(/<BottomBar>/g)).toHaveLength(1);
   });
 
   it('reads the three summary columns from the rack itself', () => {
@@ -225,6 +236,13 @@ describe('New / edit rack — `10 — New rack`, `10 — Edit`', () => {
 
   it('routes both forms at the frame\'s CTA', () => {
     expect(create).toMatch(/label=\{s\.createRack\}/);
+    // ...and that CTA is FIXED: the create form's bar is in `Screen`'s `footer`
+    // slot, not in the scroll. It used to sit under the note field with its
+    // hairline cutting that field's bottom border, and the form carried a 24 pad
+    // underneath purely to clear it.
+    expect(create).toMatch(/<Screen[\s\S]*?bodyBottom=\{space\.x0\}[\s\S]*?footer=\{actionBar\}/);
+    expect(create.match(/<BottomBar>/g)).toHaveLength(1);
+    expect(create).not.toMatch(/form: \{paddingBottom/);
     expect(create).toMatch(/go\('RackQr', \{code: trimmed\.toUpperCase\(\)\}\)/);
     expect(edit).toMatch(/label=\{s\.save\}/);
     expect(edit).toMatch(/app\.updateRack\(rack\.code, zone, note\)/);
@@ -238,8 +256,14 @@ describe('Labels — `11 — Label`, `12 — All labels`', () => {
     const label = read('racks/RackLabel.tsx');
     expect(label).toMatch(/width: slots\.labelW,\s+height: slots\.labelH,\s+padding: slots\.labelPad/);
     expect(label).toMatch(/size=\{slots\.labelQr\}/);
-    expect(label).toMatch(/<T v="code"/);
-    expect(readTokens('theme/tokens.ts')).toMatch(/code: \{size: 41, lineHeight: 41, weight: 'semibold'\}/);
+    // `labelCode`, the 41 pt PRINTED size. `code` is the UI role (13 pt in the
+    // rack capsule) and the two were one name until every capsule in the app
+    // rendered its rack code at label size — see `LABEL_ROLES`.
+    expect(label).toMatch(/<T v="labelCode"/);
+    expect(label).not.toMatch(/<T v="code"/);
+    expect(readTokens('theme/tokens.ts')).toMatch(
+      /labelCode: \{size: 41, lineHeight: 41, weight: 'semibold'\}/,
+    );
   });
 
   it('offers print and save as the frame\'s two pills', () => {
@@ -256,10 +280,17 @@ describe('Labels — `11 — Label`, `12 — All labels`', () => {
     expect(strings).toMatch(/oldLabelStops: 'Old label stops working'/);
   });
 
-  it('counts the labels and the pages, and previews only page one', () => {
+  it('counts the labels and the pages, and previews every page', () => {
     expect(labels).toMatch(/const PER_PAGE = 6;/);
     expect(labels).toMatch(/const pages = Math\.max\(1, Math\.ceil\(active\.length \/ PER_PAGE\)\);/);
-    expect(labels).toMatch(/const preview = active\.slice\(0, PER_PAGE\);/);
+    // REVERSED from "previews only page one". That version showed six tiles under
+    // a heading that read "Page 1 of 3": the other pages were in the PDF and
+    // nowhere on the screen, with nothing to swipe, scroll to or tap. The frame
+    // only ever had six labels, so its single page could not show the gap; a
+    // godown with three dozen racks could not ship this.
+    expect(labels).not.toMatch(/const preview = active\.slice\(0, PER_PAGE\);/);
+    expect(labels).toMatch(/for \(let i = 0; i < active\.length; i \+= PER_PAGE\)/);
+    expect(labels).toMatch(/rows\.push\(active\.slice\(i, i \+ PER_PAGE\)\);/);
     expect(labels).toMatch(/label: s\.labelsTitle,[\s\S]*?unit: s\.labelsCount/);
     expect(labels).toMatch(/label: s\.pagesLabel,[\s\S]*?unit: s\.pagesUnit/);
     // Six to an A4 page: two across, three down.
@@ -269,7 +300,11 @@ describe('Labels — `11 — Label`, `12 — All labels`', () => {
   it('skips archived racks, and prints nothing at all when there are none', () => {
     expect(labels).toMatch(/\.filter\(r => !r\.archivedAt\)/);
     expect(labels).toMatch(/disabled=\{active\.length === 0\}/);
-    expect(labels).toMatch(/title=\{s\.noRacksToPrint\}/);
+    // ...and the empty state says WHICH emptiness: a zone chip that filters to
+    // nothing is not a godown with no racks, and "create a rack to print its
+    // label" is nonsense there.
+    expect(labels).toMatch(/zone === 'all' \? s\.noRacksToPrint : s\.noRacksInZone\(zoneLabel\)/);
+    expect(labels).toMatch(/zone === 'all' \? s\.noRacksToPrintBody : s\.noRacksInZoneBody\(zoneLabel\)/);
     // The PDF itself is still written by media/labels.ts.
     expect(labels).toMatch(/generateAndShareLabelSheet\(/);
   });
