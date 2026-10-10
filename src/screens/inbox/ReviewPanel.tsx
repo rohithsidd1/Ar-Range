@@ -19,6 +19,7 @@ import {
 } from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {success as hapticSuccess} from '../../platform';
+import {RackMultiSelect} from '../inventory/RackMultiSelect';
 import {atTime} from './shared';
 import {useStrings} from '../../i18n/useStrings';
 
@@ -55,6 +56,7 @@ export const ReviewPanel = ({
   const [busy, setBusy] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [photoUri, setPhotoUri] = useState<string | null>(null);
+  const [rackSel, setRackSel] = useState<string[]>([]);
 
   const approve = () => {
     const packQty = parseInt(pack, 10) || 0;
@@ -63,6 +65,7 @@ export const ReviewPanel = ({
     void (async () => {
       const res = await app.approveCatalogRequest({
         request: request.id,
+        racks: rackSel,
         name: name.trim() || null,
         skuCode: code.trim() || null,
         packQty: packQty || null,
@@ -172,10 +175,29 @@ export const ReviewPanel = ({
             returnKey="numeric"
           />
 
+          <T v="caption" color="secondary">
+            {t('invPickRacks')}
+          </T>
+          <RackMultiSelect
+            racks={app.racks}
+            selected={rackSel}
+            onToggle={id =>
+              setRackSel(prev =>
+                prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
+              )
+            }
+          />
+          {rackSel.length === 0 ? (
+            <T v="caption" color="secondary">
+              {t('invRacksRequired')}
+            </T>
+          ) : null}
+
           <PrimaryButton
              label={t('inboxApprove')}
             onPress={approve}
             busy={busy}
+            disabled={rackSel.length === 0}
           />
           <BottomSheetAction
              label={`${t('inboxReject')}…`}

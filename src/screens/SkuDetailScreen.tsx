@@ -1,6 +1,6 @@
 import {useGo} from '../navigation/go';
-import React, {useMemo} from 'react';
-import {View} from 'react-native';
+import React, {useMemo, useState} from 'react';
+import {Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
@@ -9,14 +9,17 @@ import {useThemedStyles} from '../theme';
 import {layout, space} from '../theme/tokens';
 import {
   AppHeader,
+  Banner,
   Card,
   EmptyState,
+  PrimaryButton,
   Screen,
   SectionHeader,
   Stack,
 } from '../ui/primitives';
 import {T} from '../ui/T';
 import {CountCard, MoveRowCard, RackLocationCard, type RackLine} from './inventory/ItemCards';
+import {RackMultiSelect} from './inventory/RackMultiSelect';
 import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Sku'>;
@@ -80,6 +83,27 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
     });
     return {available, reserved, incoming};
   }, [app.racks, app.stock, sku]);
+
+  const linked = app.racksFor(sku.id);
+  const [editingRacks, setEditingRacks] = useState(false);
+  const [rackSel, setRackSel] = useState<string[]>([]);
+  const [rackError, setRackError] = useState('');
+
+  const startEditRacks = () => {
+    setRackSel(app.racksFor(sku.id).map(r => r.id));
+    setRackError('');
+    setEditingRacks(true);
+  };
+
+  const saveRacks = async () => {
+    setRackError('');
+    const err = await app.setSkuRacks({sku: sku.id, rackIds: rackSel});
+    if (err) {
+      setRackError(err);
+      return;
+    }
+    setEditingRacks(false);
+  };
 
   if (!sku) {
     return (
@@ -148,6 +172,70 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
           ]}
         />
 
+        {/*
+          The item's linked racks: the catalog link a sheet line must match
+          before it can be added (or a one-time override must cover it).
+        */}
+        <View style={styles.group}>
+          <SectionHeader
+            row
+            title={t('invRacks')}
+            meta={String(linked.length)}
+            accessory={
+              canEdit ? (
+                <Pressable
+                  onPress={startEditRacks}
+                  hitSlop={4}
+                  accessibilityRole="button">
+                  <T v="caption" color="primary">
+                    {t('invEditRacks')}
+                  </T>
+                </Pressable>
+              ) : undefined
+            }
+          />
+          {editingRacks ? (
+            <Card gapless>
+              <Stack gap="x3">
+                <RackMultiSelect
+                  racks={app.racks}
+                  selected={rackSel}
+                  onToggle={id =>
+                    setRackSel(prev =>
+                      prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
+                    )
+                  }
+                />
+                {rackSel.length === 0 ? (
+                  <T v="caption" color="secondary">
+                    {t('invRacksRequired')}
+                  </T>
+                ) : null}
+                {rackError ? <Banner tone="bad" text={rackError} /> : null}
+                <PrimaryButton
+                  label={t('invSaveItem')}
+                  onPress={saveRacks}
+                  disabled={rackSel.length === 0}
+                />
+              </Stack>
+            </Card>
+          ) : linked.length === 0 ? (
+            <Card gapless>
+              <View style={styles.bare}>
+                <EmptyState icon="link" title={t('invNoLinkedRacks')} />
+              </View>
+            </Card>
+          ) : (
+            <View style={styles.stack}>
+              {linked.map(r => (
+                <View key={r.id} style={styles.linkedRow}>
+                  <RackTag code={r.code} level={r.fillLevel} />
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+
         <View style={styles.group}>
           <SectionHeader row title={t('invOnRacks')} meta={String(holders.length)} />
           {holders.length === 0 ? (
@@ -201,6 +289,7 @@ export const SkuDetailScreen = ({navigation, route}: Props) => {
 const makeStyles = () => ({
   group: {gap: layout.cardGap},
   stack: {gap: layout.cardGap},
+  linkedRow: {alignItems: 'flex-start' as const},
   /** An empty reason inside a card keeps the frame's own 40/20 padding. */
   bare: {minHeight: 120},
 });

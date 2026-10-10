@@ -370,6 +370,7 @@ export async function requestCatalogItem(
 export async function approveCatalogRequest(
   input: {
     request: string;
+    rackIds: string[];
     name?: string | null;
     skuCode?: string | null;
     packQty?: number | null;
@@ -379,6 +380,7 @@ export async function approveCatalogRequest(
     'approve_catalog_request',
     {
       p_request: input.request,
+      p_rack_ids: input.rackIds,
       p_name: input.name ?? null,
       p_sku_code: input.skuCode ?? null,
       p_pack_qty: input.packQty ?? null,
@@ -386,6 +388,93 @@ export async function approveCatalogRequest(
     rec => mapSku(rec),
     'Could not approve item.',
   );
+}
+
+export async function createSku(
+  input: {
+    barcode: string;
+    name: string;
+    skuCode?: string | null;
+    packQty?: number;
+    rackIds: string[];
+  },
+): Promise<ApiResult<Sku>> {
+  return callRow(
+    'create_sku',
+    {
+      p_barcode: input.barcode,
+      p_name: input.name,
+      p_sku_code: input.skuCode ?? null,
+      p_pack_qty: input.packQty ?? 1,
+      p_rack_ids: input.rackIds,
+    },
+    rec => mapSku(rec),
+    'Could not create item.',
+  );
+}
+
+export async function setSkuRacks(input: {
+  sku: string;
+  rackIds: string[];
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('set_sku_racks', {
+    p_sku: input.sku,
+    p_rack_ids: input.rackIds,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
+}
+
+export async function requestRack(input: {
+  sku: string;
+  reason: string;
+  scope: 'one_time' | 'permanent';
+  sheet?: string | null;
+  proposedRack?: string | null;
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('request_rack', {
+    p_sku: input.sku,
+    p_reason: input.reason,
+    p_scope: input.scope,
+    p_sheet: input.sheet ?? null,
+    p_proposed_rack: input.proposedRack ?? null,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
+}
+
+export async function approveRackRequest(input: {
+  request: string;
+  rack: string;
+  scope: 'one_time' | 'permanent';
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('approve_rack_request', {
+    p_request: input.request,
+    p_rack: input.rack,
+    p_scope: input.scope,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
+}
+
+export async function rejectRackRequest(input: {
+  request: string;
+  reason: string;
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('reject_rack_request', {
+    p_request: input.request,
+    p_reason: input.reason,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
 }
 
 export async function rejectCatalogRequest(

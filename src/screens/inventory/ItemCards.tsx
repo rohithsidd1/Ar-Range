@@ -13,6 +13,7 @@ import {
 } from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {useStrings} from '../../i18n/useStrings';
+import type {Rack} from '../../store/types';
 
 export type RackLine = {
   code: string;
@@ -35,13 +36,15 @@ export const qtyTone = (available: number, onHand: number): TextTone =>
 /**
  * The catalog card of `13 — List`, and the same card in `16 — On no rack` and
  * `16 — Arriving`: the 48 photo frame, the item name over its barcode, the
- * incoming tag, then the on-hand count.
+ * incoming tag, then the on-hand count. When the item is linked to racks,
+ * their codes travel as a RackTag row under the barcode.
  */
 export const SkuListCard = ({
   name,
   barcode,
   onHand,
   incoming,
+  racks,
   leading,
   onPress,
 }: {
@@ -49,6 +52,7 @@ export const SkuListCard = ({
   barcode: string;
   onHand: number;
   incoming: number;
+  racks?: Rack[];
   leading?: React.ReactNode;
   onPress: () => void;
 }) => {
@@ -71,6 +75,13 @@ export const SkuListCard = ({
               {barcode}
             </T>
           </View>
+          {racks && racks.length > 0 ? (
+            <View style={styles.rackRow}>
+              {racks.map(r => (
+                <RackTag key={r.id} code={r.code} />
+              ))}
+            </View>
+          ) : null}
         </View>
         <View style={styles.side}>
           <View style={styles.valueUnit}>
@@ -357,6 +368,14 @@ const makeStyles = (_color: Colors) => ({
   main: {flex: 1, minWidth: 0, gap: space.x2},
   /** The caption sits on its own fixed 18 row so the gauges line up. */
   captionRow: {minHeight: slots.statLabel, justifyContent: 'center' as const},
+  /** Linked rack codes, wrapped under the barcode in the text column. */
+  rackRow: {
+    flexDirection: 'row' as const,
+    flexWrap: 'wrap' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    minHeight: slots.tagRow,
+  },
   /**
    * History meta line (round 3 #13): "actor, time" with the rack tag inline.
    * The caption flexes; the tag keeps its size, so the Pill never crowds

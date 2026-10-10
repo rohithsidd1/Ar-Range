@@ -23,6 +23,8 @@ export interface Snapshot {
   users: User[];
   racks: Rack[];
   skus: Sku[];
+  skuRacks: Record<string, Rack[]>;
+  rackOverrides: Record<string, Record<string, Rack[]>>;
   stock: StockMap;
   movements: Movement[];
   sheets: Sheet[];
@@ -40,6 +42,8 @@ export interface Setters {
   setNotifications: Dispatch<SetStateAction<AppNotification[]>>;
   setRacks: Dispatch<SetStateAction<Rack[]>>;
   setSkus: Dispatch<SetStateAction<Sku[]>>;
+  setSkuRacks: Dispatch<SetStateAction<Record<string, Rack[]>>>;
+  setRackOverrides: Dispatch<SetStateAction<Record<string, Record<string, Rack[]>>>>;
   setUsers: Dispatch<SetStateAction<User[]>>;
   setAudit: Dispatch<SetStateAction<string>>;
   setStock: Dispatch<SetStateAction<StockMap>>;

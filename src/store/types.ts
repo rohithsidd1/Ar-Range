@@ -26,7 +26,9 @@ export type Permission =
   | 'confirm_receipt'
   | 'approve_catalog'
   | 'resolve_issue'
-  | 'request_catalog';
+  | 'request_catalog'
+  | 'request_rack'
+  | 'allocate_rack';
 
 export type RoleTemplate =
   | 'Admin'
@@ -147,7 +149,10 @@ export type NotificationKind =
   | 'issue_resolved'
   | 'catalog_request'
   | 'catalog_approved'
-  | 'catalog_rejected';
+  | 'catalog_rejected'
+  | 'rack_request'
+  | 'rack_request_approved'
+  | 'rack_request_rejected';
 
 export interface SheetLine {
   id: string;
@@ -306,6 +311,8 @@ export interface AppStore {
   users: User[];
   racks: Rack[];
   skus: Sku[];
+  skuRacks: Record<string, Rack[]>;
+  rackOverrides: Record<string, Record<string, Rack[]>>;
   stock: StockMap;
   movements: Movement[];
   sheets: Sheet[];
@@ -362,6 +369,9 @@ export interface AppStore {
   availableOn: (rackCode: string, skuCode: string) => number;
   racksHolding: (skuCode: string) => Rack[];
   rackFillColor: (level: number) => 'green' | 'orange' | 'red';
+  racksFor: (skuId: string) => Rack[];
+  isLinked: (skuId: string, rackId: string) => boolean;
+  overridesFor: (sheetId: string) => Record<string, Rack[]>;
   setBanner: (b: Banner | null) => void;
   setActionSheet: (s: ActionSheet | null) => void;
   say: (t: string) => void;
@@ -382,6 +392,7 @@ export interface AppStore {
     code: string;
     pack: number;
     applyScan?: boolean;
+    racks?: string[];
   }) => Promise<string | null>;
   updateSku: (input: {
     id: string;
@@ -462,10 +473,12 @@ export interface AppStore {
   }) => Promise<string | null>;
   approveCatalogRequest: (input: {
     request: string;
+    racks: string[];
     name?: string | null;
     skuCode?: string | null;
     packQty?: number | null;
   }) => Promise<{sku?: Sku; error?: string; code?: string | null; params?: ActionResult['params']}>;
+  setSkuRacks: (input: {sku: string; rackIds: string[]}) => Promise<string | null>;
   setSkuPhoto: (input: {sku: string; path: string}) => Promise<string | null>;
   rejectCatalogRequest: (input: {
     request: string;

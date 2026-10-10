@@ -1,5 +1,5 @@
 import * as api from '../../lib/api';
-import type {ActionResult, Sku} from '../types';
+import type {ActionResult, Rack, Sku} from '../types';
 import {
   apiCtxOf,
   makeMergers,
@@ -36,6 +36,7 @@ export const makeCatalogActions = (ctx: ActionCtx) => {
     },
     approveCatalogRequest: async (input: {
       request: string;
+      racks: string[];
       name?: string | null;
       skuCode?: string | null;
       packQty?: number | null;
@@ -45,9 +46,33 @@ export const makeCatalogActions = (ctx: ActionCtx) => {
       const res = await api.approveCatalogRequest(input);
       if (!res.ok) return {error: res.error, code: res.code, params: res.params};
       mergeSkuRow(res.data);
+      const s = snap.current;
+      const linked = input.racks
+        .map(id => s.racks.find(r => r.id === id))
+        .filter((r): r is Rack => !!r);
+      const nextLinks = {...s.skuRacks, [res.data.id]: linked};
+      setters.setSkuRacks(nextLinks);
+      snap.current = {...snap.current, skuRacks: nextLinks};
       void refreshSheets();
       void refreshInventory(snap, setters);
       return {sku: res.data};
+    },
+    setSkuRacks: async (input: {
+      sku: string;
+      rackIds: string[];
+    }): Promise<string | null> => {
+      const blocked = permOf(snap.current, 'edit_sku');
+      if (blocked) return blocked;
+      const res = await api.setSkuRacks(input);
+      if (!res.ok) return res.error;
+      const s = snap.current;
+      const linked = input.rackIds
+        .map(id => s.racks.find(r => r.id === id))
+        .filter((r): r is Rack => !!r);
+      const next = {...s.skuRacks, [input.sku]: linked};
+      setters.setSkuRacks(next);
+      snap.current = {...snap.current, skuRacks: next};
+      return null;
     },
     setSkuPhoto: async (input: {
       sku: string;

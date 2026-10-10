@@ -4,10 +4,9 @@ import {currentLang} from '../../i18n/langStore';
 import {
   translateError,
   mapRack,
-  mapSku,
   toDbTemplate,
 } from '../../lib/cloud';
-import type {Permission, RoleTemplate} from '../types';
+import type {Permission, Rack, RoleTemplate} from '../types';
 import {success as hapticSuccess} from '../../platform';
 import {refreshPeople, type ActionCtx} from './ctx';
 
@@ -158,6 +157,7 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       code: string;
       pack: number;
       applyScan?: boolean;
+      racks?: string[];
     }): Promise<string | null> => {
       if (!actorWith('create_sku')) return 'Missing create_sku.';
       const b = input.barcode.trim();
@@ -173,24 +173,24 @@ export const makeAdminActions = (ctx: ActionCtx) => {
       if (s.skus.some(x => x.code === c)) {
         return 'That SKU code already exists.';
       }
-      if (!s.godownId || !s.meId) return 'Not signed in.';
-      const {data, error} = await supabase
-        .from('skus')
-        .insert({
-          godown_id: s.godownId,
-          barcode: b,
-          sku_code: c,
-          name: n,
-          pack_qty: input.pack,
-          created_by: s.meId,
-        })
-        .select('id, barcode, sku_code, name, pack_qty, image_path')
-        .single();
-      if (error) return translateError(error, currentLang());
-      const sku = mapSku(data);
+      const res = await api.createSku({
+        barcode: b,
+        name: n,
+        skuCode: c,
+        packQty: input.pack,
+        rackIds: input.racks ?? [],
+      });
+      if (!res.ok) return res.error;
+      const sku = res.data;
       const next = [...s.skus, sku];
       snap.current.skus = next;
       setters.setSkus(next);
+      const linked = (input.racks ?? [])
+        .map(id => s.racks.find(r => r.id === id))
+        .filter((r): r is Rack => !!r);
+      const nextLinks = {...s.skuRacks, [sku.id]: linked};
+      snap.current.skuRacks = nextLinks;
+      setters.setSkuRacks(nextLinks);
       hapticSuccess();
       say(`${n} saved to catalog.`);
       return null;

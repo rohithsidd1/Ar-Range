@@ -29,6 +29,9 @@ const en: LangPack = {
   catalog_request: {title: 'New item request', body: '{barcode} · {name} · by {requester}'},
   catalog_approved: {title: '{name} is in the catalog', body: '{barcode} · pack {pack}. You can add it to your sheet now'},
   catalog_rejected: {title: 'Request declined: {name}', body: '{reason}'},
+  rack_request: {title: 'Rack requested: {item}', body: '{item} · {scope} · by {requester}'},
+  rack_request_approved: {title: 'Rack approved: {item}', body: '{item} → {rack}'},
+  rack_request_rejected: {title: 'Rack request declined: {item}', body: '{reason}'},
   issueKind: {
     rack_full: 'Rack full',
     short_stock: 'Short stock',
@@ -57,6 +60,9 @@ const te: LangPack = {
   catalog_request: {title: 'కొత్త ఐటెమ్ అభ్యర్థన', body: '{barcode} · {name} · {requester} అడిగారు'},
   catalog_approved: {title: '{name} కేటలాగ్‌లో ఉంది', body: '{barcode} · పెట్టెకు {pack}. ఇప్పుడు షీట్‌లో చేర్చండి'},
   catalog_rejected: {title: 'అభ్యర్థన తిరస్కరించారు: {name}', body: '{reason}'},
+  rack_request: {title: 'ర్యాక్ అభ్యర్థన: {item}', body: '{item} · {scope} · {requester} అడిగారు'},
+  rack_request_approved: {title: 'ర్యాక్ ఆమోదం: {item}', body: '{item} → {rack}'},
+  rack_request_rejected: {title: 'ర్యాక్ అభ్యర్థన తిరస్కారం: {item}', body: '{reason}'},
   issueKind: {
     rack_full: 'ర్యాక్ నిండింది',
     short_stock: 'స్టాక్ తక్కువ',
@@ -85,6 +91,9 @@ const hi: LangPack = {
   catalog_request: {title: 'नया आइटम अनुरोध', body: '{barcode} · {name} · {requester} ने मांगा'},
   catalog_approved: {title: '{name} कैटलॉग में है', body: '{barcode} · पैक {pack}। अब शीट में जोड़ें'},
   catalog_rejected: {title: 'अनुरोध ठुकराया: {name}', body: '{reason}'},
+  rack_request: {title: 'रैक अनुरोध: {item}', body: '{item} · {scope} · {requester} ने मांगा'},
+  rack_request_approved: {title: 'रैक माना: {item}', body: '{item} → {rack}'},
+  rack_request_rejected: {title: 'रैक अनुरोध ठुकराया: {item}', body: '{reason}'},
   issueKind: {
     rack_full: 'रैक भरा',
     short_stock: 'स्टॉक कम',

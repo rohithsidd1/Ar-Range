@@ -39,10 +39,13 @@ import {
   myActiveSheet as selMyActiveSheet,
   myDrafts as selMyDrafts,
   openIssues as selOpenIssues,
+  overridesFor as selOverridesFor,
   pendingRequests as selPendingRequests,
   qtyCell,
   rackFillColor as selRackFillColor,
+  racksFor as selRacksFor,
   racksHolding as selRacksHolding,
+  isLinked as selIsLinked,
   recentSheets,
   reservedUnits,
   sheetDerived,
@@ -124,6 +127,10 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [users, setUsers] = useState<User[]>([]);
   const [racks, setRacks] = useState<Rack[]>([]);
   const [skus, setSkus] = useState<Sku[]>([]);
+  const [skuRacks, setSkuRacksState] = useState<Record<string, Rack[]>>({});
+  const [rackOverrides, setRackOverridesState] = useState<
+    Record<string, Record<string, Rack[]>>
+  >({});
   const [stock, setStock] = useState<StockMap>({});
   const [movements, setMovements] = useState<Movement[]>([]);
   const [sheets, setSheets] = useState<Sheet[]>([]);
@@ -179,6 +186,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     users,
     racks,
     skus,
+    skuRacks,
+    rackOverrides,
     stock,
     movements,
     sheets,
@@ -200,6 +209,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setUsers(data.users);
     setRacks(data.racks);
     setSkus(data.skus);
+    setSkuRacksState(data.skuRacks);
+    setRackOverridesState(data.rackOverrides);
     setStock(data.stock);
     setMovements(data.movements);
     setSheets(data.sheets);
@@ -216,6 +227,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       users: data.users,
       racks: data.racks,
       skus: data.skus,
+      skuRacks: data.skuRacks,
+      rackOverrides: data.rackOverrides,
       stock: data.stock,
       movements: data.movements,
       sheets: data.sheets,
@@ -368,6 +381,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setNotifications(loaded.notifications);
         setPickers(loaded.pickers);
         setStock(loaded.stock);
+        setSkuRacksState(loaded.skuRacks);
+        setRackOverridesState(loaded.rackOverrides);
         snap.current = {
           ...snap.current,
           sheets: loaded.sheets,
@@ -376,6 +391,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           notifications: loaded.notifications,
           pickers: loaded.pickers,
           stock: loaded.stock,
+          skuRacks: loaded.skuRacks,
+          rackOverrides: loaded.rackOverrides,
         };
         setCloudSyncedAt(Date.now());
         setCloudError(null);
@@ -465,6 +482,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setUsers([]);
     setRacks([]);
     setSkus([]);
+    setSkuRacksState({});
+    setRackOverridesState({});
     setStock({});
     setMovements([]);
     setSheets([]);
@@ -611,6 +630,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       users,
       racks,
       skus,
+      skuRacks,
+      rackOverrides,
       stock,
       movements,
       sheets,
@@ -730,6 +751,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       availableOn: (rackCode, skuCode) => availableOn(stock, rackCode, skuCode),
       racksHolding: skuCode => selRacksHolding(racks, stock, skuCode),
       rackFillColor: level => selRackFillColor(level),
+      racksFor: skuId => selRacksFor(skuRacks, skuId),
+      isLinked: (skuId, rackId) => selIsLinked(skuRacks, skuId, rackId),
+      overridesFor: sheetId => selOverridesFor(rackOverrides, sheetId),
       setBanner,
       setActionSheet,
       say,
@@ -748,6 +772,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       users,
       racks,
       skus,
+      skuRacks,
+      rackOverrides,
       stock,
       movements,
       sheets,

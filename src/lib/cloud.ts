@@ -34,6 +34,8 @@ export type GodownSnapshot = {
   users: User[];
   racks: Rack[];
   skus: Sku[];
+  skuRacks: Record<string, Rack[]>;
+  rackOverrides: Record<string, Record<string, Rack[]>>;
   stock: StockMap;
   movements: Movement[];
   sheets: Sheet[];
@@ -51,6 +53,8 @@ export type SheetsSnapshot = {
   notifications: AppNotification[];
   pickers: PickerStatus[];
   stock: StockMap;
+  skuRacks: Record<string, Rack[]>;
+  rackOverrides: Record<string, Record<string, Rack[]>>;
 };
 
 export function snapshotSummary(data: GodownSnapshot): string {
@@ -141,6 +145,17 @@ type RackRow = {
   qr_token: string;
   fill_updated_at: string | null;
   archived_at: string | null;
+};
+
+type SkuRackRow = {
+  sku_id: string;
+  rack_id: string;
+};
+
+type RackOverrideRow = {
+  sheet_id: string;
+  sku_id: string;
+  rack_id: string;
 };
 
 type SkuRow = {
@@ -313,6 +328,8 @@ const PERM_KEYS: Permission[] = [
   'approve_catalog',
   'resolve_issue',
   'request_catalog',
+  'request_rack',
+  'allocate_rack',
 ];
 
 const emptyPerms = (): User['perms'] => {
@@ -662,6 +679,47 @@ export const mapPicker = (row: PickerRow): PickerStatus => ({
 
 const ZERO_CELL = {onHand: 0, reserved: 0, available: 0, incoming: 0};
 
+/** SKU → its linked racks, each list sorted by rack code. */
+const buildSkuRacks = (
+  rows: SkuRackRow[],
+  racks: Rack[],
+): Record<string, Rack[]> => {
+  const rackById = Object.fromEntries(racks.map(r => [r.id, r]));
+  const map: Record<string, Rack[]> = {};
+  rows.forEach(row => {
+    const rack = rackById[row.rack_id];
+    if (!rack) return;
+    if (!map[row.sku_id]) map[row.sku_id] = [];
+    map[row.sku_id].push(rack);
+  });
+  Object.values(map).forEach(list =>
+    list.sort((a, b) => a.code.localeCompare(b.code)),
+  );
+  return map;
+};
+
+/** sheet → SKU → its overridden racks, each list sorted by rack code. */
+const buildRackOverrides = (
+  rows: RackOverrideRow[],
+  racks: Rack[],
+): Record<string, Record<string, Rack[]>> => {
+  const rackById = Object.fromEntries(racks.map(r => [r.id, r]));
+  const map: Record<string, Record<string, Rack[]>> = {};
+  rows.forEach(row => {
+    const rack = rackById[row.rack_id];
+    if (!rack) return;
+    if (!map[row.sheet_id]) map[row.sheet_id] = {};
+    if (!map[row.sheet_id][row.sku_id]) map[row.sheet_id][row.sku_id] = [];
+    map[row.sheet_id][row.sku_id].push(rack);
+  });
+  Object.values(map).forEach(bySku =>
+    Object.values(bySku).forEach(list =>
+      list.sort((a, b) => a.code.localeCompare(b.code)),
+    ),
+  );
+  return map;
+};
+
 const buildStock = (
   rows: StockRow[],
   incoming: IncomingRow[],
@@ -750,6 +808,10 @@ async function loadSheetQueries(godownId: string, meId: string) {
     supabase.from('v_stock_available').select('*').eq('godown_id', godownId),
     supabase.from('v_incoming').select('*').eq('godown_id', godownId),
     supabase.from('v_picker_status').select('*').eq('godown_id', godownId),
+    // RLS scopes both to the caller's godown (sku_racks select policy, the
+    // view's security_invoker), so no godown filter is needed here.
+    supabase.from('v_sku_racks').select('sku_id, rack_id'),
+    supabase.from('sku_rack_overrides').select('sheet_id, sku_id, rack_id'),
   ]);
 }
 
@@ -767,6 +829,8 @@ function mapSheetResults(
     availRes,
     incomingRes,
     pickersRes,
+    skuRacksRes,
+    overridesRes,
   ] = results;
   const firstErr =
     sheetsRes.error ||
@@ -775,7 +839,9 @@ function mapSheetResults(
     notifsRes.error ||
     availRes.error ||
     incomingRes.error ||
-    pickersRes.error;
+    pickersRes.error ||
+    skuRacksRes.error ||
+    overridesRes.error;
   if (firstErr) {
     return {error: translateError(firstErr, currentLang())};
   }
@@ -797,6 +863,14 @@ function mapSheetResults(
       (incomingRes.data || []) as IncomingRow[],
       racks,
       skus,
+    ),
+    skuRacks: buildSkuRacks(
+      (skuRacksRes.data || []) as SkuRackRow[],
+      racks,
+    ),
+    rackOverrides: buildRackOverrides(
+      (overridesRes.data || []) as RackOverrideRow[],
+      racks,
     ),
   };
 }
@@ -959,6 +1033,8 @@ export async function loadGodown(): Promise<
       users,
       racks,
       skus,
+      skuRacks: sheetsPart.skuRacks,
+      rackOverrides: sheetsPart.rackOverrides,
       stock: sheetsPart.stock,
       movements: ((movesRes.data || []) as MoveRow[]).map(mrow =>
         mapMovement(mrow, sheetsPart.sheets),

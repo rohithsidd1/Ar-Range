@@ -23,6 +23,7 @@ import {
 import {T} from '../ui/T';
 import {pressedStyle, tapLight} from '../platform';
 import {SkuPhotoBlock} from './inventory/SkuPhotoBlock';
+import {RackMultiSelect} from './inventory/RackMultiSelect';
 import {useStrings} from '../i18n/useStrings';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'CreateSku'>;
@@ -66,6 +67,8 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
   const photo = useSkuPhoto();
   const isEdit = !!existing;
   const showPhoto = !isRequest && !isEdit;
+  const isCreate = !isRequest && !isEdit;
+  const [selectedRacks, setSelectedRacks] = useState<string[]>([]);
 
   useEffect(() => {
     if (existing || !passedBarcode) return;
@@ -131,7 +134,13 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
           name,
           pack: parseInt(pack, 10) || 0,
         })
-      : await app.addSku({barcode, name, code, pack: parseInt(pack, 10) || 0});
+      : await app.addSku({
+          barcode,
+          name,
+          code,
+          pack: parseInt(pack, 10) || 0,
+          racks: selectedRacks,
+        });
     setBusy(false);
     if (err) {
       setError(err);
@@ -188,6 +197,7 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
         label={isRequest ? t('invSendRequest') : isEdit ? t('invSaveItem') : t('invCreateItem')}
         onPress={isRequest ? sendRequest : save}
         busy={busy}
+        disabled={isCreate && selectedRacks.length === 0}
       />
     </BottomBar>
   );
@@ -262,6 +272,28 @@ export const CreateSkuScreen = ({navigation, route}: Props) => {
               />
             </View>
           </View>
+
+          {isCreate ? (
+            <View>
+              <T v="caption" color="secondary">
+                {t('invPickRacks')}
+              </T>
+              <RackMultiSelect
+                racks={app.racks}
+                selected={selectedRacks}
+                onToggle={id =>
+                  setSelectedRacks(prev =>
+                    prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id],
+                  )
+                }
+              />
+              {selectedRacks.length === 0 ? (
+                <T v="caption" color="secondary">
+                  {t('invRacksRequired')}
+                </T>
+              ) : null}
+            </View>
+          ) : null}
 
           {isEdit || showPhoto ? (
             <SkuPhotoBlock

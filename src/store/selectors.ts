@@ -46,6 +46,22 @@ export const racksHolding = (
 export const rackFillColor = (level: number): 'green' | 'orange' | 'red' =>
   level >= 4 ? 'red' : level >= 2 ? 'orange' : 'green';
 
+export const racksFor = (
+  skuRacks: Record<string, Rack[]>,
+  skuId: string,
+): Rack[] => skuRacks[skuId] || [];
+
+export const isLinked = (
+  skuRacks: Record<string, Rack[]>,
+  skuId: string,
+  rackId: string,
+): boolean => (skuRacks[skuId] || []).some(r => r.id === rackId);
+
+export const overridesFor = (
+  rackOverrides: Record<string, Record<string, Rack[]>>,
+  sheetId: string,
+): Record<string, Rack[]> => rackOverrides[sheetId] || {};
+
 export const sheetDerived = (sheet: Sheet): SheetDerived => {
   const live = sheet.lines.filter(l => l.status !== 'cancelled');
   return {

@@ -84,6 +84,11 @@ const en: Dict = {
   invSyncedFmt: 'Synced {clock}',
   invAdjustPrefix: 'Adjust: ',
   invPhotoSaveErrorFmt: 'Could not save photo: {reason}',
+  invRacks: 'Racks',
+  invEditRacks: 'Edit racks',
+  invPickRacks: 'Pick racks',
+  invRacksRequired: 'Pick at least one rack',
+  invNoLinkedRacks: 'Not linked to any rack',
 };
 
 const te: Dict = {
@@ -165,6 +170,11 @@ const te: Dict = {
   invSyncedFmt: '{clock} కి సింక్',
   invAdjustPrefix: 'సరిచేయండి: ',
   invPhotoSaveErrorFmt: 'ఫోటో సేవ్ కాలేదు: {reason}',
+  invRacks: 'ర్యాకులు',
+  invEditRacks: 'ర్యాకులు మార్చండి',
+  invPickRacks: 'ర్యాకులు ఎంచుకోండి',
+  invRacksRequired: 'కనీసం ఒక ర్యాక్ ఎంచుకోండి',
+  invNoLinkedRacks: 'ఏ ర్యాక్ కు లింక్ కాదు',
 };
 
 const hi: Dict = {
@@ -246,6 +256,11 @@ const hi: Dict = {
   invSyncedFmt: '{clock} पर सिंक',
   invAdjustPrefix: 'ठीक करें: ',
   invPhotoSaveErrorFmt: 'फ़ोटो सेव नहीं हुई: {reason}',
+  invRacks: 'रैक',
+  invEditRacks: 'रैक बदलें',
+  invPickRacks: 'रैक चुनें',
+  invRacksRequired: 'कम से कम एक रैक चुनें',
+  invNoLinkedRacks: 'किसी रैक से लिंक नहीं',
 };
 
 export const inventory: Record<Lang, Dict> = {en, te, hi};
