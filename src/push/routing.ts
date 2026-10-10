@@ -7,6 +7,7 @@ export interface PushData {
   lineId?: string;
   issueId?: string;
   requestId?: string;
+  rackRequestId?: string;
 }
 
 /**
@@ -30,10 +31,12 @@ export type PushTarget =
       params: {
         issueId?: string;
         requestId?: string;
-        tab?: 'problems' | 'requests' | 'desk';
+        rackRequestId?: string;
+        tab?: 'problems' | 'requests' | 'desk' | 'racks';
       };
     }
   | {picker: false; screen: 'Sku'; params: {code: string}}
+  | {picker: false; screen: 'StockIn'; params: {sheetId: string}}
   | {picker: false; screen: 'Stock'; params: undefined};
 
 /**
@@ -104,6 +107,7 @@ export const routeForPush = (
     | 'requests'
     | 'skus'
     | 'skuByBar'
+    | 'rackRequests'
   >,
   data: PushData,
 ): PushTarget | null => {
@@ -178,6 +182,45 @@ export const routeForPush = (
     // Catalog is a Stock sub-tab now, so the target is the Stock tab root.
     return {picker: false, screen: 'Stock', params: undefined};
   }
+  if (data.kind === 'rack_request') {
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
+    return {
+      picker: false,
+      screen: 'Inbox',
+      params: {rackRequestId: data.rackRequestId, tab: 'racks'},
+    };
+  }
+  if (data.kind === 'rack_request_approved' || data.kind === 'rack_request_rejected') {
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
+    // A one-time link belongs to the sheet it was approved for, so the
+    // requester lands back in Stock In on that sheet; a permanent link is
+    // a catalog fact, so the item is the destination.
+    const request = data.rackRequestId
+      ? (app.rackRequests.find(r => r.id === data.rackRequestId) ?? null)
+      : null;
+    if (request?.sheetId) {
+      return {
+        picker: false,
+        screen: 'StockIn',
+        params: {sheetId: request.sheetId},
+      };
+    }
+    const sku = request
+      ? (app.skus.find(s => s.id === request.skuId) ?? null)
+      : null;
+    if (sku) {
+      return {
+        picker: false,
+        screen: 'Sku',
+        params: {code: sku.code},
+      };
+    }
+    return {picker: false, screen: 'Stock', params: undefined};
+  }
   return null;
 };
 
@@ -200,6 +243,7 @@ export const planForPushTarget = (
     | 'requests'
     | 'skus'
     | 'skuByBar'
+    | 'rackRequests'
   >,
   data: PushData,
 ): GoPlan | null => {

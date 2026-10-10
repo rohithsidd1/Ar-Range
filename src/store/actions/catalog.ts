@@ -1,5 +1,5 @@
 import * as api from '../../lib/api';
-import type {ActionResult, Rack, Sku} from '../types';
+import type {ActionResult, Rack, RackRequestScope, Sku} from '../types';
 import {
   apiCtxOf,
   makeMergers,
@@ -97,10 +97,55 @@ export const makeCatalogActions = (ctx: ActionCtx) => {
         refreshSheets,
       );
     },
+    requestRack: async (input: {
+      sku: string;
+      reason: string;
+      scope: RackRequestScope;
+      sheet?: string | null;
+      proposedRack?: string | null;
+    }): Promise<string | null> => {
+      const blocked = permOf(snap.current, 'request_rack');
+      if (blocked) return blocked;
+      const res = await api.requestRack(input);
+      if (!res.ok) return res.error;
+      void refreshSheets();
+      return null;
+    },
+    approveRackRequestResult: async (input: {
+      request: string;
+      rack: string;
+      scope: RackRequestScope;
+    }): Promise<ActionResult> => {
+      const blocked = permOf(snap.current, 'allocate_rack');
+      if (blocked) return {error: blocked};
+      const res = await api.approveRackRequest(input);
+      if (!res.ok) {
+        return {error: res.error, code: res.code, params: res.params};
+      }
+      void refreshSheets();
+      return {error: null};
+    },
+    rejectRackRequestResult: async (input: {
+      request: string;
+      reason: string;
+    }): Promise<ActionResult> => {
+      const blocked = permOf(snap.current, 'allocate_rack');
+      if (blocked) return {error: blocked};
+      const res = await api.rejectRackRequest(input);
+      if (!res.ok) {
+        return {error: res.error, code: res.code, params: res.params};
+      }
+      void refreshSheets();
+      return {error: null};
+    },
   };
   return {
     ...actions,
     rejectCatalogRequest: async (input: Parameters<typeof actions.rejectCatalogRequestResult>[0]) =>
       (await actions.rejectCatalogRequestResult(input)).error,
+    approveRackRequest: async (input: Parameters<typeof actions.approveRackRequestResult>[0]) =>
+      (await actions.approveRackRequestResult(input)).error,
+    rejectRackRequest: async (input: Parameters<typeof actions.rejectRackRequestResult>[0]) =>
+      (await actions.rejectRackRequestResult(input)).error,
   };
 };

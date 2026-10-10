@@ -10,6 +10,7 @@ import type {
   Permission,
   PickerStatus,
   Rack,
+  RackRequest,
   Sheet,
   SheetIssue,
   Sku,
@@ -30,6 +31,7 @@ export interface Snapshot {
   sheets: Sheet[];
   issues: SheetIssue[];
   requests: CatalogRequest[];
+  rackRequests: RackRequest[];
   notifications: AppNotification[];
   pickers: PickerStatus[];
   lastUsedRack: string;
@@ -39,6 +41,7 @@ export interface Setters {
   setSheets: Dispatch<SetStateAction<Sheet[]>>;
   setIssues: Dispatch<SetStateAction<SheetIssue[]>>;
   setRequests: Dispatch<SetStateAction<CatalogRequest[]>>;
+  setRackRequests: Dispatch<SetStateAction<RackRequest[]>>;
   setNotifications: Dispatch<SetStateAction<AppNotification[]>>;
   setRacks: Dispatch<SetStateAction<Rack[]>>;
   setSkus: Dispatch<SetStateAction<Sku[]>>;
@@ -121,6 +124,13 @@ export const makeMergers = (
       requests: upsertById(snap.current.requests, row),
     };
   };
+  const mergeRackRequestRow = (row: RackRequest) => {
+    setters.setRackRequests(prev => upsertById(prev, row));
+    snap.current = {
+      ...snap.current,
+      rackRequests: upsertById(snap.current.rackRequests, row),
+    };
+  };
   const mergeRackRow = (row: Rack) => {
     setters.setRacks(prev => upsertById(prev, row));
     snap.current = {
@@ -137,6 +147,7 @@ export const makeMergers = (
     mergeLineRow,
     mergeIssueRow,
     mergeRequestRow,
+    mergeRackRequestRow,
     mergeRackRow,
     mergeSkuRow,
   };

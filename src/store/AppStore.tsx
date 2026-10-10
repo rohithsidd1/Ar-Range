@@ -59,6 +59,7 @@ import type {
   Permission,
   PickerStatus,
   Rack,
+  RackRequest,
   Sheet,
   SheetIssue,
   Sku,
@@ -136,6 +137,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [issues, setIssues] = useState<SheetIssue[]>([]);
   const [requests, setRequests] = useState<CatalogRequest[]>([]);
+  const [rackRequests, setRackRequestsState] = useState<RackRequest[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [pickers, setPickers] = useState<PickerStatus[]>([]);
   const [banner, setBannerState] = useState<Banner | null>(null);
@@ -188,6 +190,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     skus,
     skuRacks,
     rackOverrides,
+    rackRequests,
     stock,
     movements,
     sheets,
@@ -216,6 +219,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setSheets(data.sheets);
     setIssues(data.issues);
     setRequests(data.requests);
+    setRackRequestsState(data.rackRequests);
     setNotifications(data.notifications);
     setPickers(data.pickers);
     setAudit(data.audit);
@@ -234,6 +238,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       sheets: data.sheets,
       issues: data.issues,
       requests: data.requests,
+      rackRequests: data.rackRequests,
       notifications: data.notifications,
       pickers: data.pickers,
     };
@@ -288,6 +293,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
             meId: now.meId,
             requests: now.requests,
             skus: now.skus,
+            rackRequests: now.rackRequests,
           },
           {
             kind: fresh[0].kind,
@@ -295,6 +301,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
             lineId: fresh[0].lineId ?? undefined,
             issueId: fresh[0].issueId ?? undefined,
             requestId: fresh[0].requestId ?? undefined,
+            rackRequestId: (fresh[0].params?.rackRequestId as string | undefined) ?? undefined,
           },
         );
         const copy = renderNotification(
@@ -378,6 +385,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setSheets(loaded.sheets);
         setIssues(loaded.issues);
         setRequests(loaded.requests);
+        setRackRequestsState(loaded.rackRequests);
         setNotifications(loaded.notifications);
         setPickers(loaded.pickers);
         setStock(loaded.stock);
@@ -388,6 +396,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           sheets: loaded.sheets,
           issues: loaded.issues,
           requests: loaded.requests,
+          rackRequests: loaded.rackRequests,
           notifications: loaded.notifications,
           pickers: loaded.pickers,
           stock: loaded.stock,
@@ -489,6 +498,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setSheets([]);
     setIssues([]);
     setRequests([]);
+    setRackRequestsState([]);
     setNotifications([]);
     setPickers([]);
     setBannerState(null);
@@ -586,6 +596,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setSheets,
         setIssues,
         setRequests,
+        setRackRequests: setRackRequestsState,
         setNotifications,
         setRacks,
         setSkus,
@@ -637,6 +648,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       sheets,
       issues,
       requests,
+      rackRequests,
       notifications,
       pickers,
       incomingUnits: incomingUnits(stock),
@@ -747,6 +759,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       freePickers: () => selFreePickers(pickers),
       openIssues: () => selOpenIssues(issues),
       pendingRequests: () => selPendingRequests(requests),
+      pendingRackRequests: () => rackRequests.filter(r => r.status === 'pending'),
       isPickerOnly: () => selIsPickerOnly(me),
       availableOn: (rackCode, skuCode) => availableOn(stock, rackCode, skuCode),
       racksHolding: skuCode => selRacksHolding(racks, stock, skuCode),
@@ -779,6 +792,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       sheets,
       issues,
       requests,
+      rackRequests,
       notifications,
       pickers,
       audit,

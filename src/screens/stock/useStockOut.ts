@@ -247,7 +247,7 @@ export const useStockOut = (
     navigation.goBack();
   };
 
-  const cells = identified ? rackCells(app, app.sheets, identified.code) : [];
+  const cells = identified ? rackCells(app, app.sheets, identified.id, identified.code) : [];
 
   return {
     app,

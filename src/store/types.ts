@@ -139,6 +139,23 @@ export type IssueResolution =
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected';
 
+export type RackRequestScope = 'one_time' | 'permanent';
+
+export type RackRequestStatus = 'pending' | 'approved' | 'rejected';
+
+export interface RackRequest {
+  id: string;
+  sheetId: string | null;
+  skuId: string;
+  skuName: string;
+  proposedRackId: string | null;
+  scope: RackRequestScope;
+  reason: string;
+  requesterName: string;
+  status: RackRequestStatus;
+  createdAt: string;
+}
+
 export type NotificationKind =
   | 'sheet_assigned'
   | 'sheet_reassigned'
@@ -318,6 +335,7 @@ export interface AppStore {
   sheets: Sheet[];
   issues: SheetIssue[];
   requests: CatalogRequest[];
+  rackRequests: RackRequest[];
   notifications: AppNotification[];
   pickers: PickerStatus[];
   incomingUnits: number;
@@ -365,6 +383,7 @@ export interface AppStore {
   freePickers: () => PickerStatus[];
   openIssues: () => SheetIssue[];
   pendingRequests: () => CatalogRequest[];
+  pendingRackRequests: () => RackRequest[];
   isPickerOnly: () => boolean;
   availableOn: (rackCode: string, skuCode: string) => number;
   racksHolding: (skuCode: string) => Rack[];
@@ -485,6 +504,25 @@ export interface AppStore {
     reason: string;
   }) => Promise<string | null>;
   rejectCatalogRequestResult: (input: {request: string; reason: string}) => Promise<ActionResult>;
+  requestRack: (input: {
+    sku: string;
+    reason: string;
+    scope: RackRequestScope;
+    sheet?: string | null;
+    proposedRack?: string | null;
+  }) => Promise<string | null>;
+  approveRackRequest: (input: {
+    request: string;
+    rack: string;
+    scope: RackRequestScope;
+  }) => Promise<string | null>;
+  approveRackRequestResult: (input: {
+    request: string;
+    rack: string;
+    scope: RackRequestScope;
+  }) => Promise<ActionResult>;
+  rejectRackRequest: (input: {request: string; reason: string}) => Promise<string | null>;
+  rejectRackRequestResult: (input: {request: string; reason: string}) => Promise<ActionResult>;
   setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
   rotateRackQr: (input: {rack: string}) => Promise<string | null>;
   adjustStock: (input: {

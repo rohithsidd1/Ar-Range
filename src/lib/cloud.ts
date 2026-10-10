@@ -15,6 +15,7 @@ import type {
   SheetIssue,
   SheetLine,
   Sku,
+  RackRequest,
   User,
 } from '../store/types';
 import type {StockMap} from '../store/types';
@@ -43,6 +44,7 @@ export type GodownSnapshot = {
   requests: CatalogRequest[];
   notifications: AppNotification[];
   pickers: PickerStatus[];
+  rackRequests: RackRequest[];
   audit: string;
 };
 
@@ -297,6 +299,18 @@ type NotifRow = {
   issue_id: string | null;
   request_id: string | null;
   read_at: string | null;
+  created_at: string;
+};
+
+type RackRequestRow = {
+  id: string;
+  sheet_id: string | null;
+  sku_id: string;
+  proposed_rack_id: string | null;
+  scope: RackRequest['scope'];
+  reason: string;
+  status: RackRequest['status'];
+  requested_by: string;
   created_at: string;
 };
 
@@ -657,6 +671,24 @@ export const mapCatalogRequest = (
   createdAt: row.created_at,
 });
 
+export const mapRackRequest = (
+  row: RackRequestRow,
+  users: User[],
+  skuNameById: Record<string, string>,
+): RackRequest => ({
+  id: row.id,
+  sheetId: row.sheet_id,
+  skuId: row.sku_id,
+  skuName: skuNameById[row.sku_id] || '—',
+  proposedRackId: row.proposed_rack_id,
+  scope: row.scope,
+  reason: row.reason,
+  requesterName:
+    users.find(u => u.id === row.requested_by)?.name || 'Someone',
+  status: row.status,
+  createdAt: row.created_at,
+});
+
 export const mapNotification = (row: NotifRow): AppNotification => ({
   id: Number(row.id),
   kind: row.kind,
@@ -812,6 +844,14 @@ async function loadSheetQueries(godownId: string, meId: string) {
     // view's security_invoker), so no godown filter is needed here.
     supabase.from('v_sku_racks').select('sku_id, rack_id'),
     supabase.from('sku_rack_overrides').select('sheet_id, sku_id, rack_id'),
+    supabase
+      .from('rack_requests')
+      .select(
+        'id, sheet_id, sku_id, proposed_rack_id, scope, reason, status, requested_by, created_at',
+      )
+      .eq('godown_id', godownId)
+      .order('created_at', {ascending: false})
+      .limit(100),
   ]);
 }
 
@@ -831,6 +871,7 @@ function mapSheetResults(
     pickersRes,
     skuRacksRes,
     overridesRes,
+    rackRequestsRes,
   ] = results;
   const firstErr =
     sheetsRes.error ||
@@ -841,11 +882,13 @@ function mapSheetResults(
     incomingRes.error ||
     pickersRes.error ||
     skuRacksRes.error ||
-    overridesRes.error;
+    overridesRes.error ||
+    rackRequestsRes.error;
   if (firstErr) {
     return {error: translateError(firstErr, currentLang())};
   }
   const skuById = Object.fromEntries(skus.map(s => [s.id, s.code]));
+  const skuNameById = Object.fromEntries(skus.map(s => [s.id, s.name]));
   return {
     sheets: ((sheetsRes.data || []) as SheetRow[]).map(row =>
       mapSheet(row, users, skuById),
@@ -871,6 +914,9 @@ function mapSheetResults(
     rackOverrides: buildRackOverrides(
       (overridesRes.data || []) as RackOverrideRow[],
       racks,
+    ),
+    rackRequests: ((rackRequestsRes.data || []) as RackRequestRow[]).map(row =>
+      mapRackRequest(row, users, skuNameById),
     ),
   };
 }
@@ -1035,6 +1081,7 @@ export async function loadGodown(): Promise<
       skus,
       skuRacks: sheetsPart.skuRacks,
       rackOverrides: sheetsPart.rackOverrides,
+      rackRequests: sheetsPart.rackRequests,
       stock: sheetsPart.stock,
       movements: ((movesRes.data || []) as MoveRow[]).map(mrow =>
         mapMovement(mrow, sheetsPart.sheets),

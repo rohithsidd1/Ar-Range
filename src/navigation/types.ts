@@ -24,7 +24,12 @@ export type TabParamList = {
   HomeTab: undefined;
   SheetsTab: {filter?: 'in' | 'out' | 'mine'} | undefined;
   InboxTab:
-    | {issueId?: string; requestId?: string; tab?: 'problems' | 'requests' | 'desk'}
+    | {
+        issueId?: string;
+        requestId?: string;
+        rackRequestId?: string;
+        tab?: 'problems' | 'requests' | 'desk' | 'racks';
+      }
     | undefined;
   StockTab: {tab?: 'racks' | 'catalog' | 'find' | 'history'; q?: string} | undefined;
   MoreTab: undefined;
@@ -95,7 +100,12 @@ export type RootStackParamList = {
   PickerLine: {lineId: string};
   PickerProblem: {lineId?: string; counted?: number} | undefined;
   Inbox:
-    | {issueId?: string; requestId?: string; tab?: 'problems' | 'requests' | 'desk'}
+    | {
+        issueId?: string;
+        requestId?: string;
+        rackRequestId?: string;
+        tab?: 'problems' | 'requests' | 'desk' | 'racks';
+      }
     | undefined;
   Notifications: undefined;
   RackQr: {code: string};

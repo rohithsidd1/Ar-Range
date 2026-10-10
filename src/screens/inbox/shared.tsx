@@ -15,7 +15,7 @@ import {Card, Numeral, Pill, RackTag, Skeleton, Stack} from '../../ui/primitives
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
 import {T} from '../../ui/T';
 
-export type Tab = 'problems' | 'requests' | 'desk';
+export type Tab = 'problems' | 'requests' | 'desk' | 'racks';
 
 export const KIND_WORD: Record<IssueKind, string> = {
   rack_full: 'inboxKindRackFull',

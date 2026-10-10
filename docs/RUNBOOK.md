@@ -9,8 +9,14 @@
    set the godown name (Settings → Godown).
 3. **Create a manager** — Settings → Users → CREATE USER → template
    Manager. This is the person who runs the floor app day to day.
-4. **Create racks** — Home → RACKS → + CREATE RACK. One rack per physical
-   shelf unit, before any truck. Zone and note are optional but free.
+4. **Create racks, then items** — Home → RACKS → + CREATE RACK (one rack
+   per physical shelf unit, before any truck; zone and note optional).
+   Then Home → CATALOG → + NEW ITEM: every item is created **with its
+   racks** — pick at least one, because an inward sheet line can only name
+   a rack the item is linked to (SPEC §20). Editing the set later is
+   Item detail → EDIT RACKS. If a rack is full or missing, the FM asks for
+   a link from the Stock In line editor (`Request another rack`) and a
+   manager approves it on the Inbox **Racks** tab.
 5. **Print labels** — RACKS → PRINT ALL LABELS → share/print the image →
    stick one label per rack. The QR encodes `INW-RACK:<token>`, not the
    rack id. If a label is lost or leaked, Rack Detail → QR LABEL →

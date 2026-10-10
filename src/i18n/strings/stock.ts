@@ -101,6 +101,9 @@ const en: Dict = {
   stockOutTag: 'OUT',
   stockPaused: 'Paused',
   stockLinesMetaOneFmt: '{n} line, {units} units',
+  stockRackFullRequest: 'Rack full? Request another rack',
+  stockRackLinked: 'LINKED',
+  stockRackElsewhere: 'ELSEWHERE',
 };
 
 const te: Dict = {
@@ -199,6 +202,9 @@ const te: Dict = {
   stockOutTag: 'బయట',
   stockPaused: 'ఆగింది',
   stockLinesMetaOneFmt: '{n} లైన్, {units} యూనిట్లు',
+  stockRackFullRequest: 'ర్యాక్ నిండిందా? మరో ర్యాక్ అడగండి',
+  stockRackLinked: 'లింక్',
+  stockRackElsewhere: 'ఇతర',
 };
 
 const hi: Dict = {
@@ -297,6 +303,9 @@ const hi: Dict = {
   stockOutTag: 'बाहर',
   stockPaused: 'रुका हुआ',
   stockLinesMetaOneFmt: '{n} लाइन, {units} यूनिट',
+  stockRackFullRequest: 'रैक भरा? दूसरा रैक माँगें',
+  stockRackLinked: 'लिंक',
+  stockRackElsewhere: 'दूसरा',
 };
 
 export const stock: Record<Lang, Dict> = {en, te, hi};

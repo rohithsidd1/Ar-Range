@@ -24,6 +24,8 @@ import {scrollDefaults} from '../../platform';
 import {DeskTab} from './DeskTab';
 import {ProblemsTab} from './ProblemsTab';
 import {RecentSection} from './RecentSection';
+import {RackRequestPanel} from './RackRequestPanel';
+import {RacksTab} from './RacksTab';
 import {RequestsTab} from './RequestsTab';
 import {ResolvePanel} from './ResolvePanel';
 import {ReviewPanel} from './ReviewPanel';
@@ -62,17 +64,20 @@ export const InboxScreen = ({navigation, route}: Props) => {
   const problems = openIssues(app.issues);
   const requests = pendingRequests(app.requests);
   const desk = pickedOutSheets(app.sheets);
+  const rackRequests = app.pendingRackRequests();
 
   const permitted: Tab[] = [
     ...(app.can('resolve_issue') ? (['problems'] as Tab[]) : []),
     ...(app.can('approve_catalog') ? (['requests'] as Tab[]) : []),
     ...(app.can('confirm_receipt') ? (['desk'] as Tab[]) : []),
+    ...(app.can('allocate_rack') ? (['racks'] as Tab[]) : []),
   ];
   const loaded = !live.busy;
   const counts: Record<Tab, number | undefined> = {
     problems: loaded ? problems.length : undefined,
     requests: loaded ? requests.length : undefined,
     desk: loaded ? desk.length : undefined,
+    racks: loaded ? rackRequests.length : undefined,
   };
 
   const [tab, setTab] = useState<Tab>(() => {
@@ -82,6 +87,9 @@ export const InboxScreen = ({navigation, route}: Props) => {
     }
     if (p?.requestId && permitted.includes('requests')) {
       return 'requests';
+    }
+    if (p?.rackRequestId && permitted.includes('racks')) {
+      return 'racks';
     }
     if (p?.tab && permitted.includes(p.tab)) {
       return p.tab;
@@ -94,6 +102,9 @@ export const InboxScreen = ({navigation, route}: Props) => {
   );
   const [requestId, setRequestId] = useState<string | null>(
     route.params?.requestId ?? null,
+  );
+  const [rackRequestId, setRackRequestId] = useState<string | null>(
+    route.params?.rackRequestId ?? null,
   );
   const [receivingId, setReceivingId] = useState<string | null>(null);
 
@@ -111,8 +122,17 @@ export const InboxScreen = ({navigation, route}: Props) => {
   const review = requestId
     ? app.requests.find(r => r.id === requestId) ?? null
     : null;
+  const rackReview = rackRequestId
+    ? app.rackRequests.find(r => r.id === rackRequestId) ?? null
+    : null;
   const rows =
-    activeTab === 'problems' ? problems : activeTab === 'requests' ? requests : desk;
+    activeTab === 'problems'
+      ? problems
+      : activeTab === 'requests'
+        ? requests
+        : activeTab === 'racks'
+          ? rackRequests
+          : desk;
 
   const chips: Array<{label: string; value: string; count?: number}> = [];
   if (permitted.includes('problems')) {
@@ -123,6 +143,9 @@ export const InboxScreen = ({navigation, route}: Props) => {
   }
   if (permitted.includes('desk')) {
      chips.push({label: t('inboxDesk'), value: 'desk', count: counts.desk});
+  }
+  if (permitted.includes('racks')) {
+     chips.push({label: t('inboxRacks'), value: 'racks', count: counts.racks});
   }
 
   const receive = async (sheet: Sheet) => {
@@ -139,25 +162,6 @@ export const InboxScreen = ({navigation, route}: Props) => {
       return;
     }
      app.say(`${sheet.number} ${t('inboxReceived')}`);
-  };
-
-  const approve = async (request: CatalogRequest) => {
-    const res = await app.approveCatalogRequest({
-      request: request.id,
-      name: request.name,
-      skuCode: request.skuCode,
-      packQty: request.packQty,
-    });
-    if (res.error) {
-      if (isAlreadyDone(res)) {
-        hapticSuccess();
-         app.say(t('inboxAlreadyDone'));
-        return;
-      }
-       app.setBanner({title: t('inboxNotApproved'), text: res.error});
-      return;
-    }
-    app.say(request.name);
   };
 
   const reject = async (request: CatalogRequest) => {
@@ -187,10 +191,28 @@ export const InboxScreen = ({navigation, route}: Props) => {
         requests={requests}
         onOpenRequest={setRequestId}
         onApprove={r => {
-          void approve(r);
+          // An approval names the item's racks now (§20), so the row hands
+          // over to the review panel instead of acting blind.
+          setRequestId(r.id);
         }}
         onReject={r => {
           void reject(r);
+        }}
+      />
+    ) : activeTab === 'racks' ? (
+      <RacksTab
+        live={live}
+        requests={rackRequests}
+        racks={app.racks}
+        onOpenRequest={setRackRequestId}
+        onApprove={r => {
+          // An approval names a rack, so the row hands over to the panel
+          // with the proposal pre-selected rather than acting blind.
+          setRackRequestId(r.id);
+        }}
+        onReject={r => {
+          // A rejection carries a reason, which only the panel collects.
+          setRackRequestId(r.id);
         }}
       />
     ) : (
@@ -242,6 +264,8 @@ export const InboxScreen = ({navigation, route}: Props) => {
         <ResolvePanel issue={issue} onClose={() => setIssueId(null)} />
       ) : review ? (
         <ReviewPanel request={review} onClose={() => setRequestId(null)} />
+      ) : rackReview ? (
+        <RackRequestPanel request={rackReview} onClose={() => setRackRequestId(null)} />
       ) : showRecent ? (
         <ScrollView
           keyboardShouldPersistTaps="handled"

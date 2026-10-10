@@ -36,6 +36,24 @@ earlier step's parity table (Steps 5–9b, where the screen was built) plus the
 state machine in the code, and was not re-opened here. Every screen has at
 least one ✅.
 
+## Rack binding (SPEC §20)
+
+What an FM can and cannot do with racks, screen by screen. "Bound" means
+`racksFor(sku) ∪ overridesFor(sheet)` — the only set an inward line may
+name, offered identically by the client and enforced by the server.
+
+| Screen / surface | Can | Cannot |
+|---|---|---|
+| `15 — New item` (create mode) | pick the item's first racks (required, chips sorted by code, fill shown) | create the item with no rack; edit racks (that is Edit mode → Sku detail) |
+| `15 — New item` (request mode) | describe an item for a manager | touch any rack control — it is not drawn |
+| `14 — Item detail` | see the linked racks; EDIT RACKS replaces the set (`edit_sku`) | pick racks without `edit_sku`; leave the set empty |
+| `13 — Catalog list` | see each item's linked codes as tags | change them from the row |
+| `20 — Stock In · Line editor` | pick only bound racks (auto-picked when exactly one, fill + on-hand shown); `Rack full? Request another rack` (`request_rack`) with reason, scope and an optional proposed rack | free-pick any rack; add the line for that item while the request is pending and no other linked rack is chosen |
+| `21 — Stock Out · Rack tiles` | take from any rack with stock, linked racks first and tagged LINKED, others ELSEWHERE | pick a rack with 0 available |
+| `24 — Resolve` (IN, rack changed) | choose a bound rack for the new line | choose an unlinked, unoverridden rack (the server would refuse) |
+| `24 — Inbox · Racks` tab | `allocate_rack` holders only: approve (link or sheet override) or reject with a reason; the picker opens on the proposal | act without the perm; approve twice (idempotent via `REQUEST_ALREADY_REVIEWED`) |
+| `7 — Home · Needs attention` | see `N rack requests waiting` when any are pending | approve from the row — it opens the Inbox queue |
+
 ---
 
 ## 1 — Splash · `ui/Splash.tsx`

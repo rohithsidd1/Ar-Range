@@ -84,6 +84,19 @@ const en: Dict = {
   inboxResSentBack: 'Sent back',
   inboxResDismissed: 'Dismissed',
   inboxOfWord: 'of',
+  inboxRacks: 'Racks',
+  inboxNoRackRequests: 'No rack requests',
+  rackRequestTitle: 'Request another rack',
+  rackRequestPanelTitle: 'Approve rack request',
+  rackRequestReason: 'Reason',
+  rackRequestReasonPlaceholder: 'Why does this rack not work?',
+  rackRequestScope: 'Scope',
+  rackScopeSheet: 'This sheet only',
+  rackScopeAlways: 'Always',
+  rackRequestProposed: 'Proposed rack (optional)',
+  rackRequestPickRack: 'Link to rack',
+  rackRequestSend: 'Send request',
+  rackRequestWaiting: 'Request sent · waiting for manager',
 };
 
 const te: Dict = {
@@ -166,6 +179,19 @@ const te: Dict = {
   inboxResSentBack: 'వెనక్కి పంపారు',
   inboxResDismissed: 'కొట్టివేశారు',
   inboxOfWord: 'లో',
+  inboxRacks: 'ర్యాకులు',
+  inboxNoRackRequests: 'ర్యాక్ అభ్యర్థనలు లేవు',
+  rackRequestTitle: 'మరో ర్యాక్ అడగండి',
+  rackRequestPanelTitle: 'ర్యాక్ అభ్యర్థన ఆమోదించండి',
+  rackRequestReason: 'కారణం',
+  rackRequestReasonPlaceholder: 'ఈ ర్యాక్ పని చేయడం లేదు ఎందుకు?',
+  rackRequestScope: 'పరిధి',
+  rackScopeSheet: 'ఈ షీట్‌కే',
+  rackScopeAlways: 'ఎప్పుడూ',
+  rackRequestProposed: 'సూచించిన ర్యాక్ (ఐచ్ఛికం)',
+  rackRequestPickRack: 'లింక్ చేయాల్సిన ర్యాక్',
+  rackRequestSend: 'అభ్యర్థన పంపండి',
+  rackRequestWaiting: 'పంపారు · మేనేజర్ కోసం వేచి ఉంది',
 };
 
 const hi: Dict = {
@@ -248,6 +274,19 @@ const hi: Dict = {
   inboxResSentBack: 'वापस भेजा',
   inboxResDismissed: 'खारिज',
   inboxOfWord: 'में',
+  inboxRacks: 'रैक',
+  inboxNoRackRequests: 'रैक अनुरोध नहीं',
+  rackRequestTitle: 'दूसरा रैक माँगें',
+  rackRequestPanelTitle: 'रैक अनुरोध मानें',
+  rackRequestReason: 'कारण',
+  rackRequestReasonPlaceholder: 'यह रैक काम नहीं करता क्यों?',
+  rackRequestScope: 'परिधि',
+  rackScopeSheet: 'सिर्फ़ इस शीट के लिए',
+  rackScopeAlways: 'हमेशा',
+  rackRequestProposed: 'सुझाया रैक (वैकल्पिक)',
+  rackRequestPickRack: 'लिंक करने वाला रैक',
+  rackRequestSend: 'अनुरोध भेजें',
+  rackRequestWaiting: 'भेजा · मैनेजर के जवाब का इंतज़ार है',
 };
 
 export const inbox: Record<Lang, Dict> = {en, te, hi};

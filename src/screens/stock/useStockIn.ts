@@ -67,6 +67,10 @@ export const useStockIn = (
   const [editor, setEditor] = useState<{sku: Sku; rack: string} | null>(null);
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [picker, setPicker] = useState<string | null>(null);
+  /** The item whose rack request sheet is open. */
+  const [requesting, setRequesting] = useState<Sku | null>(null);
+  /** Items with a rack request waiting on a manager this session. */
+  const [requestedSkuIds, setRequestedSkuIds] = useState<string[]>([]);
   const editorRef = useRef(editor);
   editorRef.current = editor;
   const pendingFirst = useRef<PendingFirst | null>(null);
@@ -91,7 +95,10 @@ export const useStockIn = (
         setEditor({
           sku,
           rack:
-            paramRack && a.racks.some(r => r.code === paramRack) ? paramRack : '',
+            paramRack &&
+            rackChoices(a, sku.id, sheetId).some(r => r.code === paramRack)
+              ? paramRack
+              : '',
         });
         setUnits(1);
         setBoxes(1);
@@ -112,7 +119,7 @@ export const useStockIn = (
       }
       setRefusal({code, requested: false, at: ''});
     },
-    [appRef, bannerUp, paramRack, refusal],
+    [appRef, bannerUp, paramRack, refusal, sheetId],
   );
 
   const finishAddLine = useCallback(
@@ -137,7 +144,15 @@ export const useStockIn = (
   const addLine = async () => {
     if (!editor || busy) {return;}
     const a = appRef.current;
-    const rack = a.racks.find(r => r.code === editor.rack);
+    // The same effective rack the editor showed: the chosen one, or the only
+    // bound rack when there is exactly one and nothing was chosen.
+    const choices = rackChoices(a, editor.sku.id, sheetId);
+    const rackCode = choices.some(c => c.code === editor.rack)
+      ? editor.rack
+      : choices.length === 1
+        ? choices[0].code
+        : '';
+    const rack = a.racks.find(r => r.code === rackCode);
     if (!rack || total < 1) {return;}
     const sku = editor.sku;
     const packMode = app.countMode === 'box';
@@ -229,6 +244,29 @@ export const useStockIn = (
     navigation.goBack();
   };
 
+  const submitRackRequest = async (input: {
+    reason: string;
+    scope: 'one_time' | 'permanent';
+    proposedRack: string | null;
+  }) => {
+    const sku = requesting;
+    if (!sku) return null;
+    setBusy(true);
+    const err = await app.requestRack({
+      sku: sku.id,
+      reason: input.reason,
+      scope: input.scope,
+      sheet: sheetId ?? null,
+      proposedRack: input.proposedRack,
+    });
+    setBusy(false);
+    if (err) return err;
+    setRequestedSkuIds(prev => [...new Set([...prev, sku.id])]);
+    setRequesting(null);
+    app.say(t('rackRequestWaiting'));
+    return null;
+  };
+
   return {
     app,
     sheet,
@@ -246,29 +284,56 @@ export const useStockIn = (
     accept,
     refusal,
     clearRefusal: () => setRefusal(null),
+    requesting,
+    openRackRequest: (sku: Sku) => setRequesting(sku),
+    closeRackRequest: () => setRequesting(null),
+    submitRackRequest,
+    requestedSkuIds,
     addLine,
     removeLine,
     finish,
     assign,
     close,
     canFinish: canFinish(sheet),
-    editor: editor && {
-      sku: editor.sku,
-      rack: editor.rack,
-      units,
-      boxes,
-      pack,
-      setPackQty,
-      total,
-       racks: rackChoices(app),
-      existingQty: mergedOn(app, sheet, editor.sku, editor.rack, packQtyOf(app, pack)),
-      setUnits,
-      setBoxes,
-      setRack: (rack: string) =>
-        setEditor(e => (e ? {...e, rack} : e)),
-      add: addLine,
-      discard: () => setEditor(null),
-    },
+    editor: editor && (() => {
+      const bound = rackChoices(app, editor.sku.id, sheetId);
+      // The chosen rack, or the only bound one when there is exactly one.
+      const effectiveRack = bound.some(r => r.code === editor.rack)
+        ? editor.rack
+        : bound.length === 1
+          ? bound[0].code
+          : '';
+      return {
+        sku: editor.sku,
+        rack: effectiveRack,
+        units,
+        boxes,
+        pack,
+        setPackQty,
+        total,
+        racks: bound,
+        // Waiting is the store's truth once the sheet reloads; the local flag
+        // covers the gap before it does.
+        requested:
+          requestedSkuIds.includes(editor.sku.id) ||
+          app
+            .pendingRackRequests()
+            .some(
+              r =>
+                r.skuId === editor.sku.id &&
+                (r.scope === 'permanent' || !sheetId || r.sheetId === sheetId),
+            ),
+        onRequestRack: () => setRequesting(editor.sku),
+        requestable: app.can('request_rack'),
+        existingQty: mergedOn(app, sheet, editor.sku, effectiveRack, packQtyOf(app, pack)),
+        setUnits,
+        setBoxes,
+        setRack: (rack: string) =>
+          setEditor(e => (e ? {...e, rack} : e)),
+        add: addLine,
+        discard: () => setEditor(null),
+      };
+    })(),
   };
 };
 
@@ -295,14 +360,29 @@ const mergedOn = (
   );
 };
 
-/** Every rack, code order, with the numbers the editor's card needs. */
-const rackChoices = (app: ReturnType<typeof useAppData>): RackChoice[] =>
-  app.racks
-    .slice()
+/**
+ * THE ONLY RACKS AN IN LINE MAY NAME (§20).
+ *
+ * `racksFor(sku) ∪ overridesFor(sheet)` — the catalog links for this item plus
+ * any one-time override the manager approved for this sheet. Nothing else is
+ * offered: there is no free rack picker for an inward line, and each choice
+ * carries the fill word and the rack's on-hand for the editor's card.
+ */
+const rackChoices = (
+  app: ReturnType<typeof useAppData>,
+  skuId: string,
+  sheetId: string | null,
+): RackChoice[] => {
+  const overrides = sheetId ? app.overridesFor(sheetId)[skuId] || [] : [];
+  const byId = new Map<string, (typeof app.racks)[number]>();
+  app.racksFor(skuId).forEach(r => byId.set(r.id, r));
+  overrides.forEach(r => byId.set(r.id, r));
+  return [...byId.values()]
     .sort((a, b) => a.code.localeCompare(b.code))
     .map(r => ({
       code: r.code,
       level: r.fillLevel,
-       word: fillWord(r.fillLevel),
+      word: fillWord(r.fillLevel),
       onHand: app.rackUnits(r.code),
     }));
+};

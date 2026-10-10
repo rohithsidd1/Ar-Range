@@ -19,6 +19,7 @@ import {
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {InLineEditor} from './InLineEditor';
+import {RackRequestSheet} from './RackRequestSheet';
 import {AddAnotherItem, PickerChips, RefusalCard} from './StockPieces';
 import {tapLight} from '../../platform';
 import {AddItemsSheet} from './AddItemsSheet';
@@ -90,6 +91,9 @@ export const StockInScreen = ({navigation, route}: Props) => {
     refusal,
     clearRefusal,
     editor,
+    requesting,
+    closeRackRequest,
+    submitRackRequest,
     addLine,
     removeLine,
     finish,
@@ -265,7 +269,17 @@ export const StockInScreen = ({navigation, route}: Props) => {
         }}
       />
 
-      {editor ? (
+      {requesting ? (
+        <RackRequestSheet
+          sku={requesting}
+          remainingRacks={app.racks.filter(
+            r => !editor?.racks.some(c => c.code === r.code),
+          )}
+          busy={busy}
+          onSubmit={submitRackRequest}
+          onClose={closeRackRequest}
+        />
+      ) : editor ? (
         <InLineEditor
           sku={editor.sku}
           mode={app.countMode}
@@ -276,6 +290,9 @@ export const StockInScreen = ({navigation, route}: Props) => {
           onPack={editor.setPackQty}
           rackCode={editor.rack}
           racks={editor.racks}
+          requested={editor.requested}
+          requestable={editor.requestable}
+          onRequestRack={editor.onRequestRack}
           existingQty={editor.existingQty}
           editorBusy={busy}
           onQty={editor.setUnits}

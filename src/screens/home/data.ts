@@ -36,9 +36,9 @@ const minsSince = (iso: string | null, now = Date.now()): number | null => {
 };
 
 /**
- * Needs attention, in frame order: Problems, Item requests, At desk,
- * Need picker. Each is omitted when its count is zero, which is what makes
- * the whole card disappear.
+ * Needs attention, in frame order: Problems, Item requests, Rack requests,
+ * At desk, Need picker. Each is omitted when its count is zero, which is what
+ * makes the whole card disappear.
  */
 export const buildAttention = (app: AppStore, go: Go, t: typeof sharedTr): Attention[] => {
   const out: Attention[] = [];
@@ -76,6 +76,21 @@ export const buildAttention = (app: AppStore, go: Go, t: typeof sharedTr): Atten
         count: reqs.length,
         tone: 'blue',
         go: () => go('Inbox', {tab: 'requests'}),
+      });
+    }
+  }
+
+  if (app.can('allocate_rack')) {
+    const rackReqs = app.pendingRackRequests();
+    if (rackReqs.length > 0) {
+      out.push({
+        key: 'rackrequests',
+        icon: 'warehouse',
+         title: t('homeRackRequestsWaiting'),
+        caption: '',
+        count: rackReqs.length,
+        tone: 'blue',
+        go: () => go('Inbox', {tab: 'racks'}),
       });
     }
   }

@@ -29,6 +29,8 @@ export type RackCell = {
   incoming: number;
   /** `Reserved on OUT-0016` — the sheet holding this rack's reservation. */
   reservedOn: string | null;
+  /** The item is catalog-linked to this rack (§20). */
+  linked: boolean;
 };
 
 /**
@@ -154,8 +156,12 @@ const RackTile = ({
             wordOverride={cell.word}
             onInk={selected}
           />
-           {cell.reserved > 0 ? <Pill text={t('stockReserved')} tone="warn" /> : null}
-           {cell.incoming > 0 ? <Pill text={t('racksIncoming')} tone="in" /> : null}
+            {cell.reserved > 0 ? <Pill text={t('stockReserved')} tone="warn" /> : null}
+            {cell.incoming > 0 ? <Pill text={t('racksIncoming')} tone="in" /> : null}
+            <Pill
+              text={t(cell.linked ? 'stockRackLinked' : 'stockRackElsewhere')}
+              tone={cell.linked ? 'in' : 'neutral'}
+            />
           {cell.reservedOn ? (
              <T v="caption" color="secondary" numberOfLines={2}>
                {t('stockReservedOnFmt', {number: cell.reservedOn})}

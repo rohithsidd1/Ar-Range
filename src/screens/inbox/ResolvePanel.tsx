@@ -4,7 +4,7 @@ import {} from 'react-native';
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
-import type {IssueResolution, SheetIssue} from '../../store/types';
+import type {IssueResolution, Rack, SheetIssue} from '../../store/types';
 import {type IconName} from '../../ui/Icon';
 import {
   BottomSheet,
@@ -25,6 +25,24 @@ import {atTime, KIND_WORD, RES_WORD} from './shared';
 import {useStrings} from '../../i18n/useStrings';
 
 const FILL_KEYS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'] as const;
+
+/**
+ * An IN sheet's rack-change candidates (§20): the item's catalog links plus
+ * the sheet's approved overrides, minus the rack the line is already on. The
+ * server applies the same link-or-override rule to `resolve_issue`, so a pick
+ * from this list is never refused.
+ */
+const boundChangeRacks = (
+  app: ReturnType<typeof useAppData>,
+  sheetId: string,
+  skuId: string,
+  currentRackId: string,
+): Rack[] => {
+  const byId = new Map<string, Rack>();
+  app.racksFor(skuId).forEach(r => byId.set(r.id, r));
+  (app.overridesFor(sheetId)[skuId] || []).forEach(r => byId.set(r.id, r));
+  return [...byId.values()].filter(r => r.id !== currentRackId);
+};
 
 /** One resolution as the frame words it: glyph, word, and what it does. */
 type Choice = {
@@ -92,7 +110,7 @@ export const ResolvePanel = ({
             r.id !== line.rackId &&
             app.availableOn(r.code, line.skuCode) >= asked,
         )
-      : app.racks.filter(r => r.id !== line.rackId)
+      : boundChangeRacks(app, sheet.id, line.skuId, line.rackId)
   )
     .sort((a, b) => a.code.localeCompare(b.code))
     .map(r => ({

@@ -289,6 +289,10 @@ Deno.serve(async (req: Request): Promise<Response> => {
           lineId: record.line_id ?? '',
           issueId: record.issue_id ?? '',
           requestId: record.request_id ?? '',
+          // Rack requests have no FK column on notifications; the id rides
+          // in params (migration 013).
+          rackRequestId:
+            (record.params as {rackRequestId?: unknown} | null)?.rackRequestId ?? '',
         },
         android: {
           priority: 'HIGH',

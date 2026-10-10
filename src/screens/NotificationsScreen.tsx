@@ -101,6 +101,7 @@ export const NotificationsScreen = ({navigation}: Props) => {
       lineId: n.lineId ?? undefined,
       issueId: n.issueId ?? undefined,
       requestId: n.requestId ?? undefined,
+      rackRequestId: (n.params?.rackRequestId as string | undefined) ?? undefined,
     } satisfies PushData);
     if (!target) {
       return;

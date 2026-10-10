@@ -177,6 +177,37 @@ Routing table (shared by the in-app centre and push taps):
 | `line_escalated` | `PickerHome` (stack has no Inbox) | `Inbox {issueId}` |
 | `catalog_request` | `PickerHome` (stack has no Inbox) | `Inbox {requestId}` |
 | `catalog_approved`, `catalog_rejected` | `PickerHome` (stack has no Sku) | `Sku {code}` if the SKU exists, else `Catalog` |
+| `rack_request` | `PickerHome` (stack has no Inbox) | `Inbox {rackRequestId, tab: racks}` |
+| `rack_request_approved`, `rack_request_rejected` | `PickerHome` | `StockIn {sheetId}` when the request was one-time, else `Sku {code}` (§20) |
 
 iOS: in-app centre only until APNs is set up. The Firebase packages are
 excluded from the iOS build (`react-native.config.js`).
+
+## 20. Rack binding
+
+A SKU is **linked** to racks (`sku_racks`), and an inward sheet line may
+only name a rack that is linked to its item or carries a one-time
+`sku_rack_overrides` row for that sheet. Both rules live server-side
+(`add_sheet_line`, `resolve_issue`'s `rack_changed` branch); the client
+offers exactly the same set, so an FM can never spend a scan on a rack
+the server will refuse (`RACK_NOT_LINKED`, detail `{rack, item}`).
+
+Write points: `create_sku` and `approve_catalog_request` take the first
+rack set with the item (`RACKS_REQUIRED` on none); `set_sku_racks`
+(`edit_sku`) replaces the set wholesale and writes a `sku_rack_audit`
+row. Direct `insert` on `skus` is revoked — creation goes through the RPC.
+
+Escape hatch: `request_rack` (`request_rack`, FM+) opens a
+`rack_requests` row with a reason, a scope (`one_time` needs a draft/open
+sheet, else `permanent`), and an optional proposed rack that must not
+already be linked. One pending request per (item, sheet) and one pending
+permanent request per item. `approve_rack_request` (`allocate_rack`)
+writes the link (permanent) or the sheet override (one_time);
+`reject_rack_request` carries a reason. Rows are never deleted. The
+deciders see the queue on the Inbox **Racks** tab; requesters get
+`rack_request` / `rack_request_approved` / `rack_request_rejected`
+notifications, routed to the Inbox queue or back to the sheet/item.
+
+Routing for the three kinds: `rack_request` → Inbox `{rackRequestId}`;
+approved/rejected → `StockIn {sheetId}` when the request was one-time,
+else `Sku {code}`. The request id travels in the notification `params`.

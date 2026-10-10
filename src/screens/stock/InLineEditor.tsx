@@ -20,6 +20,7 @@ import {QtyEditor} from '../../ui/scan/QtyEditor';
 import {tapLight} from '../../platform';
 import {RackChips} from './StockPieces';
 import {useStrings} from '../../i18n/useStrings';
+import {BottomSheetAction} from '../../ui/primitives';
 
 /** A rack the editor offers, with the numbers its card needs. */
 export type RackChoice = {
@@ -58,6 +59,9 @@ export const InLineEditor = ({
   onPack,
   rackCode,
   racks,
+  requested,
+  requestable,
+  onRequestRack,
   existingQty,
   editorBusy,
   onQty,
@@ -76,6 +80,11 @@ export const InLineEditor = ({
   onPack: (n: number) => void;
   rackCode: string;
   racks: RackChoice[];
+  /** A rack request for this item is already waiting on a manager. */
+  requested: boolean;
+  /** The caller holds `request_rack` — a picker never sees the door. */
+  requestable: boolean;
+  onRequestRack: () => void;
   existingQty: number;
   editorBusy: boolean;
   onQty: (n: number) => void;
@@ -133,6 +142,17 @@ export const InLineEditor = ({
           {racks.length === 0 ? (
             <T v="body" color="secondary">
                {t('stockNoRacks')}
+            </T>
+          ) : null}
+          {requestable && !requested ? (
+            <BottomSheetAction
+              label={t('stockRackFullRequest')}
+              onPress={onRequestRack}
+            />
+          ) : null}
+          {requested ? (
+            <T v="body" color="secondary">
+               {t('rackRequestWaiting')}
             </T>
           ) : null}
         </Stack>
