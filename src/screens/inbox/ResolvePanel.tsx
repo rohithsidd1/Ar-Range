@@ -172,6 +172,7 @@ export const ResolvePanel = ({
     });
   }
   const chosen = candidates.find(c => c.rack.id === rackId);
+  const backlogQty = counted ?? asked;
   choices.push(
     {
       resolution: 'rack_changed',
@@ -182,6 +183,18 @@ export const ResolvePanel = ({
      {resolution: 'sent_back', word: t('inboxSendBack'), icon: 'undo-2', consequence: t('inboxRetryLine')},
      {resolution: 'dismissed', word: t('inboxDismissLine'), icon: 'circle-x', consequence: t('inboxNothingMoves')},
   );
+  if (!isOut) {
+    choices.push({
+      resolution: 'to_backlog',
+      word: t('inboxResToBacklog'),
+      icon: 'package',
+      consequence: t('inboxToBacklogFmt', {
+        qty: backlogQty.toLocaleString('en-IN'),
+        item: line.skuName,
+      }),
+    });
+  }
+  const preselectBacklog = !isOut && issue.kind === 'rack_full';
 
   return (
      <BottomSheet title={t('inboxResolveTitle')} onClose={onClose}>
@@ -219,7 +232,7 @@ export const ResolvePanel = ({
               word={c.word}
               icon={c.icon}
               consequence={c.consequence}
-              on={false}
+              on={preselectBacklog && c.resolution === 'to_backlog'}
               disabled={busy || (c.resolution === 'rack_changed' && !chosen)}
               onPress={() => {
                 void run(c.resolution);

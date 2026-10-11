@@ -20,7 +20,7 @@ import type {Permission} from '../types';
 
 export const makeSheetActions = (ctx: ActionCtx) => {
   const {snap, setters, refreshSheets} = ctx;
-  const {mergeSheetRow, mergeLineRow, mergeIssueRow} = makeMergers(
+  const {mergeSheetRow, mergeLineRow, mergeIssueRow, mergeBacklogRow} = makeMergers(
     snap,
     setters,
   );
@@ -160,6 +160,49 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       });
       if ('error' in loaded) return loaded.error;
       return loaded;
+    },
+    receiveBacklog: async (input: {
+      item: string;
+    }): Promise<string | null> => {
+      const s = snap.current;
+      const actor = s.users.find(u => u.id === s.meId);
+      if (!actor?.perms.create_sheet && !actor?.perms.resolve_issue) {
+        return 'Missing resolve_issue.';
+      }
+      const res = await api.receiveBacklog(input);
+      if (!res.ok) return res.error;
+      mergeBacklogRow(res.data);
+      void refreshSheets();
+      await refreshInventory(snap, setters);
+      return null;
+    },
+    addBacklogLine: async (input: {
+      sheet: string;
+      item: string;
+      rack: string;
+      qtyUnits: number;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      const res = await api.addBacklogLine(input, apiCtx());
+      if (!res.ok) return res.error;
+      mergeLineRow(res.data);
+      void refreshSheets();
+      return null;
+    },
+    writeOffBacklog: async (input: {
+      item: string;
+      qty: number;
+      reason: string;
+    }): Promise<string | null> => {
+      const blocked = perm('undo_any');
+      if (blocked) return blocked;
+      const res = await api.writeOffBacklog(input);
+      if (!res.ok) return res.error;
+      mergeBacklogRow(res.data);
+      void refreshSheets();
+      await refreshInventory(snap, setters);
+      return null;
     },
   };
   return {

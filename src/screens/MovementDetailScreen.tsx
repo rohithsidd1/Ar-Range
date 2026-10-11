@@ -124,6 +124,19 @@ export const MovementDetailScreen = ({navigation, route}: Props) => {
           </Card>
         ) : null}
 
+        {(m.type === 'backlog_in' || m.type === 'backlog_out') && m.note ? (
+          <Card gapless>
+            <View style={styles.note}>
+              <T v="caption" color="secondary" numberOfLines={2}>
+                {t('invDeskMove')}
+              </T>
+              <T v="h3" numberOfLines={3}>
+                {m.note}
+              </T>
+            </View>
+          </Card>
+        ) : null}
+
         {/*
           `19 — Stock in` closes with the sheet card: the number, its line
           count and its status tag, opening `23 —` on tap. An adjustment has

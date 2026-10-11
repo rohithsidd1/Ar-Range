@@ -57,6 +57,7 @@ import {PickerProblemScreen} from './src/screens/picker/PickerProblemScreen';
 import {PickerSettingsScreen} from './src/screens/picker/PickerSettingsScreen';
 import {PickerMessagesScreen} from './src/screens/picker/PickerMessagesScreen';
 import {InboxScreen} from './src/screens/inbox/InboxScreen';
+import {BacklogScreen} from './src/screens/BacklogScreen';
 import {NotificationsScreen} from './src/screens/NotificationsScreen';
 import {RackQrScreen} from './src/screens/RackQrScreen';
 import {LabelsPdfScreen} from './src/screens/LabelsPdfScreen';
@@ -101,6 +102,7 @@ const PickerProblemB = withBoundary(PickerProblemScreen, 'PickerProblem');
 const PickerSettingsB = withBoundary(PickerSettingsScreen, 'Settings');
 const PickerMessagesB = withBoundary(PickerMessagesScreen, 'Notifications');
 const InboxB = withBoundary(InboxScreen, 'Inbox');
+const BacklogB = withBoundary(BacklogScreen, 'Backlog');
 const NotificationsB = withBoundary(NotificationsScreen, 'Notifications');
 const RackQrB = withBoundary(RackQrScreen, 'RackQr');
 const RackLabelsB = withBoundary(LabelsPdfScreen, 'RackLabels');
@@ -205,6 +207,7 @@ function StaffRoot() {
       <RootStack.Screen name="Notifications" component={NotificationsB} />
       <RootStack.Screen name="StockIn" component={StockInB} />
       <RootStack.Screen name="StockOut" component={StockOutB} />
+      <RootStack.Screen name="Backlog" component={BacklogB} />
       <RootStack.Screen name="Sku" component={SkuB} />
       <RootStack.Screen name="RackDetail" component={RackDetailB} />
       <RootStack.Screen name="MoveDetail" component={MoveDetailB} />

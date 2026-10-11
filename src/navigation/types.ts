@@ -31,7 +31,7 @@ export type TabParamList = {
         tab?: 'problems' | 'requests' | 'desk' | 'racks';
       }
     | undefined;
-  StockTab: {tab?: 'racks' | 'catalog' | 'find' | 'history'; q?: string} | undefined;
+  StockTab: {tab?: 'racks' | 'catalog' | 'find' | 'history' | 'backlog'; q?: string} | undefined;
   MoreTab: undefined;
 };
 
@@ -65,7 +65,7 @@ export type StaffRootParamList = {
   Tabs: NavigatorScreenParams<TabParamList>;
   SheetDetail: {id: string};
   Notifications: undefined;
-  StockIn: {rack?: string; sheetId?: string};
+  StockIn: {rack?: string; sheetId?: string; backlogIds?: string[]};
   StockOut: {rack?: string; sku?: string; sheetId?: string};
   Sku: {code: string};
   RackDetail: {code: string};
@@ -81,6 +81,7 @@ export type StaffRootParamList = {
   RackQr: {code: string};
   FindScan: {fill?: 'CreateSku'};
   Gallery: undefined;
+  Backlog: undefined;
 };
 
 /**
@@ -92,7 +93,7 @@ export type RootStackParamList = {
   Login: undefined;
   Tabs: NavigatorScreenParams<TabParamList>;
   Home: undefined;
-  StockIn: {rack?: string; sheetId?: string};
+  StockIn: {rack?: string; sheetId?: string; backlogIds?: string[]};
   StockOut: {rack?: string; sku?: string; sheetId?: string};
   Sheets: {filter?: 'in' | 'out' | 'mine'} | undefined;
   SheetDetail: {id: string};
@@ -127,5 +128,6 @@ export type RootStackParamList = {
   EditRack: {code: string};
   Gallery: undefined;
   More: undefined;
-  Stock: {tab?: 'racks' | 'catalog' | 'find' | 'history'; q?: string} | undefined;
+  Backlog: undefined;
+  Stock: {tab?: 'racks' | 'catalog' | 'find' | 'history' | 'backlog'; q?: string} | undefined;
 };

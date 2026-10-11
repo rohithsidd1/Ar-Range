@@ -87,6 +87,9 @@ const en: Dict = {
   RACK_NOT_LINKED: '{item} is not linked to {rack}',
   RACK_ALREADY_LINKED: '{item} is already linked to {rack}',
   NEED_SHEET: 'Pick a sheet for a one-time rack',
+  BACKLOG_IN_ONLY: 'Only IN sheets can use the desk backlog',
+  BACKLOG_QTY: 'Only {remaining} units left at the desk',
+  BACKLOG_STATUS: 'Backlog item is already {status}',
 };
 
 const te: Dict = {
@@ -170,6 +173,9 @@ const te: Dict = {
   RACK_NOT_LINKED: '{item} కు {rack} లింక్ చేయలేదు',
   RACK_ALREADY_LINKED: '{item} కు {rack} ఇప్పటికే లింక్ ఉంది',
   NEED_SHEET: 'వన్-టైమ్ ర్యాక్ కోసం షీట్ ఎంచుకోండి',
+  BACKLOG_IN_ONLY: 'డెస్క్ బ్యాక్‌లాగ్ లోపలి షీట్లకు మాత్రమే',
+  BACKLOG_QTY: 'డెస్క్ దగ్గర {remaining} యూనిట్లు మాత్రమే ఉన్నాయి',
+  BACKLOG_STATUS: 'బ్యాక్‌లాగ్ ఐటెమ్ ఇప్పటికే {status}',
 };
 
 const hi: Dict = {
@@ -253,6 +259,9 @@ const hi: Dict = {
   RACK_NOT_LINKED: '{item} से {rack} लिंक नहीं है',
   RACK_ALREADY_LINKED: '{item} से {rack} पहले से लिंक है',
   NEED_SHEET: 'वन-टाइम रैक के लिए शीट चुनें',
+  BACKLOG_IN_ONLY: 'डेस्क बैकलॉग सिर्फ़ अंदर की शीटों के लिए है',
+  BACKLOG_QTY: 'डेस्क पर सिर्फ़ {remaining} यूनिट बची हैं',
+  BACKLOG_STATUS: 'बैकलॉग आइटम पहले से {status} है',
 };
 
 export const ERROR_STRINGS: Record<Lang, Dict> = {en, te, hi};

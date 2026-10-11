@@ -75,6 +75,9 @@ const EVENT_ICON: Record<string, IconName> = {
   picked: 'shopping-cart',
   completed: 'circle-check',
   cancelled: 'circle-x',
+  line_backlogged: 'package',
+  backlog_received: 'shopping-cart',
+  line_from_backlog: 'package',
 };
 
 type Tone = 'red' | 'green' | 'blue' | 'amber' | 'grey';

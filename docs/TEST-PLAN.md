@@ -122,7 +122,7 @@ open the screen and compare it with the PNG in `design/renders/`.
 
 ---
 
-# Part B — the 33 flow scenarios
+# Part B — the 34 flow scenarios
 
 Each scenario names the frames it should look like, so a pass is visual, not
 just "the toast appeared".
@@ -183,6 +183,47 @@ just "the toast appeared".
 33. **Offline and recovery.** Kill the network: every list shows its offline
     state, the sub line reads `OFFLINE · TAP RETRY`, pull to refresh retries,
     and a write made offline fails with a banner rather than silently.
+34. **Backlog end to end (rack full → desk → new sheet).** Seed: IN sheet
+    `IN-0099` with one line (24 × Detergent → `B-12`), no count entered.
+    FM1 holds `create_sheet`, picker1 and picker2 hold `pick_sheet`, the
+    manager holds `resolve_issue`.
+    1. **FM1: Sheets → `IN-0099` → assign picker1.** *Verify row by row:*
+       `sheets.status = 'assigned'` on `IN-0099`;
+       `sheets.assigned_to = <picker1>` on `IN-0099`.
+    2. **picker1: My work → `B-12` line → scan the rack → PROBLEM (no
+       count) → Rack full → SEND.** *Verify:* `sheet_lines.status =
+       'escalated'` on the line; `sheet_issues.kind = 'rack_full'`,
+       `sheet_issues.status = 'open'`, `sheet_issues.counted_qty IS NULL`
+       on the new issue.
+    3. **Manager: Inbox → Problems → open the issue → TO BACKLOG →
+       confirm.** The choice reads `Picker brings 24 Detergent to the desk.
+       Nothing is shelved.` *Verify:* `sheet_lines.status = 'backlogged'`
+       on the line; `backlog_items.status = 'awaiting_desk'`,
+       `backlog_items.qty_units = 24`,
+       `backlog_items.source_line_id = <the line>`; `sheets.status =
+       'completed'` on `IN-0099`; `sheets.unit_count = 0` on `IN-0099`;
+       picker1's My work shows `All shelved · 1 to desk` and no active
+       sheet.
+    4. **FM1: Home → `1 items at desk` → Backlog → Coming to desk →
+       RECEIVED → confirm; then At desk → tick the item → NEW INWARD SHEET
+       → Stock In opens → From backlog row → rack `B-07` (linked) → qty 24
+       → ADD LINE → Done → assign picker2.** *Verify after RECEIVED:*
+       `backlog_items.status = 'held'`,
+       `backlog_items.received_by = <FM1>`; `movements.type =
+       'backlog_in'`, `movements.qty = 24`, `movements.qty_before = 0`,
+       `movements.qty_after = 24`, `movements.rack_id IS NULL`,
+       `movements.rack_code = 'DESK'`. *Verify after ADD LINE:*
+       `sheet_lines.status = 'pending'`,
+       `sheet_lines.backlog_item_id = <the item>`,
+       `sheet_lines.qty_units = 24` on the new sheet;
+       `backlog_items.qty_units = 24` still (never mutated).
+    5. **picker2: My work → new sheet → `B-07` line → scan → count 24 →
+       fill → CONFIRM.** *Verify:* `sheet_lines.status = 'done'` on the new
+       line; two movement rows: `movements.type = 'in'`,
+       `movements.qty = 24` on `B-07`, and `movements.type =
+       'backlog_out'`, `movements.qty = 24`, `movements.qty_before = 24`,
+       `movements.qty_after = 0`, `movements.rack_code = 'DESK'`;
+       `backlog_items.status = 'reissued'`.
 
 ---
 

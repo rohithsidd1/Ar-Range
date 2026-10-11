@@ -4,6 +4,7 @@ import {tr} from '../i18n/dict';
 import {currentLang, setCurrentLang} from '../i18n/langStore';
 import type {
   AppNotification,
+  BacklogItem,
   CatalogRequest,
   Movement,
   Permission,
@@ -45,6 +46,7 @@ export type GodownSnapshot = {
   notifications: AppNotification[];
   pickers: PickerStatus[];
   rackRequests: RackRequest[];
+  backlog: BacklogItem[];
   audit: string;
 };
 
@@ -57,6 +59,7 @@ export type SheetsSnapshot = {
   stock: StockMap;
   skuRacks: Record<string, Rack[]>;
   rackOverrides: Record<string, Record<string, Rack[]>>;
+  backlog: BacklogItem[];
 };
 
 export function snapshotSummary(data: GodownSnapshot): string {
@@ -233,6 +236,7 @@ type SheetLineRow = {
   confirmed_by: string | null;
   movement_id: number | null;
   replaced_by_line_id: string | null;
+  backlog_item_id: string | null;
 };
 
 type SheetRow = {
@@ -312,6 +316,28 @@ type RackRequestRow = {
   status: RackRequest['status'];
   requested_by: string;
   created_at: string;
+};
+
+type BacklogRow = {
+  id: string;
+  sku_id: string;
+  barcode: string;
+  sku_name: string;
+  qty_units: number;
+  source_sheet_id: string;
+  source_line_id: string;
+  issue_id: string | null;
+  status: BacklogItem['status'];
+  received_by: string | null;
+  received_at: string | null;
+  written_off_by: string | null;
+  written_off_at: string | null;
+  write_off_reason: string | null;
+  note: string | null;
+  created_at: string;
+  remaining: number;
+  source_sheet_number: string;
+  received_by_name: string | null;
 };
 
 type PickerRow = {
@@ -544,6 +570,7 @@ export const mapSheetLine = (
   confirmedBy: row.confirmed_by,
   movementId: row.movement_id == null ? null : Number(row.movement_id),
   replacedByLineId: row.replaced_by_line_id,
+  backlogItemId: row.backlog_item_id ?? null,
 });
 
 export const mapSheet = (
@@ -687,6 +714,28 @@ export const mapRackRequest = (
     users.find(u => u.id === row.requested_by)?.name || 'Someone',
   status: row.status,
   createdAt: row.created_at,
+});
+
+export const mapBacklogItem = (row: BacklogRow): BacklogItem => ({
+  id: row.id,
+  skuId: row.sku_id,
+  skuName: row.sku_name,
+  barcode: row.barcode,
+  qtyUnits: row.qty_units,
+  sourceSheetId: row.source_sheet_id,
+  sourceSheetNumber: row.source_sheet_number,
+  sourceLineId: row.source_line_id,
+  issueId: row.issue_id,
+  status: row.status,
+  receivedBy: row.received_by,
+  receivedByName: row.received_by_name,
+  receivedAt: row.received_at,
+  writtenOffBy: row.written_off_by,
+  writtenOffAt: row.written_off_at,
+  writeOffReason: row.write_off_reason,
+  note: row.note || '',
+  createdAt: row.created_at,
+  remaining: row.remaining,
 });
 
 export const mapNotification = (row: NotifRow): AppNotification => ({
@@ -852,6 +901,12 @@ async function loadSheetQueries(godownId: string, meId: string) {
       .eq('godown_id', godownId)
       .order('created_at', {ascending: false})
       .limit(100),
+    supabase
+      .from('v_backlog')
+      .select('*')
+      .eq('godown_id', godownId)
+      .order('created_at', {ascending: false})
+      .limit(200),
   ]);
 }
 
@@ -872,6 +927,7 @@ function mapSheetResults(
     skuRacksRes,
     overridesRes,
     rackRequestsRes,
+    backlogRes,
   ] = results;
   const firstErr =
     sheetsRes.error ||
@@ -883,7 +939,8 @@ function mapSheetResults(
     pickersRes.error ||
     skuRacksRes.error ||
     overridesRes.error ||
-    rackRequestsRes.error;
+    rackRequestsRes.error ||
+    backlogRes.error;
   if (firstErr) {
     return {error: translateError(firstErr, currentLang())};
   }
@@ -918,6 +975,7 @@ function mapSheetResults(
     rackRequests: ((rackRequestsRes.data || []) as RackRequestRow[]).map(row =>
       mapRackRequest(row, users, skuNameById),
     ),
+    backlog: ((backlogRes.data || []) as BacklogRow[]).map(mapBacklogItem),
   };
 }
 
@@ -1082,6 +1140,7 @@ export async function loadGodown(): Promise<
       skuRacks: sheetsPart.skuRacks,
       rackOverrides: sheetsPart.rackOverrides,
       rackRequests: sheetsPart.rackRequests,
+      backlog: sheetsPart.backlog,
       stock: sheetsPart.stock,
       movements: ((movesRes.data || []) as MoveRow[]).map(mrow =>
         mapMovement(mrow, sheetsPart.sheets),

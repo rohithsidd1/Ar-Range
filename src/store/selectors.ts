@@ -1,4 +1,5 @@
 import type {
+  BacklogItem,
   CatalogRequest,
   Permission,
   Rack,
@@ -173,6 +174,14 @@ export const recentReceived = (
 export const pendingRequests = (
   requests: CatalogRequest[],
 ): CatalogRequest[] => requests.filter(r => r.status === 'pending');
+
+export const awaitingDesk = (backlog: BacklogItem[]): BacklogItem[] =>
+  backlog.filter(b => b.status === 'awaiting_desk');
+
+export const heldItems = (backlog: BacklogItem[]): BacklogItem[] =>
+  backlog.filter(b => b.status === 'held');
+
+export const remainingOf = (item: BacklogItem): number => item.remaining;
 
 const STALE_MINUTES = 4 * 60;
 

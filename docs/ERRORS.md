@@ -1,7 +1,7 @@
 # InWhen — Server error codes
 
-Every `raise` in `supabase/migrations/011_i18n.sql` and `012_sku_racks.sql`
-carries a stable `UPPER_SNAKE` code in `message` with JSON params in
+Every `raise` in `supabase/migrations/011_i18n.sql`, `012_sku_racks.sql`
+and `013_backlog.sql` carries a stable `UPPER_SNAKE` code in `message` with JSON params in
 `detail` (`errcode = 'P0001'`). Clients render their own copy from
 `src/i18n/errors.ts` (same codes, same params) and push from
 `supabase/functions/push`. English below is the dashboard/reference text.
@@ -91,6 +91,9 @@ stored notifications retain their English `title` and `body` as fallback.
 | RACK_NOT_LINKED | rack, item | {item} is not linked to {rack} |
 | RACK_ALREADY_LINKED | rack, item | {item} is already linked to {rack} |
 | NEED_SHEET | — | Pick a sheet for a one-time rack |
+| BACKLOG_IN_ONLY | — | Only IN sheets can use the desk backlog |
+| BACKLOG_QTY | remaining | Only {remaining} units left at the desk |
+| BACKLOG_STATUS | status | Backlog item is already {status} |
 
 Notification helpers accept a final optional `p_params jsonb` argument;
 the old overloads are removed and both helpers remain internal (no client

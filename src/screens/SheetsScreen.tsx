@@ -181,6 +181,9 @@ export const SheetsScreen = ({route}: Props) => {
       units={derived(sh).totalUnits}
       problem={app.issues.some(i => i.sheetId === sh.id && i.status === 'open')}
       stale={isStaleDraft(sh)}
+      backlogged={
+        sh.status === 'completed' && sh.lines.some(l => l.status === 'backlogged')
+      }
       go={openSheet(sh)}
     />
   );

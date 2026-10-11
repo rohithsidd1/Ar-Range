@@ -43,6 +43,9 @@ const KIND: Record<AppNotification['kind'], {icon: IconName; tone: 'red' | 'gree
   catalog_request: {icon: 'tag', tone: 'blue'},
   catalog_approved: {icon: 'badge-check', tone: 'green'},
   catalog_rejected: {icon: 'circle-x', tone: 'red'},
+  line_backlogged: {icon: 'package', tone: 'amber'},
+  backlog_received: {icon: 'shopping-cart', tone: 'amber'},
+  backlog_reissued: {icon: 'badge-check', tone: 'green'},
 };
 
 const stampOf = (iso: string): string => {

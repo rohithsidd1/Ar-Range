@@ -23,6 +23,7 @@ import {RackRequestSheet} from './RackRequestSheet';
 import {AddAnotherItem, PickerChips, RefusalCard} from './StockPieces';
 import {tapLight} from '../../platform';
 import {AddItemsSheet} from './AddItemsSheet';
+import {BacklogAddPanel} from './BacklogPanel';
 import {ReadyCard} from './StockStates';
 import {DraftResumeSheet} from './StockSheets';
 import {StockBody, StockHeader} from './StockBody';
@@ -205,6 +206,13 @@ export const StockInScreen = ({navigation, route}: Props) => {
             />
           ) : (
             <Stack gap="x3">
+              {sheet && (route.params?.backlogIds?.length ?? 0) > 0 ? (
+                <BacklogAddPanel
+                  sheetId={sheet.id}
+                  itemIds={route.params?.backlogIds ?? []}
+                  onRequestRack={sku => flow.openRackRequest(sku)}
+                />
+              ) : null}
               {assigning ? (
                 <>
                   <ReadyCard lines={lines.length} units={lineUnits} />

@@ -33,7 +33,9 @@ import {
 import {
   activeSheets,
   availableOn,
+  awaitingDesk as selAwaitingDesk,
   freePickers as selFreePickers,
+  heldItems as selHeldItems,
   incomingUnits,
   isPickerOnly as selIsPickerOnly,
   myActiveSheet as selMyActiveSheet,
@@ -45,6 +47,7 @@ import {
   rackFillColor as selRackFillColor,
   racksFor as selRacksFor,
   racksHolding as selRacksHolding,
+  remainingOf as selRemainingOf,
   isLinked as selIsLinked,
   recentSheets,
   reservedUnits,
@@ -53,6 +56,7 @@ import {
 import type {
   ActionSheet,
   AppNotification,
+  BacklogItem,
   Banner,
   CatalogRequest,
   Movement,
@@ -138,6 +142,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const [issues, setIssues] = useState<SheetIssue[]>([]);
   const [requests, setRequests] = useState<CatalogRequest[]>([]);
   const [rackRequests, setRackRequestsState] = useState<RackRequest[]>([]);
+  const [backlog, setBacklogState] = useState<BacklogItem[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [pickers, setPickers] = useState<PickerStatus[]>([]);
   const [banner, setBannerState] = useState<Banner | null>(null);
@@ -191,6 +196,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     skuRacks,
     rackOverrides,
     rackRequests,
+    backlog,
     stock,
     movements,
     sheets,
@@ -220,6 +226,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setIssues(data.issues);
     setRequests(data.requests);
     setRackRequestsState(data.rackRequests);
+    setBacklogState(data.backlog);
     setNotifications(data.notifications);
     setPickers(data.pickers);
     setAudit(data.audit);
@@ -239,6 +246,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       issues: data.issues,
       requests: data.requests,
       rackRequests: data.rackRequests,
+      backlog: data.backlog,
       notifications: data.notifications,
       pickers: data.pickers,
     };
@@ -386,6 +394,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setIssues(loaded.issues);
         setRequests(loaded.requests);
         setRackRequestsState(loaded.rackRequests);
+        setBacklogState(loaded.backlog);
         setNotifications(loaded.notifications);
         setPickers(loaded.pickers);
         setStock(loaded.stock);
@@ -397,6 +406,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           issues: loaded.issues,
           requests: loaded.requests,
           rackRequests: loaded.rackRequests,
+          backlog: loaded.backlog,
           notifications: loaded.notifications,
           pickers: loaded.pickers,
           stock: loaded.stock,
@@ -499,6 +509,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     setIssues([]);
     setRequests([]);
     setRackRequestsState([]);
+    setBacklogState([]);
     setNotifications([]);
     setPickers([]);
     setBannerState(null);
@@ -597,6 +608,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setIssues,
         setRequests,
         setRackRequests: setRackRequestsState,
+        setBacklog: setBacklogState,
         setNotifications,
         setRacks,
         setSkus,
@@ -649,11 +661,13 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       issues,
       requests,
       rackRequests,
+      backlog,
       notifications,
       pickers,
       incomingUnits: incomingUnits(stock),
       reservedUnits: reservedUnits(stock),
       unreadCount: notifications.filter(n => !n.readAt).length,
+      atDeskUnits: selHeldItems(backlog).reduce((n, b) => n + b.remaining, 0),
       audit,
       pendingRoute,
       setPendingRoute,
@@ -760,6 +774,9 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       openIssues: () => selOpenIssues(issues),
       pendingRequests: () => selPendingRequests(requests),
       pendingRackRequests: () => rackRequests.filter(r => r.status === 'pending'),
+      awaitingDesk: () => selAwaitingDesk(backlog),
+      heldItems: () => selHeldItems(backlog),
+      remainingOf: item => selRemainingOf(item),
       isPickerOnly: () => selIsPickerOnly(me),
       availableOn: (rackCode, skuCode) => availableOn(stock, rackCode, skuCode),
       racksHolding: skuCode => selRacksHolding(racks, stock, skuCode),
@@ -793,6 +810,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       issues,
       requests,
       rackRequests,
+      backlog,
       notifications,
       pickers,
       audit,
@@ -868,12 +886,22 @@ export const moveTypeLabel = (type: Movement['type']) =>
     ? tr(currentLang(), 'moveOut')
     : type === 'adjust'
       ? tr(currentLang(), 'moveAdj')
-      : tr(currentLang(), 'moveIn');
+      : type === 'backlog_in'
+        ? tr(currentLang(), 'moveBacklogIn')
+        : type === 'backlog_out'
+          ? tr(currentLang(), 'moveBacklogOut')
+          : tr(currentLang(), 'moveIn');
 
 export const moveQtyLabel = (m: Movement) => {
   if (m.type === 'adjust') {
     const sign = m.after >= m.before ? '+' : '−';
     return `${sign}${m.qty}`;
+  }
+  if (m.type === 'backlog_in') {
+    return `→ DESK +${m.qty}`;
+  }
+  if (m.type === 'backlog_out') {
+    return `DESK → −${m.qty}`;
   }
   return `${m.type === 'out' ? '−' : '+'}${m.qty}`;
 };

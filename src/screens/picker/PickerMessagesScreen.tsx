@@ -35,6 +35,9 @@ const ICON: Record<AppNotification['kind'], {icon: IconName; disc: 'blue' | 'gre
   catalog_request: {icon: 'inbox', disc: 'blue'},
   catalog_approved: {icon: 'archive', disc: 'green'},
   catalog_rejected: {icon: 'x', disc: 'amber'},
+  line_backlogged: {icon: 'package', disc: 'amber'},
+  backlog_received: {icon: 'shopping-cart', disc: 'amber'},
+  backlog_reissued: {icon: 'check', disc: 'green'},
 };
 
 /** Picker messages (frame 34): icon disc, title, time with unread dot. */

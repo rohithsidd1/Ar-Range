@@ -168,10 +168,10 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   };
 
   const openProblem = () => {
-    if (count == null) {
-      return;
-    }
-    navigation.navigate('PickerProblem', {lineId: line.id, counted: count});
+    navigation.navigate(
+      'PickerProblem',
+      count == null ? {lineId: line.id} : {lineId: line.id, counted: count},
+    );
   };
 
   const doConfirm = makeDoConfirm({

@@ -29,6 +29,7 @@ export const RESOLUTION_LABEL: Record<IssueResolution, string> = {
   rack_changed: 'inboxResRackChanged',
   sent_back: 'inboxResSentBack',
   dismissed: 'inboxResDismissed',
+  to_backlog: 'inboxResToBacklog',
 };
 
 const STATUS_KEY: Record<Sheet['status'], string> = {
@@ -66,6 +67,12 @@ export const eventTone = (kind: SheetEvent['kind']) => {
     case 'line_cancelled':
     case 'cancelled':
       return 'red' as const;
+    case 'line_backlogged':
+      return 'amber' as const;
+    case 'backlog_received':
+      return 'blue' as const;
+    case 'line_from_backlog':
+      return 'green' as const;
     default:
       return 'grey' as const;
   }
@@ -151,6 +158,22 @@ export const eventSentence = (
     }
     case 'line_cancelled':
        return sharedTr('sheetEvLineCancelled');
+    case 'line_backlogged': {
+      const qty = numOf(p.qty) ?? 0;
+      const item = strOf(p.item) || sharedTr('sheetEvAnItem');
+       return sharedTr('sheetEvToDeskFmt', {qty, item});
+    }
+    case 'backlog_received': {
+      const qty = numOf(p.qty) ?? 0;
+      const item = strOf(p.item) || sharedTr('sheetEvAnItem');
+       return sharedTr('sheetEvDeskReceivedFmt', {qty, item});
+    }
+    case 'line_from_backlog': {
+      const qty = numOf(p.qty_units) ?? numOf(p.qty) ?? 0;
+      const item = strOf(p.item) || sharedTr('sheetEvAnItem');
+      const rack = strOf(p.rack_code) || sharedTr('sheetEvARack');
+       return sharedTr('sheetEvFromDeskFmt', {qty, item, rack});
+    }
     case 'picked':
        return sharedTr('sheetEvPicked');
     case 'completed':

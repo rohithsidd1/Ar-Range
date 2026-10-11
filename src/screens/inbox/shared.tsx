@@ -30,6 +30,7 @@ export const RES_WORD: Record<IssueResolution, string> = {
   rack_changed: 'inboxResRackChanged',
   sent_back: 'inboxResSentBack',
   dismissed: 'inboxResDismissed',
+  to_backlog: 'inboxResToBacklog',
 };
 
 /** `11:42` — the one time format the staff captions use. */

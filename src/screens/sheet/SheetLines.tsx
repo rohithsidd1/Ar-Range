@@ -21,10 +21,12 @@ export const SheetLineRow = ({
   line,
   sheet,
   skuByCode,
+  deskNote,
 }: {
   line: Line;
   sheet: Sheet;
   skuByCode: (code: string) => Sku | undefined;
+  deskNote?: string | null;
 }) => {
   const t = useStrings();
   const styles = useThemedStyles(makeStyles);
@@ -62,6 +64,11 @@ export const SheetLineRow = ({
             <RackTag code={line.rackCode} />
              <Pill text={t(STATUS_KEY[line.status] ?? 'sheetLinePending')} tone={STATUS_TONE[line.status]} />
           </Stack>
+          {deskNote ? (
+            <T v="caption" color="secondary" numberOfLines={2}>
+              {deskNote}
+            </T>
+          ) : null}
         </View>
         <View style={styles.side}>
           <View style={styles.qty}>
@@ -84,6 +91,7 @@ const STATUS_KEY: Record<string, string> = {
   done: 'sheetLineDone',
   escalated: 'sheetLineProblem',
   cancelled: 'sheetLineCancelled',
+  backlogged: 'sheetLineBacklogged',
 };
 
 const STATUS_TONE: Record<string, PillTone> = {
@@ -91,6 +99,7 @@ const STATUS_TONE: Record<string, PillTone> = {
   done: 'ok',
   escalated: 'bad',
   cancelled: 'neutral',
+  backlogged: 'warn',
 };
 
 const makeStyles = () => ({

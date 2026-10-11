@@ -201,6 +201,17 @@ export const CountStep = ({
           />
         ) : null}
       </View>
+      {!differs ? (
+        <TertiaryButton
+          label={tr('reportProblem')}
+          icon="flag"
+          destructive
+          onPress={() => {
+            tapLight();
+            onProblem();
+          }}
+        />
+      ) : null}
     </View>
   );
 };

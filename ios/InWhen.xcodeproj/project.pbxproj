@@ -22,7 +22,6 @@
 		A11F0A011000000000000021 /* Onest-Regular.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000031 /* Onest-Regular.ttf */; };
 		A11F0A021000000000000022 /* Onest-Medium.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000032 /* Onest-Medium.ttf */; };
 		A11F0A031000000000000023 /* Onest-SemiBold.ttf in Resources */ = {isa = PBXBuildFile; fileRef = A11F0A011000000000000033 /* Onest-SemiBold.ttf */; };
-		/* End PBXBuildFile section */
 		A3E5E2F841AD6F40E3205245 /* SceneDelegate.h in Headers */ = {isa = PBXBuildFile; fileRef = 28BF0E9EF50096501D74FFF3 /* SceneDelegate.h */; };
 		C4678E41F3D3BB390A1266FD /* SceneDelegate.mm in Sources */ = {isa = PBXBuildFile; fileRef = 423B50B8FEBA88B5C9CA3159 /* SceneDelegate.mm */; };
 /* End PBXBuildFile section */
@@ -52,7 +51,7 @@
 		13B07FB81A68108700A75B9A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = PrivacyInfo.xcprivacy; path = InWhen/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		28BF0E9EF50096501D74FFF3 /* SceneDelegate.h */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.c.h; name = SceneDelegate.h; path = InWhen/SceneDelegate.h; sourceTree = "<group>"; };
 		3FB0D1D2C5C51F687A68AC2D /* libPods-InWhen-InWhenTests.a */ = {isa = PBXFileReference; explicitFileType = archive.ar; includeInIndex = 0; path = "libPods-InWhen-InWhenTests.a"; sourceTree = BUILT_PRODUCTS_DIR; };
-		423B50B8FEBA88B5C9CA3159 /* SceneDelegate.mm */ = {isa = PBXFileReference; includeInIndex = 1; name = SceneDelegate.mm; path = InWhen/SceneDelegate.mm; sourceTree = "<group>"; };
+		423B50B8FEBA88B5C9CA3159 /* SceneDelegate.mm */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.cpp.objcpp; name = SceneDelegate.mm; path = InWhen/SceneDelegate.mm; sourceTree = "<group>"; };
 		81AB9BB72411601600AC10FF /* LaunchScreen.storyboard */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = file.storyboard; name = LaunchScreen.storyboard; path = InWhen/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		9A0B8C65F464BC02F9CE691A /* Pods-InWhen.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-InWhen.release.xcconfig"; path = "Target Support Files/Pods-InWhen/Pods-InWhen.release.xcconfig"; sourceTree = "<group>"; };
 		A11F0A010000000000000051 /* NotoSansTelugu-Regular.ttf */ = {isa = PBXFileReference; lastKnownFileType = file; name = "NotoSansTelugu-Regular.ttf"; path = "InWhen/Fonts/NotoSansTelugu-Regular.ttf"; sourceTree = "<group>"; };
@@ -65,7 +64,7 @@
 		E23257583BB1B904AE8CCB97 /* Pods-InWhen-InWhenTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-InWhen-InWhenTests.release.xcconfig"; path = "Target Support Files/Pods-InWhen-InWhenTests/Pods-InWhen-InWhenTests.release.xcconfig"; sourceTree = "<group>"; };
 		EC0457EE6F2F1E900BF6C5A5 /* Pods-InWhen-InWhenTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-InWhen-InWhenTests.debug.xcconfig"; path = "Target Support Files/Pods-InWhen-InWhenTests/Pods-InWhen-InWhenTests.debug.xcconfig"; sourceTree = "<group>"; };
 		ED297162215061F000B7C4FE /* JavaScriptCore.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = JavaScriptCore.framework; path = System/Library/Frameworks/JavaScriptCore.framework; sourceTree = SDKROOT; };
-		F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; name = PrivacyInfo.xcprivacy; path = InWhen/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		F20A04B7A0093FB04FDAF85A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; name = PrivacyInfo.xcprivacy; path = InWhen/PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -535,7 +534,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.inwhen.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.inwhen.app1;
 				PRODUCT_NAME = InWhen;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.0;
@@ -564,7 +563,7 @@
 					"-ObjC",
 					"-lc++",
 				);
-				PRODUCT_BUNDLE_IDENTIFIER = com.inwhen.app;
+				PRODUCT_BUNDLE_IDENTIFIER = com.inwhen.app1;
 				PRODUCT_NAME = InWhen;
 				SWIFT_VERSION = 5.0;
 				VERSIONING_SYSTEM = "apple-generic";

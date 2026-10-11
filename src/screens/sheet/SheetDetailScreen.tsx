@@ -112,6 +112,22 @@ export const SheetDetailPane = ({
   const d = app.derived(sheet);
   const actions = sheetActions(sheet, app.me, app.can);
   const openIssues = app.issues.filter(i => i.sheetId === sheet.id && i.status === 'open');
+  const backlogById = new Map(app.backlog.map(b => [b.id, b]));
+  const backlogBySourceLine = new Map(app.backlog.map(b => [b.sourceLineId, b]));
+  const deskNoteFor = (line: Sheet['lines'][number]): string | null => {
+    if (line.status === 'backlogged') {
+      const item = backlogBySourceLine.get(line.id);
+      return t('sheetToDeskFmt', {n: item?.qtyUnits ?? line.qtyUnits});
+    }
+    if (line.backlogItemId) {
+      const item = backlogById.get(line.backlogItemId);
+      return t('sheetFromDeskFmt', {number: item?.sourceSheetNumber ?? ''});
+    }
+    return null;
+  };
+  const hasBacklog =
+    sheet.status === 'completed' &&
+    sheet.lines.some(l => l.status === 'backlogged');
   const pickers = app.pickers.filter(p => p.userId !== sheet.assignedTo);
   const blocked = actions.find(a => a.key === 'cancel' && a.disabled && a.caption);
 
@@ -150,8 +166,13 @@ export const SheetDetailPane = ({
         tags={[
            t(sheet.type === 'out' ? 'stockOutTag' : 'stockInTag'),
           statusLabel(sheet.status).toUpperCase(),
+          ...(hasBacklog ? [t('sheetsBackloggedTag')] : []),
         ]}
-        tagTones={[sheet.type === 'out' ? 'out' : 'in', statusTone(sheet.status)]}
+        tagTones={[
+          sheet.type === 'out' ? 'out' : 'in',
+          statusTone(sheet.status),
+          ...(hasBacklog ? (['warn' as const]) : []),
+        ]}
         sub={meta}
         metaIcon="clock"
          trailing={`${d.totalUnits.toLocaleString('en-IN')} ${t('units')}`}
@@ -190,6 +211,7 @@ export const SheetDetailPane = ({
                 line={line}
                 sheet={sheet}
                 skuByCode={app.skuByCode}
+                deskNote={deskNoteFor(line)}
               />
             ))}
           </Stack>

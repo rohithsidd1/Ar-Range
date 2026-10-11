@@ -50,6 +50,8 @@ export type WideRow = {
   unitsWord: string;
   units: number;
   waiting: boolean;
+  /** A backlogged line: shown with the TO DESK tag, never pressed. */
+  toDesk: boolean;
   onPress: () => void;
 };
 
@@ -91,6 +93,26 @@ export const WideSheetCard: React.FC<{
 /** One `Later` row: a staff-size rack pill, the name, units or PROBLEM. */
 export const WideLineRow: React.FC<{row: WideRow}> = ({row}) => {
   const styles = useThemedStyles(makeStyles);
+  const tr = useStrings();
+  if (row.toDesk) {
+    return (
+      <Card scale="picker" gapless>
+        <View style={styles.laterRow}>
+          <View style={styles.tagSlot}>
+            <Pill text={tr('pickerTagToDesk')} tone="warn" />
+          </View>
+          <T v="body" scale="picker" numberOfLines={1}>
+            {row.line.skuName}
+          </T>
+          <View style={styles.units}>
+            <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+              {tr('bringToDesk')}
+            </T>
+          </View>
+        </View>
+      </Card>
+    );
+  }
   return (
     <Card scale="picker" gapless onPress={row.onPress}>
       <View style={styles.laterRow}>

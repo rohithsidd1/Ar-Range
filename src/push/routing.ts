@@ -37,6 +37,7 @@ export type PushTarget =
     }
   | {picker: false; screen: 'Sku'; params: {code: string}}
   | {picker: false; screen: 'StockIn'; params: {sheetId: string}}
+  | {picker: false; screen: 'Backlog'; params: undefined}
   | {picker: false; screen: 'Stock'; params: undefined};
 
 /**
@@ -146,6 +147,29 @@ export const routeForPush = (
       picker: false,
       screen: 'Inbox',
       params: {issueId: data.issueId},
+    };
+  }
+  if (data.kind === 'line_backlogged') {
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
+    return {picker: false, screen: 'Backlog', params: undefined};
+  }
+  if (data.kind === 'backlog_received') {
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
+    return {picker: false, screen: 'Backlog', params: undefined};
+  }
+  if (data.kind === 'backlog_reissued') {
+    if (app.isPickerOnly()) {
+      return {picker: true, screen: 'PickerHome', params: undefined};
+    }
+    if (!data.sheetId) return null;
+    return {
+      picker: false,
+      screen: 'SheetDetail',
+      params: {id: data.sheetId},
     };
   }
   if (data.kind === 'catalog_request') {

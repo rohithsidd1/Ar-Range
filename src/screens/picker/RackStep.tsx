@@ -13,7 +13,7 @@ import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {tapLight} from '../../platform/haptics';
-import {BottomBar, Field, PrimaryButton, RoundButton} from '../../ui/primitives';
+import {BottomBar, Field, PrimaryButton, RoundButton, TertiaryButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
@@ -29,6 +29,7 @@ export type RackStepProps = {
   onCode: (code: string) => void;
   onDevGo: () => void;
   onClearBanner: () => void;
+  onProblem: () => void;
 };
 
 /**
@@ -171,6 +172,7 @@ export const RackStep = ({
   onCode,
   onDevGo,
   onClearBanner,
+  onProblem,
 }: RackStepProps) => {
   const {color} = useTheme();
   const tr = useStrings();
@@ -293,6 +295,15 @@ export const RackStep = ({
           />
         </BottomBar>
       ) : null}
+      <TertiaryButton
+        label={tr('reportProblem')}
+        icon="flag"
+        destructive
+        onPress={() => {
+          tapLight();
+          onProblem();
+        }}
+      />
     </View>
   );
 };

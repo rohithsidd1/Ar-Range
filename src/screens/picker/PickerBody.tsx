@@ -82,6 +82,7 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
         onCode={p.onCode}
         onDevGo={p.onDevGo}
         onClearBanner={p.onClearBanner}
+        onProblem={p.onProblem}
       />
     );
     // Portrait stacks the item card above the rack step; landscape splits
@@ -150,6 +151,7 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
         isOut={p.isOut}
         count={p.count}
         onConfirm={p.onConfirm}
+        onProblem={p.onProblem}
       />
     );
 

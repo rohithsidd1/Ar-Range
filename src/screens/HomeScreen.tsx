@@ -184,7 +184,7 @@ export const HomeScreen = ({}: Props) => {
   );
 
   const flowBlock =
-    app.incomingUnits > 0 || app.reservedUnits > 0 ? (
+    app.incomingUnits > 0 || app.reservedUnits > 0 || app.atDeskUnits > 0 ? (
       <View style={styles.flowRow}>
         {app.incomingUnits > 0 ? (
           <Banner
@@ -193,6 +193,15 @@ export const HomeScreen = ({}: Props) => {
             text={t('homeIncoming')}
             sub={`${app.incomingUnits.toLocaleString('en-IN')} ${t('units')}`}
             action={{label: t('homeOpen'), onPress: () => go('Sheets', {filter: 'in'})}}
+          />
+        ) : null}
+        {app.atDeskUnits > 0 ? (
+          <Banner
+            tone="in"
+            icon="package"
+            text={t('homeAtDesk')}
+            sub={`${app.atDeskUnits.toLocaleString('en-IN')} ${t('units')}`}
+            action={{label: t('homeOpen'), onPress: () => go('Backlog')}}
           />
         ) : null}
         {app.reservedUnits > 0 ? (

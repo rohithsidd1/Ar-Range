@@ -47,11 +47,12 @@ Manager has everything the Floor Manager has and can act in the Floor Manager's 
 
 ## 6. State machines
 Sheet: draft → open → assigned → in_progress → completed (IN) | picked → completed (OUT). Any non-terminal state → cancelled, EXCEPT once any line is `done` — then cancel is refused for both IN and OUT (goods already moved). Reassign is allowed in assigned and in_progress: assigned_to changes to another free picker, done lines stay done, pending lines go to the new picker, both pickers notified.
-Line: pending → done | escalated | cancelled. escalated → pending (sent back) | done (count accepted) | cancelled (dismissed or rack changed; a replacement line is created and linked via replaced_by_line_id).
+Line: pending → done | escalated | cancelled | backlogged. escalated → pending (sent back) | done (count accepted) | cancelled (dismissed or rack changed; a replacement line is created and linked via replaced_by_line_id) | backlogged (to backlog; §21). A `backlogged` line is not open: a sheet whose only non-done lines are backlogged completes normally, with `backlogged_lines`/`backlogged_units` on the completion event and notification.
 Draft sheets are visible only to their creator and to Managers/Admin.
 
 ## 7. Write points and invariants
-- `rack_stock.qty_on_hand` changes only inside the line-confirm RPC and the accept-count resolution RPC. Both write exactly one `movements` row with sheet_id and sheet_line_id.
+- `rack_stock.qty_on_hand` changes only inside the line-confirm RPC and the accept-count resolution RPC. Both write exactly one `movements` row with sheet_id and sheet_line_id. A line cut from the desk backlog writes a second `backlog_out` row in the same call, recording the desk outflow (desk remaining before/after, `rack_code` `DESK`).
+- Desk remaining for a backlog item = `qty_units` − non-cancelled backlog lines − written-off quantities. The item's `qty_units` never changes; cancelling a backlog line returns its units to remaining.
 - `rack_stock.qty_reserved` changes only on: OUT line create (+), OUT line cancel/rack-change (−/move), OUT line confirm (−), OUT accept-count (− full reserved amount, even when picked_qty is smaller).
 - Invariant enforced by CHECK: 0 ≤ qty_reserved ≤ qty_on_hand.
 - Available (shown everywhere the UI shows a number for stock out) = qty_on_hand − qty_reserved.
@@ -64,6 +65,7 @@ Picker raises an issue on a line with kind ∈ {rack_full, short_stock, wrong_it
 - rack_changed: original line cancelled; a new pending line is created on the new rack with the same SKU/qty (OUT: reservation released on old rack and taken on new rack, must fit available); same picker; picker notified.
 - sent_back: issue resolved, line returns to pending, picker retries.
 - dismissed: line cancelled (OUT: reservation released). Sheet completes/picks if that was the last open line.
+- to_backlog (IN sheets only): line → `backlogged`; a `backlog_items` row is inserted (`awaiting_desk`, qty = counted or line qty); the picker is told to bring the units to the desk; the sheet completes if that was the last open line. See §21.
 
 ## 9. Catalog requests
 Request fields: barcode, name, sku_code (optional, defaults to barcode uppercased), pack_qty (≥1), note. One pending request per barcode per godown. Manager/Admin with approve_catalog may edit any field then Approve → SKU is created in the same transaction, request → approved, created_sku_id set, requester notified. Reject requires a reason; requester notified. Photos are added by Manager/Admin on the SKU afterwards or during approval (Prompt 10).
@@ -84,6 +86,9 @@ Request fields: barcode, name, sku_code (optional, defaults to barcode uppercase
 | Issue resolved | the picker assigned to the sheet | issue_resolved |
 | Catalog request created | all users with approve_catalog | catalog_request |
 | Catalog request approved / rejected | requester | catalog_approved / catalog_rejected |
+| Line sent to backlog | the picker assigned to the sheet | line_backlogged |
+| Backlog item received at desk | the source sheet creator (unless they received it) | backlog_received |
+| Backlog line re-shelved | the item's receiver | backlog_reissued |
 
 ## 12. Sync model
 No Realtime subscriptions. Every list screen refreshes on focus, on app foreground, and on a 20-second interval while focused. Push: Android via FCM in Prompt 11 (Edge Function fired by a DB trigger on `notifications` insert). iOS push deferred. In-app notification centre always works without push.
@@ -147,10 +152,13 @@ One row per public RPC in `006_rpcs.sql`. Prompt 3 builds the store from this ta
 | `confirm_receipt(p_sheet)` → sheets | `confirm_receipt` | Sheet is OUT and `picked` | → `completed` with by/at; event `completed`; no stock change, no notification | `Not signed in` · `Missing confirm_receipt` · `Unknown sheet` · `Nothing to receive: sheet is <status>` |
 | `confirm_line(p_line, p_rack_token, p_counted_qty, p_fill_level, p_item_barcode=null)` → sheet_lines | `pick_sheet` | Sheet assigned to caller, `assigned`/`in_progress`; line `pending`; token = rack `qr_token`; item barcode matches when given; count = line qty; fill 0–4; OUT: on_hand and reserved cover qty | IN `on_hand += qty` / OUT `on_hand −= qty, reserved −= qty` (one statement) + exactly one movement; line → `done` (`picked_qty`, by/at, `movement_id`); rack fill set; sheet `assigned` → `in_progress` + `started_at`; event `line_confirmed`; touches `last_seen_at`; then `finalize_sheet_if_done` | `Not signed in` · `Missing pick_sheet` · `Unknown line` · `Unknown sheet` · `This sheet is not yours` · `Sheet is <status>` · `Line already <status>` · `Wrong rack. Go to <code>` · `Wrong item. This is not <name>` · `Count mismatch: sheet says <q>, you counted <c>. Raise a problem instead` · `Pick a fill level` · `Stock changed under you: only <on> on <code>` |
 | `raise_issue(p_line, p_kind, p_note='', p_voice_path=null, p_counted_qty=null)` → sheet_issues | `pick_sheet` | Sheet assigned to caller, `assigned`/`in_progress`; line `pending`; no open issue on line | Line → `escalated`; sheet `assigned` → `in_progress`; issue row; event `line_escalated`; notifies creator + every `resolve_issue` holder `line_escalated` (title `Problem on <NUM>`); touches `last_seen_at` | `Not signed in` · `Missing pick_sheet` · `Unknown line` · `Unknown sheet` · `This sheet is not yours` · `Sheet is <status>` · `Line already <status>` · `Already raised` · `Count cannot be negative` |
-| `resolve_issue(p_issue, p_resolution, p_new_rack=null, p_note='', p_fill_level=null)` → sheet_issues | `resolve_issue` | Issue `open`; line `escalated` | `accepted_count`: confirm with `picked_qty = counted_qty` (0 → cancel, no movement), OUT releases full line reservation, shortfall appended to note; `rack_changed`: old line cancelled + replacement pending line linked via `replaced_by_line_id` (OUT reservation moves, availability checked), counters recounted; `sent_back`: line → `pending`; `dismissed`: line → `cancelled` (+ OUT release). All: issue → `resolved`; event `issue_resolved`; notifies assigned picker `issue_resolved` (title `<NUM>: <label>`); touches `last_seen_at`; then `finalize_sheet_if_done` | `Not signed in` · `Missing resolve_issue` · `Unknown issue` · `Unknown sheet` · `Issue already <status>` · `Line is <status>` · `No count on this issue` · `Cannot take more than the sheet asked` · `Pick a fill level` · `Stock changed under you: only <on> on <code>` · `Pick a new rack` · `Unknown rack` · `Pick a different rack` · `Only <avail> available on <code>` · `Unknown resolution` (defensive; resolution is an enum) |
+| `resolve_issue(p_issue, p_resolution, p_new_rack=null, p_note='', p_fill_level=null)` → sheet_issues | `resolve_issue` | Issue `open`; line `escalated` | `accepted_count`: confirm with `picked_qty = counted_qty` (0 → cancel, no movement), OUT releases full line reservation, shortfall appended to note; `rack_changed`: old line cancelled + replacement pending line linked via `replaced_by_line_id` (OUT reservation moves, availability checked), counters recounted; `sent_back`: line → `pending`; `dismissed`: line → `cancelled` (+ OUT release). `to_backlog` (IN only): line → `backlogged`, `backlog_items` row inserted (`awaiting_desk`, qty = counted or line qty), event `line_backlogged`, assigned picker notified `line_backlogged`, counters recounted (pending only). All: issue → `resolved`; event `issue_resolved`; notifies assigned picker `issue_resolved` (title `<NUM>: <label>`, except `to_backlog`, which notifies `line_backlogged` instead); touches `last_seen_at`; then `finalize_sheet_if_done` | `Not signed in` · `Missing resolve_issue` · `Unknown issue` · `Unknown sheet` · `Issue already <status>` · `Line is <status>` · `No count on this issue` · `Cannot take more than the sheet asked` · `Pick a fill level` · `Stock changed under you: only <on> on <code>` · `Pick a new rack` · `Unknown rack` · `Pick a different rack` · `Only <avail> available on <code>` · `Only IN sheets can use the desk backlog` (`to_backlog` on OUT) · `Quantity must be at least 1` (`to_backlog` with zero qty) · `Unknown resolution` (defensive; resolution is an enum) |
 | `request_catalog_item(p_barcode, p_name, p_sku_code=null, p_pack_qty=1, p_note='')` → catalog_requests | `request_catalog` or `create_sku` | Barcode + name non-empty; pack ≥ 1; barcode not in `skus`; no pending request for barcode | `sku_code` defaults to barcode uppercased; inserts `pending` request; notifies every `approve_catalog` holder `catalog_request` | `Not signed in` · `Missing request_catalog` · `Barcode is required` · `Name is required` · `Units per box must be at least 1` · `Already in catalog as <name>` · `Already requested by <name>` |
 | `approve_catalog_request(p_request, p_name=null, p_sku_code=null, p_pack_qty=null)` → skus | `approve_catalog` | Request `pending`; barcode + sku_code unique in godown | Nulls keep requested values; inserts SKU (`created_by` = approver); request → `approved` + `reviewed_by/at` + `created_sku_id`; notifies requester `catalog_approved` | `Not signed in` · `Missing approve_catalog` · `Unknown request` · `Request already <status>` · `Name is required` · `Units per box must be at least 1` · `Already in catalog as <name>` · `That SKU code already exists` |
 | `reject_catalog_request(p_request, p_reason)` → catalog_requests | `approve_catalog` | Request `pending`; reason non-empty | → `rejected` + `reject_reason` + `reviewed_by/at`; notifies requester `catalog_rejected` (reason as body) | `Not signed in` · `Missing approve_catalog` · `Unknown request` · `Request already <status>` · `Reason is required` |
+| `receive_backlog(p_item)` → backlog_items | `create_sheet` or `resolve_issue` | Item in godown, status `awaiting_desk` | Item → `held` + `received_by/at`; one `movements` row type `backlog_in` (`qty` = item qty, `qty_before` 0, `qty_after` item qty, `rack_id` null, `rack_code` `DESK`, `sheet_id`/`sheet_line_id` = source sheet/line, note `<number> · line <n> · to desk`); event `backlog_received` on the source sheet; notifies the source sheet creator `backlog_received` unless they received it | `Not signed in` · `Missing resolve_issue` · `Unknown item` · `Backlog item is already <status>` · `Unknown sheet` · `Unknown line` (defensive; sources are restrict-linked) |
+| `add_backlog_line(p_sheet, p_item, p_rack, p_qty_units)` → sheet_lines | `create_sheet` | Sheet is a `draft`/`open` IN sheet the caller may edit; item in godown, status `held`; rack in godown, not archived, linked to the SKU or overridden for the sheet; qty ≥ 1 and ≤ desk remaining | Inserts a `pending` line (`backlog_item_id` = item, `pack_mode` false, `pack_qty` from the SKU; no merge); the item's `qty_units` never changes; recounts `line_count`/`unit_count` (pending only); event `line_from_backlog` | `Not signed in` · `Missing create_sheet` · `Unknown sheet` · `Only IN sheets can use the desk backlog` (OUT sheet) · `Only <creator> can edit this sheet` · `Cannot change lines: sheet is <status>` · `Unknown item` · `Backlog item is already <status>` · `Unknown rack` · `<item> is not linked to <rack>` · `Quantity must be at least 1` · `Only <remaining> units left at the desk` |
+| `write_off_backlog(p_item, p_qty, p_reason)` → backlog_items | `undo_any` | Item in godown, status `awaiting_desk`/`held`; qty ≥ 1 and ≤ desk remaining; reason ≥ 3 chars | One `movements` row type `backlog_out` (`rack_id` null, `rack_code` `DESK`, note `Write-off: <reason>`, before/after = desk remaining before/after); item → `written_off` + by/at/reason when remaining hits 0 | `Not signed in` · `Missing undo_any` · `Reason is required` · `Quantity must be at least 1` · `Unknown item` · `Backlog item is already <status>` · `Only <remaining> units left at the desk` |
 | `set_rack_fill(p_rack, p_level)` → racks | `edit_rack` | Rack in godown, not archived; level 0–4 | Sets `fill_level`, `fill_updated_at/by` | `Not signed in` · `Missing edit_rack` · `Unknown rack` · `Fill level must be 0 to 4` |
 | `rotate_rack_qr(p_rack)` → racks | `edit_rack` | Rack in godown, not archived | `qr_token = gen_random_uuid()` (old labels die) | `Not signed in` · `Missing edit_rack` · `Unknown rack` |
 | `mark_notifications_read(p_ids=null)` → integer | — (own rows only) | Signed in | Sets `read_at = now()` on caller's unread rows (all, or the given ids); returns count | `Not signed in` |
@@ -179,6 +187,9 @@ Routing table (shared by the in-app centre and push taps):
 | `catalog_approved`, `catalog_rejected` | `PickerHome` (stack has no Sku) | `Sku {code}` if the SKU exists, else `Catalog` |
 | `rack_request` | `PickerHome` (stack has no Inbox) | `Inbox {rackRequestId, tab: racks}` |
 | `rack_request_approved`, `rack_request_rejected` | `PickerHome` | `StockIn {sheetId}` when the request was one-time, else `Sku {code}` (§20) |
+| `line_backlogged` | `PickerHome` | `Backlog` (only the assigned picker is notified) |
+| `backlog_received` | `PickerHome` (stack has no Backlog) | `Backlog` |
+| `backlog_reissued` | `PickerHome` (stack has no SheetDetail) | `SheetDetail {sheetId}` of the reissued sheet |
 
 iOS: in-app centre only until APNs is set up. The Firebase packages are
 excluded from the iOS build (`react-native.config.js`).
@@ -211,3 +222,45 @@ notifications, routed to the Inbox queue or back to the sheet/item.
 Routing for the three kinds: `rack_request` → Inbox `{rackRequestId}`;
 approved/rejected → `StockIn {sheetId}` when the request was one-time,
 else `Sku {code}`. The request id travels in the notification `params`.
+
+## 21. Backlog
+
+When a rack cannot take the units (typically `rack_full`), the FM resolves
+the problem **to backlog** instead of shelving: the picker brings the units
+to the desk, and the desk re-issues them onto later inward sheets.
+
+- `resolve_issue(..., 'to_backlog')` is IN-only (`BACKLOG_IN_ONLY` on OUT).
+  The line → `backlogged`; a `backlog_items` row is inserted with status
+  `awaiting_desk` and qty = the issue's counted qty, or the line qty when no
+  count was entered. Event `line_backlogged`; the assigned picker is
+  notified `line_backlogged` (`{item, qty, number}`); sheet counters recount
+  pending lines only, so the backlogged line leaves `unit_count`. A sheet
+  whose only non-done lines are backlogged completes normally (§6).
+- The desk queue (`v_backlog`) shows every item with desk remaining, the
+  source sheet number and the receiver name. Desk remaining = `qty_units`
+  minus the qty of non-cancelled lines cut from the item minus written-off
+  quantities. The item's `qty_units` is never mutated; cancelling a backlog
+  line returns its units to remaining.
+- `receive_backlog(p_item)` (`create_sheet` or `resolve_issue`) flips
+  `awaiting_desk` → `held` with receiver and time, writes a `backlog_in`
+  movement (qty = item qty, before 0, after qty, `rack_id` null, `rack_code`
+  `DESK`, source sheet/line, note `<number> · line <n> · to desk`), logs
+  `backlog_received` on the source sheet, and notifies the source sheet
+  creator unless they received it.
+- `add_backlog_line(p_sheet, p_item, p_rack, p_qty_units)` (`create_sheet`)
+  cuts a line from a `held` item onto a draft/open IN sheet the caller may
+  edit. The rack passes the §20 linked-or-override test (`RACK_NOT_LINKED`).
+  The line is `pending` with `backlog_item_id` set, `pack_mode` false and the
+  SKU's pack qty; lines never merge. Qty beyond remaining raises
+  `BACKLOG_QTY` with detail `{remaining}`. Event `line_from_backlog`.
+- Confirming (or accept-counting) a backlog line writes the rack movement
+  plus a second `backlog_out` movement (qty = line/accepted qty, before and
+  after = desk remaining, `DESK`). When remaining reaches 0 the item →
+  `reissued`; the receiver is notified `backlog_reissued`
+  (`{item, qty, rack, number}`) pointing at the reissued sheet.
+- `write_off_backlog(p_item, p_qty, p_reason)` (`undo_any`) writes a
+  `backlog_out` movement noted `Write-off: <reason>`; the reason needs 3+
+  chars. The item → `written_off` when remaining hits 0. Backlog rows are
+  never deleted.
+- Desk moves never touch `rack_stock` and never reserve: a backlog move has
+  `rack_id` null and `rack_code` `DESK`, enforced by CHECK.

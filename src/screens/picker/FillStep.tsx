@@ -5,7 +5,7 @@ import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {tapLight} from '../../platform/haptics';
-import {PrimaryButton} from '../../ui/primitives';
+import {PrimaryButton, TertiaryButton} from '../../ui/primitives';
 import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
@@ -23,6 +23,7 @@ export type FillStepProps = {
   isOut: boolean;
   count: number | null;
   onConfirm: () => void;
+  onProblem: () => void;
 };
 
 const levelColor = (color: Colors, level: number): string =>
@@ -67,6 +68,7 @@ export const FillStep = ({
   isOut,
   count,
   onConfirm,
+  onProblem,
 }: FillStepProps) => {
   const {color} = useTheme();
   const tr = useStrings();
@@ -142,6 +144,15 @@ export const FillStep = ({
           picker
         />
       </View>
+      <TertiaryButton
+        label={tr('reportProblem')}
+        icon="flag"
+        destructive
+        onPress={() => {
+          tapLight();
+          onProblem();
+        }}
+      />
     </View>
   );
 };

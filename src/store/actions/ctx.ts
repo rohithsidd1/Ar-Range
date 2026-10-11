@@ -5,6 +5,7 @@ import {loadInventory, loadPeople} from '../../lib/cloud';
 import type {
   AppNotification,
   ActionResult,
+  BacklogItem,
   CatalogRequest,
   Movement,
   Permission,
@@ -32,6 +33,7 @@ export interface Snapshot {
   issues: SheetIssue[];
   requests: CatalogRequest[];
   rackRequests: RackRequest[];
+  backlog: BacklogItem[];
   notifications: AppNotification[];
   pickers: PickerStatus[];
   lastUsedRack: string;
@@ -42,6 +44,7 @@ export interface Setters {
   setIssues: Dispatch<SetStateAction<SheetIssue[]>>;
   setRequests: Dispatch<SetStateAction<CatalogRequest[]>>;
   setRackRequests: Dispatch<SetStateAction<RackRequest[]>>;
+  setBacklog: Dispatch<SetStateAction<BacklogItem[]>>;
   setNotifications: Dispatch<SetStateAction<AppNotification[]>>;
   setRacks: Dispatch<SetStateAction<Rack[]>>;
   setSkus: Dispatch<SetStateAction<Sku[]>>;
@@ -131,6 +134,13 @@ export const makeMergers = (
       rackRequests: upsertById(snap.current.rackRequests, row),
     };
   };
+  const mergeBacklogRow = (row: BacklogItem) => {
+    setters.setBacklog(prev => upsertById(prev, row));
+    snap.current = {
+      ...snap.current,
+      backlog: upsertById(snap.current.backlog, row),
+    };
+  };
   const mergeRackRow = (row: Rack) => {
     setters.setRacks(prev => upsertById(prev, row));
     snap.current = {
@@ -148,6 +158,7 @@ export const makeMergers = (
     mergeIssueRow,
     mergeRequestRow,
     mergeRackRequestRow,
+    mergeBacklogRow,
     mergeRackRow,
     mergeSkuRow,
   };

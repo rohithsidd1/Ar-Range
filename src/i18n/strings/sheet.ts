@@ -40,6 +40,9 @@ const en: Dict = {
   sheetLineDone: 'Done',
   sheetLineProblem: 'Problem',
   sheetLineCancelled: 'Cancelled',
+  sheetLineBacklogged: 'BACKLOGGED',
+  sheetToDeskFmt: 'To desk · {n}',
+  sheetFromDeskFmt: 'from {number} (desk)',
   sheetSince: 'since',
   sheetPicked: 'picked',
   sheetNotFoundTitle: 'Sheet not found',
@@ -74,6 +77,9 @@ const en: Dict = {
   sheetEvSomeone: 'a picker',
   sheetEvAnItem: 'an item',
   sheetEvARack: 'a rack',
+  sheetEvToDeskFmt: 'sent {qty} × {item} to the desk',
+  sheetEvDeskReceivedFmt: 'desk received {qty} × {item}',
+  sheetEvFromDeskFmt: 'cut {qty} × {item} from the desk → {rack}',
 };
 
 const te: Dict = {
@@ -111,6 +117,9 @@ const te: Dict = {
   sheetLineDone: 'అయింది',
   sheetLineProblem: 'సమస్య',
   sheetLineCancelled: 'రద్దయింది',
+  sheetLineBacklogged: 'బ్యాక్‌లాగ్',
+  sheetToDeskFmt: 'డెస్క్‌కు · {n}',
+  sheetFromDeskFmt: '{number} నుండి (డెస్క్)',
   sheetSince: 'నుండి',
   sheetPicked: 'తీశారు',
   sheetNotFoundTitle: 'షీట్ కనిపించలేదు',
@@ -145,6 +154,9 @@ const te: Dict = {
   sheetEvSomeone: 'ఒక పికర్',
   sheetEvAnItem: 'ఒక ఐటెమ్',
   sheetEvARack: 'ఒక ర్యాక్',
+  sheetEvToDeskFmt: '{qty} × {item} ను డెస్క్‌కు పంపారు',
+  sheetEvDeskReceivedFmt: 'డెస్క్ {qty} × {item} అందుకుంది',
+  sheetEvFromDeskFmt: 'డెస్క్ నుండి {qty} × {item} → {rack} కత్తిరించారు',
 };
 
 const hi: Dict = {
@@ -182,6 +194,9 @@ const hi: Dict = {
   sheetLineDone: 'हो गई',
   sheetLineProblem: 'दिक्कत',
   sheetLineCancelled: 'रद्द हुई',
+  sheetLineBacklogged: 'बैकलॉग',
+  sheetToDeskFmt: 'डेस्क पर · {n}',
+  sheetFromDeskFmt: '{number} से (डेस्क)',
   sheetSince: 'से',
   sheetPicked: 'लिया',
   sheetNotFoundTitle: 'शीट नहीं मिली',
@@ -216,6 +231,9 @@ const hi: Dict = {
   sheetEvSomeone: 'एक पिकर',
   sheetEvAnItem: 'एक आइटम',
   sheetEvARack: 'एक रैक',
+  sheetEvToDeskFmt: '{qty} × {item} डेस्क पर भेजा',
+  sheetEvDeskReceivedFmt: 'डेस्क को {qty} × {item} मिला',
+  sheetEvFromDeskFmt: 'डेस्क से {qty} × {item} → {rack} काटा',
 };
 
 export const sheet: Record<Lang, Dict> = {en, te, hi};

@@ -16,6 +16,7 @@ import {CatalogScreen} from './CatalogScreen';
 import {FindStockScreen} from './FindStockScreen';
 import {HistoryScreen} from './HistoryScreen';
 import {RacksScreen} from './RacksScreen';
+import {BacklogScreen} from './BacklogScreen';
 
 type Props = BottomTabScreenProps<TabParamList, 'StockTab'>;
 
@@ -38,11 +39,11 @@ type Props = BottomTabScreenProps<TabParamList, 'StockTab'>;
  * props.
  */
 
-export type StockSubTab = 'racks' | 'catalog' | 'find' | 'history';
+export type StockSubTab = 'racks' | 'catalog' | 'find' | 'history' | 'backlog';
 
-const SUB_TABS: StockSubTab[] = ['racks', 'catalog', 'find', 'history'];
+const SUB_TABS: StockSubTab[] = ['racks', 'catalog', 'find', 'history', 'backlog'];
 const SUB_KEY: Record<StockSubTab, string> = {
-  racks: 'stockSubRacks', catalog: 'stockSubCatalog', find: 'stockSubFind', history: 'stockSubHistory',
+  racks: 'stockSubRacks', catalog: 'stockSubCatalog', find: 'stockSubFind', history: 'stockSubHistory', backlog: 'stockSubBacklog',
 };
 
 export const StockScreen = ({navigation, route}: Props) => {
@@ -189,6 +190,9 @@ export const StockScreen = ({navigation, route}: Props) => {
         ) : null}
         {tab === 'history' ? (
           <HistoryScreen navigation={navigation as never} route={{} as never} embedded />
+        ) : null}
+        {tab === 'backlog' ? (
+          <BacklogScreen navigation={navigation as never} route={{} as never} embedded />
         ) : null}
       </View>
     </Screen>

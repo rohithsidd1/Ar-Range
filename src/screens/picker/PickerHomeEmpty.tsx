@@ -33,6 +33,7 @@ export type Finished = {
   type: 'in' | 'out';
   lines: number;
   units: number;
+  desk: number;
 };
 
 /** `29 — All shelved` / the outbound twin: the disc, the sheet, one button. */
@@ -62,7 +63,11 @@ export const FinishedCard: React.FC<{
         />
       </View>
       <T v="h1" scale="picker" align="center" numberOfLines={3}>
-        {done ? tr('allShelved') : tr('takeTrolley')}
+        {done
+          ? finished.desk > 0
+            ? tr('allShelvedDeskFmt', {n: finished.desk})
+            : tr('allShelved')
+          : tr('takeTrolley')}
       </T>
       <Pill
         text={finished.type === 'in' ? tr('pickerTagIn') : tr('pickerTagOut')}

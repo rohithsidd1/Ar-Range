@@ -84,6 +84,7 @@ export const PickerHomeScreen = ({}: Props) => {
         type: s.type,
         lines: kept.length,
         units: kept.reduce((n, l) => n + l.qtyUnits, 0),
+        desk: s.lines.filter(l => l.status === 'backlogged').length,
       });
       setTakenBack(null);
       hapticSuccess();
@@ -181,6 +182,7 @@ export const PickerHomeScreen = ({}: Props) => {
   const ordered = [...active.lines].sort((a, b) => a.position - b.position);
   const pending = ordered.filter(l => l.status === 'pending');
   const rest = ordered.filter(l => l.status === 'pending' || l.status === 'escalated').slice(1);
+  const deskLines = ordered.filter(l => l.status === 'backlogged');
   const restGroups: Array<{rack: string; lines: SheetLine[]}> = [];
   rest.forEach(l => {
     const g = restGroups.find(gg => gg.rack === l.rackCode);
@@ -383,11 +385,40 @@ export const PickerHomeScreen = ({}: Props) => {
           })}
         </View>
       ))}
-      {pending.length === 0 && rest.length === 0 ? (
+      {pending.length === 0 && rest.length === 0 && deskLines.length === 0 ? (
         <T v="body" scale="picker" color="secondary" numberOfLines={2}>
           {tr('nothingPending')}
         </T>
       ) : null}
+      {deskLines.map(l => (
+        <Card key={l.id} scale="picker" gapless>
+          <View style={styles.lineRow}>
+            <LinePhoto line={l} />
+            <View style={styles.lineMid}>
+              <T v="h3" scale="picker" numberOfLines={2}>
+                {l.skuName}
+              </T>
+              {packLineFor(l, tr) ? (
+                <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                  {packLineFor(l, tr)}
+                </T>
+              ) : null}
+              <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+                {tr('bringToDesk')}
+              </T>
+            </View>
+            <View style={styles.unitsCol}>
+              <Pill text={tr('pickerTagToDesk')} tone="warn" />
+              <T v="h2" scale="picker" numeric numberOfLines={1}>
+                {String(l.qtyUnits)}
+              </T>
+              <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                {tr('units')}
+              </T>
+            </View>
+          </View>
+        </Card>
+      ))}
     </View>
   );
 
@@ -434,11 +465,23 @@ export const PickerHomeScreen = ({}: Props) => {
     unitsWord: tr('units'),
     units: l.qtyUnits,
     waiting: l.status === 'escalated',
+    toDesk: false,
     onPress:
       l.status === 'escalated'
         ? () => say(tr('managerLooking'))
         : () => go('PickerLine', {lineId: l.id}),
-  }));
+  })).concat(
+    deskLines.map(l => ({
+      line: l,
+      level: rackFill(l),
+      word: fillWords[rackFill(l)],
+      unitsWord: tr('units'),
+      units: l.qtyUnits,
+      waiting: false,
+      toDesk: true,
+      onPress: () => {},
+    })),
+  );
 
   const landscape = (
     <View style={styles.twoPane}>

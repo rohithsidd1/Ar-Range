@@ -95,6 +95,21 @@ export const buildAttention = (app: AppStore, go: Go, t: typeof sharedTr): Atten
     }
   }
 
+  if (app.can('create_sheet') || app.can('resolve_issue')) {
+    const deskItems = [...app.awaitingDesk(), ...app.heldItems()];
+    if (deskItems.length > 0) {
+      out.push({
+        key: 'backlog',
+        icon: 'package',
+        title: t('homeBacklogFmt', {n: deskItems.length}),
+        caption: '',
+        count: deskItems.length,
+        tone: 'amber',
+        go: () => go('Backlog'),
+      });
+    }
+  }
+
   if (app.can('confirm_receipt')) {
     const desk = app.sheets.filter(
       sh => sh.type === 'out' && sh.status === 'picked',

@@ -32,6 +32,9 @@ const en: LangPack = {
   rack_request: {title: 'Rack requested: {item}', body: '{item} · {scope} · by {requester}'},
   rack_request_approved: {title: 'Rack approved: {item}', body: '{item} → {rack}'},
   rack_request_rejected: {title: 'Rack request declined: {item}', body: '{reason}'},
+  line_backlogged: {title: 'Bring to desk: {item}', body: '{number} · {qty} {item} to the desk'},
+  backlog_received: {title: 'At the desk: {item}', body: '{number} · {qty} {item}'},
+  backlog_reissued: {title: 'Back on the shelf: {item}', body: '{number} · {qty} {item} · {rack}'},
   issueKind: {
     rack_full: 'Rack full',
     short_stock: 'Short stock',
@@ -44,6 +47,7 @@ const en: LangPack = {
     rack_changed: 'Rack changed',
     sent_back: 'Try again',
     dismissed: 'Dismissed',
+    to_backlog: 'To desk',
   },
 };
 
@@ -63,6 +67,9 @@ const te: LangPack = {
   rack_request: {title: 'ర్యాక్ అభ్యర్థన: {item}', body: '{item} · {scope} · {requester} అడిగారు'},
   rack_request_approved: {title: 'ర్యాక్ ఆమోదం: {item}', body: '{item} → {rack}'},
   rack_request_rejected: {title: 'ర్యాక్ అభ్యర్థన తిరస్కారం: {item}', body: '{reason}'},
+  line_backlogged: {title: 'డెస్క్‌కు తీసుకురండి: {item}', body: '{number} · {qty} {item} డెస్క్‌కు'},
+  backlog_received: {title: 'డెస్క్ దగ్గర: {item}', body: '{number} · {qty} {item}'},
+  backlog_reissued: {title: 'తిరిగి షెల్ఫ్‌లో: {item}', body: '{number} · {qty} {item} · {rack}'},
   issueKind: {
     rack_full: 'ర్యాక్ నిండింది',
     short_stock: 'స్టాక్ తక్కువ',
@@ -75,6 +82,7 @@ const te: LangPack = {
     rack_changed: 'ర్యాక్ మార్చారు',
     sent_back: 'మళ్లీ ప్రయత్నించండి',
     dismissed: 'కొట్టివేశారు',
+    to_backlog: 'డెస్క్‌కు',
   },
 };
 
@@ -94,6 +102,9 @@ const hi: LangPack = {
   rack_request: {title: 'रैक अनुरोध: {item}', body: '{item} · {scope} · {requester} ने मांगा'},
   rack_request_approved: {title: 'रैक माना: {item}', body: '{item} → {rack}'},
   rack_request_rejected: {title: 'रैक अनुरोध ठुकराया: {item}', body: '{reason}'},
+  line_backlogged: {title: 'डेस्क पर लाएँ: {item}', body: '{number} · {qty} {item} डेस्क पर'},
+  backlog_received: {title: 'डेस्क पर: {item}', body: '{number} · {qty} {item}'},
+  backlog_reissued: {title: 'वापस शेल्फ़ पर: {item}', body: '{number} · {qty} {item} · {rack}'},
   issueKind: {
     rack_full: 'रैक भरा',
     short_stock: 'स्टॉक कम',
@@ -106,6 +117,7 @@ const hi: LangPack = {
     rack_changed: 'रैक बदला',
     sent_back: 'फिर कोशिश करें',
     dismissed: 'खारिज',
+    to_backlog: 'डेस्क पर',
   },
 };
 

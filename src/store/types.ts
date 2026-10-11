@@ -49,7 +49,7 @@ export const ROLE_LABEL: Record<RoleTemplate, string> = {
   Floor: 'Floor',
 };
 
-export type MoveType = 'in' | 'out' | 'adjust';
+export type MoveType = 'in' | 'out' | 'adjust' | 'backlog_in' | 'backlog_out';
 
 export interface User {
   id: string;
@@ -120,7 +120,7 @@ export type SheetStatus =
   | 'completed'
   | 'cancelled';
 
-export type LineStatus = 'pending' | 'done' | 'escalated' | 'cancelled';
+export type LineStatus = 'pending' | 'done' | 'escalated' | 'cancelled' | 'backlogged';
 
 export type IssueKind =
   | 'rack_full'
@@ -135,7 +135,8 @@ export type IssueResolution =
   | 'accepted_count'
   | 'rack_changed'
   | 'sent_back'
-  | 'dismissed';
+  | 'dismissed'
+  | 'to_backlog';
 
 export type RequestStatus = 'pending' | 'approved' | 'rejected';
 
@@ -156,6 +157,30 @@ export interface RackRequest {
   createdAt: string;
 }
 
+export type BacklogStatus = 'awaiting_desk' | 'held' | 'reissued' | 'written_off';
+
+export interface BacklogItem {
+  id: string;
+  skuId: string;
+  skuName: string;
+  barcode: string;
+  qtyUnits: number;
+  sourceSheetId: string;
+  sourceSheetNumber: string;
+  sourceLineId: string;
+  issueId: string | null;
+  status: BacklogStatus;
+  receivedBy: string | null;
+  receivedByName: string | null;
+  receivedAt: string | null;
+  writtenOffBy: string | null;
+  writtenOffAt: string | null;
+  writeOffReason: string | null;
+  note: string;
+  createdAt: string;
+  remaining: number;
+}
+
 export type NotificationKind =
   | 'sheet_assigned'
   | 'sheet_reassigned'
@@ -169,7 +194,10 @@ export type NotificationKind =
   | 'catalog_rejected'
   | 'rack_request'
   | 'rack_request_approved'
-  | 'rack_request_rejected';
+  | 'rack_request_rejected'
+  | 'line_backlogged'
+  | 'backlog_received'
+  | 'backlog_reissued';
 
 export interface SheetLine {
   id: string;
@@ -191,6 +219,7 @@ export interface SheetLine {
   confirmedBy: string | null;
   movementId: number | null;
   replacedByLineId: string | null;
+  backlogItemId: string | null;
 }
 
 export interface Sheet {
@@ -231,7 +260,10 @@ export type SheetEventKind =
   | 'line_cancelled'
   | 'picked'
   | 'completed'
-  | 'cancelled';
+  | 'cancelled'
+  | 'line_backlogged'
+  | 'backlog_received'
+  | 'line_from_backlog';
 
 export interface SheetEvent {
   id: number;
@@ -336,10 +368,12 @@ export interface AppStore {
   issues: SheetIssue[];
   requests: CatalogRequest[];
   rackRequests: RackRequest[];
+  backlog: BacklogItem[];
   notifications: AppNotification[];
   pickers: PickerStatus[];
   incomingUnits: number;
   reservedUnits: number;
+  atDeskUnits: number;
   unreadCount: number;
   banner: Banner | null;
   actionSheet: ActionSheet | null;
@@ -384,6 +418,9 @@ export interface AppStore {
   openIssues: () => SheetIssue[];
   pendingRequests: () => CatalogRequest[];
   pendingRackRequests: () => RackRequest[];
+  awaitingDesk: () => BacklogItem[];
+  heldItems: () => BacklogItem[];
+  remainingOf: (item: BacklogItem) => number;
   isPickerOnly: () => boolean;
   availableOn: (rackCode: string, skuCode: string) => number;
   racksHolding: (skuCode: string) => Rack[];
@@ -523,6 +560,18 @@ export interface AppStore {
   }) => Promise<ActionResult>;
   rejectRackRequest: (input: {request: string; reason: string}) => Promise<string | null>;
   rejectRackRequestResult: (input: {request: string; reason: string}) => Promise<ActionResult>;
+  receiveBacklog: (input: {item: string}) => Promise<string | null>;
+  addBacklogLine: (input: {
+    sheet: string;
+    item: string;
+    rack: string;
+    qtyUnits: number;
+  }) => Promise<string | null>;
+  writeOffBacklog: (input: {
+    item: string;
+    qty: number;
+    reason: string;
+  }) => Promise<string | null>;
   setRackFill: (input: {rack: string; level: number}) => Promise<string | null>;
   rotateRackQr: (input: {rack: string}) => Promise<string | null>;
   adjustStock: (input: {

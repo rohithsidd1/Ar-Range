@@ -24,6 +24,7 @@ export const SheetListCard = ({
   go,
   problem,
   stale,
+  backlogged,
 }: {
   sheet: 'in' | 'out';
   status: Sheet['status'];
@@ -33,6 +34,7 @@ export const SheetListCard = ({
   go: () => void;
   problem?: boolean;
   stale?: boolean;
+  backlogged?: boolean;
 }) => {
   const t = useStrings();
   const styles = useThemedStyles(makeStyles);
@@ -91,6 +93,7 @@ export const SheetListCard = ({
               {text: t(sheet === 'out' ? 'moveOut' : 'moveIn'), tone: sheet === 'out' ? 'out' : 'in'},
               {text: statusWord(status, t), tone: statusTone(status)},
               ...(problem ? [{text: t('sheetsProblemTag'), tone: 'bad' as const}] : []),
+              ...(backlogged ? [{text: t('sheetsBackloggedTag'), tone: 'warn' as const}] : []),
               ...(stale ? [{text: t('sheetsStaleTag'), tone: 'warn' as const}] : []),
             ]}
           />

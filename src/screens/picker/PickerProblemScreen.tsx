@@ -116,7 +116,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
   );
   const choosing = lineId == null && pending.length !== 1;
   const [kind, setKind] = useState<IssueKind | null>(null);
-  const [counted, setCounted] = useState(params.counted ?? 0);
+  const [counted, setCounted] = useState<number | null>(params.counted ?? null);
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -153,7 +153,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
       kind,
       note: '',
       voicePath,
-      countedQty: showCount ? Math.max(0, counted) : null,
+      countedQty: showCount ? counted : null,
     });
     setBusy(false);
     if (!result.error) {
@@ -218,7 +218,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
   };
 
   const bump = (delta: number) => {
-    setCounted(c => Math.max(0, c + delta));
+    setCounted(c => Math.max(0, (c ?? 0) + delta));
     tapLight();
   };
 
@@ -354,6 +354,11 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
                 );
               })}
             </View>
+            {kind === 'rack_full' ? (
+              <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+                {tr('rackFullHint')}
+              </T>
+            ) : null}
             {showCount ? (
               <View style={styles.stepper}>
                 <T v="h3" scale="picker" numberOfLines={2} style={styles.stepperLabel}>
@@ -361,7 +366,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
                 </T>
                 <RoundKey label="−" onPress={() => bump(-1)} />
                 <T v="h2" scale="picker" numeric align="center" numberOfLines={1}>
-                  {`${counted} ${tr('units')}`}
+                  {`${counted ?? 0} ${tr('units')}`}
                 </T>
                 <RoundKey label="+" onPress={() => bump(1)} />
               </View>

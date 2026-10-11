@@ -55,6 +55,13 @@ any line is done; reassign instead.
 **Picker raised a problem by mistake.** Manager: INBOX → Problems →
 SEND BACK. The line returns to pending and the picker retries.
 
+**Rack full at the rack.** Do not write a correcting sheet — nothing was
+shelved, so there is nothing to correct. Manager: INBOX → Problems → TO
+BACKLOG. The picker brings the units to the desk (`Bring to desk`), the desk
+takes them with RECEIVED on the Backlog screen, and a new inward sheet cuts
+lines from the desk. The desk queue shows what is still waiting and what was
+written off; every step stays in history as a desk movement.
+
 **Wrong count accepted (stock on rack ≠ sheet qty).** Movements are
 append-only — never edit or delete. Write a correcting sheet: an OUT sheet
 for the surplus (or an IN sheet for the shortfall) so the rack ends at the

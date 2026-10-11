@@ -39,6 +39,7 @@ const en: Dict = {
   whatWrong: 'What is wrong?',
   whichOne: 'Which line?',
   rackFull: 'Rack full',
+  rackFullHint: 'Manager will tell you where it goes',
   lessStock: 'Less stock',
   wrongItem: 'Wrong item',
   damaged: 'Damaged',
@@ -114,6 +115,9 @@ const en: Dict = {
   pickerTagIn: 'IN',
   pickerTagOut: 'OUT',
   pickerTagProblem: 'Problem',
+  pickerTagToDesk: 'TO DESK',
+  bringToDesk: 'Bring to desk',
+  allShelvedDeskFmt: 'All shelved · {n} to desk',
 };
 
 const te: Dict = {
@@ -147,6 +151,7 @@ const te: Dict = {
   whatWrong: 'ఏమి తప్పు?',
   whichOne: 'ఏ లైన్?',
   rackFull: 'ర్యాక్ నిండింది',
+  rackFullHint: 'ఎక్కడ పెట్టాలో మేనేజర్ చెప్తారు',
   lessStock: 'స్టాక్ తక్కువ',
   wrongItem: 'తప్పు వస్తువు',
   damaged: 'పాడైంది',
@@ -222,6 +227,9 @@ const te: Dict = {
   pickerTagIn: 'లోపల',
   pickerTagOut: 'బయట',
   pickerTagProblem: 'సమస్య',
+  pickerTagToDesk: 'డెస్క్‌కు',
+  bringToDesk: 'డెస్క్‌కు తీసుకురండి',
+  allShelvedDeskFmt: 'అంతా పెట్టేశారు · {n} డెస్క్‌కు',
 };
 
 const hi: Dict = {
@@ -255,6 +263,7 @@ const hi: Dict = {
   whatWrong: 'क्या ग़लत है?',
   whichOne: 'कौन सी लाइन?',
   rackFull: 'रैक भरा',
+  rackFullHint: 'मैनेजर बताएगा इसे कहाँ रखना है',
   lessStock: 'स्टॉक कम',
   wrongItem: 'ग़लत सामान',
   damaged: 'ख़राब',
@@ -330,6 +339,9 @@ const hi: Dict = {
   pickerTagIn: 'अंदर',
   pickerTagOut: 'बाहर',
   pickerTagProblem: 'दिक्कत',
+  pickerTagToDesk: 'डेस्क पर',
+  bringToDesk: 'डेस्क पर लाएँ',
+  allShelvedDeskFmt: 'सब रख दिया · {n} डेस्क पर',
 };
 
 export const picker: Record<Lang, Dict> = {en, te, hi};

@@ -87,3 +87,34 @@
     `add value if not exists` for idempotent re-runs, and a `do $$` guard for
     the new `rack_request_scope` type. Header mirrors 004's
     "run FIRST, alone" note pointing at 012b.
+
+# Decisions (feat/p4-backlog)
+
+27. B.6 `receive_backlog` MISSING_PERM detail names `resolve_issue`: the RPC
+    accepts `create_sheet` OR `resolve_issue`, and one code carries one
+    perm. A `create_sheet`-only caller still passes the check.
+28. B.9 desk outflow: `remaining` counts non-cancelled lines, so confirming
+    a line does not change it. The `backlog_out` row records before =
+    remaining + line qty (the desk holding before this line was cut) and
+    after = remaining. `reissued` flips when the after value reaches 0.
+    `resolve_issue accepted_count` on a backlog line does the same with the
+    accepted qty.
+29. B.9 `backlog_reissued` is skipped when the receiver is null or is the
+    actor; `receive_backlog` notifies the creator only when it is not the
+    actor.
+30. `to_backlog` sends `line_backlogged` instead of the generic
+    `issue_resolved` notification, so the picker gets one row, not two.
+31. B.10 write-offs subtract from desk remaining (tracked through
+    `backlog_out` rows noted `Write-off: ...`), because `qty_units` is
+    immutable and `written_off` must trigger when remaining hits 0.
+    `write_off_reason` is set on every write-off call; status/by/at only on
+    the terminal one. Write-off is allowed from `awaiting_desk` and `held`,
+    refused from `reissued`/`written_off` with `BACKLOG_STATUS`.
+32. B.7 `sheet_lines.backlog_item_id` is a plain nullable column with a
+    partial index and no FK, exactly as specified.
+33. D.7 `line_backlogged` routes staff to `Backlog` (only the assigned
+    picker is ever notified, so the staff branch is defensive).
+34. D.2 the held-row STALE cutoff is 48 h, computed from `received_at`
+    falling back to `created_at`.
+35. No test files were touched per standing rule 4; affected expectations
+    are listed under "tests that will need updating" in the report.

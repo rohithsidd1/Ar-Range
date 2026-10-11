@@ -1,5 +1,6 @@
 import type {
   AppNotification,
+  BacklogItem,
   CatalogRequest,
   IssueKind,
   IssueResolution,
@@ -15,6 +16,7 @@ import {
   translateError,
   serverErrorCode,
   errorDetails,
+  mapBacklogItem,
   mapCatalogRequest,
   mapMovement,
   mapNotification,
@@ -475,6 +477,50 @@ export async function rejectRackRequest(input: {
     return {ok: false, error: res.error, code: res.code, params: res.params};
   }
   return {ok: true};
+}
+
+export async function receiveBacklog(
+  input: {item: string},
+): Promise<ApiResult<BacklogItem>> {
+  return callRow(
+    'receive_backlog',
+    {p_item: input.item},
+    rec => mapBacklogItem(rec),
+    'Could not receive backlog.',
+  );
+}
+
+export async function addBacklogLine(
+  input: {
+    sheet: string;
+    item: string;
+    rack: string;
+    qtyUnits: number;
+  },
+  ctx: Ctx = emptyCtx,
+): Promise<ApiResult<SheetLine>> {
+  return callRow(
+    'add_backlog_line',
+    {
+      p_sheet: input.sheet,
+      p_item: input.item,
+      p_rack: input.rack,
+      p_qty_units: input.qtyUnits,
+    },
+    rec => mapSheetLine(rec, ctx.skuById[rec.sku_id] || ''),
+    'Could not add backlog line.',
+  );
+}
+
+export async function writeOffBacklog(
+  input: {item: string; qty: number; reason: string},
+): Promise<ApiResult<BacklogItem>> {
+  return callRow(
+    'write_off_backlog',
+    {p_item: input.item, p_qty: input.qty, p_reason: input.reason},
+    rec => mapBacklogItem(rec),
+    'Could not write off backlog.',
+  );
 }
 
 export async function rejectCatalogRequest(
