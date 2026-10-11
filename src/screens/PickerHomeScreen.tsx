@@ -26,7 +26,7 @@ import {Icon} from '../ui/Icon';
 import {SkuThumb} from '../ui/scan/CatalogPicker';
 import {SkuPhoto} from '../ui/SkuPhoto';
 import {tapLight, success as hapticSuccess} from '../platform/haptics';
-import {statusTone, statusWord} from '../home/data';
+import {statusTone, statusWord} from './home/data';
 import {WideCta, WideLineRow, WideSheetCard, type WideRow} from './picker/PickerHomeWide';
 import {FinishedCard, NoSheetBody, type Finished} from './picker/PickerHomeEmpty';
 
