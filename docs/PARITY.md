@@ -1,7 +1,8 @@
 # InWhen — parity audit
 
-**Step 12, 2026-10-04.** Every one of the export's 34 screens, the frames
+**2026-10-11.** Every one of the export's 36 screens, the frames
 designed for it, the frames the app draws, and what is still open.
+Includes Backlog and the Inbox Racks tab.
 
 Parity here means *against the rendered frames*, never against a caption or
 a memory. The renders live in `design/renders/<step>/` and are regenerated

@@ -21,7 +21,7 @@ import {LinesList} from '../../ui/scan/LinesList';
 import {InLineEditor} from './InLineEditor';
 import {RackRequestSheet} from './RackRequestSheet';
 import {AddAnotherItem, PickerChips, RefusalCard} from './StockPieces';
-import {tapLight} from '../../platform';
+import {confirm, tapLight} from '../../platform';
 import {AddItemsSheet} from './AddItemsSheet';
 import {BacklogAddPanel} from './BacklogPanel';
 import {ReadyCard} from './StockStates';
@@ -120,6 +120,32 @@ export const StockInScreen = ({navigation, route}: Props) => {
   }
 
   const picked = free.find(p => p.userId === picker)?.name ?? '';
+  const [deletingDraft, setDeletingDraft] = useState(false);
+  const deleteCurrentDraft = () => {
+    const target = sheet;
+    if (!target || target.status !== 'draft' || target.createdBy !== app.meId || deletingDraft) return;
+    void (async () => {
+      const ok = await confirm({
+        title: t('sheetsDeleteDraftTitleFmt', {number: target.number}),
+        body: t('sheetsDeleteDraftBody'),
+        ok: t('sheetsDeleteDraft'),
+        cancel: t('cancel'),
+        destructive: true,
+      });
+      if (!ok) return;
+      setDeletingDraft(true);
+      const err = await app.deleteDraft({sheet: target.id});
+      setDeletingDraft(false);
+      if (err) {
+        app.say(err);
+        return;
+      }
+      app.say(t('sheetsDeleteDraftDoneFmt', {number: target.number}));
+      navigation.goBack();
+    })();
+  };
+  const onDeleteDraft =
+    sheet?.status === 'draft' && sheet.createdBy === app.meId ? deleteCurrentDraft : undefined;
 
   const bar = assigning ? (
     <BottomBar>
@@ -128,9 +154,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
           <PrimaryButton
             variant="outline"
              label={t('stockLeave')}
-            onPress={() => {
-              void finish();
-            }}
+            onPress={() => navigation.goBack()}
           />
         </View>
         <View style={styles.cell}>
@@ -173,7 +197,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
       scroll={false}
       bodyBottom={0}
       footer={bar}
-      header={<StockHeader direction="in" sheet={sheet} onClose={close} />}>
+      header={<StockHeader direction="in" sheet={sheet} onClose={close} onDelete={onDeleteDraft} />}>
       <StockBody
         sheet={sheet}
         paused={!!editor || !!ui.banner || !!refusal || assigning}

@@ -9,7 +9,7 @@ import {Card, PrimaryButton, TertiaryButton} from '../../ui/primitives';
 import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
-import {ErrorBanner, RackSheetCard} from './shared';
+import {ErrorBanner} from './shared';
 import {PickerFinder} from './RackStep';
 
 export type CountStepProps = {
@@ -76,7 +76,9 @@ export const CountStep = ({
   return (
     <View style={styles.stepBody}>
       {confirmError ? <ErrorBanner msg={confirmError} /> : null}
-      <RackSheetCard rackCode={line.rackCode} qtyUnits={line.qtyUnits} />
+      {/* No rack card here: `PickerBody` already draws the single
+          rack + sheet-says card above this step. A second copy here
+          showed the rack twice. */}
       <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
         {packLine || tr('units')}
       </T>

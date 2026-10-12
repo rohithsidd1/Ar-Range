@@ -1,11 +1,13 @@
 import React, {useRef, useState} from 'react';
-import {} from 'react-native';
+import {View} from 'react-native';
 
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
 import type {IssueResolution, Rack, SheetIssue} from '../../store/types';
 import {type IconName} from '../../ui/Icon';
+import {useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
 import {
   BottomSheet,
   Card,
@@ -75,6 +77,7 @@ export const ResolvePanel = ({
 }) => {
   const t = useStrings();
   const app = useAppData();
+  const styles = useThemedStyles(makeStyles);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [rackId, setRackId] = useState<string | null>(null);
@@ -157,6 +160,12 @@ export const ResolvePanel = ({
     onClose();
   };
 
+  const chosen = candidates.find(c => c.rack.id === rackId);
+  const backlogQty = counted ?? asked;
+  // OUT sheets have no backlog bucket: picked goods already travel to the desk
+  // through the normal OUT flow (Desk tab → Received), so "to desk" is not an
+  // answer to a problem on the way out and the option is never offered.
+  const canBacklog = !isOut;
   const choices: Choice[] = [];
   if (canAccept && counted != null) {
     choices.push({
@@ -165,25 +174,32 @@ export const ResolvePanel = ({
       icon: 'check',
       consequence:
         counted === 0
-           ? t('inboxNothingMoves')
+          ? t('inboxNothingMoves')
           : isOut
-             ? t('inboxAcceptTakesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode})
-             : t('inboxAcceptWritesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode}),
+            ? t('inboxAcceptTakesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode})
+            : t('inboxAcceptWritesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode}),
     });
   }
-  const chosen = candidates.find(c => c.rack.id === rackId);
-  const backlogQty = counted ?? asked;
   choices.push(
     {
       resolution: 'rack_changed',
-       word: t('inboxChangeRack'),
+      word: t('inboxChangeRack'),
       icon: 'warehouse',
-       consequence: chosen ? t('inboxAcceptWritesFmt', {n: asked.toLocaleString('en-IN'), rack: chosen.rack.code}) : t('inboxPickRack'),
+      // A rack change is only a decision once one is chosen. With no legal
+      // rack at all there is nothing to decide, so the row says why rather
+      // than sitting enabled and refusing the write with a server error.
+      consequence: chosen
+        ? t('inboxAcceptWritesFmt', {n: asked.toLocaleString('en-IN'), rack: chosen.rack.code})
+        : candidates.length === 0
+          ? isOut
+            ? t('inboxNoRackWithStock')
+            : t('inboxNoRackLinked')
+          : t('inboxPickRack'),
     },
-     {resolution: 'sent_back', word: t('inboxSendBack'), icon: 'undo-2', consequence: t('inboxRetryLine')},
-     {resolution: 'dismissed', word: t('inboxDismissLine'), icon: 'circle-x', consequence: t('inboxNothingMoves')},
+    {resolution: 'sent_back', word: t('inboxSendBack'), icon: 'undo-2', consequence: t('inboxRetryLine')},
+    {resolution: 'dismissed', word: t('inboxDismissLine'), icon: 'circle-x', consequence: t('inboxNothingMoves')},
   );
-  if (!isOut) {
+  if (canBacklog) {
     choices.push({
       resolution: 'to_backlog',
       word: t('inboxResToBacklog'),
@@ -194,7 +210,7 @@ export const ResolvePanel = ({
       }),
     });
   }
-  const preselectBacklog = !isOut && issue.kind === 'rack_full';
+  const preselectBacklog = canBacklog && issue.kind === 'rack_full';
 
   return (
      <BottomSheet title={t('inboxResolveTitle')} onClose={onClose}>
@@ -280,13 +296,15 @@ export const ResolvePanel = ({
         />
 
         {canAccept && counted != null ? (
-          <PrimaryButton
-            label={acceptWord}
-            onPress={() => {
-              void run('accepted_count');
-            }}
-            busy={busy}
-          />
+          <View style={styles.sheetFooter}>
+            <PrimaryButton
+              label={acceptWord}
+              onPress={() => {
+                void run('accepted_count');
+              }}
+              busy={busy}
+            />
+          </View>
         ) : (
           <T v="caption" color="secondary" align="center">
              {t('inboxPickAResolution')}
@@ -296,5 +314,14 @@ export const ResolvePanel = ({
     </BottomSheet>
   );
 };
+
+const makeStyles = (color: Colors) => ({
+  /** Sheet footer: divider above the commit action. */
+  sheetFooter: {
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+    paddingTop: space.x3,
+  },
+});
 
 const tags = {flexWrap: 'wrap' as const};

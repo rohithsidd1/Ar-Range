@@ -11,7 +11,8 @@ import {draftAgeMinutes, isStaleDraft} from '../store/selectors';
 import type {Sheet} from '../store/types';
 import {useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
-import {AppHeader, ChipRow, Screen, SearchField} from '../ui/primitives';
+import {confirm} from '../platform';
+import {AppHeader, ChipRow, Screen, SearchField, TertiaryButton} from '../ui/primitives';
 import {RailShell, RailSplit, useRailNav} from '../ui/rail';
 import {useLayout} from '../ui/responsive';
 import {hit} from '../utils/search';
@@ -160,6 +161,7 @@ export const SheetsScreen = ({route}: Props) => {
     initial: (p.name.trim()[0] ?? '?').toUpperCase(),
     free: p.activeSheetId == null,
     sheet: p.activeSheetNumber || '',
+    name: p.name,
   }));
 
   const openSheet = (sh: Sheet) => () => {
@@ -172,20 +174,56 @@ export const SheetsScreen = ({route}: Props) => {
     go('SheetDetail', {id: sh.id});
   };
 
-  const renderCard = (sh: Sheet) => (
-    <SheetListCard
-      sheet={sh.type}
-      status={sh.status}
-      number={sh.number}
-      caption={captionFor(sh)}
-      units={derived(sh).totalUnits}
-      problem={app.issues.some(i => i.sheetId === sh.id && i.status === 'open')}
-      stale={isStaleDraft(sh)}
-      backlogged={
-        sh.status === 'completed' && sh.lines.some(l => l.status === 'backlogged')
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const canDelete = (sh: Sheet) => sh.status === 'draft' && sh.createdBy === me.id;
+  const askDelete = (sh: Sheet) => {
+    void (async () => {
+      const ok = await confirm({
+        title: t('sheetsDeleteDraftTitleFmt', {number: sh.number}),
+        body: t('sheetsDeleteDraftBody'),
+        ok: t('sheetsDeleteDraft'),
+        cancel: t('cancel'),
+        destructive: true,
+      });
+      if (!ok || deleting) return;
+      setDeleting(sh.id);
+      const err = await app.deleteDraft({sheet: sh.id});
+      setDeleting(null);
+      if (err) {
+        app.say(err);
+        return;
       }
-      go={openSheet(sh)}
-    />
+      app.say(t('sheetsDeleteDraftDoneFmt', {number: sh.number}));
+    })();
+  };
+
+  const renderCard = (sh: Sheet) => (
+    <>
+      <SheetListCard
+        sheet={sh.type}
+        status={sh.status}
+        number={sh.number}
+        caption={captionFor(sh)}
+        units={derived(sh).totalUnits}
+        problem={app.issues.some(i => i.sheetId === sh.id && i.status === 'open')}
+        stale={isStaleDraft(sh)}
+        backlogged={
+          sh.status === 'completed' && sh.lines.some(l => l.status === 'backlogged')
+        }
+        go={openSheet(sh)}
+      />
+      {canDelete(sh) ? (
+        <View style={styles.draftDelete}>
+          <TertiaryButton
+            label={t('sheetsDeleteDraft')}
+            icon="trash-2"
+            destructive
+            disabled={deleting != null}
+            onPress={() => askDelete(sh)}
+          />
+        </View>
+      ) : null}
+    </>
   );
 
   const syncState = live.busy
@@ -322,4 +360,5 @@ const makeStyles = (color: Colors) => ({
    * pills end at 188, the strip's border is at 198).
    */
   filters: {gap: space.x3},
+  draftDelete: {paddingTop: space.x2},
 });

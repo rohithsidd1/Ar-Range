@@ -3,6 +3,7 @@ import {loadSheetEvents} from '../../lib/cloud';
 import type {
   IssueKind,
   IssueResolution,
+  Sheet,
   SheetEvent,
   SheetType,
   ActionResult,
@@ -31,10 +32,14 @@ export const makeSheetActions = (ctx: ActionCtx) => {
     createSheet: async (input: {
       type: SheetType;
       note?: string;
-    }): Promise<string | null> => {
+    }): Promise<{id: string; number: string} | {error: string}> => {
       const blocked = perm('create_sheet');
-      if (blocked) return blocked;
-      return sheetResult(await api.createSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+      if (blocked) return {error: blocked};
+      const res = await api.createSheet(input, apiCtx());
+      if (!res.ok) return {error: res.error};
+      mergeSheetRow(res.data);
+      void refreshSheets();
+      return {id: res.data.id, number: res.data.number};
     },
     addSheetLine: async (input: {
       sheet: string;
@@ -62,6 +67,19 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       const blocked = perm('create_sheet');
       if (blocked) return blocked;
       return sheetResult(await api.openSheet(input, apiCtx()), mergeSheetRow, refreshSheets);
+    },
+    deleteDraftResult: async (input: {
+      sheet: string;
+    }): Promise<ActionResult> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return {error: blocked};
+      const res = await api.deleteDraft(input);
+      if (!res.ok) return {error: res.error, code: res.code, params: res.params};
+      const drop = (prev: Sheet[]) => prev.filter(x => x.id !== input.sheet);
+      setters.setSheets(drop);
+      snap.current = {...snap.current, sheets: drop(snap.current.sheets)};
+      void refreshSheets();
+      return {error: null};
     },
     assignSheetResult: async (input: {
       sheet: string;
@@ -176,6 +194,20 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       await refreshInventory(snap, setters);
       return null;
     },
+    // Picker taps "I kept it at the desk": stamps kept_by/kept_at and tells
+    // the managers. The item stays `awaiting_desk` — RECEIVED (by staff at
+    // the desk) remains the real receipt, so this never gates it.
+    claimBacklog: async (input: {
+      item: string;
+    }): Promise<string | null> => {
+      const blocked = perm('pick_sheet');
+      if (blocked) return blocked;
+      const res = await api.claimBacklogDesk(input);
+      if (!res.ok) return res.error;
+      mergeBacklogRow(res.data);
+      void refreshSheets();
+      return null;
+    },
     addBacklogLine: async (input: {
       sheet: string;
       item: string;
@@ -213,6 +245,8 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       (await actions.reassignSheetResult(input)).error,
     cancelSheet: async (input: Parameters<typeof actions.cancelSheetResult>[0]) =>
       (await actions.cancelSheetResult(input)).error,
+    deleteDraft: async (input: Parameters<typeof actions.deleteDraftResult>[0]) =>
+      (await actions.deleteDraftResult(input)).error,
     confirmReceipt: async (input: Parameters<typeof actions.confirmReceiptResult>[0]) =>
       (await actions.confirmReceiptResult(input)).error,
     confirmLine: async (input: Parameters<typeof actions.confirmLineResult>[0]) =>

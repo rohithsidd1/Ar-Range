@@ -115,9 +115,10 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
   const contextCards = (
     <>
       {itemCard}
-      {p.step === 2 ? (
-        <RackSheetCard rackCode={p.line.rackCode} qtyUnits={p.qtyUnits} />
-      ) : null}
+      {/* Single rack + sheet-says card for the count AND confirm steps.
+          `CountStep` used to draw its own copy of this card, so step 2
+          showed the rack twice. One source here, for both steps. */}
+      <RackSheetCard rackCode={p.line.rackCode} qtyUnits={p.qtyUnits} />
     </>
   );
 

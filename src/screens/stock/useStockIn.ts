@@ -11,13 +11,11 @@ import type {RackChoice} from './InLineEditor';
 import {fillWord, canFinish} from './shared';
 import {confirmRemoveLine, finishDoneSheet, finishInLine} from './flows';
 import {
-  findFreshDraft,
   liveLines,
   unitsOf,
   useFlashBanner,
   useOfferDraft,
   useParamSheet,
-  usePendingFirst,
   type PendingFirst,
   type StockApp,
 } from './shared';
@@ -73,7 +71,6 @@ export const useStockIn = (
   const [requestedSkuIds, setRequestedSkuIds] = useState<string[]>([]);
   const editorRef = useRef(editor);
   editorRef.current = editor;
-  const pendingFirst = useRef<PendingFirst | null>(null);
 
   const sheet = sheetId ? app.sheetById(sheetId) : undefined;
   const lines = liveLines(sheet);
@@ -137,10 +134,6 @@ export const useStockIn = (
     },
      [appRef, flashBanner, t],
   );
-  const finishAddLineRef = useRef(finishAddLine);
-  finishAddLineRef.current = finishAddLine;
-  usePendingFirst('in', setSheetId, finishAddLineRef, pendingFirst, appRef, app.sheets);
-
   const addLine = async () => {
     if (!editor || busy) {return;}
     const a = appRef.current;
@@ -168,7 +161,6 @@ export const useStockIn = (
         )
       : undefined;
     const args: PendingFirst = {
-      beforeIds: [],
       skuId: sku.id,
       skuName: sku.name,
       rackId: rack.id,
@@ -184,20 +176,14 @@ export const useStockIn = (
       await finishAddLine(current.id, current.number, args);
       return;
     }
-    args.beforeIds = a.myDrafts().map(x => x.id);
-    const err = await a.createSheet({type: 'in'});
-    if (err) {
+    const created = await a.createSheet({type: 'in'});
+    if ('error' in created) {
       setBusy(false);
-       flashBanner(t('stockNotCreated'), err);
+       flashBanner(t('stockNotCreated'), created.error);
       return;
     }
-    const created = findFreshDraft(appRef, 'in', args.beforeIds);
-    if (created) {
-      setSheetId(created.id);
-      await finishAddLine(created.id, created.number, args);
-      return;
-    }
-    pendingFirst.current = args;
+    setSheetId(created.id);
+    await finishAddLine(created.id, created.number, args);
   };
 
   const removeLine = (lineId: string, name: string) => {

@@ -5,6 +5,7 @@ import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../navigation/types';
 import {useAppData} from '../store/AppStore';
+import {useCameraAccess} from '../scan/useCameraAccess';
 import {useStrings} from '../i18n/useStrings';
 import {LANGS} from '../i18n/langStore';
 import {roleKey} from '../i18n/strings/users';
@@ -55,6 +56,7 @@ export const SettingsScreen = ({navigation}: Props) => {
   const t = useStrings();
   const go = useGo();
   const app = useAppData();
+  const {granted: cameraGranted} = useCameraAccess();
   const {color, pref, setPref} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [editing, setEditing] = useState(false);
@@ -214,15 +216,19 @@ export const SettingsScreen = ({navigation}: Props) => {
                 title={t('settingsCamera')}
                 // Round 3 #14: a status tag, not a toggle — and the row opens
                 // system Settings, where the permission actually lives. The tag
-                // carries the state, so there is no caption (`6 — Settings`
-                // draws `Camera` with the ON tag alone).
+                // used to be a hardcoded ON, which disagreed with the scanner
+                // on every phone that had refused: it now reads the live answer.
                 trailing={
                   <Pill
-                    text={t('settingsOn')}
-                    tone="ok"
+                    text={cameraGranted ? t('settingsOn') : t('settingsOff')}
+                    tone={cameraGranted ? 'ok' : 'neutral'}
                   />
                 }
-                onPress={() => void Linking.openSettings()}
+                onPress={() =>
+                  Linking.openSettings().catch(() => {
+                    app.say(t('somethingWrong'));
+                  })
+                }
               />
             </Card>
           </>

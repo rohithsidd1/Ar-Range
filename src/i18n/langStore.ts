@@ -46,4 +46,4 @@ export const currentLang = (): Lang => current;
  * `useStrings` does.
  */
 export const sharedTr = (key: string, params?: TrParams): string =>
-  tr(current(), key, params);
+  tr(currentLang(), key, params);

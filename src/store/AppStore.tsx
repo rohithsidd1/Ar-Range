@@ -11,16 +11,17 @@ import {Platform} from 'react-native';
 
 import * as api from '../lib/api';
 import {
-  translateError,
   loadGodown,
   loadMovementsBefore,
   loadSheets,
   loadTodayCounts,
+  mapPollDelta,
   snapshotSummary,
   type GodownSnapshot,
 } from '../lib/cloud';
+import {makeAuthActions} from './auth';
 import {supabase} from '../lib/supabase';
-import {clearToken, initPush} from '../push/push';
+import {initPush} from '../push/push';
 import type {PushData} from '../push/routing';
 import {tapLight} from '../platform';
 import {
@@ -66,6 +67,7 @@ import type {
   RackRequest,
   Sheet,
   SheetIssue,
+  SheetLine,
   Sku,
   StockMap,
   User,
@@ -121,6 +123,14 @@ const DataCtx = createContext<Omit<AppStore, 'toast' | 'banner' | 'actionSheet'>
   null,
 );
 const UiCtx = createContext<UiSlice | null>(null);
+type SessionSlice = Pick<AppStore, 'meId' | 'me' | 'can' | 'lang' | 'setLang' | 'ready' | 'godownName' | 'godownId' | 'sessionExpired' | 'accountDisabled' | 'login' | 'logout' | 'setGodownName' | 'pendingRoute' | 'setPendingRoute' | 'minVersion' | 'configNotice'>;
+type CatalogSlice = Pick<AppStore, 'racks' | 'skus' | 'skuRacks' | 'rackOverrides' | 'stock' | 'movements' | 'qty' | 'rackUnits' | 'rackSkus' | 'totalOf' | 'racksWith' | 'skuByCode' | 'skuByBar' | 'racksFor' | 'isLinked' | 'overridesFor' | 'availableOn' | 'racksHolding' | 'rackFillColor' | 'incomingUnits' | 'reservedUnits' | 'todayCount' | 'refreshTodayCount' | 'hasMoreHistory' | 'loadingMore' | 'loadMoreMovements'>;
+type WorkSlice = Pick<AppStore, 'sheets' | 'issues' | 'requests' | 'rackRequests' | 'backlog' | 'pickers' | 'notifications' | 'unreadCount' | 'atDeskUnits' | 'audit' | 'users' | 'sheetById' | 'linesFor' | 'derived' | 'activeSheets' | 'recentSheets' | 'myDrafts' | 'myActiveSheet' | 'freePickers' | 'openIssues' | 'pendingRequests' | 'pendingRackRequests' | 'awaitingDesk' | 'heldItems' | 'remainingOf' | 'isPickerOnly' | 'refreshCloud' | 'refreshSheets' | 'liveSummary' | 'cloudBusy' | 'cloudSyncedAt' | 'cloudError' | 'fetchSheetEvents' | 'lastUsedRack' | 'setLastUsedRack' | 'countMode' | 'setCountMode'>;
+type ActionsSlice = Omit<AppStore, keyof SessionSlice | keyof CatalogSlice | keyof WorkSlice | 'toast' | 'banner' | 'actionSheet'>;
+const SessionCtx = createContext<SessionSlice | null>(null);
+const CatalogCtx = createContext<CatalogSlice | null>(null);
+const WorkCtx = createContext<WorkSlice | null>(null);
+const ActionsCtx = createContext<ActionsSlice | null>(null);
 
 export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   children,
@@ -368,7 +378,98 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     return run;
   }, [announceNewNotifications]);
 
-  const refreshSheets = useCallback(async () => {
+  const pollSinceRef = useRef<string | null>(null);
+  const lastFullRef = useRef<number>(0);
+  const applyPollDelta = useCallback((delta: {
+    sheets: Sheet[]; lines: SheetLine[]; issues: SheetIssue[]; requests: CatalogRequest[];
+    rackRequests: RackRequest[]; backlog: BacklogItem[];
+    notifications: AppNotification[]; pickers: PickerStatus[];
+    stockPatch: {rackCode: string; skuCode: string; onHand: number; reserved: number}[] | null;
+  }) => {
+    const s = snap.current;
+    // Mapped rows only: raw poll rows never enter state (a sheet without its
+    // `lines` array crashes every derived selector on the next render).
+    if (delta.sheets.length > 0 || delta.lines.length > 0) {
+      const upsertLines = (cur: SheetLine[], add: SheetLine[]) => {
+        if (add.length === 0) return cur;
+        const byId = new Map(cur.map(x => [x.id, x]));
+        add.forEach(l => byId.set(l.id, l));
+        return [...byId.values()];
+      };
+      const lineBySheet = new Map<string, SheetLine[]>();
+      delta.lines.forEach(l => {
+        const a = lineBySheet.get(l.sheetId);
+        if (a) a.push(l);
+        else lineBySheet.set(l.sheetId, [l]);
+      });
+      const byId = new Map(s.sheets.map(x => [x.id, x]));
+      lineBySheet.forEach((ls, sid) => {
+        const cur = byId.get(sid);
+        if (cur) byId.set(sid, {...cur, lines: upsertLines(cur.lines, ls)});
+      });
+      delta.sheets.forEach(sh => {
+        const cur = byId.get(sh.id);
+        const extra = lineBySheet.get(sh.id) || [];
+        if (!cur) byId.set(sh.id, {...sh, lines: extra});
+        else byId.set(sh.id, {...sh, lines: upsertLines(cur.lines, extra)});
+      });
+      const next = [...byId.values()];
+      setSheets(next);
+      snap.current = {...snap.current, sheets: next};
+    }
+    if (delta.issues.length > 0) {
+      const byId = new Map(s.issues.map(x => [x.id, x]));
+      delta.issues.forEach(r => byId.set(r.id, r));
+      const next = [...byId.values()];
+      setIssues(next);
+      snap.current = {...snap.current, issues: next};
+    }
+    if (delta.requests.length > 0) {
+      const byId = new Map(s.requests.map(x => [x.id, x]));
+      delta.requests.forEach(r => byId.set(r.id, r));
+      const next = [...byId.values()];
+      setRequests(next);
+      snap.current = {...snap.current, requests: next};
+    }
+    if (delta.rackRequests.length > 0) {
+      const byId = new Map(s.rackRequests.map(x => [x.id, x]));
+      delta.rackRequests.forEach(r => byId.set(r.id, r));
+      const next = [...byId.values()];
+      setRackRequestsState(next);
+      snap.current = {...snap.current, rackRequests: next};
+    }
+    if (delta.backlog.length > 0) {
+      const byId = new Map(s.backlog.map(x => [x.id, x]));
+      delta.backlog.forEach(r => byId.set(r.id, r));
+      const next = [...byId.values()];
+      setBacklogState(next);
+      snap.current = {...snap.current, backlog: next};
+    }
+    if (delta.notifications.length > 0) {
+      announceNewNotifications(delta.notifications);
+      const byId = new Map(s.notifications.map(x => [x.id, x]));
+      delta.notifications.forEach(r => byId.set(r.id, r));
+      const next = [...byId.values()];
+      setNotifications(next);
+      snap.current = {...snap.current, notifications: next};
+    }
+    if (delta.pickers.length > 0) {
+      setPickers(delta.pickers);
+      snap.current = {...snap.current, pickers: delta.pickers};
+    }
+    if (delta.stockPatch && delta.stockPatch.length > 0) {
+      const next: StockMap = {...s.stock};
+      delta.stockPatch.forEach(p => {
+        const row = {...(next[p.rackCode] || {})};
+        row[p.skuCode] = {onHand: p.onHand, reserved: p.reserved, available: p.onHand - p.reserved, incoming: row[p.skuCode]?.incoming || 0};
+        next[p.rackCode] = row;
+      });
+      setStock(next);
+      snap.current = {...snap.current, stock: next};
+    }
+  }, [announceNewNotifications]);
+
+  const refreshSheetsFull = useCallback(async () => {
     const s = snap.current;
     if (!s.meId || !s.godownId) return 'Not signed in.';
     if (sheetsInflight.current) return sheetsInflight.current;
@@ -414,6 +515,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
           rackOverrides: loaded.rackOverrides,
         };
         setCloudSyncedAt(Date.now());
+        pollSinceRef.current = new Date().toISOString();
+        lastFullRef.current = Date.now();
         setCloudError(null);
         return null;
       } catch {
@@ -431,6 +534,31 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
     sheetsInflight.current = run;
     return run;
   }, [announceNewNotifications]);
+
+  const refreshSheets = useCallback(async (opts?: {full?: boolean}): Promise<string | null> => {
+    if (opts?.full) return refreshSheetsFull();
+    const s = snap.current;
+    if (!s.meId || !s.godownId) return 'Not signed in.';
+    if (Date.now() - lastFullRef.current > 10 * 60 * 1000 || !pollSinceRef.current) {
+      return refreshSheetsFull();
+    }
+    const since = pollSinceRef.current;
+    const res = await api.pollChanges({since});
+    if (!res.ok) return res.error;
+    const d = mapPollDelta(res.data as unknown as Record<string, unknown>, s.users, s.skus);
+    const rackById = new Map(s.racks.map(r => [r.id, r.code]));
+    const skuById = new Map(s.skus.map(x => [x.id, x.code]));
+    const stockPatch = d.stock.map(row => ({
+      rackCode: rackById.get(row.rack_id) || '',
+      skuCode: skuById.get(row.sku_id) || '',
+      onHand: row.qty_on_hand,
+      reserved: row.qty_reserved,
+    })).filter(p => p.rackCode && p.skuCode);
+    applyPollDelta({sheets: d.sheets, lines: d.lines, issues: d.issues, requests: d.requests, rackRequests: d.rackRequests, backlog: d.backlog, notifications: d.notifications, pickers: d.pickers, stockPatch});
+    pollSinceRef.current = d.serverTime;
+    setCloudSyncedAt(Date.now());
+    return null;
+  }, [applyPollDelta, refreshSheetsFull]);
 
   const refreshTodayCount = useCallback(async (): Promise<void> => {
     const gid = snap.current.godownId;
@@ -612,6 +740,8 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
         setNotifications,
         setRacks,
         setSkus,
+        setSkuRacks: setSkuRacksState,
+        setRackOverrides: setRackOverridesState,
         setUsers,
         setAudit,
         setStock,
@@ -626,6 +756,11 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
   const catalogActions = useMemo(() => makeCatalogActions(actx), [actx]);
   const miscActions = useMemo(() => makeMiscActions(actx), [actx]);
   const adminActions = useMemo(() => makeAdminActions(actx), [actx]);
+  const authActions = useMemo(() => makeAuthActions({
+    snap, applySnapshot: (d: GodownSnapshot) => applyRef.current(d), setCloudSyncedAt, setCloudError,
+    setSessionExpired, setAccountDisabled, setGodownNameState,
+    maybeRegisterPushToken, startPush, resetLocal, pushTokenRef, manualSignOut,
+  }), [maybeRegisterPushToken, resetLocal, startPush]);
 
   const dataValue = useMemo<
     Omit<AppStore, 'toast' | 'banner' | 'actionSheet'>
@@ -694,68 +829,7 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       refreshTodayCount,
       loadMoreMovements,
       liveSummary: () => liveSummaryRef.current,
-      login: async (email, password) => {
-        const e = email.trim().toLowerCase();
-        if (!e.includes('@')) return 'Email is required.';
-        if (!password) return 'Password is required.';
-        const {error} = await supabase.auth.signInWithPassword({
-          email: e,
-          password,
-        });
-        if (error) return translateError(error, currentLang());
-        const loaded = await loadGodown();
-        if (!loaded.ok) {
-          if (loaded.signOut) await supabase.auth.signOut();
-          if (loaded.error === 'This account is disabled. Ask admin.') {
-            setAccountDisabled(true);
-          }
-          return loaded.error;
-        }
-        applySnapshot(loaded.data);
-        setCloudSyncedAt(Date.now());
-        setCloudError(null);
-        setSessionExpired(false);
-        setAccountDisabled(false);
-        maybeRegisterPushToken();
-        startPush();
-        void supabase
-          .from('profiles')
-          .update({last_seen_at: new Date().toISOString()})
-          .eq('id', loaded.data.meId);
-        return null;
-      },
-      logout: async () => {
-        const token = pushTokenRef.current;
-        pushTokenRef.current = null;
-        manualSignOut.current = true;
-        try {
-          // Never hang sign-out on a lost token response: 3 s cap, then continue.
-          await Promise.race([
-            (async () => {
-              if (token) {
-                await api.unregisterDeviceToken({token});
-                await clearToken();
-              }
-            })(),
-            new Promise(resolve => setTimeout(resolve, 3000)),
-          ]);
-        } finally {
-          await supabase.auth.signOut();
-          resetLocal(false);
-        }
-      },
-      setGodownName: async name => {
-        const actor = snap.current.users.find(u => u.id === snap.current.meId);
-        if (!actor?.perms.manage_users) return 'Missing manage_users.';
-        const g = name.trim();
-        if (!g) return 'Godown name is required.';
-        const id = snap.current.godownId;
-        if (!id) return 'Godown is missing.';
-        const {error} = await supabase.from('godowns').update({name: g}).eq('id', id);
-        if (error) return translateError(error, currentLang());
-        setGodownNameState(g);
-        return null;
-      },
+      ...authActions,
       qty,
       rackUnits,
       rackSkus,
@@ -841,9 +915,67 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
       catalogActions,
       miscActions,
       sheetActions,
+      authActions,
       resetLocal,
     ],
   );
+
+  const sessionValue = useMemo<SessionSlice>(() => ({
+    meId: dataValue.meId, me: dataValue.me, can: dataValue.can, lang: dataValue.lang,
+    setLang: dataValue.setLang, ready: dataValue.ready, godownName: dataValue.godownName,
+    godownId: dataValue.godownId, sessionExpired: dataValue.sessionExpired,
+    accountDisabled: dataValue.accountDisabled, login: dataValue.login, logout: dataValue.logout,
+    setGodownName: dataValue.setGodownName, pendingRoute: dataValue.pendingRoute,
+    setPendingRoute: dataValue.setPendingRoute, minVersion: dataValue.minVersion,
+    configNotice: dataValue.configNotice,
+  }), [dataValue]);
+  const catalogValue = useMemo<CatalogSlice>(() => ({
+    racks: dataValue.racks, skus: dataValue.skus, skuRacks: dataValue.skuRacks,
+    rackOverrides: dataValue.rackOverrides, stock: dataValue.stock, movements: dataValue.movements,
+    qty: dataValue.qty, rackUnits: dataValue.rackUnits, rackSkus: dataValue.rackSkus,
+    totalOf: dataValue.totalOf, racksWith: dataValue.racksWith, skuByCode: dataValue.skuByCode,
+    skuByBar: dataValue.skuByBar, racksFor: dataValue.racksFor, isLinked: dataValue.isLinked,
+    overridesFor: dataValue.overridesFor, availableOn: dataValue.availableOn,
+    racksHolding: dataValue.racksHolding, rackFillColor: dataValue.rackFillColor,
+    incomingUnits: dataValue.incomingUnits, reservedUnits: dataValue.reservedUnits,
+    todayCount: dataValue.todayCount, refreshTodayCount: dataValue.refreshTodayCount,
+    hasMoreHistory: dataValue.hasMoreHistory, loadingMore: dataValue.loadingMore,
+    loadMoreMovements: dataValue.loadMoreMovements,
+  }), [dataValue]);
+  const workValue = useMemo<WorkSlice>(() => ({
+    sheets: dataValue.sheets, issues: dataValue.issues, requests: dataValue.requests,
+    rackRequests: dataValue.rackRequests, backlog: dataValue.backlog, pickers: dataValue.pickers,
+    notifications: dataValue.notifications, unreadCount: dataValue.unreadCount,
+    atDeskUnits: dataValue.atDeskUnits, audit: dataValue.audit, users: dataValue.users,
+    sheetById: dataValue.sheetById, linesFor: dataValue.linesFor, derived: dataValue.derived,
+    activeSheets: dataValue.activeSheets, recentSheets: dataValue.recentSheets,
+    myDrafts: dataValue.myDrafts, myActiveSheet: dataValue.myActiveSheet,
+    freePickers: dataValue.freePickers, openIssues: dataValue.openIssues,
+    pendingRequests: dataValue.pendingRequests, pendingRackRequests: dataValue.pendingRackRequests,
+    awaitingDesk: dataValue.awaitingDesk, heldItems: dataValue.heldItems,
+    remainingOf: dataValue.remainingOf, isPickerOnly: dataValue.isPickerOnly,
+    refreshCloud: dataValue.refreshCloud, refreshSheets: dataValue.refreshSheets,
+    liveSummary: dataValue.liveSummary, cloudBusy: dataValue.cloudBusy,
+    cloudSyncedAt: dataValue.cloudSyncedAt, cloudError: dataValue.cloudError,
+    fetchSheetEvents: dataValue.fetchSheetEvents, lastUsedRack: dataValue.lastUsedRack,
+    setLastUsedRack: dataValue.setLastUsedRack, countMode: dataValue.countMode,
+    setCountMode: dataValue.setCountMode,
+  }), [dataValue]);
+  const actionsValue = useMemo<ActionsSlice>(() => {
+    const {meId, me, can, lang, setLang, ready, godownName, godownId, sessionExpired,
+      accountDisabled, login, logout, setGodownName, pendingRoute, setPendingRoute,
+      minVersion, configNotice, racks, skus, skuRacks, rackOverrides, stock, movements,
+      qty, rackUnits, rackSkus, totalOf, racksWith, skuByCode, skuByBar, racksFor, isLinked,
+      overridesFor, availableOn, racksHolding, rackFillColor, incomingUnits, reservedUnits,
+      todayCount, refreshTodayCount, hasMoreHistory, loadingMore, loadMoreMovements,
+      sheets, issues, requests, rackRequests, backlog, pickers, notifications, unreadCount,
+      atDeskUnits, audit, users, sheetById, linesFor, derived, activeSheets, recentSheets,
+      myDrafts, myActiveSheet, freePickers, openIssues, pendingRequests, pendingRackRequests,
+      awaitingDesk, heldItems, remainingOf, isPickerOnly, refreshCloud, refreshSheets,
+      liveSummary, cloudBusy, cloudSyncedAt, cloudError, fetchSheetEvents, lastUsedRack,
+      setLastUsedRack, countMode, setCountMode, ...rest} = dataValue;
+    return rest;
+  }, [dataValue]);
 
   const uiValue = useMemo(
     () => ({
@@ -860,7 +992,15 @@ export const AppStoreProvider: React.FC<{children: React.ReactNode}> = ({
 
   return (
     <UiCtx.Provider value={uiValue}>
-      <DataCtx.Provider value={dataValue}>{children}</DataCtx.Provider>
+      <DataCtx.Provider value={dataValue}>
+        <SessionCtx.Provider value={sessionValue}>
+          <CatalogCtx.Provider value={catalogValue}>
+            <WorkCtx.Provider value={workValue}>
+              <ActionsCtx.Provider value={actionsValue}>{children}</ActionsCtx.Provider>
+            </WorkCtx.Provider>
+          </CatalogCtx.Provider>
+        </SessionCtx.Provider>
+      </DataCtx.Provider>
     </UiCtx.Provider>
   );
 };
@@ -871,15 +1011,38 @@ export const useAppData = () => {
   return ctx;
 };
 
+export const useSession = () => {
+  const ctx = useContext(SessionCtx);
+  if (!ctx) throw new Error('useSession outside provider');
+  return ctx;
+};
+
+export const useCatalog = () => {
+  const ctx = useContext(CatalogCtx);
+  if (!ctx) throw new Error('useCatalog outside provider');
+  return ctx;
+};
+
+export const useWork = () => {
+  const ctx = useContext(WorkCtx);
+  if (!ctx) throw new Error('useWork outside provider');
+  return ctx;
+};
+
+export const useActions = () => {
+  const ctx = useContext(ActionsCtx);
+  if (!ctx) throw new Error('useActions outside provider');
+  return ctx;
+};
+
 export const useAppUi = () => {
   const ctx = useContext(UiCtx);
   if (!ctx) throw new Error('useAppUi outside provider');
   return ctx;
 };
 
-// NOTE: `useApp` was removed in Prompt 14 Stage 1. Use `useAppData()` for
-// godown state/selectors/actions and `useAppUi()` only where toast, banner
-// or actionSheet are read or set, so a toast never re-renders data screens.
+// Use `useSession`/`useCatalog`/`useWork`/`useActions` for data and `useAppUi()`
+// only where toast, banner or actionSheet are read or set.
 
 export const moveTypeLabel = (type: Movement['type']) =>
   type === 'out'

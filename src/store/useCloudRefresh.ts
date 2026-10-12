@@ -2,7 +2,7 @@ import {useCallback} from 'react';
 import {AppState} from 'react-native';
 import {useFocusEffect} from '@react-navigation/native';
 
-import {clockLabel, useAppData} from './AppStore';
+import {clockLabel, useActions, useWork} from './AppStore';
 import {error as hapticError, success as hapticSuccess, tapLight} from '../platform';
 
 export type RefreshMode = 'full' | 'sheets';
@@ -32,8 +32,11 @@ export const recordTouch = (): void => {
   }
 };
 
+const FOREGROUND_FULL_MS = 10 * 60 * 1000;
+let lastBackgroundAt: number | null = null;
+
 export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
-  const {refreshCloud, refreshSheets} = useAppData();
+  const {refreshCloud, refreshSheets} = useWork();
   const refresh = mode === 'full' ? refreshCloud : refreshSheets;
   useFocusEffect(
     useCallback(() => {
@@ -56,7 +59,13 @@ export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
       wakeListeners.add(wake);
       void refresh();
       const sub = AppState.addEventListener('change', next => {
-        if (next === 'active') void refresh();
+        if (next === 'background' || next === 'inactive') lastBackgroundAt = Date.now();
+        if (next === 'active') {
+          const away = lastBackgroundAt == null ? 0 : Date.now() - lastBackgroundAt;
+          lastBackgroundAt = null;
+          if (mode === 'sheets' && away > FOREGROUND_FULL_MS) void refreshSheets({full: true});
+          else void refresh();
+        }
       });
       schedule(ACTIVE_MS);
       return () => {
@@ -70,9 +79,8 @@ export function useCloudRefresh(enabled = true, mode: RefreshMode = 'sheets') {
 }
 
 export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
-  // Takes store fields individually so a toast (UiCtx) never re-runs this hook.
-  const {refreshCloud, refreshSheets, say, liveSummary, cloudBusy, cloudError, cloudSyncedAt} =
-    useAppData();
+  const {refreshCloud, refreshSheets, liveSummary, cloudBusy, cloudError, cloudSyncedAt} = useWork();
+  const {say} = useActions();
   useCloudRefresh(enabled, mode);
   const onReload = useCallback(async () => {
     if (!enabled) return;
@@ -82,7 +90,7 @@ export function useLiveReload(enabled = true, mode: RefreshMode = 'sheets') {
       setTimeout(() => resolve('Could not reach the godown.'), 15000),
     );
     const err = await Promise.race([
-      mode === 'full' ? refreshCloud() : refreshSheets(),
+      mode === 'full' ? refreshCloud() : refreshSheets({full: true}),
       timeout,
     ]);
     if (err) {

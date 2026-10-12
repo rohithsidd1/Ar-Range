@@ -17,7 +17,7 @@ import {
 import {useGo, useTabRoot} from '../navigation/go';
 import {useInkHeaderStatusBar} from '../navigation/statusBar';
 
-import {useAppData} from '../store/AppStore';
+import {useWork} from '../store/AppStore';
 import {useLiveReload, type RefreshMode} from '../store/useCloudRefresh';
 import {
   bottomClearance,
@@ -86,6 +86,25 @@ const layoutIconToText = 12;
 
 /** Ring for a round button sitting on an ink surface. Measured 45 % white. */
 const onInkRing = 'rgba(255,255,255,0.45)';
+
+/**
+ * Theme-aware on-ink ring/meta: the inverted header is ink in light mode
+ * (near-black) and paper-light in dark mode (ink token flips), so a fixed
+ * white ring/text vanishes in dark mode. Deriving from `color.onInk`
+ * (white in light, near-black in dark) keeps contrast in both schemes.
+ */
+const onInkRingFor = (color: Colors): string =>
+  typeof color.onInk === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.onInk)
+    ? `${color.onInk}73`
+    : onInkRing;
+const onInkTrackFor = (color: Colors): string =>
+  typeof color.onInk === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.onInk)
+    ? `${color.onInk}40`
+    : 'rgba(255,255,255,0.25)';
+const onInkSecondaryFor = (color: Colors): string =>
+  typeof color.onInk === 'string' && /^#[0-9a-fA-F]{6}$/.test(color.onInk)
+    ? `${color.onInk}B3`
+    : color.n600;
 
 /* ------------------------------------------------------------------ */
 /* Press feedback — delegated to the platform layer.                   */
@@ -813,7 +832,7 @@ export const Screen: React.FC<{
   const liveOn = !!live;
   const internal = useLiveReload(liveOn && !list, mode);
   const {onReload, busy, failed, syncBit} = liveState ?? internal;
-  const app = useAppData();
+  const app = useWork();
   // `go` rather than `navigation.navigate`: this shell is a tab root, so a bare
   // 'Notifications' would bubble to the tab navigator, which has no such route,
   // and be dropped. `go` resolves the owning tab.
@@ -1196,6 +1215,9 @@ export const ChipRow: React.FC<{
         android_ripple={ripple(color)}
         style={state => [
           styles.chipPill,
+          // Scrolling pills keep their full width and never truncate:
+          // flexShrink 0 so a long label scrolls instead of going to ….
+          !equal && styles.chipPillScroll,
           equal && styles.chipPillEqual,
           {borderColor: on ? color.ink : color.divider},
           on && {backgroundColor: s.text.primary},
@@ -1598,7 +1620,7 @@ export const Pill: React.FC<{
       style={[
         styles.pill,
         onInk
-          ? {backgroundColor: 'transparent', borderWidth: 1, borderColor: onInkRing}
+          ? {backgroundColor: 'transparent', borderWidth: 1, borderColor: onInkRingFor(color)}
           : outline
             ? {backgroundColor: color.paper, borderWidth: 1, borderColor: color.ink}
             : {backgroundColor: color.tint[name]},
@@ -1808,8 +1830,8 @@ export const FillBar: React.FC<{
   const tr = useStrings();
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
-  const levelColor = onInk ? color.paper : fillLevelColor(color, level);
-  const track = onInk ? 'rgba(255,255,255,0.25)' : color.n200;
+  const levelColor = onInk ? color.onInk : fillLevelColor(color, level);
+  const track = onInk ? onInkTrackFor(color) : color.n200;
   const filledCount = fillSegments[level];
   // The word carries the level, not the segment: `8 — List` draws Low in amber
   // text and Full in red while Half, High and Empty stay ink, and `21 — Rack
@@ -2201,7 +2223,9 @@ export const InvertedHeader: React.FC<{
   topInset = 0,
 }) => {
   const tr = useStrings();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const metaSecondary = onInkSecondaryFor(color);
   // Ink block, 24 bottom radius, 20 padding, 12 gaps: 40 button row, 24/30
   // title in two lines, tag row, then the 28 meta row with its unit pill.
   return (
@@ -2249,9 +2273,9 @@ export const InvertedHeader: React.FC<{
         {meta ? (
           <View style={styles.invertedMetaRow}>
             {metaIcon ? (
-              <Icon name={metaIcon} size={buttonMetrics.roundIcon} color={mono.disabled} />
+              <Icon name={metaIcon} size={buttonMetrics.roundIcon} color={metaSecondary} />
             ) : null}
-            <T v="caption" numberOfLines={1} style={styles.invertedMeta}>
+            <T v="caption" numberOfLines={1} style={{color: metaSecondary}}>
               {meta}
             </T>
           </View>
@@ -2572,6 +2596,7 @@ export const RoundButton: React.FC<{
 }> = ({icon, onPress, label, disabled, filled, onInk, muted}) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
+  const inkRing = onInkRingFor(color);
   return (
     <Pressable
       onPress={disabled ? undefined : onPress}
@@ -2588,7 +2613,7 @@ export const RoundButton: React.FC<{
         styles.roundBtn,
         filled && styles.roundBtnFilled,
         muted && styles.roundBtnMuted,
-        onInk && styles.roundBtnOnInk,
+        onInk && {backgroundColor: 'transparent', borderColor: inkRing},
         disabled && styles.disabled,
         pressedStyle('icon')(state),
       ]}>
@@ -2599,7 +2624,7 @@ export const RoundButton: React.FC<{
           disabled
             ? color.n700
             : onInk
-              ? onInkToken.text
+              ? color.onInk
               : filled
                 ? color.onInk
                 : color.ink
@@ -3876,10 +3901,10 @@ const makeStyles = (color: Colors) => {
       backgroundColor: color.sunken,
       borderColor: color.sunken,
     },
-    /** Transparent disc with a 45 % white ring, for use on ink. */
+    /** Transparent disc with a theme-aware on-ink ring, for use on ink. */
     roundBtnOnInk: {
       backgroundColor: 'transparent',
-      borderColor: onInkRing,
+      borderColor: onInkRingFor(color),
     },
     /* Success plate — the green disc on a successful scan read. */
     successPlate: {
@@ -3964,14 +3989,15 @@ const makeStyles = (color: Colors) => {
       justifyContent: 'space-between' as const,
       gap: space.x3,
     },
-    /** Meta line on ink: a glyph then 13/18 in disabled grey. */
+    /** Meta line on ink: a glyph then 13/18 in on-ink secondary (themed, so
+        dark mode — where ink flips light — keeps contrast). */
     invertedMetaRow: {
       flexDirection: 'row' as const,
       alignItems: 'center' as const,
       gap: space.x2,
       minWidth: 0,
     },
-    invertedMeta: {color: mono.disabled},
+    invertedMeta: {color: onInkSecondaryFor(color)},
     /** Trailing unit pill: 28 high, 12 sides. */
     invertedPill: {
       height: slots.invertedUnitPill,
@@ -4063,6 +4089,8 @@ const makeStyles = (color: Colors) => {
       gap: space.x2,
     },
     chipPillEqual: {flex: 1, minWidth: 0},
+    /** Scrolling pill: content width, never squeezed, never ellipsis. */
+    chipPillScroll: {flexShrink: 0},
     chipPill: {
       height: buttonMetrics.chip,
       paddingHorizontal: buttonMetrics.chipPadding,

@@ -25,7 +25,8 @@ import {
   type PushNavigation,
 } from './src/push/routing';
 import {ScanSourceProvider, useScanSource} from './src/scan/ScanSourceProvider';
-import {AppStoreProvider, useAppData} from './src/store/AppStore';
+import {AppStoreProvider, useAppData, useSession, useWork} from './src/store/AppStore';
+import {useStrings} from './src/i18n/useStrings';
 import {isPickerOnly} from './src/store/selectors';
 import {ErrorBoundary, withBoundary} from './src/ui/ErrorBoundary';
 import {
@@ -150,7 +151,7 @@ export const shellModeFor = (
  * options and `headerless.test.ts` fails if one ever loses them.
  */
 function RootNavigator() {
-  const app = useAppData();
+  const app = useSession();
   const {color} = useTheme();
   // Memoised on the palette only: a store refresh must not hand the
   // navigator a fresh options object (let alone a fresh tree) to diff.
@@ -227,7 +228,9 @@ function StaffRoot() {
 }
 
 function StaffTabs() {
-  const app = useAppData();
+  const app = useWork();
+  const t = useStrings();
+  const {lang} = useSession();
   const {color} = useTheme();
   const tabs = useMemo(() => tabScreenOptions(color), [color]);
   // Tab badge: open issues + pending requests + picked-but-not-received OUT
@@ -242,18 +245,23 @@ function StaffTabs() {
     // is rendered by `platform/tabbar`, which is why it is a `tabBar` prop.
     // No per-tab hiding: details live at the root above us.
     <Tab.Navigator
+      // Remount tabs on language change so bottom-nav labels (which live in
+      // navigator options / descriptors) re-resolve in the new language.
+      // Without the key the navigator caches descriptors and the bar keeps
+      // the old words while every screen already switched.
+      key={lang}
       initialRouteName="HomeTab"
       tabBar={props => <TabBar {...props} />}
       screenOptions={tabs}>
-      <Tab.Screen name="HomeTab" component={HomeB} options={{title: 'Home'}} />
-      <Tab.Screen name="SheetsTab" component={SheetsB} options={{title: 'Sheets'}} />
+      <Tab.Screen name="HomeTab" component={HomeB} options={{title: t('homeWord')}} />
+      <Tab.Screen name="SheetsTab" component={SheetsB} options={{title: t('navSheets')}} />
       <Tab.Screen
         name="InboxTab"
         component={InboxB}
-        options={{title: 'Inbox', tabBarBadge: badge || undefined}}
+        options={{title: t('navInbox'), tabBarBadge: badge || undefined}}
       />
-      <Tab.Screen name="StockTab" component={StockB} options={{title: 'Stock'}} />
-      <Tab.Screen name="MoreTab" component={MoreB} options={{title: 'More'}} />
+      <Tab.Screen name="StockTab" component={StockB} options={{title: t('navStock')}} />
+      <Tab.Screen name="MoreTab" component={MoreB} options={{title: t('navMore')}} />
     </Tab.Navigator>
   );
 }
@@ -274,8 +282,8 @@ function PendingRouteGate() {
 }
 
 function AppContent() {
-  const {ready: storeReady, minVersion, configNotice, refreshCloud, me} =
-    useAppData();
+  const {ready: storeReady, minVersion, configNotice, me} = useSession();
+  const {refreshCloud} = useWork();
   const {ready: themeReady} = useTheme();
   /*
     Android back. One handler for whichever shell is mounted: the staff tabs

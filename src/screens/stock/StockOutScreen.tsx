@@ -1,9 +1,12 @@
 import React, {useState} from 'react';
+import {View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData, useAppUi} from '../../store/AppStore';
 import {useLiveReload} from '../../store/useCloudRefresh';
+import {useThemedStyles, type Colors} from '../../theme';
+import {space} from '../../theme/tokens';
 import {
   AppHeader,
   BottomBar,
@@ -16,11 +19,12 @@ import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {OutLineEditor} from './OutLineEditor';
 import {RackPickerPanel} from './RackPickerPanel';
-import {tapLight} from '../../platform';
+import {confirm, tapLight} from '../../platform';
 import {AddItemsSheet} from './AddItemsSheet';
-import {AddAnotherItem} from './StockPieces';
+import {AddAnotherItem, PickerChips} from './StockPieces';
 import {UnknownCodeCard} from './StockStates';
 import {CloseDraftSheet, DraftResumeSheet} from './StockSheets';
+import {ReadyCard} from './StockStates';
 import {StockBody, StockHeader} from './StockBody';
 import {canFinish} from './shared';
 import {useStockOut} from './useStockOut';
@@ -46,6 +50,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
   const t = useStrings();
   const app = useAppData();
   const ui = useAppUi();
+  const styles = useThemedStyles(makeStyles);
   const live = useLiveReload(true, 'sheets');
   const [query, setQuery] = useState('');
   /**
@@ -68,6 +73,11 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     lines,
     lineUnits,
     busy,
+    assignBusy,
+    assigning,
+    picker,
+    setPicker,
+    free,
     identified,
     cells,
     editor,
@@ -77,10 +87,12 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     accept,
     neverReceived,
     clearNeverReceived,
+    closeTiles,
     openEditor,
     addLine,
     removeLine,
     finish,
+    assign,
     close,
     keepDraft,
     cancelAndLeave,
@@ -104,11 +116,62 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     );
   }
 
-  const bar = (
+  const [deletingDraft, setDeletingDraft] = useState(false);
+  const deleteCurrentDraft = () => {
+    const target = sheet;
+    if (!target || target.status !== 'draft' || target.createdBy !== app.meId || deletingDraft) return;
+    void (async () => {
+      const ok = await confirm({
+        title: t('sheetsDeleteDraftTitleFmt', {number: target.number}),
+        body: t('sheetsDeleteDraftBody'),
+        ok: t('sheetsDeleteDraft'),
+        cancel: t('cancel'),
+        destructive: true,
+      });
+      if (!ok) return;
+      setDeletingDraft(true);
+      const err = await app.deleteDraft({sheet: target.id});
+      setDeletingDraft(false);
+      if (err) {
+        app.say(err);
+        return;
+      }
+      app.say(t('sheetsDeleteDraftDoneFmt', {number: target.number}));
+      navigation.goBack();
+    })();
+  };
+  const onDeleteDraft =
+    sheet?.status === 'draft' && sheet.createdBy === app.meId ? deleteCurrentDraft : undefined;
+
+  const picked = free.find(p => p.userId === picker)?.name ?? '';
+
+  const bar = assigning ? (
+    <BottomBar>
+      <View style={styles.pair}>
+        <View style={styles.cell}>
+          <PrimaryButton
+            variant="outline"
+             label={t('stockLeave')}
+            onPress={() => navigation.goBack()}
+          />
+        </View>
+        <View style={styles.cell}>
+          <PrimaryButton
+             label={t('stockAssignFmt', {name: picked})}
+            onPress={() => {
+              void assign();
+            }}
+            busy={assignBusy}
+            disabled={!picker}
+          />
+        </View>
+      </View>
+    </BottomBar>
+  ) : (
     <BottomBar>
       <PrimaryButton
          label={t('stockDone')}
-         secondLine={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
+        secondLine={t(lines.length === 1 ? 'stockLinesMetaOneFmt' : 'stockLinesMetaFmt', {n: lines.length, units: lineUnits.toLocaleString('en-IN')})}
         onPress={() => {
           void finish();
         }}
@@ -128,7 +191,7 @@ export const StockOutScreen = ({navigation, route}: Props) => {
       scroll={false}
       bodyBottom={0}
       footer={bar}
-      header={<StockHeader direction="out" sheet={sheet} onClose={close} />}>
+      header={<StockHeader direction="out" sheet={sheet} onClose={close} onDelete={onDeleteDraft} />}>
       <StockBody
         sheet={sheet}
         paused={!!identified || !!editor || !!ui.banner || !!neverReceived}
@@ -158,9 +221,20 @@ export const StockOutScreen = ({navigation, route}: Props) => {
               selected={flow.preRack}
               reservingSheets={reservingSheets}
               onPick={code => openEditor(identified, code)}
+              onClose={closeTiles}
             />
           ) : (
             <Stack gap="x3">
+              {assigning ? (
+                <>
+                  <ReadyCard lines={lines.length} units={lineUnits} />
+                  <PickerChips
+                    pickers={free}
+                    selected={picker}
+                    onPick={setPicker}
+                  />
+                </>
+              ) : null}
               {lines.length === 0 ? (
                 /*
                   Nothing counted yet, so there is no list of rows that DELETE:
@@ -274,3 +348,8 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     </Screen>
   );
 };
+
+const makeStyles = (_color: Colors) => ({
+  pair: {flexDirection: 'row' as const, gap: space.x3},
+  cell: {flex: 1, minWidth: 0},
+});

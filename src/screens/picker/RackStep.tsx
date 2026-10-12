@@ -1,13 +1,13 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {Linking, Pressable, StyleSheet, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
-  useCameraPermission,
   useCodeScanner,
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
 
+import {useCameraAccess} from '../../scan/useCameraAccess';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
@@ -54,7 +54,7 @@ export const PickerFinder: React.FC<{
   const arm = {width: finder.corner, height: finder.corner};
   const focused = useIsFocused();
   const device = useCameraDevice('back');
-  const {hasPermission, requestPermission} = useCameraPermission();
+  const {granted} = useCameraAccess();
   const [torch, setTorch] = useState(false);
 
   const onCodeRef = useRef(onCode);
@@ -63,11 +63,6 @@ export const PickerFinder: React.FC<{
   onRackRef.current = onRackToken;
   const pausedRef = useRef(paused);
   pausedRef.current = paused;
-
-  useEffect(() => {
-    if (hasPermission) return;
-    requestPermission();
-  }, [hasPermission, requestPermission]);
 
   const accept = (raw: string) => {
     const code = raw.trim();
@@ -97,7 +92,7 @@ export const PickerFinder: React.FC<{
       if (value) acceptDedup(value);
     },
   });
-  const showCamera = !!device && hasPermission;
+  const showCamera = !!device && granted;
 
   return (
     <View
@@ -178,8 +173,8 @@ export const RackStep = ({
   const tr = useStrings();
   const styles = useThemedStyles(makeStyles);
   const press = pressFeedback('pill', color.divider);
-  const {hasPermission} = useCameraPermission();
-  const cameraOff = !hasPermission;
+  const {granted} = useCameraAccess();
+  const cameraOff = !granted;
   const wrong = rackBanner != null;
 
   return (
@@ -239,7 +234,7 @@ export const RackStep = ({
           <View style={styles.modeBtns}>
             <PrimaryButton
               label={tr('openSettingsBtn')}
-              onPress={() => void Linking.openSettings()}
+              onPress={() => Linking.openSettings().catch(() => {})}
               picker
             />
           </View>

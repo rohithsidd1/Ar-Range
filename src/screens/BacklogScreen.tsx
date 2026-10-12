@@ -1,5 +1,5 @@
 import {useGo} from '../navigation/go';
-import React, {useEffect, useState} from 'react';
+import React, {useState} from 'react';
 import {Pressable, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
@@ -26,6 +26,7 @@ import {T} from '../ui/T';
 import {Icon} from '../ui/Icon';
 import {confirm} from '../platform';
 import {tapLight} from '../platform/haptics';
+import {atTime} from './inbox/shared';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Backlog'> & {
   embedded?: boolean;
@@ -189,25 +190,9 @@ export const BacklogScreen = ({navigation, embedded}: Props) => {
   };
 
   const [selected, setSelected] = useState<string[]>([]);
-  const [pending, setPending] = useState<{
-    beforeIds: string[];
-    itemIds: string[];
-  } | null>(null);
+  const [pending, setPending] = useState(false);
   const [receiving, setReceiving] = useState<string | null>(null);
   const [writingOff, setWritingOff] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!pending) return;
-    const fresh = app
-      .myDrafts()
-      .filter(s => s.type === 'in' && !pending.beforeIds.includes(s.id))
-      .sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
-    if (fresh) {
-      const ids = pending.itemIds;
-      setPending(null);
-      go('StockIn', {sheetId: fresh.id, backlogIds: ids});
-    }
-  }, [pending, go, app]);
 
   if (!app.can('create_sheet') && !app.can('resolve_issue')) {
     return (
@@ -237,14 +222,16 @@ export const BacklogScreen = ({navigation, embedded}: Props) => {
 
   const startSheet = async () => {
     if (selected.length === 0 || pending) return;
-    const beforeIds = app.myDrafts().map(s => s.id);
-    const err = await app.createSheet({type: 'in'});
-    if (err) {
-      app.say(err);
+    const ids = selected;
+    setPending(true);
+    const created = await app.createSheet({type: 'in'});
+    setPending(false);
+    if ('error' in created) {
+      app.say(created.error);
       return;
     }
-    setPending({beforeIds, itemIds: selected});
     setSelected([]);
+    go('StockIn', {sheetId: created.id, backlogIds: ids});
   };
 
   const toggle = (id: string) => {
@@ -265,6 +252,14 @@ export const BacklogScreen = ({navigation, embedded}: Props) => {
         <Stack gap="x3">
           {awaiting.map(item => {
             const picker = pickerOf(app, item);
+            // The picker's "kept at the desk" claim, if any: who and when, so
+            // RECEIVED is tapped against a name — but the claim never gates
+            // it. No claim yet reads as still on the way.
+            const kept = item.keptByName
+              ? `${t('backlogKeptByFmt', {name: item.keptByName})}${
+                  item.keptAt ? ` · ${atTime(item.keptAt)}` : ''
+                }`
+              : t('backlogOnWay');
             return (
               <Card key={item.id} gapless>
                 <Stack gap="x2">
@@ -275,6 +270,12 @@ export const BacklogScreen = ({navigation, embedded}: Props) => {
                     {`${item.qtyUnits} ${t('units')}${
                       picker ? ` · ${picker}` : ''
                     } · ${item.sourceSheetNumber}`}
+                  </T>
+                  <T
+                    v="caption"
+                    color={item.keptByName ? 'ok' : 'secondary'}
+                    numberOfLines={2}>
+                    {kept}
                   </T>
                   <PrimaryButton
                     label={t('backlogReceivedBtn')}

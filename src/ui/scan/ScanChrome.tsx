@@ -1,13 +1,13 @@
-import React, {useEffect, useRef, useState} from 'react';
+import React, {useRef, useState} from 'react';
 import {Linking, Pressable, StyleSheet, TextInput, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
-  useCameraPermission,
   useCodeScanner,
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
 
+import {useCameraAccess} from '../../scan/useCameraAccess';
 import {useAppData} from '../../store/AppStore';
 import {useStrings} from '../../i18n/useStrings';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
@@ -77,7 +77,7 @@ export const ScanChrome: React.FC<{
   const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();
   const device = useCameraDevice('back');
-  const {hasPermission, requestPermission} = useCameraPermission();
+  const {granted} = useCameraAccess();
 
   const lastAt = useRef(0);
   const lastCode = useRef('');
@@ -112,16 +112,10 @@ export const ScanChrome: React.FC<{
   const acceptRef = useRef(accept);
   acceptRef.current = accept;
 
-  // The launch-time permission request is gone, so this screen asks on
-  // mount when the OS has never been asked. A refusal is never re-asked —
-  // the plate shows the Camera-off card with Open settings instead. The answer
-  // is no longer printed on the plate: it was a development-only readout drawn
-  // over the live preview, and on a device that line is the first thing anyone
-  // sees with the camera on.
-  useEffect(() => {
-    if (Camera.getCameraPermissionStatus() !== 'not-determined') return;
-    void requestPermission();
-  }, [requestPermission]);
+  // The ask lives in useCameraAccess: it fires when the OS was never asked
+  // and re-reads the answer on every focus, so granting in system Settings
+  // reaches this plate. A refusal is never re-asked — the plate shows the
+  // Camera-off card with Open settings instead.
 
   const scanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
@@ -155,7 +149,7 @@ export const ScanChrome: React.FC<{
             hintIcon={paused ? 'pause' : 'scan-line'}
             state={paused ? 'paused' : 'live'}
             camera={
-              device && hasPermission ? (
+              device && granted ? (
                 <Camera
                   style={StyleSheet.absoluteFill}
                   device={device}
@@ -201,7 +195,7 @@ export const CameraOff: React.FC = () => {
         {tr('cameraOffForApp')}
       </T>
       <Pressable
-        onPress={() => Linking.openSettings()}
+        onPress={() => Linking.openSettings().catch(() => {})}
         accessibilityRole="button"
          accessibilityLabel={tr('openSystemSettings')}
         android_ripple={rippleFor('pill', color.paper)}
@@ -246,7 +240,7 @@ export const CameraOffCard: React.FC<CameraOffCardProps> = ({title, body}) => {
           {body}
         </T>
         <View style={styles.offActions}>
-           <PrimaryButton label={tr('openSettings')} onPress={() => Linking.openSettings()} />
+           <PrimaryButton label={tr('openSettings')} onPress={() => Linking.openSettings().catch(() => {})} />
         </View>
       </View>
     </Card>

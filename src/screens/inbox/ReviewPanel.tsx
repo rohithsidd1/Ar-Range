@@ -193,17 +193,22 @@ export const ReviewPanel = ({
             </T>
           ) : null}
 
-          <PrimaryButton
-             label={t('inboxApprove')}
-            onPress={approve}
-            busy={busy}
-            disabled={rackSel.length === 0}
-          />
-          <BottomSheetAction
-             label={`${t('inboxReject')}…`}
-            kind="accent"
-            onPress={() => setRejecting(true)}
-          />
+          {/* Fixed-like bottom bar with divider: the commit actions sit under
+              a hairline, separated from the form, so they read as the sheet's
+              footer rather than another row in the scroll. */}
+          <View style={styles.sheetFooter}>
+            <PrimaryButton
+              label={t('inboxApprove')}
+              onPress={approve}
+              busy={busy}
+              disabled={rackSel.length === 0}
+            />
+            <BottomSheetAction
+              label={`${t('inboxReject')}…`}
+              kind="accent"
+              onPress={() => setRejecting(true)}
+            />
+          </View>
         </Stack>
       </Stack>
 
@@ -260,5 +265,12 @@ const makeStyles = (color: Colors) => ({
     borderRadius: 12,
     borderWidth: 1,
     borderColor: color.divider,
+  },
+  /** Sheet footer: divider above the commit actions. */
+  sheetFooter: {
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+    paddingTop: space.x3,
+    gap: space.x2,
   },
 });

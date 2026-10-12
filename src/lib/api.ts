@@ -125,7 +125,17 @@ const rpc = async <T>(
     )) as {data: unknown; error: {message?: string; code?: string; details?: string} | null};
     if (error) {
       void handleAuthError(error.message ?? '');
+      if (__DEV__) {
+        console.log(
+          '[rpc-error]',
+          name,
+          JSON.stringify({message: error.message ?? null, code: error.code ?? null, details: error.details ?? null}),
+        );
+      }
       return {data: null, error: translateError(error, currentLang()), code: serverErrorCode(error), params: errorDetails(error.details)};
+    }
+    if (__DEV__ && (name === 'delete_draft' || name === 'poll_changes')) {
+      console.log('[rpc-ok]', name, JSON.stringify(data)?.slice(0, 200) ?? 'null');
     }
     return {data: data as T | null, error: null};
   } catch (e) {
@@ -200,6 +210,16 @@ export async function removeSheetLine(input: {
     rec => mapSheetLine(rec, ''),
     'Could not remove line.',
   );
+}
+
+export async function deleteDraft(input: {
+  sheet: string;
+}): Promise<ApiVoid> {
+  const res = await rpc<void>('delete_draft', {p_sheet: input.sheet});
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
 }
 
 export async function openSheet(
@@ -490,6 +510,17 @@ export async function receiveBacklog(
   );
 }
 
+export async function claimBacklogDesk(
+  input: {item: string},
+): Promise<ApiResult<BacklogItem>> {
+  return callRow(
+    'claim_backlog_desk',
+    {p_item: input.item},
+    rec => mapBacklogItem(rec),
+    'Could not mark kept at desk.',
+  );
+}
+
 export async function addBacklogLine(
   input: {
     sheet: string;
@@ -653,6 +684,26 @@ export async function setMyLang(input: {
   return {ok: true};
 }
 
+type FunctionsHttpError = {name: string; context: {json: () => Promise<{error?: string; params?: Record<string, string | number | null | undefined>} | null>}; message?: string};
+
+const functionsError = async (error: unknown, lang: Lang): Promise<ApiErr> => {
+  const http = error as Partial<FunctionsHttpError> | null;
+  if (http && http.name === 'FunctionsHttpError' && http.context && typeof http.context.json === 'function') {
+    try {
+      const body = await http.context.json();
+      if (body && typeof body.error === 'string' && body.error) {
+        return {ok: false, error: translateError({message: body.error}, lang), code: body.error, params: body.params as ApiErr['params']};
+      }
+    } catch {
+      // Fall through to the generic mapping below.
+    }
+  }
+  const message = error instanceof Error ? error.message : (error as {message?: string} | null)?.message ?? '';
+  void handleAuthError(message);
+  return {ok: false, error: translateError({message}, lang)};
+};
+
+// Do not flip ADMIN_FUNCTIONS here. Deploy supabase/functions/admin-users first, then flip it.
 export async function createStaff(input: {
   name: string;
   email: string;
@@ -673,15 +724,13 @@ export async function createStaff(input: {
         }) as PromiseLike<{data: unknown; error: {message?: string} | null}>,
       );
       if (error) {
-        void handleAuthError(error.message ?? '');
-        return {ok: false, error: translateError(error, currentLang())};
+        return functionsError(error, currentLang());
       }
       const id = typeof data === 'string' ? data : (data as {id?: string})?.id;
       if (!id || typeof id !== 'string') return {ok: false, error: 'Could not create user.'};
       return {ok: true, data: id};
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      return {ok: false, error: translateError({message: msg}, currentLang())};
+      return functionsError(e, currentLang());
     }
   }
   const res = await rpc<string>('create_staff', {
@@ -708,13 +757,11 @@ export async function resetStaffPassword(input: {
         }) as PromiseLike<{data: unknown; error: {message?: string} | null}>,
       );
       if (error) {
-        void handleAuthError(error.message ?? '');
-        return {ok: false, error: translateError(error, currentLang())};
+        return functionsError(error, currentLang());
       }
       return {ok: true};
     } catch (e) {
-      const msg = e instanceof Error ? e.message : '';
-      return {ok: false, error: translateError({message: msg}, currentLang())};
+      return functionsError(e, currentLang());
     }
   }
   const res = await rpc<void>('reset_staff_password', {
@@ -723,6 +770,30 @@ export async function resetStaffPassword(input: {
   });
   if (res.error) return {ok: false, error: res.error};
   return {ok: true};
+}
+
+export type PollDeltaJson = {
+  sheets: unknown[];
+  lines: unknown[];
+  issues: unknown[];
+  requests: unknown[];
+  rack_requests: unknown[];
+  backlog: unknown[];
+  notifications: unknown[];
+  stock: unknown[];
+  pickers: unknown[];
+  server_time: string;
+};
+
+export async function pollChanges(input: {since: string}): Promise<ApiResult<PollDeltaJson>> {
+  const res = await rpc<PollDeltaJson>('poll_changes', {p_since: input.since});
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  if (!res.data || typeof res.data !== 'object') {
+    return {ok: false, error: 'Could not reach the godown.'};
+  }
+  return {ok: true, data: res.data};
 }
 
 export {mapNotification};

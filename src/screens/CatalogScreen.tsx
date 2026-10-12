@@ -93,8 +93,9 @@ export const CatalogScreen = ({navigation, embedded}: Props & {embedded?: boolea
   );
 
   const filters = (
+    // Scrolling strip, never squeezed: every label keeps its full width and
+    // the row scrolls instead of truncating to an ellipsis.
     <ChipRow
-      equal
       items={[
         {label: t('invFilterAll'), value: 'all'},
         {label: t('invFilterIncoming'), value: 'incoming'},

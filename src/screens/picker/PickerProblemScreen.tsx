@@ -12,7 +12,7 @@ import {space} from '../../theme/tokens';
 import {pressFeedback} from '../../platform/press';
 import {success as hapticSuccess, tapLight} from '../../platform/haptics';
 import {scrollDefaults} from '../../platform';
-import {Card, ChildHeader, PrimaryButton, RackTag} from '../../ui/primitives';
+import {Card, ChildHeader, Field, PrimaryButton, RackTag, Segmented} from '../../ui/primitives';
 import {Icon, type IconName} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import {SkuThumb} from '../../ui/scan/CatalogPicker';
@@ -21,6 +21,20 @@ import {LineItemCard, type PickerProblemProps} from './shared';
 
 type Props = PickerProblemProps;
 
+/**
+ * The problem kinds the sheet's direction can actually raise.
+ *
+ * `Rack full` is an IN-only complaint — there is nowhere to put stock away.
+ * On an OUT sheet the picker is TAKING stock OFF a rack, so "rack full" says
+ * nothing about their job and was a dead button: the sheet's ask is a number of
+ * units off a rack, and the server would accept a report that describes a state
+ * no one act on. `Short stock` is the OUT mirror — there is not enough of the
+ * item ON the rack to take — and it says nothing on the way IN, where the
+ * shortage is the truck's, not the rack's.
+ *
+ * `sort` in the screen keeps the frame's row order, so dropping an option never
+ * reorders the rest.
+ */
 const KIND_KEYS: Array<{kind: IssueKind; icon: IconName; key: string}> = [
   {kind: 'rack_full', icon: 'package', key: 'rackFull'},
   {kind: 'short_stock', icon: 'arrow-down-to-line', key: 'lessStock'},
@@ -28,6 +42,12 @@ const KIND_KEYS: Array<{kind: IssueKind; icon: IconName; key: string}> = [
   {kind: 'damaged', icon: 'archive', key: 'damaged'},
   {kind: 'other', icon: 'more-horizontal', key: 'other'},
 ];
+
+/** Which kinds a sheet of this direction may raise, in the row's order. */
+const kindsFor = (sheetType: 'in' | 'out'): IssueKind[] =>
+  KIND_KEYS.filter(k =>
+    k.kind === 'rack_full' ? sheetType === 'in' : k.kind === 'short_stock' ? sheetType === 'out' : true,
+  ).map(k => k.kind);
 
 const NEEDS_COUNT: IssueKind[] = ['short_stock', 'wrong_item', 'damaged'];
 
@@ -117,6 +137,9 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
   const choosing = lineId == null && pending.length !== 1;
   const [kind, setKind] = useState<IssueKind | null>(null);
   const [counted, setCounted] = useState<number | null>(params.counted ?? null);
+  const [note, setNote] = useState('');
+  const [countText, setCountText] = useState<string | null>(null);
+  const [countMode, setCountMode] = useState<'unit' | 'box'>('unit');
   const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
   const sentTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,7 +154,27 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
 
   const line: SheetLine | null = pending.find(l => l.id === lineId) || null;
   const showCount = kind != null && NEEDS_COUNT.includes(kind);
-  const ready = line != null && kind != null && !busy && !sent;
+  // Only the kinds the sheet's direction can raise. An OUT sheet drops
+  // `Rack full` and an IN sheet drops `Short stock`, so the picker can never
+  // report a state that cannot happen on the way they are working.
+  const direction = active?.type ?? 'in';
+  const kinds = KIND_KEYS.filter(k => kindsFor(direction).includes(k.kind));
+  const needsNote = kind === 'other';
+  const noteOk = !needsNote || note.trim().length >= 3;
+  // Boxes lens only when the sheet assigned boxes: pack mode with a real
+  // per-box count and a box total to validate against.
+  const packQty = line?.packMode ? (line?.packQty ?? 0) : 0;
+  const boxTotal = line?.packMode ? (line?.boxCount ?? 0) : 0;
+  const canCountBoxes = packQty >= 1 && (boxTotal ?? 0) > 0;
+  const isBox = countMode === 'box' && canCountBoxes;
+  const maxUnits = line?.qtyUnits ?? 0;
+  // The typed/stepped figure in the lens being shown: boxes convert through
+  // the pack (boxes × per-box = units, the only thing the write carries).
+  const shownCount = isBox && counted != null ? Math.round(counted / packQty) : counted;
+  const overUnits = counted != null && counted > maxUnits;
+  const overBoxes = isBox && shownCount != null && (boxTotal ?? 0) > 0 && shownCount > (boxTotal ?? 0);
+  const countOk = !showCount || counted == null || (!overUnits && !overBoxes);
+  const ready = line != null && kind != null && !busy && !sent && noteOk && countOk;
 
   const back = () => {
     if (!choosing && paramLineId == null && pending.length !== 1) {
@@ -151,7 +194,7 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
     const result = await app.raiseIssueResult({
       line: line.id,
       kind,
-      note: '',
+      note: note.trim(),
       voicePath,
       countedQty: showCount ? counted : null,
     });
@@ -218,7 +261,30 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
   };
 
   const bump = (delta: number) => {
-    setCounted(c => Math.max(0, (c ?? 0) + delta));
+    const step = isBox ? delta * packQty : delta;
+    setCounted(c => Math.max(0, (c ?? 0) + step));
+    setCountText(null);
+    tapLight();
+  };
+
+  // Typed count: digits only, empty means "no count yet". The write still
+  // carries units — a box figure converts through the pack — and the range
+  // check below (not a silent clamp) says when it is past what was assigned.
+  const typeCount = (raw: string) => {
+    const digits = raw.replace(/[^0-9]/g, '').replace(/^0+(?=\d)/, '');
+    setCountText(digits);
+    if (digits === '') {
+      setCounted(null);
+      return;
+    }
+    const n = Number(digits);
+    setCounted(isBox ? n * packQty : n);
+  };
+
+  const pickKind = (k: IssueKind) => {
+    setKind(k);
+    if (k !== 'other') setNote('');
+    setCountText(null);
     tapLight();
   };
 
@@ -319,15 +385,12 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
               {tr('whatWrong')}
             </T>
             <View style={styles.kinds}>
-              {KIND_KEYS.map(k => {
+              {kinds.map(k => {
                 const on = kind === k.kind;
                 return (
                   <Pressable
                     key={k.kind}
-                    onPress={() => {
-                      setKind(k.kind);
-                      tapLight();
-                    }}
+                    onPress={() => pickKind(k.kind)}
                     accessibilityRole="button"
                     accessibilityLabel={tr(k.key)}
                     accessibilityState={{selected: on}}
@@ -359,17 +422,64 @@ export const PickerProblemScreen = ({navigation, route}: Props) => {
                 {tr('rackFullHint')}
               </T>
             ) : null}
-            {showCount ? (
-              <View style={styles.stepper}>
-                <T v="h3" scale="picker" numberOfLines={2} style={styles.stepperLabel}>
-                  {tr('howMany')}
+            {showCount && line ? (
+              <View style={styles.countBlock}>
+                {canCountBoxes ? (
+                  <Segmented
+                    variant="pills"
+                    options={[
+                      {label: tr('boxesWord'), value: 'box'},
+                      {label: tr('units'), value: 'unit'},
+                    ]}
+                    value={isBox ? 'box' : 'unit'}
+                    onChange={v => {
+                      setCountMode(v as 'unit' | 'box');
+                      setCountText(null);
+                      tapLight();
+                    }}
+                  />
+                ) : null}
+                <View style={styles.stepper}>
+                  <T v="h3" scale="picker" numberOfLines={2} style={styles.stepperLabel}>
+                    {tr('howMany')}
+                  </T>
+                  <RoundKey label="−" onPress={() => bump(-1)} />
+                  <T v="h2" scale="picker" numeric align="center" numberOfLines={1}>
+                    {`${shownCount ?? 0} ${tr(isBox ? 'boxesWord' : 'units')}`}
+                  </T>
+                  <RoundKey label="+" onPress={() => bump(1)} />
+                </View>
+                <Field
+                  label={tr('howMany')}
+                  value={countText ?? (shownCount != null ? String(shownCount) : '')}
+                  onChange={typeCount}
+                  keyboard="number-pad"
+                  returnKey="numeric"
+                  placeholder={`0 – ${(isBox ? boxTotal : maxUnits).toLocaleString('en-IN')}`}
+                  error={
+                    overBoxes
+                      ? tr('countOverBoxesFmt', {max: boxTotal})
+                      : overUnits
+                        ? tr('countOverFmt', {max: maxUnits})
+                        : undefined
+                  }
+                />
+                <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+                  {isBox
+                    ? `${(boxTotal ?? 0).toLocaleString('en-IN')} ${tr('boxesWord')} × ${packQty}`
+                    : `${maxUnits.toLocaleString('en-IN')} ${tr('units')}`}
                 </T>
-                <RoundKey label="−" onPress={() => bump(-1)} />
-                <T v="h2" scale="picker" numeric align="center" numberOfLines={1}>
-                  {`${counted ?? 0} ${tr('units')}`}
-                </T>
-                <RoundKey label="+" onPress={() => bump(1)} />
               </View>
+            ) : null}
+            {needsNote ? (
+              <Field
+                label={tr('otherDetails')}
+                value={note}
+                onChange={setNote}
+                placeholder={tr('otherDetailsHint')}
+                error={!noteOk && note.length > 0 ? tr('otherRequired') : undefined}
+                helper={!noteOk && note.length === 0 ? tr('otherRequired') : undefined}
+              />
             ) : null}
             {voice.state === 'recording' ? (
               <View style={styles.voiceRow}>
@@ -501,6 +611,7 @@ const makeStyles = (color: Colors) => ({
     paddingVertical: space.x2,
   },
   kindWord: {flexShrink: 1},
+  countBlock: {gap: space.x2},
   stepper: {
     flexDirection: 'row' as const,
     alignItems: 'center' as const,

@@ -61,6 +61,7 @@ export const PickerHomeScreen = ({}: Props) => {
   const finishTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [finished, setFinished] = useState<Finished | null>(null);
   const [takenBack, setTakenBack] = useState<string | null>(null);
+  const [claiming, setClaiming] = useState<string | null>(null);
 
   useEffect(() => {
     if (activeId) {
@@ -153,6 +154,22 @@ export const PickerHomeScreen = ({}: Props) => {
   }
 
   if (!active) {
+    // Desk queue without an active sheet: goods the picker was told to bring
+    // to the desk stay actionable after their sheet completes — the backlog
+    // item (awaiting_desk) outlives the sheet, so this filters the desk
+    // bucket itself, not the sheet's lines.
+    const myDesk = app.backlog.filter(
+      b =>
+        b.status === 'awaiting_desk' &&
+        app.sheets.some(s => s.id === b.sourceSheetId && s.assignedTo === me.id),
+    );
+    const claim = async (id: string) => {
+      if (claiming) return;
+      setClaiming(id);
+      const err = await app.claimBacklog({item: id});
+      setClaiming(null);
+      say(err ?? tr('keptAtDeskDone'));
+    };
     return (
       <Screen
         title={tr('myWork')}
@@ -164,6 +181,50 @@ export const PickerHomeScreen = ({}: Props) => {
           count: app.unreadCount,
           onPress: () => go('Notifications'),
         }}>
+        {myDesk.length > 0 ? (
+          <View style={styles.deskQueue}>
+            {myDesk.map(b => (
+              <Card key={b.id} scale="picker" gapless gap={space.x3}>
+                <View style={styles.lineRow}>
+                  <SkuThumb uri={null} name={b.skuName} size={64} />
+                  <View style={styles.lineMid}>
+                    <T v="h3" scale="picker" numberOfLines={2}>
+                      {b.skuName}
+                    </T>
+                    <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
+                      {`${b.qtyUnits} ${tr('units')} · ${b.sourceSheetNumber}`}
+                    </T>
+                    <T v="caption" scale="picker" color="secondary" numberOfLines={2}>
+                      {tr('bringToDesk')}
+                    </T>
+                  </View>
+                  <View style={styles.unitsCol}>
+                    <Pill text={tr('pickerTagToDesk')} tone="warn" />
+                  </View>
+                </View>
+                {b.keptBy ? (
+                  <View style={styles.keptRow}>
+                    <Icon name="check" size={20} color={color.statusText.green} />
+                    <T v="h3" scale="picker" color="ok" numberOfLines={2}>
+                      {tr('keptAtDeskDone')}
+                    </T>
+                  </View>
+                ) : (
+                  <PrimaryButton
+                    picker
+                    label={tr('keptAtDeskBtn')}
+                    icon="check"
+                    onPress={() => {
+                      void claim(b.id);
+                    }}
+                    busy={claiming === b.id}
+                    disabled={claiming != null}
+                  />
+                )}
+              </Card>
+            ))}
+          </View>
+        ) : null}
         <NoSheetBody
           offline={live.failed}
           busy={live.busy}
@@ -632,6 +693,9 @@ const makeStyles = (color: Colors) => ({
   lineMid: {flex: 1, minWidth: 0, gap: 2},
   verbRow: {flexDirection: 'row' as const, alignItems: 'baseline' as const, gap: space.x2, flexWrap: 'wrap' as const},
   unitsCol: {alignItems: 'flex-end' as const, gap: 0},
+  /** Desk queue above the empty body: one card per item awaiting the desk. */
+  deskQueue: {gap: space.x3},
+  keptRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x2},
   noticeRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
   noticeDisc: {width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const},
   noticeMid: {flex: 1, minWidth: 0, gap: 2},

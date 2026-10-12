@@ -41,6 +41,7 @@ export type PickerFace = {
   initial: string;
   free: boolean;
   sheet: string;
+  name?: string;
 };
 
 export type SheetsSection = {title: string; rows: Sheet[]};

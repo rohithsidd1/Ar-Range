@@ -59,7 +59,7 @@ export interface Setters {
 export interface ActionCtx {
   snap: MutableRefObject<Snapshot>;
   setters: Setters;
-  refreshSheets: () => Promise<string | null>;
+  refreshSheets: (opts?: {full?: boolean}) => Promise<string | null>;
   say: (t: string) => void;
 }
 

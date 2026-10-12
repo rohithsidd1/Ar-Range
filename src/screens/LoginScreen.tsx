@@ -2,7 +2,7 @@ import React, {useRef, useState} from 'react';
 import {Pressable, TextInput, View} from 'react-native';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
 
-import {useAppData} from '../store/AppStore';
+import {useSession} from '../store/AppStore';
 import {useTheme, useThemedStyles, type Colors} from '../theme';
 import {space} from '../theme/tokens';
 import {Icon} from '../ui/Icon';
@@ -34,7 +34,7 @@ import {useStrings} from '../i18n/useStrings';
  */
 export const LoginScreen = () => {
   const t = useStrings();
-  const {login, sessionExpired, accountDisabled} = useAppData();
+  const {login, sessionExpired, accountDisabled} = useSession();
   const {color} = useTheme();
   const insets = useSafeAreaInsets();
   const styles = useThemedStyles(makeStyles);

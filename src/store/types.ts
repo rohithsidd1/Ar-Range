@@ -173,6 +173,10 @@ export interface BacklogItem {
   receivedBy: string | null;
   receivedByName: string | null;
   receivedAt: string | null;
+  /** Picker who tapped "kept at the desk" — a claim, not the receipt. */
+  keptBy: string | null;
+  keptByName: string | null;
+  keptAt: string | null;
   writtenOffBy: string | null;
   writtenOffAt: string | null;
   writeOffReason: string | null;
@@ -263,6 +267,7 @@ export type SheetEventKind =
   | 'cancelled'
   | 'line_backlogged'
   | 'backlog_received'
+  | 'backlog_kept_at_desk'
   | 'line_from_backlog';
 
 export interface SheetEvent {
@@ -395,7 +400,7 @@ export interface AppStore {
   minVersion: string;
   configNotice: string;
   refreshCloud: () => Promise<string | null>;
-  refreshSheets: () => Promise<string | null>;
+  refreshSheets: (opts?: {full?: boolean}) => Promise<string | null>;
   liveSummary: () => string;
   login: (email: string, password: string) => Promise<string | null>;
   logout: () => Promise<void>;
@@ -457,7 +462,7 @@ export interface AppStore {
   }) => Promise<string | null>;
   applyTemplate: (userId: string, template: RoleTemplate) => Promise<string | null>;
   togglePerm: (userId: string, key: Permission) => Promise<string | null>;
-  createSheet: (input: {type: SheetType; note?: string}) => Promise<string | null>;
+  createSheet: (input: {type: SheetType; note?: string}) => Promise<{id: string; number: string} | {error: string}>;
   addSheetLine: (input: {
     sheet: string;
     sku: string;
@@ -476,6 +481,8 @@ export interface AppStore {
   unassignSheet: (input: {sheet: string}) => Promise<string | null>;
   cancelSheet: (input: {sheet: string; reason: string}) => Promise<string | null>;
   cancelSheetResult: (input: {sheet: string; reason: string}) => Promise<ActionResult>;
+  deleteDraft: (input: {sheet: string}) => Promise<string | null>;
+  deleteDraftResult: (input: {sheet: string}) => Promise<ActionResult>;
   confirmReceipt: (input: {sheet: string}) => Promise<string | null>;
   confirmReceiptResult: (input: {sheet: string}) => Promise<ActionResult>;
   confirmLine: (input: {
@@ -561,6 +568,8 @@ export interface AppStore {
   rejectRackRequest: (input: {request: string; reason: string}) => Promise<string | null>;
   rejectRackRequestResult: (input: {request: string; reason: string}) => Promise<ActionResult>;
   receiveBacklog: (input: {item: string}) => Promise<string | null>;
+  /** Picker taps "kept at the desk": stamps the claim, managers are told. */
+  claimBacklog: (input: {item: string}) => Promise<string | null>;
   addBacklogLine: (input: {
     sheet: string;
     item: string;

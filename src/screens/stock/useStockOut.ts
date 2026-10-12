@@ -1,17 +1,18 @@
 import React, {useCallback, useEffect, useRef, useState} from 'react';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
+import {isAlreadyDone} from '../../lib/idempotent';
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
 import {useStrings} from '../../i18n/useStrings';
 import type {Sku} from '../../store/types';
+import {success as hapticSuccess} from '../../platform';
 import {
   liveLines,
   unitsOf,
   useFlashBanner,
   useOfferDraft,
   useParamSheet,
-  usePendingFirst,
   type PendingFirst,
   type StockApp,
 } from './shared';
@@ -20,7 +21,6 @@ import {
   finishDoneSheet,
   finishOutLine,
 } from './flows';
-import {findFreshDraft} from './shared';
 import {rackCells, reservingSheets, wordFor} from './selectors';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
@@ -45,6 +45,7 @@ export const useStockOut = (
 
   const [sheetId, setSheetId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [assignBusy, setAssignBusy] = useState(false);
   const [units, setUnits] = useState(1);
   const [boxes, setBoxes] = useState(1);
   /**
@@ -54,6 +55,7 @@ export const useStockOut = (
    * sheet that said 12 units a box must not collapse into the catalog's 10.
    */
   const [packQty, setPackQty] = useState(1);
+  const [picker, setPicker] = useState<string | null>(null);
   /** The item the rack tiles are showing — `21 — Rack tiles`. */
   const [identified, setIdentified] = useState<Sku | null>(null);
   /** The rack the line editor is reserving from — `21 — Line editor`. */
@@ -64,7 +66,6 @@ export const useStockOut = (
   identifiedRef.current = identified;
   const editorRef = useRef(editor);
   editorRef.current = editor;
-  const pendingFirst = useRef<PendingFirst | null>(null);
   const openedFromParam = useRef(false);
 
   const sheet = sheetId ? app.sheetById(sheetId) : undefined;
@@ -72,6 +73,7 @@ export const useStockOut = (
   const lineUnits = unitsOf(sheet?.lines || []);
   const pack = editor ? (packQty >= 1 ? packQty : 1) : 1;
   const total = app.countMode === 'box' ? boxes * pack : units;
+  const assigning = !!sheet && sheet.status !== 'draft';
 
   const [offer, clearOffer] = useOfferDraft(
     'out',
@@ -121,17 +123,6 @@ export const useStockOut = (
     },
      [appRef, flashBanner, t],
   );
-  const finishAddLineRef = useRef(finishAddLine);
-  finishAddLineRef.current = finishAddLine;
-  usePendingFirst(
-    'out',
-    setSheetId,
-    finishAddLineRef,
-    pendingFirst,
-    appRef,
-    app.sheets,
-  );
-
   const addLine = async () => {
     if (!editor || busy) {return;}
     const a = appRef.current;
@@ -155,7 +146,6 @@ export const useStockOut = (
         )
       : undefined;
     const args: PendingFirst = {
-      beforeIds: [],
       skuId: sku.id,
       skuName: sku.name,
       rackId: rack.id,
@@ -171,20 +161,14 @@ export const useStockOut = (
       await finishAddLine(current.id, current.number, args);
       return;
     }
-    args.beforeIds = a.myDrafts().map(x => x.id);
-    const err = await a.createSheet({type: 'out'});
-    if (err) {
+    const created = await a.createSheet({type: 'out'});
+    if ('error' in created) {
       setBusy(false);
-       flashBanner(t('stockNotCreated'), err);
+       flashBanner(t('stockNotCreated'), created.error);
       return;
     }
-    const created = findFreshDraft(appRef, 'out', args.beforeIds);
-    if (created) {
-      setSheetId(created.id);
-      await finishAddLine(created.id, created.number, args);
-      return;
-    }
-    pendingFirst.current = args;
+    setSheetId(created.id);
+    await finishAddLine(created.id, created.number, args);
   };
 
   const removeLine = (lineId: string, name: string) => {
@@ -204,10 +188,25 @@ export const useStockOut = (
       busy,
       setBusy,
       flashBanner,
-      () => undefined,
+      // The assign state is inline, as in Stock In: opening stops here and
+      // only an assignment (or an explicit leave) moves on.
+      () => setPicker(app.freePickers()[0]?.userId ?? null),
        {notOpened: t('stockNotOpened'), isOpen: t('stockIsOpenFmt', {number: sheet?.number ?? ''})},
     );
-    navigation.goBack();
+  };
+
+  const assign = async () => {
+    if (!sheet || !picker || assignBusy) {return;}
+    setAssignBusy(true);
+    const result = await app.assignSheetResult({sheet: sheet.id, picker});
+    setAssignBusy(false);
+    const name = app.users.find(u => u.id === picker)?.name ?? null;
+    if (result.error && !isAlreadyDone(result, name)) {
+       flashBanner(t('stockNotOpened'), result.error);
+      return;
+    }
+    hapticSuccess();
+    navigation.replace('SheetDetail', {id: sheet.id});
   };
 
   /** `21 — Close draft`: keep it, or release what it still holds. */
@@ -255,6 +254,11 @@ export const useStockOut = (
     lines,
     lineUnits,
     busy,
+    assignBusy,
+    assigning,
+    picker,
+    setPicker,
+    free: app.freePickers(),
     identified,
     cells,
     editor: editor && {
@@ -290,6 +294,7 @@ export const useStockOut = (
     addLine,
     removeLine,
     finish,
+    assign,
     close,
     keepDraft,
     cancelAndLeave,

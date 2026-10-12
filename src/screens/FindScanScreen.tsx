@@ -4,12 +4,12 @@ import {StyleSheet, View} from 'react-native';
 import {
   Camera,
   useCameraDevice,
-  useCameraPermission,
   useCodeScanner,
 } from 'react-native-vision-camera';
 import {useIsFocused} from '@react-navigation/native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
 
+import {useCameraAccess} from '../scan/useCameraAccess';
 import type {RootStackParamList} from '../navigation/types';
 import {useThemedStyles, type Colors} from '../theme';
 import {layout, space} from '../theme/tokens';
@@ -47,7 +47,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
   const styles = useThemedStyles(makeStyles);
   const focused = useIsFocused();
   const device = useCameraDevice('back');
-  const {hasPermission, requestPermission} = useCameraPermission();
+  const {granted} = useCameraAccess();
   const locked = useRef(false);
   const fillSku = route.params?.fill === 'CreateSku';
 
@@ -68,10 +68,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
     if (focused) locked.current = false;
   }, [focused]);
 
-  useEffect(() => {
-    if (hasPermission) return;
-    requestPermission();
-  }, [hasPermission, requestPermission]);
+
 
   const scanner = useCodeScanner({
     codeTypes: ['ean-13', 'ean-8', 'upc-a', 'upc-e', 'code-128', 'code-39', 'qr'],
@@ -81,7 +78,7 @@ export const FindScanScreen = ({navigation, route}: Props) => {
     },
   });
 
-  const camera = !!hasPermission && !!device;
+  const camera = !!granted && !!device;
 
   // Round 12: `Screen` is the root, so the 16 under the header hairline comes
   // from the primitive. `scroll={false}` because the camera plate fills the

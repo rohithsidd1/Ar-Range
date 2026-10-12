@@ -1,5 +1,5 @@
 import React from 'react';
-import {View} from 'react-native';
+import {ScrollView, View} from 'react-native';
 
 import {Card, Pill, PillRow, Stack} from '../../ui/primitives';
 import {useThemedStyles, type Colors} from '../../theme';
@@ -103,31 +103,103 @@ export const SheetListCard = ({
   );
 };
 
-/** Free pickers strip — label, one disc per picker, then the FREE tag. */
+/**
+ * Free pickers strip — available and on-sheet pickers grouped so they read
+ * differently at a glance instead of differing by a disc shade alone.
+ *
+ * Header carries the free count pill; below it two labelled rows: Available
+ * (green dot, name only) then On sheet (amber dot, name + sheet pill).
+ * Each row is its own horizontal scroll that never clips and never
+ * truncates a name — every chip keeps its full width.
+ */
 export const FreePickersCard = ({
   names,
   tone,
 }: {
-  names: Array<{key: string; initial: string; free: boolean; sheet: string}>;
+  names: Array<{key: string; initial: string; free: boolean; sheet: string; name?: string}>;
   tone: PillTone;
 }) => {
   const t = useStrings();
   const styles = useThemedStyles(makeStyles);
+  const free = names.filter(n => n.free);
+  const busy = names.filter(n => !n.free);
+  const freeCount = free.length;
   return (
     <Card>
-      <View style={styles.pickerRow}>
+      <View style={styles.pickerHead}>
         <View style={styles.main}>
           <T v="h3" numberOfLines={2}>
             {t('sheetsFreePickers')}
           </T>
+          <T v="caption" color="secondary" numberOfLines={1}>
+            {freeCount === 0
+              ? t('sheetsFreeTag')
+              : `${freeCount} ${t('sheetsFreeTag')}`}
+          </T>
         </View>
-        <Stack gap="x2" direction="row">
-          {names.map(n => (
-            <InitialDisc key={n.key} initial={n.initial} free={n.free} />
-          ))}
-          <Pill text={t('sheetsFreeTag')} tone={tone} />
-        </Stack>
+        <Pill text={`${freeCount} ${t('sheetsFreeTag')}`} tone={tone} />
       </View>
+      {free.length > 0 ? (
+        <View style={styles.pickerGroup}>
+          <View style={styles.pickerGroupLabel}>
+            <View style={[styles.dot, styles.dotFree]} />
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {t('sheetsFreeTag')}
+            </T>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pickerChips}>
+            {free.map(n => (
+              <View key={n.key} style={styles.pickerChip}>
+                <InitialDisc initial={n.initial} free />
+                <View style={styles.pickerChipText}>
+                  {n.name ? (
+                    <T v="caption" numberOfLines={1}>
+                      {n.name}
+                    </T>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
+      {busy.length > 0 ? (
+        <View style={styles.pickerGroup}>
+          <View style={styles.pickerGroupLabel}>
+            <View style={[styles.dot, styles.dotBusy]} />
+            <T v="caption" color="secondary" numberOfLines={1}>
+              {`${busy.length}`}
+            </T>
+          </View>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={styles.pickerChips}>
+            {busy.map(n => (
+              <View key={n.key} style={styles.pickerChipBusy}>
+                <InitialDisc initial={n.initial} free={false} />
+                <View style={styles.pickerChipText}>
+                  {n.name ? (
+                    <T v="caption" numberOfLines={1}>
+                      {n.name}
+                    </T>
+                  ) : null}
+                  {n.sheet ? (
+                    <View style={styles.sheetPill}>
+                      <T v="caption" color="secondary" numberOfLines={1}>
+                        {n.sheet}
+                      </T>
+                    </View>
+                  ) : null}
+                </View>
+              </View>
+            ))}
+          </ScrollView>
+        </View>
+      ) : null}
     </Card>
   );
 };
@@ -156,6 +228,60 @@ const makeStyles = (color: Colors) => ({
     flexDirection: 'row' as const,
     alignItems: 'center' as const,
     gap: space.x3,
+  },
+  pickerHead: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+    paddingBottom: space.x3,
+  },
+  pickerChips: {
+    flexDirection: 'row' as const,
+    gap: space.x3,
+    paddingRight: space.x3,
+  },
+  pickerChip: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    flexShrink: 0,
+    borderWidth: 1,
+    borderColor: 'transparent',
+    borderRadius: 999,
+    paddingVertical: 4,
+    paddingRight: space.x2,
+  },
+  pickerChipBusy: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+    flexShrink: 0,
+    borderWidth: 1,
+    borderColor: color.divider,
+    backgroundColor: color.paper,
+    borderRadius: 12,
+    paddingVertical: 4,
+    paddingHorizontal: space.x2,
+  },
+  pickerChipText: {
+    minWidth: 0,
+    gap: 2,
+  },
+  pickerGroup: {gap: space.x2, paddingTop: space.x2},
+  pickerGroupLabel: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+  },
+  dot: {width: 8, height: 8, borderRadius: 4, flexShrink: 0},
+  dotFree: {backgroundColor: color.statusText.green},
+  dotBusy: {backgroundColor: color.statusText.amber},
+  sheetPill: {
+    borderWidth: 1,
+    borderColor: color.divider,
+    borderRadius: 999,
+    paddingHorizontal: space.x2,
+    alignSelf: 'flex-start' as const,
   },
   initial: {
     width: 28,

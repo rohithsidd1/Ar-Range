@@ -90,6 +90,7 @@ const en: Dict = {
   BACKLOG_IN_ONLY: 'Only IN sheets can use the desk backlog',
   BACKLOG_QTY: 'Only {remaining} units left at the desk',
   BACKLOG_STATUS: 'Backlog item is already {status}',
+  NOT_DRAFT: 'This sheet can no longer be deleted',
 };
 
 const te: Dict = {
@@ -176,6 +177,7 @@ const te: Dict = {
   BACKLOG_IN_ONLY: 'డెస్క్ బ్యాక్‌లాగ్ లోపలి షీట్లకు మాత్రమే',
   BACKLOG_QTY: 'డెస్క్ దగ్గర {remaining} యూనిట్లు మాత్రమే ఉన్నాయి',
   BACKLOG_STATUS: 'బ్యాక్‌లాగ్ ఐటెమ్ ఇప్పటికే {status}',
+  NOT_DRAFT: 'ఈ షీట్‌ను ఇక తొలగించలేరు',
 };
 
 const hi: Dict = {
@@ -262,6 +264,7 @@ const hi: Dict = {
   BACKLOG_IN_ONLY: 'डेस्क बैकलॉग सिर्फ़ अंदर की शीटों के लिए है',
   BACKLOG_QTY: 'डेस्क पर सिर्फ़ {remaining} यूनिट बची हैं',
   BACKLOG_STATUS: 'बैकलॉग आइटम पहले से {status} है',
+  NOT_DRAFT: 'इस शीट को अब हटाया नहीं जा सकता',
 };
 
 export const ERROR_STRINGS: Record<Lang, Dict> = {en, te, hi};

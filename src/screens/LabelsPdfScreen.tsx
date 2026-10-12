@@ -147,7 +147,6 @@ export const LabelsPdfScreen = ({navigation}: Props) => {
       }>
       <Stack gap="x3">
         <ChipRow
-          equal
           items={[
              {label: t('racksAllZones'), value: 'all'},
             ...zones.map(z => ({label: z, value: z})),

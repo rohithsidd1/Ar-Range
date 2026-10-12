@@ -94,3 +94,5 @@ end;
 $$;
 
 grant execute on function public.adjust_stock(uuid, uuid, integer, text) to authenticated;
+
+notify pgrst, 'reload schema';

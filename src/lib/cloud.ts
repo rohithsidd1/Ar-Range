@@ -330,6 +330,9 @@ type BacklogRow = {
   status: BacklogItem['status'];
   received_by: string | null;
   received_at: string | null;
+  kept_by?: string | null;
+  kept_at?: string | null;
+  kept_by_name?: string | null;
   written_off_by: string | null;
   written_off_at: string | null;
   write_off_reason: string | null;
@@ -730,6 +733,9 @@ export const mapBacklogItem = (row: BacklogRow): BacklogItem => ({
   receivedBy: row.received_by,
   receivedByName: row.received_by_name,
   receivedAt: row.received_at,
+  keptBy: row.kept_by ?? null,
+  keptByName: row.kept_by_name ?? null,
+  keptAt: row.kept_at ?? null,
   writtenOffBy: row.written_off_by,
   writtenOffAt: row.written_off_at,
   writeOffReason: row.write_off_reason,
@@ -1237,6 +1243,113 @@ export async function loadTodayCounts(
   const [cin, cout, cadj] = results.map(r => r.count ?? 0);
   return {in: cin, out: cout, adjust: cadj, total: cin + cout + cadj};
 }
+
+export type PollDelta = {
+  sheets: Sheet[];
+  lines: SheetLine[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  rackRequests: RackRequest[];
+  backlog: BacklogItem[];
+  notifications: AppNotification[];
+  stockRows: Array<{rackId: string; skuId: string; qty_on_hand: number; qty_reserved: number}>;
+  pickers: PickerStatus[];
+  serverTime: string;
+};
+
+export const mergeById = <T extends {id: string | number}>(prev: T[], delta: T[]): {next: T[]; changed: boolean} => {
+  if (delta.length === 0) return {next: prev, changed: false};
+  const byId = new Map<string | number, T>();
+  prev.forEach(r => byId.set(r.id, r));
+  delta.forEach(r => byId.set(r.id, r));
+  return {next: [...byId.values()], changed: true};
+};
+
+export const mergePollDelta = (
+  prev: {sheets: Sheet[]; issues: SheetIssue[]; requests: CatalogRequest[]; rackRequests: RackRequest[]; backlog: BacklogItem[]; notifications: AppNotification[]; pickers: PickerStatus[]},
+  delta: PollDelta,
+): {sheets: Sheet[]; issues: SheetIssue[]; requests: CatalogRequest[]; rackRequests: RackRequest[]; backlog: BacklogItem[]; notifications: AppNotification[]; pickers: PickerStatus[]; changed: Record<string, boolean>} => {
+  const sheetById = new Map(prev.sheets.map(s => [s.id, s]));
+  delta.lines.forEach(line => {
+    const sheet = sheetById.get(line.sheetId);
+    if (!sheet) return;
+    const i = sheet.lines.findIndex(l => l.id === line.id);
+    if (i < 0) sheetById.set(sheet.id, {...sheet, lines: [...sheet.lines, line]});
+    else {
+      const lines = [...sheet.lines];
+      lines[i] = line;
+      sheetById.set(sheet.id, {...sheet, lines});
+    }
+  });
+  const sheetsFromDelta = mergeById([...sheetById.values()].filter(s => !delta.sheets.some(d => d.id === s.id)), []);
+  const s = mergeById(sheetsFromDelta.next, delta.sheets);
+  const is = mergeById(prev.issues, delta.issues);
+  const rq = mergeById(prev.requests, delta.requests);
+  const rr = mergeById(prev.rackRequests, delta.rackRequests);
+  const bl = mergeById(prev.backlog, delta.backlog);
+  const nt = mergeById(prev.notifications, delta.notifications);
+  const pk = mergeById(prev.pickers.map(p => ({...p, id: p.userId})), delta.pickers.map(p => ({...p, id: p.userId})));
+  return {
+    sheets: s.next,
+    issues: is.next,
+    requests: rq.next,
+    rackRequests: rr.next,
+    backlog: bl.next,
+    notifications: nt.next.map(n => n as unknown as AppNotification),
+    pickers: pk.next.map(p => ({userId: p.userId, name: p.name, activeSheetId: p.activeSheetId, activeSheetNumber: p.activeSheetNumber})),
+    changed: {sheets: s.changed || delta.lines.length > 0, issues: is.changed, requests: rq.changed, rackRequests: rr.changed, backlog: bl.changed, notifications: nt.changed, pickers: pk.changed},
+  };
+};
+
+export type MappedDelta = {
+  sheets: Sheet[];
+  lines: SheetLine[];
+  issues: SheetIssue[];
+  requests: CatalogRequest[];
+  rackRequests: RackRequest[];
+  backlog: BacklogItem[];
+  notifications: AppNotification[];
+  stock: Array<{rack_id: string; sku_id: string; qty_on_hand: number; qty_reserved: number}>;
+  pickers: PickerStatus[];
+  serverTime: string;
+};
+
+/** Map one poll_changes payload from raw server rows to app objects. */
+export const mapPollDelta = (
+  raw: Record<string, unknown>,
+  users: User[],
+  skus: Sku[],
+): MappedDelta => {
+  const rec = (k: string): unknown[] =>
+    Array.isArray((raw as Record<string, unknown[]>)[k])
+      ? (raw as Record<string, unknown[]>)[k]
+      : [];
+  const skuById = Object.fromEntries(skus.map(x => [x.id, x.code]));
+  const skuNameById = Object.fromEntries(skus.map(x => [x.id, x.name]));
+  return {
+    sheets: (rec('sheets') as SheetRow[]).map(row =>
+      mapSheet({...row, sheet_lines: []}, users, skuById),
+    ),
+    lines: (rec('lines') as SheetLineRow[]).map(row =>
+      mapSheetLine(row, skuById[row.sku_id] || ''),
+    ),
+    issues: (rec('issues') as IssueRow[]).map(row =>
+      mapSheetIssue(row, users),
+    ),
+    requests: (rec('requests') as RequestRow[]).map(row =>
+      mapCatalogRequest(row, users),
+    ),
+    rackRequests: (rec('rack_requests') as RackRequestRow[]).map(row =>
+      mapRackRequest(row, users, skuNameById),
+    ),
+    backlog: (rec('backlog') as BacklogRow[]).map(mapBacklogItem),
+    notifications: (rec('notifications') as NotifRow[]).map(mapNotification),
+    stock: rec('stock') as MappedDelta['stock'],
+    pickers: (rec('pickers') as PickerRow[]).map(mapPicker),
+    serverTime:
+      typeof raw.server_time === 'string' ? raw.server_time : new Date().toISOString(),
+  };
+};
 
 export async function loadMovementsBefore(args: {
   godownId: string;

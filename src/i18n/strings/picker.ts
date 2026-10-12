@@ -44,6 +44,11 @@ const en: Dict = {
   wrongItem: 'Wrong item',
   damaged: 'Damaged',
   other: 'Other',
+  otherDetails: 'Describe the problem',
+  otherDetailsHint: 'Type what is wrong',
+  otherRequired: 'Describe the problem to send',
+  countOverFmt: 'Only {max} assigned',
+  countOverBoxesFmt: 'Only {max} boxes assigned',
   sendProblem: 'Send problem',
   sentManager: 'Sent to manager',
   sendWithoutVoice: 'Send without voice',
@@ -117,6 +122,8 @@ const en: Dict = {
   pickerTagProblem: 'Problem',
   pickerTagToDesk: 'TO DESK',
   bringToDesk: 'Bring to desk',
+  keptAtDeskBtn: 'I kept it at the desk',
+  keptAtDeskDone: 'Kept at the desk ✓',
   allShelvedDeskFmt: 'All shelved · {n} to desk',
 };
 
@@ -156,6 +163,11 @@ const te: Dict = {
   wrongItem: 'తప్పు వస్తువు',
   damaged: 'పాడైంది',
   other: 'ఇతర',
+  otherDetails: 'సమస్యను వివరించండి',
+  otherDetailsHint: 'ఏమి తప్పో రాయండి',
+  otherRequired: 'పంపడానికి సమస్యను రాయండి',
+  countOverFmt: 'కేవలం {max} మాత్రమే ఇచ్చారు',
+  countOverBoxesFmt: 'కేవలం {max} పెట్టెలు మాత్రమే ఇచ్చారు',
   sendProblem: 'సమస్య పంపండి',
   sentManager: 'మేనేజర్‌కు వెళ్లింది',
   sendWithoutVoice: 'వాయిస్ లేకుండా పంపండి',
@@ -229,6 +241,8 @@ const te: Dict = {
   pickerTagProblem: 'సమస్య',
   pickerTagToDesk: 'డెస్క్‌కు',
   bringToDesk: 'డెస్క్‌కు తీసుకురండి',
+  keptAtDeskBtn: 'డెస్క్ దగ్గర ఉంచాను',
+  keptAtDeskDone: 'డెస్క్ దగ్గర ఉంచాను ✓',
   allShelvedDeskFmt: 'అంతా పెట్టేశారు · {n} డెస్క్‌కు',
 };
 
@@ -268,6 +282,11 @@ const hi: Dict = {
   wrongItem: 'ग़लत सामान',
   damaged: 'ख़राब',
   other: 'अन्य',
+  otherDetails: 'दिक्कत बताएं',
+  otherDetailsHint: 'क्या ग़लत है लिखें',
+  otherRequired: 'भेजने के लिए दिक्कत लिखें',
+  countOverFmt: 'सिर्फ {max} दिए गए',
+  countOverBoxesFmt: 'सिर्फ {max} डिब्बे दिए गए',
   sendProblem: 'दिक्कत भेजें',
   sentManager: 'मैनेजर को भेजा',
   sendWithoutVoice: 'बिना वॉइस भेजें',
@@ -341,6 +360,8 @@ const hi: Dict = {
   pickerTagProblem: 'दिक्कत',
   pickerTagToDesk: 'डेस्क पर',
   bringToDesk: 'डेस्क पर लाएँ',
+  keptAtDeskBtn: 'डेस्क पर रख दिया',
+  keptAtDeskDone: 'डेस्क पर रखा ✓',
   allShelvedDeskFmt: 'सब रख दिया · {n} डेस्क पर',
 };
 

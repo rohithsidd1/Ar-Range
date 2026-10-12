@@ -76,6 +76,7 @@ const EVENT_ICON: Record<string, IconName> = {
   completed: 'circle-check',
   cancelled: 'circle-x',
   line_backlogged: 'package',
+  backlog_kept_at_desk: 'package',
   backlog_received: 'shopping-cart',
   line_from_backlog: 'package',
 };

@@ -11,16 +11,20 @@ confirms receipt of the trolley. Nothing is ever deleted.
 React Native (iOS + Android) talks to Supabase (Auth, Postgres, Storage,
 Edge Functions). The app holds no business rules of its own: writes go
 through `security definer` RPCs (`supabase/migrations/006_rpcs.sql`,
-`007_adjust.sql`) that enforce permissions, state machines, and stock
-invariants (`0 ≤ qty_reserved ≤ on_hand`, one `movements` row per stock
-change), or through direct table writes under RLS. RPC writes cover sheets,
-lines, issues, catalog requests, notifications, device tokens, rack fill,
-rack QR rotation and stock adjustments. Direct table writes cover racks,
-SKUs, `profiles.active`, `godowns.name` and `skus.image_path`. The
-store (`src/store/`) composes those calls into actions and refreshes via
-focus + foreground + 20 s polling — no Realtime. Push (Android FCM) is
-additive; the in-app notification centre always works. Scanning is
-camera-only (Vision Camera); there is no hardware-scanner ingress.
+`007_adjust.sql`, `012_sku_racks.sql`, `013_backlog.sql`) that enforce
+permissions, state machines, and stock invariants (`0 ≤ qty_reserved ≤
+on_hand`, one `movements` row per stock change), or through direct table
+writes under RLS. RPC writes cover sheets, lines, issues, catalog requests,
+rack requests, backlog receive/reissue/write-off, notifications, device
+tokens, rack fill, rack QR rotation and stock adjustments. Direct table
+writes cover racks, SKUs, `profiles.active`, `godowns.name` and
+`skus.image_path`. The store (`src/store/`) composes those calls into
+actions split across `sessionCtx`/`catalogCtx`/`workCtx`/`actionsCtx`
+(`useSession`/`useCatalog`/`useWork`/`useActions`) and refreshes via focus
++ foreground + 20 s `poll_changes(p_since)` deltas merged by id (full
+snapshot only on login, foreground after > 10 min, or pull-to-refresh) —
+no Realtime. Push (Android FCM) is additive; the in-app notification centre
+always works. Scanning is camera-only (Vision Camera).
 
 ## Setup
 
@@ -31,7 +35,7 @@ npx playwright install chromium  # design frame renderer only (Step 5b+)
 cd ios && pod install && cd ..             # iOS only
 ```
 
-Node 18+. Android `minSdkVersion` is 24; iOS deployment target is 15.5, and
+Node 20 (see `.nvmrc`). Android `minSdkVersion` is 24; iOS deployment target is 15.5, and
 every pod builds under the old architecture (`RCT_NEW_ARCH_ENABLED = 0`).
 
 ### Fonts
@@ -101,6 +105,20 @@ Run in order in the Supabase SQL Editor — each depends on the previous:
     `grant` … `notify pgrst`).
 9. `supabase/migrations/009_config_maintenance.sql` — `app_config` min-version
    + notice, `purge_old_notifications()` + nightly `pg_cron` schedule.
+10. `supabase/migrations/010_lockdown.sql` — revoke-then-grant lockdown.
+11. `supabase/migrations/011_i18n.sql` — coded errors, `set_my_lang`,
+    notification `params`, full RPC bodies.
+12. `supabase/migrations/012a_enums.sql` — run FIRST, alone; then
+    `supabase/migrations/012_sku_racks.sql` — SKU↔rack links, rack
+    requests, `create_sku`, new `approve_catalog_request` shape.
+13. `supabase/migrations/013a_enums.sql` — run FIRST, alone; then
+    `supabase/migrations/013_rack_request_ids.sql` and
+    `supabase/migrations/013_backlog.sql` (either order) — desk queue.
+14. `supabase/migrations/014_poll.sql` — `updated_at` + touch triggers on
+    rack_stock/sheet_lines/issues/requests/rack_requests/backlog,
+    `poll_changes(p_since)` delta RPC, 012 re-grants. Re-runnable.
+15. `supabase/migrations/015_delete_draft.sql` — `delete_draft` hard
+    delete for own drafts (lines, issues, events, overrides cascade).
 
 Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`,
 `supabase/verify/007_smoke.sql` (ends `SMOKE OK`), `supabase/verify/008_verify.sql`

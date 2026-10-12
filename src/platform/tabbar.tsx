@@ -2,7 +2,7 @@ import React from 'react';
 import {Pressable, View} from 'react-native';
 
 import {useTheme} from '../theme';
-import {badge as badgeTokens, mono, status as statusTokens} from '../theme/tokens';
+import {badge as badgeTokens, status as statusTokens} from '../theme/tokens';
 import {Icon, type IconName} from '../ui/Icon';
 import {T} from '../ui/T';
 import {useEdges} from './edges';
@@ -96,7 +96,6 @@ export const TabBar: React.FC<TabBarProps> = ({
 }) => {
   const {color} = useTheme();
   const edges = useEdges();
-
   return (
     <View
       style={[
@@ -116,8 +115,10 @@ export const TabBar: React.FC<TabBarProps> = ({
             : (options.title ?? route.name);
         const on = index === state.index;
         // The orange the palette holds for graphics; the label below takes the
-        // matching text amber through the `warn` tone.
-        const tint = on ? statusTokens.amber.icon : mono.textSecondary;
+        // matching text amber through the `warn` tone. Inactive uses the
+        // themed secondary (not a fixed light-mode grey) so dark mode keeps
+        // contrast.
+        const tint = on ? statusTokens.amber.icon : color.n700;
         const badge = options.tabBarBadge;
         return (
           <Pressable

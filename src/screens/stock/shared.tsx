@@ -6,7 +6,6 @@ import type {CatalogRequest, Sheet, Sku} from '../../store/types';
 import type {PillTone} from '../../theme/tokens';
 
 export type PendingFirst = {
-  beforeIds: string[];
   skuId: string;
   skuName: string;
   rackId: string;
@@ -37,7 +36,7 @@ export type StockApp = {
   removeSheetLine: (args: {line: string}) => Promise<string | null>;
   openSheet: (args: {sheet: string}) => Promise<string | null>;
   cancelSheet: (args: {sheet: string; reason: string}) => Promise<string | null>;
-  createSheet: (args: {type: 'in' | 'out'}) => Promise<string | null>;
+  createSheet: (args: {type: 'in' | 'out'}) => Promise<{id: string; number: string} | {error: string}>;
   addSheetLine: (args: {
     sheet: string;
     sku: string;
@@ -114,18 +113,6 @@ export const useFlashBanner = (appRef: React.MutableRefObject<StockApp>) => {
       appRef.current.setBanner(null);
     }, 3000);
   };
-};
-
-export const findFreshDraft = (
-  appRef: React.MutableRefObject<StockApp>,
-  type: 'in' | 'out',
-  beforeIds: string[],
-): Sheet | null => {
-  const fresh = appRef.current
-    .myDrafts()
-    .filter(s => s.type === type && !beforeIds.includes(s.id))
-    .sort(byCreatedDesc);
-  return fresh.length > 0 ? fresh[0] : null;
 };
 
 /** Resolve the `sheetId` route param, or leave with a spoken reason. */
@@ -205,35 +192,4 @@ export const useOfferDraft = (
   return [offer, () => setOffer(null)] as const;
 };
 
-/**
- * The first line of a sheet may be added before the draft exists: the store
- * creates the sheet on the caller's behalf, so the line waits for it to land.
- */
-export const usePendingFirst = (
-  type: 'in' | 'out',
-  setSheetId: (id: string) => void,
-  finishAddLineRef: React.MutableRefObject<
-    (targetId: string, targetNumber: string, p: PendingFirst) => Promise<void>
-  >,
-  pendingFirst: React.MutableRefObject<PendingFirst | null>,
-  appRef: React.MutableRefObject<StockApp>,
-  sheets: Sheet[],
-) => {
-  useEffect(() => {
-    if (!pendingFirst.current) {
-      return;
-    }
-    const p = pendingFirst.current;
-    const fresh = appRef.current
-      .myDrafts()
-      .filter(s => s.type === type && !p.beforeIds.includes(s.id))
-      .sort(byCreatedDesc);
-    if (fresh.length === 0) {
-      return;
-    }
-    pendingFirst.current = null;
-    const created = fresh[0];
-    setSheetId(created.id);
-    void finishAddLineRef.current(created.id, created.number, p);
-  }, [sheets, type, appRef, setSheetId, finishAddLineRef, pendingFirst]);
-};
+;

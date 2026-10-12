@@ -30,6 +30,12 @@ INWHEN_UPLOAD_KEY_PASSWORD=...
 falls back to the debug keystore and prints
 `WARNING: release build signed with DEBUG keystore — do not distribute`.
 
+### Debug keystore
+
+`android/app/debug.keystore` is the default React Native debug keystore
+(committed on purpose). Debug builds sign with it automatically; release
+builds use it only as a fallback with a warning (see above).
+
 ### Push (google-services.json)
 
 `com.google.gms.google-services` is applied only when

@@ -78,6 +78,7 @@ const en: Dict = {
   sheetEvAnItem: 'an item',
   sheetEvARack: 'a rack',
   sheetEvToDeskFmt: 'sent {qty} × {item} to the desk',
+  sheetEvKeptAtDeskFmt: 'kept {qty} × {item} at the desk',
   sheetEvDeskReceivedFmt: 'desk received {qty} × {item}',
   sheetEvFromDeskFmt: 'cut {qty} × {item} from the desk → {rack}',
 };
@@ -155,6 +156,7 @@ const te: Dict = {
   sheetEvAnItem: 'ఒక ఐటెమ్',
   sheetEvARack: 'ఒక ర్యాక్',
   sheetEvToDeskFmt: '{qty} × {item} ను డెస్క్‌కు పంపారు',
+  sheetEvKeptAtDeskFmt: '{qty} × {item} ను డెస్క్ దగ్గర ఉంచారు',
   sheetEvDeskReceivedFmt: 'డెస్క్ {qty} × {item} అందుకుంది',
   sheetEvFromDeskFmt: 'డెస్క్ నుండి {qty} × {item} → {rack} కత్తిరించారు',
 };
@@ -232,6 +234,7 @@ const hi: Dict = {
   sheetEvAnItem: 'एक आइटम',
   sheetEvARack: 'एक रैक',
   sheetEvToDeskFmt: '{qty} × {item} डेस्क पर भेजा',
+  sheetEvKeptAtDeskFmt: '{qty} × {item} डेस्क पर रखा',
   sheetEvDeskReceivedFmt: 'डेस्क को {qty} × {item} मिला',
   sheetEvFromDeskFmt: 'डेस्क से {qty} × {item} → {rack} काटा',
 };

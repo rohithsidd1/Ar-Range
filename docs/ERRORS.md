@@ -94,6 +94,7 @@ stored notifications retain their English `title` and `body` as fallback.
 | BACKLOG_IN_ONLY | — | Only IN sheets can use the desk backlog |
 | BACKLOG_QTY | remaining | Only {remaining} units left at the desk |
 | BACKLOG_STATUS | status | Backlog item is already {status} |
+| NOT_DRAFT | — | This sheet can no longer be deleted |
 
 Notification helpers accept a final optional `p_params jsonb` argument;
 the old overloads are removed and both helpers remain internal (no client

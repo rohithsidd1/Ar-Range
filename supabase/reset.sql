@@ -1,19 +1,12 @@
--- Wipe InWhen tables so you can run 001_init.sql once, cleanly.
--- Does NOT delete Authentication users.
--- SQL Editor → New query → paste → Run.
+-- FULL WIPE. Demo/test databases only. No undo.
+-- Destroys every table, function, trigger, type and row in public, plus all
+-- Auth users. Storage objects must be deleted via Dashboard → Storage
+-- (direct SQL deletes are blocked). SQL Editor → New query → paste → Run.
+-- Afterwards run migrations 001 through 014 in numeric order, then
+-- bootstrap_admin.sql, then verify/seed_demo.sql.
 
-drop table if exists public.movements cascade;
-drop table if exists public.scan_sessions cascade;
-drop table if exists public.rack_stock cascade;
-drop table if exists public.skus cascade;
-drop table if exists public.racks cascade;
-drop table if exists public.permission_audit cascade;
-drop table if exists public.user_permissions cascade;
-drop table if exists public.profiles cascade;
-drop table if exists public.godowns cascade;
-drop table if exists public.organisations cascade;
-
-drop type if exists public.permission_key cascade;
-drop type if exists public.role_template cascade;
-drop type if exists public.move_type cascade;
-drop type if exists public.session_type cascade;
+drop schema public cascade;
+create schema public;
+grant all on schema public to postgres, anon, authenticated, service_role;
+delete from auth.users;
+notify pgrst, 'reload schema';

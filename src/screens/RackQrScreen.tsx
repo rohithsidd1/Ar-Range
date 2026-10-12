@@ -104,10 +104,35 @@ export const RackQrScreen = ({navigation, route}: Props) => {
   };
 
   // Round 12: the shell is `Screen`, so the 16 under the header hairline is the
-  // primitive's rather than a literal in this file's own scroll.
+  // primitive's rather than a literal in this file's own scroll. The print
+  // pair is FIXED in `Screen`'s `footer` slot (with its divider) — as a
+  // child it scrolled with the preview instead of staying put.
+  const actionBar = (
+    <BottomBar>
+      <View style={styles.twoUp}>
+        <View style={styles.half}>
+          <PrimaryButton
+            label={t('racksPrint')}
+            icon="printer"
+            variant="outline"
+            onPress={() => void share()}
+            busy={busy}
+          />
+        </View>
+        <View style={styles.half}>
+          <PrimaryButton
+            label={t('racksSavePdf')}
+            onPress={() => void share()}
+            busy={busy}
+          />
+        </View>
+      </View>
+    </BottomBar>
+  );
   return (
     <Screen
-      bodyBottom={space.x6}
+      bodyBottom={space.x0}
+      footer={actionBar}
       header={
         <AppHeader
           variant="child"
@@ -140,34 +165,14 @@ export const RackQrScreen = ({navigation, route}: Props) => {
           <View style={styles.sizeRow}>
              <T v="caption" color="secondary" numberOfLines={2}>
                {t('racksSize')}
-            </T>
+             </T>
             <View style={styles.sizeGap} />
              <T v="amount" numberOfLines={2}>
                {t('racksSizeValue')}
-            </T>
+             </T>
           </View>
         </Card>
       </Stack>
-      <BottomBar>
-        <View style={styles.twoUp}>
-          <View style={styles.half}>
-            <PrimaryButton
-               label={t('racksPrint')}
-              icon="printer"
-              variant="outline"
-              onPress={() => void share()}
-              busy={busy}
-            />
-          </View>
-          <View style={styles.half}>
-            <PrimaryButton
-               label={t('racksSavePdf')}
-              onPress={() => void share()}
-              busy={busy}
-            />
-          </View>
-        </View>
-      </BottomBar>
       <BottomSheet
         visible={rotateOpen}
          title={t('racksNewCodeTitleFmt', {code: rack.code})}

@@ -4,7 +4,7 @@ import {RefreshControl, ScrollView, TextInput, View} from 'react-native';
 import type {Sheet} from '../../store/types';
 import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
-import {AppHeader, Banner, SecondaryButton, Stack} from '../../ui/primitives';
+import {AppHeader, Banner, SecondaryButton, Stack, TertiaryButton} from '../../ui/primitives';
 import {ScanCaption} from '../../ui/scan/ScanCaption';
 import {ScanChrome} from '../../ui/scan/ScanChrome';
 import {BottomSheet, refreshControlProps, scrollDefaults} from '../../platform';
@@ -29,7 +29,9 @@ export const StockHeader: React.FC<{
   direction: 'in' | 'out';
   sheet: Sheet | undefined;
   onClose: () => void;
-}> = ({direction, sheet, onClose}) => {
+  /** Delete the open draft. Rendered only when the screen provides it. */
+  onDelete?: () => void;
+}> = ({direction, sheet, onClose, onDelete}) => {
   const t = useStrings();
   // Round 3 #11: the ⋯ opens a menu — Keep draft, Cancel draft — instead of
   // silently clearing the refusal card.
@@ -53,13 +55,24 @@ export const StockHeader: React.FC<{
                label={t('stockKeepDraft')}
               onPress={() => setMenuOpen(false)}
             />
-            {sheet ? (
+            {sheet && sheet.status !== 'draft' ? (
               <SecondaryButton
                  label={t('stockCancelDraft')}
                 icon="x"
                 onPress={() => {
                   setMenuOpen(false);
                   onClose();
+                }}
+              />
+            ) : null}
+            {sheet && onDelete ? (
+              <TertiaryButton
+                label={t('sheetsDeleteDraft')}
+                icon="trash-2"
+                destructive
+                onPress={() => {
+                  setMenuOpen(false);
+                  onDelete();
                 }}
               />
             ) : null}

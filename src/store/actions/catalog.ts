@@ -43,7 +43,16 @@ export const makeCatalogActions = (ctx: ActionCtx) => {
     }): Promise<{sku?: Sku; error?: string; code?: string | null; params?: ActionResult['params']}> => {
       const blocked = permOf(snap.current, 'approve_catalog');
       if (blocked) return {error: blocked};
-      const res = await api.approveCatalogRequest(input);
+      // The store names the field `racks`, the api layer `rackIds`: map it
+      // explicitly. Passing `input` straight through drops p_rack_ids from
+      // the body (undefined keys are stripped), and PostgREST 404s.
+      const res = await api.approveCatalogRequest({
+        request: input.request,
+        rackIds: input.racks,
+        name: input.name,
+        skuCode: input.skuCode,
+        packQty: input.packQty,
+      });
       if (!res.ok) return {error: res.error, code: res.code, params: res.params};
       mergeSkuRow(res.data);
       const s = snap.current;

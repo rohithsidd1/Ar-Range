@@ -121,8 +121,9 @@ export const UsersScreen = ({navigation}: Props) => {
   );
 
   const chips = (
+    // Scrolling strip, never squeezed: role names keep full width in every
+    // language and the row scrolls instead of truncating to an ellipsis.
     <ChipRow
-      equal
       items={GROUPS.map(g => ({label: g.label, value: g.key}))}
       selected={group}
       onSelect={v => setGroup(v as Group)}

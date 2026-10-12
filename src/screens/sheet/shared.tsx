@@ -69,6 +69,8 @@ export const eventTone = (kind: SheetEvent['kind']) => {
       return 'red' as const;
     case 'line_backlogged':
       return 'amber' as const;
+    case 'backlog_kept_at_desk':
+      return 'amber' as const;
     case 'backlog_received':
       return 'blue' as const;
     case 'line_from_backlog':
@@ -161,7 +163,12 @@ export const eventSentence = (
     case 'line_backlogged': {
       const qty = numOf(p.qty) ?? 0;
       const item = strOf(p.item) || sharedTr('sheetEvAnItem');
-       return sharedTr('sheetEvToDeskFmt', {qty, item});
+      return sharedTr('sheetEvToDeskFmt', {qty, item});
+    }
+    case 'backlog_kept_at_desk': {
+      const qty = numOf(p.qty) ?? 0;
+      const item = strOf(p.item) || sharedTr('sheetEvAnItem');
+      return sharedTr('sheetEvKeptAtDeskFmt', {qty, item});
     }
     case 'backlog_received': {
       const qty = numOf(p.qty) ?? 0;

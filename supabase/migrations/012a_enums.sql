@@ -1,6 +1,6 @@
 -- InWhen migration 012a — p3 rack enums.
--- Run FIRST, alone. Wait for success, then run 012b: a value added here
--- cannot be used in the same transaction that adds it.
+-- Run FIRST, alone. Wait for success, then run 012_sku_racks.sql: a value
+-- added here cannot be used in the same transaction that adds it.
 
 -- Picker request / manager allocate permissions (p3 rack flow).
 alter type public.permission_key add value if not exists 'request_rack';

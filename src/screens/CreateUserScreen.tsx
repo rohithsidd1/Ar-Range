@@ -77,11 +77,19 @@ export const CreateUserScreen = ({navigation}: Props) => {
   };
 
   // Round 12: the shell is `Screen`; `keyboard` because this is all `Field`s,
-  // and the 16 under the header hairline is the primitive's.
+  // and the 16 under the header hairline is the primitive's. The create bar
+  // is FIXED in `Screen`'s `footer` slot (with its divider) — as a child it
+  // scrolled with the form instead of staying put.
+  const actionBar = (
+    <BottomBar>
+      <PrimaryButton label={tr('usersCreateUser')} onPress={save} busy={busy} />
+    </BottomBar>
+  );
   return (
     <Screen
       keyboard
-      bodyBottom={space.x6}
+      bodyBottom={space.x0}
+      footer={actionBar}
       header={
         <AppHeader
           variant="child"
@@ -138,7 +146,6 @@ export const CreateUserScreen = ({navigation}: Props) => {
           <View style={styles.group}>
             <SectionHeader row title={tr('usersRole')} />
             <ChipRow
-              equal
               items={TEMPS.map(x => ({label: tr(roleKey(x)), value: x as string}))}
               selected={template}
               onSelect={v => setTemplate(v as RoleTemplate)}
@@ -146,9 +153,6 @@ export const CreateUserScreen = ({navigation}: Props) => {
           </View>
           {error ? <Banner tone="bad" text={error} /> : null}
       </Stack>
-      <BottomBar>
-        <PrimaryButton label={tr('usersCreateUser')} onPress={save} busy={busy} />
-      </BottomBar>
     </Screen>
   );
 };

@@ -258,7 +258,6 @@ export const UserDetailScreen = ({navigation, route}: Props) => {
             <SectionHeader row title={tr('usersRole')} />
             <View style={chipsDisabledReason ? styles.chipsDisabled : undefined}>
               <ChipRow
-                equal
                 items={visibleTemps.map(x => ({label: tr(roleKey(x)), value: x as string}))}
                 selected={u.template}
                 onSelect={v => applyTemplate(v as RoleTemplate)}

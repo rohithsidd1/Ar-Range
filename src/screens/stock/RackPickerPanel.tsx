@@ -12,6 +12,7 @@ import {
   EmptyState,
   FillBar,
   Pill,
+  RoundButton,
   SectionHeader,
   Stack,
 } from '../../ui/primitives';
@@ -53,6 +54,7 @@ export const RackPickerPanel = ({
   selected,
   reservingSheets,
   onPick,
+  onClose,
 }: {
   sku: Sku;
   cells: RackCell[];
@@ -60,6 +62,8 @@ export const RackPickerPanel = ({
   /** Outward sheets holding a reservation for this item. */
   reservingSheets: string[];
   onPick: (code: string) => void;
+  /** Back to scanning: the tiles hold no input, so leaving needs no confirm. */
+  onClose: () => void;
 }) => {
   const t = useStrings();
   const onHand = cells.reduce((n, c) => n + c.onHand, 0);
@@ -78,6 +82,15 @@ export const RackPickerPanel = ({
               {sku.barcode}
             </T>
           </View>
+          <RoundButton
+            icon="x"
+            label={t('close')}
+            muted
+            onPress={() => {
+              onClose();
+              tapLight();
+            }}
+          />
         </View>
       </Card>
 

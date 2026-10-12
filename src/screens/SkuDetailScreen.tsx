@@ -13,6 +13,7 @@ import {
   Card,
   EmptyState,
   PrimaryButton,
+  RackTag,
   Screen,
   SectionHeader,
   Stack,

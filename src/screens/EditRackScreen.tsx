@@ -95,6 +95,12 @@ export const EditRackScreen = ({navigation, route}: Props) => {
   return (
     <Screen
       keyboard
+      bodyBottom={space.x0}
+      footer={
+        <BottomBar>
+          <PrimaryButton label={t('save')} onPress={() => void save()} busy={busy} />
+        </BottomBar>
+      }
       header={
         <AppHeader
           variant="child"
@@ -132,9 +138,6 @@ export const EditRackScreen = ({navigation, route}: Props) => {
             </View>
           ) : null}
         </Stack>
-      <BottomBar>
-         <PrimaryButton label={t('save')} onPress={() => void save()} busy={busy} />
-      </BottomBar>
       <BottomSheet
         visible={archiveOpen}
          title={t('racksArchiveTitleFmt', {code: rack.code})}

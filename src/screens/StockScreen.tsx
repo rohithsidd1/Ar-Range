@@ -134,9 +134,10 @@ export const StockScreen = ({navigation, route}: Props) => {
   // Round 12: the shell is `Screen`. The sub-tab row becomes its **toolbar**, so
   // the 16 above and 12 below the pills are the primitive's — which is what puts
   // the first body element where `13 — List` puts its search field.
+  // Scrolling strip, never squeezed: every label keeps its full width and
+  // the row scrolls instead of truncating to an ellipsis.
   const subTabs = (
     <ChipRow
-      equal
        items={SUB_TABS.map(key => ({label: t(SUB_KEY[key]), value: key}))}
       selected={tab}
       onSelect={v => setTab(v as StockSubTab)}

@@ -4,7 +4,7 @@ import {Pressable, View} from 'react-native';
 import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import type {RackRequest, RackRequestScope} from '../../store/types';
-import {useTheme} from '../../theme';
+import {useTheme, useThemedStyles, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
   Banner,
@@ -101,6 +101,7 @@ export const RackRequestPanel = ({
   };
 
   const racks = [...app.racks].sort((a, b) => a.code.localeCompare(b.code));
+  const styles = useThemedStyles(makeStyles);
 
   return (
     <BottomSheet title={t('rackRequestPanelTitle')} onClose={onClose} detents={['content', 'full']}>
@@ -166,17 +167,19 @@ export const RackRequestPanel = ({
           </View>
         </Stack>
 
-        <PrimaryButton
-          label={t('inboxApprove')}
-          onPress={approve}
-          busy={busy}
-          disabled={!rackId}
-        />
-        <BottomSheetAction
-          label={`${t('inboxReject')}…`}
-          kind="accent"
-          onPress={() => setRejecting(true)}
-        />
+        <View style={styles.sheetFooter}>
+          <PrimaryButton
+            label={t('inboxApprove')}
+            onPress={approve}
+            busy={busy}
+            disabled={!rackId}
+          />
+          <BottomSheetAction
+            label={`${t('inboxReject')}…`}
+            kind="accent"
+            onPress={() => setRejecting(true)}
+          />
+        </View>
       </Stack>
 
       {rejecting ? (
@@ -225,6 +228,16 @@ const row = {
   flexWrap: 'wrap' as const,
   gap: space.x2,
 };
+
+const makeStyles = (color: Colors) => ({
+  /** Sheet footer: divider above the commit actions. */
+  sheetFooter: {
+    borderTopWidth: 1,
+    borderTopColor: color.divider,
+    paddingTop: space.x3,
+    gap: space.x2,
+  },
+});
 
 const chip = {
   minWidth: 101,

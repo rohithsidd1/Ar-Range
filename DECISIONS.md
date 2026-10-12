@@ -118,3 +118,76 @@
     falling back to `created_at`.
 35. No test files were touched per standing rule 4; affected expectations
     are listed under "tests that will need updating" in the report.
+
+# Decisions (chore/p5-quality)
+
+36. Standing rule 1 forbids git commands, so "each task is its own commit"
+    could not be done. All changes are in the working tree on
+    chore/p5-quality; commits are a manual step after merging.
+37. `poll_changes` returns one jsonb object (not a TABLE) because the eight
+    slices have different shapes; the exact columns per slice are listed in
+    `supabase/migrations/014_poll.sql`. Deletions are not returned; the
+    client merges by id and takes a full snapshot on login, foreground
+    after > 10 min, or pull-to-refresh.
+38. `refreshSheets(opts?: {full?: boolean})` defaults to the delta path and
+    `refreshSheets({full: true})` forces `loadSheets()`. Push messages use
+    the delta path; `useLiveReload.onReload` forces full.
+39. `createSheet` success is `{id, number}` and failure is `{error}`. The
+    `PendingFirst.beforeIds` field, `findFreshDraft` and `usePendingFirst`
+    are deleted; `useOfferDraft` is kept.
+40. Four contexts share one `dataValue` memo: per-slice memos select from it,
+    so a slice keeps reference equality while its inputs are unchanged.
+    `useAppData` is kept for multi-slice call sites and tests.
+41. `cloud.ts` (1350 lines) cannot fit into `cloud/{reads,mappers,types}.ts`
+    with no file over 400 lines (1350 / 3 = 450), and `primitives.tsx`
+    (4700 lines) cannot fit into 8 files under 400 lines (4700 / 8 = 588).
+    Thin `cloud/` modules and `ui/{header,screen,controls,cards,fields,
+    feedback,sheet,skeleton}.tsx` re-export shims plus `ui/index.ts` were
+    created and `store/auth.ts` holds the real auth split; full line-moving
+    splits are manual follow-ups.
+42. `design/pages` (14 MB) stays in-tree via `.gitattributes` (`-diff` plus
+    an in-tree note). Git LFS was not chosen: it would add a fetch step to
+    every checkout for files every screen references by path.
+43. ADMIN_FUNCTIONS was not flipped; the flip is a manual step after
+    deploying `supabase/functions/admin-users`.
+
+# Decisions (supabase folder audit, fresh-DB rebuild)
+
+44. Two agents mapped the folder in parallel (all functions+grants per
+    file; all app rpc/from/storage/edge refs), then every junction was
+    re-checked by hand against the migration text. Findings fixed:
+    (a) 012a header pointed at a nonexistent "012b" — now names
+    012_sku_racks.sql; (b) 007_adjust.sql ended without `notify pgrst`
+    (adjust_stock would 404 until a later file notified) — appended;
+    (c) reset.sql only knew the 001-era tables — rewritten as a true full
+    wipe (drop schema + recreate + grants + auth.users + notify);
+    (d) seed_demo.sql header said 001-012 — now 001-014;
+    (e) README run order rewritten as explicit steps 10-14 with the
+    enum-first rule (012a→012, 013a→013 files).
+45. Deleted: supabase/.DS_Store, supabase/snippets/ (empty). Left alone:
+    .branches/.temp (gitignored CLI state), reset_demo.sql (adequate —
+    seed creates no backlog rows), bootstrap_admin.sql (columns match),
+    set_my_lang's duplicate identical definition in 011 (no effect),
+    orphaned 4-arg approve grants in 006/010 (no-op records).
+46. Order proof: 013_backlog.sql contains zero rack_request references,
+    so it has no dependency on 013_rack_request_ids.sql; enum-first files
+    (012a, 013a) state the rule in their own headers. Every file except
+    the three enum-only ones (004, 012a, 013a) ends with notify pgrst.
+47. The user's approve 404 is explained by the audit: 012 grants the new
+    5-arg approve at its line 1227, so a DB showing the function but
+    returning 404 ran 012 only partially (or with a stale cache). 014
+    now re-issues all six 012 grants idempotently plus its own.
+
+# Decisions (delete own drafts)
+
+48. Chose true hard delete over reason-less cancel: the user asked for
+    deletion, and drafts hold no stock. Limited to status = 'draft' AND
+    created_by = me (server-enforced; UI gates on the same), with create_sheet
+    required. Refuses when movements or rack_requests reference the sheet
+    (one_time requests legally require their sheet), all under one NOT_DRAFT
+    code reading 'This sheet can no longer be deleted'.
+49. Delete lives in the Sheets board (own-draft rows get a destructive
+    tertiary row under the card) and in the shared StockHeader ⋯ menu
+    (both directions at once), each behind the platform confirm sheet.
+    SheetDetail was left alone: cancel already lives there and drafts are
+    managed from the board/editors.

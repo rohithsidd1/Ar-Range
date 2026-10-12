@@ -3,10 +3,10 @@
 
 do $$
 declare
-  v_user_text text := 'PASTE-AUTH-USER-UUID-HERE';
-  v_email text := 'you@example.com';
-  v_name text := 'Your Name';
-  v_godown text := 'Your Godown';
+  v_user_text text := 'da28e0b2-3156-4246-be34-2cbeab6abced';
+  v_email text := 'admin@demo.local';
+  v_name text := 'Demo Admin';
+  v_godown text := 'Demo Godown';
   v_user uuid;
   v_org uuid;
   v_godown_id uuid;

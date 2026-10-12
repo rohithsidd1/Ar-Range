@@ -1,6 +1,6 @@
 import {useMemo} from 'react';
 
-import {useAppData} from '../store/AppStore';
+import {useSession} from '../store/AppStore';
 import type {Lang} from '../store/persist';
 
 /**
@@ -44,7 +44,7 @@ export interface LangInfo {
 
 /** The active language, resolved. Defaults to English. */
 export const useLang = (): LangInfo => {
-  const {lang} = useAppData();
+  const {lang} = useSession();
   const resolved: Lang = lang === 'te' || lang === 'hi' ? lang : 'en';
   return useMemo(
     () => ({

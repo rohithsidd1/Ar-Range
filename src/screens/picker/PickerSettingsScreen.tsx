@@ -1,8 +1,8 @@
 import React, {useState} from 'react';
 import {Linking, Pressable, ScrollView, View} from 'react-native';
 import type {NativeStackScreenProps} from '@react-navigation/native-stack';
-import {useCameraPermission} from 'react-native-vision-camera';
 import {useSafeAreaInsets} from 'react-native-safe-area-context';
+import {useCameraAccess} from '../../scan/useCameraAccess';
 
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
@@ -84,7 +84,7 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
   const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const insets = useSafeAreaInsets();
-  const {hasPermission, requestPermission} = useCameraPermission();
+  const {granted, request} = useCameraAccess();
   const [sheet, setSheet] = useState<'lang' | null>(null);
   const [sound, setSound] = useState(hapticsEnabled());
   const [signingOut, setSigningOut] = useState(false);
@@ -158,13 +158,23 @@ export const PickerSettingsScreen = ({navigation}: Props) => {
             icon="camera"
             title={tr('cameraTitle')}
             trailing={
-              hasPermission ? (
+              granted ? (
                 <Pill text={tr('on')} tone="ok" />
               ) : (
                 <Pressable
+                  // One thing at a time: firing the OS ask and the Settings
+                  // page together buried the dialog behind Settings, which is
+                  // how phones ended up never showing the ask at all. Ask
+                  // first; only when that still leaves us denied do we offer
+                  // the system page.
                   onPress={() => {
-                    requestPermission();
-                    void Linking.openSettings();
+                    void request().then(ok => {
+                      if (!ok) {
+                        Linking.openSettings().catch(() => {
+                          app.say(tr('somethingWrong'));
+                        });
+                      }
+                    });
                   }}
                   accessibilityRole="button"
                   accessibilityLabel={tr('openSettingsBtn')}>

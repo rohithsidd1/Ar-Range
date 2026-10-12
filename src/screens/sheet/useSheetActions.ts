@@ -2,7 +2,7 @@ import {useCallback, useRef, useState} from 'react';
 import type {Go} from '../../navigation/go';
 
 import {isAlreadyDone} from '../../lib/idempotent';
-import {error as hapticError, success as hapticSuccess} from '../../platform';
+import {confirm, error as hapticError, success as hapticSuccess} from '../../platform';
 import {useAppData} from '../../store/AppStore';
 import type {SheetActionDef} from '../../store/selectors';
 import type {Sheet} from '../../store/types';
@@ -133,6 +133,30 @@ export const useSheetActions = (
     await onDone();
   }, [number, onDone, sheet.id]);
 
+  const doDelete = useCallback(async () => {
+    const a = appRef.current;
+    if (busyRef.current) return;
+    const ok = await confirm({
+      title: t('sheetsDeleteDraftTitleFmt', {number}),
+      body: t('sheetsDeleteDraftBody'),
+      ok: t('sheetsDeleteDraft'),
+      cancel: t('cancel'),
+      destructive: true,
+    });
+    if (!ok) return;
+    setBusy(true);
+    const result = await a.deleteDraftResult({sheet: sheet.id});
+    setBusy(false);
+    if (result.error) {
+      hapticError();
+      setNotice(result.error);
+      return;
+    }
+    hapticSuccess();
+    a.say(t('sheetsDeleteDraftDoneFmt', {number}));
+    go('Sheets');
+  }, [go, number, sheet.id, t]);
+
   const runAction = useCallback(
     (key: SheetActionDef['key']) => {
       setNotice(null);
@@ -150,6 +174,10 @@ export const useSheetActions = (
         setCancelOpen(true);
         return;
       }
+      if (key === 'delete') {
+        void doDelete();
+        return;
+      }
       if (key === 'takeBack') {
         void doTakeBack();
         return;
@@ -158,7 +186,7 @@ export const useSheetActions = (
         void doReceive();
       }
     },
-    [doReceive, doTakeBack, go, sheet.id, sheet.type],
+    [doDelete, doReceive, doTakeBack, go, sheet.id, sheet.type],
   );
 
   return {

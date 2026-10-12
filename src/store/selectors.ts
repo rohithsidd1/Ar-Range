@@ -252,6 +252,7 @@ export type SheetActionKey =
   | 'reassign'
   | 'takeBack'
   | 'cancel'
+  | 'delete'
   | 'received';
 
 export interface SheetActionDef {
@@ -272,10 +273,11 @@ export const sheetActions = (
   switch (sheet.status) {
     case 'draft': {
       if (!isCreator && !managerish) return [];
-      return [
-        {key: 'continue', primary: true},
-        {key: 'cancel', primary: false},
-      ];
+      // A draft was never opened, so there is nothing to cancel — the
+      // creator deletes it instead. Others never see the destructive key.
+      const actions: SheetActionDef[] = [{key: 'continue', primary: true}];
+      if (isCreator) actions.push({key: 'delete', primary: false});
+      return actions;
     }
     case 'open': {
       const actions: SheetActionDef[] = [];

@@ -9,7 +9,7 @@
 --     fm@demo.local (floor_manager), picker1/picker2@demo.local (picker)
 --   as the FM: one IN sheet (3 lines, opened, assigned to picker1)
 --     and one empty draft OUT sheet
--- Run in the Supabase SQL Editor after migrations 001-012.
+-- Run in the Supabase SQL Editor after migrations 001-014.
 do $$
 declare
   v_admin uuid;
