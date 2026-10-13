@@ -15,6 +15,59 @@ export type PendingFirst = {
   packQty: number;
   boxCount: number | null;
   beforeQty: number;
+  parcelId?: string | null;
+  parcelExpected?: number | null;
+};
+
+/** One mixed parcel: outer box + its inner scans. */
+export type ParcelState = {
+  id: string;
+  expected: number;
+  sealed: boolean;
+};
+
+/** Parse `MIX-8`, `MIX8`, `8` style outer labels into a count. Null = manual. */
+export const parseOuterCount = (code: string): number | null => {
+  const m = code.trim().toUpperCase().match(/(?:MIX|PARCEL|BOX|OUTER)[^\d]*(\d{1,3})/);
+  if (m) {
+    const n = Number(m[1]);
+    if (Number.isFinite(n) && n >= 1 && n <= 500) return n;
+  }
+  const only = code.trim().match(/^(\d{1,3})$/);
+  if (only) {
+    const n = Number(only[1]);
+    if (Number.isFinite(n) && n >= 1 && n <= 500) return n;
+  }
+  return null;
+};
+
+export const nextParcelId = (sheetNumber: string | undefined, seq: number): string => {
+  const base = (sheetNumber || 'NEW').replace(/[^A-Za-z0-9]/g, '').slice(-6) || 'NEW';
+  return `MX-${base}-${String(seq).padStart(2, '0')}`;
+};
+
+/** Live parcel rows on this sheet for one parcel id. */
+export const parcelLines = (sheet: Sheet | undefined, parcelId: string) =>
+  liveLines(sheet).filter(l => l.parcelId === parcelId);
+
+/** All open (unsealed) parcel ids on the sheet. */
+export const openParcels = (sheet: Sheet | undefined): ParcelState[] => {
+  const map = new Map<string, ParcelState>();
+  for (const l of liveLines(sheet)) {
+    if (!l.parcelId) continue;
+    if (!map.has(l.parcelId)) {
+      map.set(l.parcelId, {
+        id: l.parcelId,
+        expected: l.parcelExpected ?? 0,
+        sealed: l.parcelSealed,
+      });
+    } else {
+      const cur = map.get(l.parcelId)!;
+      cur.sealed = cur.sealed && l.parcelSealed;
+      cur.expected = Math.max(cur.expected, l.parcelExpected ?? 0);
+    }
+  }
+  return [...map.values()].filter(p => !p.sealed);
 };
 
 export const byCreatedDesc = (a: Sheet, b: Sheet) =>
@@ -46,6 +99,18 @@ export type StockApp = {
     packQty: number;
     boxCount: number | null;
   }) => Promise<string | null>;
+  addParcelLine: (args: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+    parcelId: string;
+    parcelExpected: number;
+  }) => Promise<string | null>;
+  sealParcel: (args: {sheet: string; parcelId: string}) => Promise<string | null>;
   setLastUsedRack: (code: string) => void;
   skuByBar: (barcode: string) => Sku | undefined;
   qty: (

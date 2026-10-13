@@ -69,6 +69,7 @@ export const InLineEditor = ({
   onRackCode,
   onAdd,
   onDiscard,
+  parcel,
 }: {
   sku: Sku;
   mode: CountMode;
@@ -92,8 +93,11 @@ export const InLineEditor = ({
   onRackCode: (code: string) => void;
   onAdd: () => void;
   onDiscard: () => void;
+  /** Open mixed parcel — the CTA joins this parcel at this progress. */
+  parcel?: {id: string; scanned: number; expected: number} | null;
 }) => {
   const t = useStrings();
+  const {color} = useTheme();
   const perBox = pack >= 1 ? pack : 1;
   const total = mode === 'box' ? boxes * perBox : units;
   const chosen = racks.find(r => r.code === rackCode);
@@ -102,6 +106,23 @@ export const InLineEditor = ({
   return (
     <BottomSheet title={sku.name} onClose={onDiscard} detents={['content', 'full']}>
       <Stack gap="x4">
+        {parcel ? (
+          <Card>
+            <View style={styles.row}>
+              <View style={[styles.disc, {backgroundColor: color.tint.amber}]}>
+                <Icon name="package" size={20} color={color.statusText.amber} />
+              </View>
+              <View style={styles.text}>
+                <T v="h2" numberOfLines={1}>
+                  {parcel.id}
+                </T>
+                <T v="caption" color="secondary" numberOfLines={1}>
+                  {t('parcelInParcelFmt', {id: parcel.id, s: parcel.scanned, e: parcel.expected})}
+                </T>
+              </View>
+            </View>
+          </Card>
+        ) : null}
         {existingQty > 0 ? <MergedCard total={existingQty + total} /> : null}
 
         <View style={styles.row}>

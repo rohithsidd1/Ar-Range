@@ -237,6 +237,9 @@ type SheetLineRow = {
   movement_id: number | null;
   replaced_by_line_id: string | null;
   backlog_item_id: string | null;
+  parcel_id?: string | null;
+  parcel_expected?: number | null;
+  parcel_sealed?: boolean | null;
 };
 
 type SheetRow = {
@@ -574,6 +577,9 @@ export const mapSheetLine = (
   movementId: row.movement_id == null ? null : Number(row.movement_id),
   replacedByLineId: row.replaced_by_line_id,
   backlogItemId: row.backlog_item_id ?? null,
+  parcelId: row.parcel_id ?? null,
+  parcelExpected: row.parcel_expected ?? null,
+  parcelSealed: !!row.parcel_sealed,
 });
 
 export const mapSheet = (

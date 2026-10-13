@@ -201,6 +201,52 @@ export async function addSheetLine(
   );
 }
 
+export async function addParcelLine(
+  input: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+    parcelId: string;
+    parcelExpected: number;
+  },
+  ctx: Ctx = emptyCtx,
+): Promise<ApiResult<SheetLine>> {
+  return callRow(
+    'add_parcel_line',
+    {
+      p_sheet: input.sheet,
+      p_sku: input.sku,
+      p_rack: input.rack,
+      p_qty_units: input.qtyUnits,
+      p_pack_mode: input.packMode,
+      p_pack_qty: input.packQty,
+      p_box_count: input.boxCount,
+      p_parcel_id: input.parcelId,
+      p_parcel_expected: input.parcelExpected,
+    },
+    rec => mapSheetLine(rec, ctx.skuById[input.sku] || ''),
+    'Could not add parcel line.',
+  );
+}
+
+export async function sealParcel(input: {
+  sheet: string;
+  parcelId: string;
+}): Promise<ApiVoid> {
+  const res = await rpc<number>('seal_parcel', {
+    p_sheet: input.sheet,
+    p_parcel_id: input.parcelId,
+  });
+  if (res.error) {
+    return {ok: false, error: res.error, code: res.code, params: res.params};
+  }
+  return {ok: true};
+}
+
 export async function removeSheetLine(input: {
   line: string;
 }): Promise<ApiResult<SheetLine>> {

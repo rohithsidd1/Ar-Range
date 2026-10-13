@@ -19,6 +19,7 @@ import {
 import {CatalogPicker} from '../../ui/scan/CatalogPicker';
 import {LinesList} from '../../ui/scan/LinesList';
 import {InLineEditor} from './InLineEditor';
+import {ModeToggle, ParcelOpener, ParcelProgress} from './ParcelPanel';
 import {RackRequestSheet} from './RackRequestSheet';
 import {AddAnotherItem, PickerChips, RefusalCard} from './StockPieces';
 import {confirm, tapLight} from '../../platform';
@@ -101,6 +102,17 @@ export const StockInScreen = ({navigation, route}: Props) => {
     assign,
     close,
     canFinish,
+    scanMode,
+    setScanMode,
+    opener,
+    setOpenerExpected,
+    closeOpener,
+    openParcelFromOpener,
+    activeParcel,
+    parcelScanned,
+    sealParcel,
+    sealBusy,
+    cancelParcel,
   } = flow;
 
   if (!app.can('create_sheet')) {
@@ -200,7 +212,7 @@ export const StockInScreen = ({navigation, route}: Props) => {
       header={<StockHeader direction="in" sheet={sheet} onClose={close} onDelete={onDeleteDraft} />}>
       <StockBody
         sheet={sheet}
-        paused={!!editor || !!ui.banner || !!refusal || assigning}
+        paused={!!editor || !!ui.banner || !!refusal || assigning || !!opener}
         plateBox={refusal ? 'bare' : 'full'}
         query={query}
         onQuery={setQuery}
@@ -230,6 +242,27 @@ export const StockInScreen = ({navigation, route}: Props) => {
             />
           ) : (
             <Stack gap="x3">
+              {!assigning ? (
+                <ModeToggle
+                  value={scanMode}
+                  locked={!!activeParcel || !!editor}
+                  onChange={setScanMode}
+                />
+              ) : null}
+              {activeParcel ? (
+                <ParcelProgress
+                  id={activeParcel.id}
+                  scanned={parcelScanned}
+                  expected={activeParcel.expected}
+                  sealBusy={sealBusy}
+                  onSeal={() => {
+                    void sealParcel();
+                  }}
+                  onCancel={() => {
+                    void cancelParcel();
+                  }}
+                />
+              ) : null}
               {sheet && (route.params?.backlogIds?.length ?? 0) > 0 ? (
                 <BacklogAddPanel
                   sheetId={sheet.id}
@@ -334,6 +367,15 @@ export const StockInScreen = ({navigation, route}: Props) => {
             void addLine();
           }}
           onDiscard={editor.discard}
+          parcel={editor.parcelTag}
+        />
+      ) : opener ? (
+        <ParcelOpener
+          outerCode={opener.outerCode}
+          expected={opener.expected}
+          onExpected={setOpenerExpected}
+          onStart={openParcelFromOpener}
+          onClose={closeOpener}
         />
       ) : null}
 

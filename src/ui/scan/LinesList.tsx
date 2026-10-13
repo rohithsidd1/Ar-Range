@@ -131,7 +131,9 @@ export const LineCard: React.FC<{
   sku?: Sku;
   reserved?: boolean;
   onPress?: () => void;
-}> = ({line, sku, reserved, onPress}) => (
+}> = ({line, sku, reserved, onPress}) => {
+  const tr = useStrings();
+  return (
   <Card gapless onPress={onPress}>
     <View style={styles.row}>
       {sku ? (
@@ -149,6 +151,9 @@ export const LineCard: React.FC<{
         <Stack gap="x2" direction="row" style={styles.tags}>
           <RackTag code={line.rackCode} />
            {reserved ? <ReservedPill /> : null}
+           {line.parcelId ? (
+             <Pill text={line.parcelSealed ? `${line.parcelId} · ${tr('parcelSealedTag')}` : line.parcelId} tone="warn" />
+           ) : null}
         </Stack>
       </View>
       <View style={styles.qty}>
@@ -159,7 +164,8 @@ export const LineCard: React.FC<{
       </View>
     </View>
   </Card>
-);
+  );
+};
 
 const ReservedPill = () => {
   const tr = useStrings();

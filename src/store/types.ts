@@ -224,6 +224,10 @@ export interface SheetLine {
   movementId: number | null;
   replacedByLineId: string | null;
   backlogItemId: string | null;
+  /** Mixed-parcel grouping. Null = single box scanned alone. */
+  parcelId: string | null;
+  parcelExpected: number | null;
+  parcelSealed: boolean;
 }
 
 export interface Sheet {
@@ -472,6 +476,18 @@ export interface AppStore {
     packQty: number;
     boxCount: number | null;
   }) => Promise<string | null>;
+  addParcelLine: (input: {
+    sheet: string;
+    sku: string;
+    rack: string;
+    qtyUnits: number;
+    packMode: boolean;
+    packQty: number;
+    boxCount: number | null;
+    parcelId: string;
+    parcelExpected: number;
+  }) => Promise<string | null>;
+  sealParcel: (input: {sheet: string; parcelId: string}) => Promise<string | null>;
   removeSheetLine: (input: {line: string}) => Promise<string | null>;
   openSheet: (input: {sheet: string}) => Promise<string | null>;
   assignSheet: (input: {sheet: string; picker: string}) => Promise<string | null>;

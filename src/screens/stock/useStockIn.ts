@@ -2,13 +2,14 @@ import React, {useCallback, useRef, useState} from 'react';
 import type {NativeStackNavigationProp} from '@react-navigation/native-stack';
 
 import {isAlreadyDone} from '../../lib/idempotent';
+import {confirm} from '../../platform';
 import type {RootStackParamList} from '../../navigation/types';
 import {useAppData} from '../../store/AppStore';
 import {useStrings} from '../../i18n/useStrings';
 import type {Sheet, Sku} from '../../store/types';
 import {success as hapticSuccess} from '../../platform';
 import type {RackChoice} from './InLineEditor';
-import {fillWord, canFinish} from './shared';
+import {fillWord, canFinish, parcelLines, openParcels, nextParcelId, parseOuterCount} from './shared';
 import {confirmRemoveLine, finishDoneSheet, finishInLine} from './flows';
 import {
   liveLines,
@@ -69,6 +70,14 @@ export const useStockIn = (
   const [requesting, setRequesting] = useState<Sku | null>(null);
   /** Items with a rack request waiting on a manager this session. */
   const [requestedSkuIds, setRequestedSkuIds] = useState<string[]>([]);
+  /** Mixed-parcel mode: single scans vs one-outer-many-inners. */
+  const [mode, setMode] = useState<'single' | 'mixed'>('single');
+  /** The open parcel being filled. Null = none open. */
+  const [activeParcel, setActiveParcel] = useState<{id: string; expected: number} | null>(null);
+  /** Outer-box draft: scanned outer code + editable expected count. */
+  const [opener, setOpener] = useState<{outerCode: string; expected: number} | null>(null);
+  const [parcelSeq, setParcelSeq] = useState(1);
+  const [sealBusy, setSealBusy] = useState(false);
   const editorRef = useRef(editor);
   editorRef.current = editor;
 
@@ -88,6 +97,17 @@ export const useStockIn = (
       if (editorRef.current || bannerUp || refusal) {return;}
       const a = appRef.current;
       const sku = a.skuByBar(code) as Sku | undefined;
+      // Mixed mode with no open parcel: an SKU scan is a mistake — the outer
+      // box comes first. Anything else is treated as the outer label.
+      if (mode === 'mixed' && !activeParcel && !opener) {
+        if (sku) {
+          flashBanner(t('parcelScanOuterFirst'), t('parcelScanOuterFirstBody'));
+          return;
+        }
+        const parsed = parseOuterCount(code);
+        setOpener({outerCode: code, expected: parsed ?? 4});
+        return;
+      }
       if (sku) {
         setEditor({
           sku,
@@ -116,7 +136,7 @@ export const useStockIn = (
       }
       setRefusal({code, requested: false, at: ''});
     },
-    [appRef, bannerUp, paramRack, refusal, sheetId],
+    [appRef, bannerUp, paramRack, refusal, sheetId, mode, activeParcel, opener, flashBanner, t],
   );
 
   const finishAddLine = useCallback(
@@ -151,13 +171,16 @@ export const useStockIn = (
     const packMode = app.countMode === 'box';
     const packQty = packMode ? pack : sku.pack;
     const current = sheetId ? a.sheetById(sheetId) : undefined;
+    // Parcel scope: inside a parcel, merge lookup is parcel-only so two
+    // parcels never collapse. Outside, parcel lines never merge.
     const existing = current
       ? liveLines(current).find(
           l =>
             l.skuId === sku.id &&
             l.rackId === rack.id &&
             l.packMode === packMode &&
-            l.packQty === packQty,
+            l.packQty === packQty &&
+            (activeParcel ? l.parcelId === activeParcel.id : !l.parcelId),
         )
       : undefined;
     const args: PendingFirst = {
@@ -170,6 +193,8 @@ export const useStockIn = (
       packQty,
       boxCount: packMode ? boxes : null,
       beforeQty: existing?.qtyUnits || 0,
+      parcelId: activeParcel ? activeParcel.id : null,
+      parcelExpected: activeParcel ? activeParcel.expected : null,
     };
     setBusy(true);
     if (current) {
@@ -197,6 +222,11 @@ export const useStockIn = (
   };
 
   const finish = async () => {
+    // Accuracy gate: never open a sheet with an unsealed parcel.
+    if (activeParcel || openParcels(sheet).length > 0) {
+      flashBanner(t('parcelSealFirst'), t('parcelSealFirstBody'));
+      return;
+    }
     await finishDoneSheet(
       appRef,
       sheet,
@@ -280,7 +310,71 @@ export const useStockIn = (
     finish,
     assign,
     close,
-    canFinish: canFinish(sheet),
+    canFinish: canFinish(sheet) && !activeParcel && openParcels(sheet).length === 0,
+    // ---- Mixed parcel ----
+    scanMode: mode,
+    setScanMode: (m: 'single' | 'mixed') => {
+      if (activeParcel || editor) return;
+      setOpener(null);
+      setMode(m);
+    },
+    opener,
+    setOpenerExpected: (n: number) =>
+      setOpener(o => (o ? {...o, expected: Math.max(1, Math.min(500, Math.floor(n) || 1))} : o)),
+    closeOpener: () => setOpener(null),
+    openParcelFromOpener: () => {
+      if (!opener) return;
+      const id = nextParcelId(sheet?.number, parcelSeq);
+      setParcelSeq(s => s + 1);
+      setActiveParcel({id, expected: opener.expected});
+      app.say(t('parcelOpenedFmt', {id, n: opener.expected}));
+      setOpener(null);
+    },
+    activeParcel,
+    parcelScanned: activeParcel ? parcelLines(sheet, activeParcel.id).length : 0,
+    parcelDuplicateOf: (barcode: string) => {
+      if (!activeParcel) return 0;
+      return parcelLines(sheet, activeParcel.id).filter(l => l.barcode === barcode).length;
+    },
+    sealParcel: async () => {
+      if (!activeParcel || !sheet || sealBusy) return;
+      const scanned = parcelLines(sheet, activeParcel.id).length;
+      if (scanned !== activeParcel.expected) {
+        flashBanner(t('parcelCountOff'), t('parcelCountOffBodyFmt', {s: scanned, e: activeParcel.expected}));
+        return;
+      }
+      setSealBusy(true);
+      const err = await app.sealParcel({sheet: sheet.id, parcelId: activeParcel.id});
+      setSealBusy(false);
+      if (err) {
+        flashBanner(t('parcelNotSealed'), err);
+        return;
+      }
+      const doneId = activeParcel.id;
+      setActiveParcel(null);
+      setMode('single');
+      app.say(t('parcelSealedFmt', {id: doneId}));
+    },
+    sealBusy,
+    cancelParcel: async () => {
+      if (!activeParcel || !sheet) return;
+      const rows = parcelLines(sheet, activeParcel.id);
+      const ok = await confirm({
+        title: t('parcelCancelTitleFmt', {id: activeParcel.id}),
+        body: t('parcelCancelBodyFmt', {n: rows.length}),
+        ok: t('parcelCancelOk'),
+        cancel: t('cancel'),
+        destructive: true,
+      });
+      if (!ok) return;
+      setBusy(true);
+      for (const l of rows) {
+        await appRef.current.removeSheetLine({line: l.id});
+      }
+      setBusy(false);
+      setActiveParcel(null);
+      app.say(t('parcelCancelledFmt', {id: activeParcel.id}));
+    },
     editor: editor && (() => {
       const bound = rackChoices(app, editor.sku.id, sheetId);
       // The chosen rack, or the only bound one when there is exactly one.
@@ -311,7 +405,10 @@ export const useStockIn = (
             ),
         onRequestRack: () => setRequesting(editor.sku),
         requestable: app.can('request_rack'),
-        existingQty: mergedOn(app, sheet, editor.sku, effectiveRack, packQtyOf(app, pack)),
+        existingQty: mergedOn(app, sheet, editor.sku, effectiveRack, packQtyOf(app, pack), activeParcel?.id ?? null),
+        parcelTag: activeParcel
+          ? {id: activeParcel.id, scanned: parcelLines(sheet, activeParcel.id).length, expected: activeParcel.expected}
+          : null,
         setUnits,
         setBoxes,
         setRack: (rack: string) =>
@@ -336,12 +433,13 @@ const mergedOn = (
   sku: Sku,
   rackCode: string,
   packQty: number,
+  parcelId: string | null,
 ) => {
   const rack = app.racks.find(r => r.code === rackCode);
   if (!sheet || !rack) {return 0;}
   return (
     liveLines(sheet).find(
-      l => l.skuId === sku.id && l.rackId === rack.id && l.packQty === packQty,
+      l => l.skuId === sku.id && l.rackId === rack.id && l.packQty === packQty && (l.parcelId ?? null) === parcelId,
     )?.qtyUnits ?? 0
   );
 };

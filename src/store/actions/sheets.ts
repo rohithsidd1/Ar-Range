@@ -61,6 +61,32 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       if (blocked) return blocked;
       return sheetResult(await api.removeSheetLine(input), mergeLineRow, refreshSheets);
     },
+    addParcelLine: async (input: {
+      sheet: string;
+      sku: string;
+      rack: string;
+      qtyUnits: number;
+      packMode: boolean;
+      packQty: number;
+      boxCount: number | null;
+      parcelId: string;
+      parcelExpected: number;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      return sheetResult(await api.addParcelLine(input, apiCtx()), mergeLineRow, refreshSheets);
+    },
+    sealParcel: async (input: {
+      sheet: string;
+      parcelId: string;
+    }): Promise<string | null> => {
+      const blocked = perm('create_sheet');
+      if (blocked) return blocked;
+      const res = await api.sealParcel(input);
+      if (!res.ok) return res.error;
+      void refreshSheets();
+      return null;
+    },
     openSheet: async (input: {
       sheet: string;
     }): Promise<string | null> => {

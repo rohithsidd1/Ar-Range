@@ -118,7 +118,11 @@ Run in order in the Supabase SQL Editor — each depends on the previous:
     rack_stock/sheet_lines/issues/requests/rack_requests/backlog,
     `poll_changes(p_since)` delta RPC, 012 re-grants. Re-runnable.
 15. `supabase/migrations/015_delete_draft.sql` — `delete_draft` hard
-    delete for own drafts (lines, issues, events, overrides cascade).
+   delete for own drafts (lines, issues, events, overrides cascade).
+16. `supabase/migrations/016_mixed_parcel.sql` — mixed-parcel columns
+   (`parcel_id`, `parcel_expected`, `parcel_sealed`) on `sheet_lines`,
+   parcel-safe `add_sheet_line`, new `add_parcel_line` + `seal_parcel`,
+   `poll_changes` carries the parcel columns. Re-runnable.
 
 Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`,
 `supabase/verify/007_smoke.sql` (ends `SMOKE OK`), `supabase/verify/008_verify.sql`

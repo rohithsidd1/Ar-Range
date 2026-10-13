@@ -86,7 +86,20 @@ export const finishInLine = async (
     added: (u: number, n: string, r: string, s: string) => string;
   },
 ) => {
-  const err = await appRef.current.addSheetLine({
+  const err =
+    p.parcelId && p.parcelExpected
+      ? await appRef.current.addParcelLine({
+          sheet: targetId,
+          sku: p.skuId,
+          rack: p.rackId,
+          qtyUnits: p.qtyUnits,
+          packMode: p.packMode,
+          packQty: p.packQty,
+          boxCount: p.boxCount,
+          parcelId: p.parcelId,
+          parcelExpected: p.parcelExpected,
+        })
+      : await appRef.current.addSheetLine({
     sheet: targetId,
     sku: p.skuId,
     rack: p.rackId,
