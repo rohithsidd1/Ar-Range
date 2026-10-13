@@ -50,7 +50,8 @@ begin
     raise exception 'ASSERT FAILED refuse below reserved did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Cannot go below 2 reserved units on ADJ-01%' then raise; end if;
+    -- 011 recoded this to BELOW_RESERVED (old English: 'Cannot go below 2 reserved units on ADJ-01').
+    if sqlerrm not like '%BELOW_RESERVED%' and sqlerrm not like '%Cannot go below 2 reserved units on ADJ-01%' then raise; end if;
   end;
 
   -- Refuse negative.
@@ -59,7 +60,8 @@ begin
     raise exception 'ASSERT FAILED negative did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Count cannot be negative%' then raise; end if;
+    -- 011 recoded this to COUNT_NEGATIVE (old English: 'Count cannot be negative').
+    if sqlerrm not like '%COUNT_NEGATIVE%' and sqlerrm not like '%Count cannot be negative%' then raise; end if;
   end;
 
   -- Refuse no-change.
@@ -68,7 +70,8 @@ begin
     raise exception 'ASSERT FAILED no-change did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Nothing to change%' then raise; end if;
+    -- 011 recoded this to NOTHING_TO_CHANGE (old English: 'Nothing to change').
+    if sqlerrm not like '%NOTHING_TO_CHANGE%' and sqlerrm not like '%Nothing to change%' then raise; end if;
   end;
 
   -- Refuse short reason.
@@ -77,7 +80,8 @@ begin
     raise exception 'ASSERT FAILED short reason did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Reason is required%' then raise; end if;
+    -- 011 recoded this to REASON_REQUIRED (old English: 'Reason is required').
+    if sqlerrm not like '%REASON_REQUIRED%' and sqlerrm not like '%Reason is required%' then raise; end if;
   end;
 
   select qty_on_hand into v_on_hand from public.rack_stock
