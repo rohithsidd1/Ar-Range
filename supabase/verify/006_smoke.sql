@@ -1,4 +1,5 @@
--- InWhen RPC smoke test. Paste into the Supabase SQL Editor AFTER 006.
+-- InWhen RPC smoke test. Paste into the Supabase SQL Editor AFTER all
+-- migrations (001-016).
 -- Rolls everything back: ends with raise exception 'SMOKE OK: ...' so the
 -- database is left exactly as found. The error text carries the summary.
 do $$
@@ -23,6 +24,8 @@ declare
   v_num_out text;
   v_oline uuid;
   v_sheet_out2 uuid;
+  v_sheet_parcel uuid;
+  v_parcel_n integer;
   v_req uuid;
   v_sku2 uuid;
   v_issue uuid;
@@ -55,6 +58,11 @@ begin
   insert into public.skus (godown_id, barcode, sku_code, name, pack_qty, created_by)
   values (v_godown, '99900000000001', 'SMK-ITEM-1', 'SMOKE-ITEM', 12, v_admin)
   returning id into v_sku;
+  -- 012+ requires an IN line's rack to be linked (or overridden): link the
+  -- smoke SKU to both smoke racks, or every add_sheet_line below raises
+  -- RACK_NOT_LINKED.
+  insert into public.sku_racks (sku_id, rack_id, godown_id, created_by)
+  values (v_sku, v_rack1, v_godown, v_admin), (v_sku, v_rack2, v_godown, v_admin);
   select qr_token into v_tok1 from public.racks where id = v_rack1;
   select qr_token into v_tok2 from public.racks where id = v_rack2;
 
@@ -195,7 +203,9 @@ begin
 
   perform set_config('request.jwt.claim.sub', v_admin::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', v_admin, 'role', 'authenticated')::text, true);
-  select id into v_sku2 from public.approve_catalog_request(v_req, 'Smoke Two Renamed', null, null);
+  -- 012 changed approve to (request, rack_ids, name, sku_code, pack_qty):
+  -- approve onto SMK-01 so the new SKU lands linked.
+  select id into v_sku2 from public.approve_catalog_request(v_req, array[v_rack1]::uuid[], 'Smoke Two Renamed', null, null);
   select name, pack_qty into v_t, v_n from public.skus where id = v_sku2;
   if v_t <> 'Smoke Two Renamed' or v_n <> 6 then raise exception 'ASSERT FAILED step 9: sku % pack %', v_t, v_n; end if;
   select status into v_t from public.catalog_requests where id = v_req;
@@ -214,7 +224,34 @@ begin
     if sqlerrm not like '%Already in catalog%' then raise; end if;
   end;
 
-  -- 10. Summary. This exception rolls everything back.
+  -- 10. Mixed parcel (016): exact-count seal, sealed-refusal.
+  -- Still the FM. Three DISTINCT (sku, rack, pack) rows so nothing merges:
+  -- parcel progress counts ROWS (one Add = one inner box).
+  select id into v_sheet_parcel from public.create_sheet('in', 'smoke-parcel');
+  perform public.add_parcel_line(v_sheet_parcel, v_sku, v_rack1, 5, false, 1, null, 'SMK-P1', 3);
+  perform public.add_parcel_line(v_sheet_parcel, v_sku, v_rack2, 7, false, 1, null, 'SMK-P1', 3);
+  begin
+    perform public.seal_parcel(v_sheet_parcel, 'SMK-P1');
+    raise exception 'ASSERT FAILED step 10: short seal did not raise';
+  exception when others then
+    if sqlerrm like 'ASSERT FAILED%' then raise; end if;
+    if sqlerrm not like '%PARCEL_COUNT%' then raise; end if;
+  end;
+  perform public.add_parcel_line(v_sheet_parcel, v_sku, v_rack1, 12, true, 12, 1, 'SMK-P1', 3);
+  select public.seal_parcel(v_sheet_parcel, 'SMK-P1') into v_parcel_n;
+  if v_parcel_n <> 3 then raise exception 'ASSERT FAILED step 10: sealed %', v_parcel_n; end if;
+  select count(*)::integer into v_n from public.sheet_lines
+  where sheet_id = v_sheet_parcel and parcel_id = 'SMK-P1' and parcel_sealed;
+  if v_n <> 3 then raise exception 'ASSERT FAILED step 10: sealed rows %', v_n; end if;
+  begin
+    perform public.add_parcel_line(v_sheet_parcel, v_sku, v_rack2, 1, false, 1, null, 'SMK-P1', 3);
+    raise exception 'ASSERT FAILED step 10: sealed parcel accepted a line';
+  exception when others then
+    if sqlerrm like 'ASSERT FAILED%' then raise; end if;
+    if sqlerrm not like '%PARCEL_SEALED%' then raise; end if;
+  end;
+
+  -- 11. Summary. This exception rolls everything back.
   select count(*)::integer into v_moves from public.movements
   where sheet_id in (v_sheet_in, v_sheet_out, v_sheet_out2);
   select count(*)::integer into v_notifs from public.notifications
