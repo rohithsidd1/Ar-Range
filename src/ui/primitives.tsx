@@ -2409,7 +2409,10 @@ export const PrimaryButton: React.FC<{
               {label}
             </T>
             {secondLine ? (
-              <T v="btn2" color="inverse" align="center" numberOfLines={1}>
+              // The second line is the label's own consequence, so it takes
+              // the label's colour — fixed inverse kept it white on the white
+              // outline and destructive pills, where it was invisible.
+              <T v="btn2" color={labelColor} align="center" numberOfLines={1}>
                 {secondLine}
               </T>
             ) : null}

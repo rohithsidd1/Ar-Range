@@ -79,8 +79,12 @@ describe('Fill: five pills, Now tag, confirm states the effect', () => {
   const src = read('FillStep.tsx');
 
   it('renders five level pills and tags the current one Now', () => {
-    expect(src).toMatch(/FILL_LABELS\.map/);
-    expect(src).toMatch(/tr\('nowWord'\)/);
+    // The rows live in the shared FillLevelRows (the manager's Resolve panel
+    // draws the same rows): five levels with the current one tagged Now.
+    expect(src).toMatch(/<FillLevelRows/);
+    expect(src).toMatch(/scale="picker"/);
+    expect(src).toMatch(/nowWord=\{tr\('nowWord'\)\}/);
+    expect(src).toMatch(/fillEmpty.*fillLow.*fillHalf.*fillHigh.*fillFull/s);
   });
 
   it('states the effect on CONFIRM (IN with rack, OUT take)', () => {

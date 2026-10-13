@@ -12,8 +12,15 @@ import {useStrings} from '../../i18n/useStrings';
  *
  * Matched to the `23 — *` frames: the primary action is the ink pill on the
  * right, secondaries are white pills, and Cancel is the destructive white
- * pill with a red label. `Received` carries its unit count as the button's
- * second line, exactly as `23 — At desk` draws it.
+ * pill with a red label.
+ *
+ * Every button states its consequence on its second line — what happens
+ * after the tap — so a label is never a guess. `Received` carries its unit
+ * count into the sentence ("12 units enter stock"), exactly as `23 — At
+ * desk` draws the count on the button, and `Cancel` carries what it
+ * releases. The writing actions (take back, received) then confirm with the
+ * same sentence before they write; cancel and delete already asked through
+ * their own sheets.
  *
  * Three actions never squeeze into one row: the primary takes its own
  * full-width row on top and the secondaries share a two-up row below it,
@@ -46,11 +53,7 @@ export const SheetActions = ({
           <View style={styles.stackCell}>
             <PrimaryButton
               label={t(LABEL_KEY[primary.key])}
-              secondLine={
-                primary.key === 'received'
-                  ? `${units.toLocaleString('en-IN')} ${t('units')}`
-                  : undefined
-              }
+              secondLine={secondLineFor(primary.key, units, t)}
               icon={ICON[primary.key]}
               onPress={() => onAction(primary.key)}
               busy={busy}
@@ -63,6 +66,7 @@ export const SheetActions = ({
                 <PrimaryButton
                   variant={a.key === 'cancel' || a.key === 'delete' ? 'destructive' : 'outline'}
                   label={t(LABEL_KEY[a.key])}
+                  secondLine={secondLineFor(a.key, units, t)}
                   onPress={() => onAction(a.key)}
                   disabled={busy || a.disabled}
                 />
@@ -81,6 +85,7 @@ export const SheetActions = ({
             <PrimaryButton
               variant={a.key === 'cancel' || a.key === 'delete' ? 'destructive' : 'outline'}
               label={t(LABEL_KEY[a.key])}
+              secondLine={secondLineFor(a.key, units, t)}
               onPress={() => onAction(a.key)}
               disabled={busy || a.disabled}
             />
@@ -89,11 +94,7 @@ export const SheetActions = ({
         <View style={styles.cell}>
           <PrimaryButton
             label={t(LABEL_KEY[primary.key])}
-            secondLine={
-              primary.key === 'received'
-                ? `${units.toLocaleString('en-IN')} ${t('units')}`
-                : undefined
-            }
+            secondLine={secondLineFor(primary.key, units, t)}
             icon={ICON[primary.key]}
             onPress={() => onAction(primary.key)}
             busy={busy}
@@ -121,6 +122,36 @@ const LABEL_KEY: Record<SheetActionDef['key'], string> = {
   cancel: 'sheetCancel',
   delete: 'sheetsDeleteDraft',
   received: 'sheetReceived',
+};
+
+/**
+ * What the button does after the tap, in a few words on its second line.
+ * Short on purpose: two-up buttons give each line half the bar, so the
+ * sentence the confirm popup speaks lives in the popup, not here.
+ */
+const secondLineFor = (
+  key: SheetActionDef['key'],
+  units: number,
+  t: ReturnType<typeof useStrings>,
+): string | undefined => {
+  switch (key) {
+    case 'continue':
+      return t('sheetContinueFx');
+    case 'addLines':
+      return t('sheetAddLinesFx');
+    case 'assign':
+      return t('sheetAssignFx');
+    case 'reassign':
+      return t('sheetReassignFx');
+    case 'takeBack':
+      return t('sheetTakeBackFx');
+    case 'cancel':
+      return t('sheetCancelFxFmt', {n: units.toLocaleString('en-IN')});
+    case 'delete':
+      return t('sheetDeleteFx');
+    case 'received':
+      return t('sheetReceivedFxFmt', {n: units.toLocaleString('en-IN')});
+  }
 };
 
 const ICON: Partial<Record<SheetActionDef['key'], 'plus' | 'check' | 'user'>> = {

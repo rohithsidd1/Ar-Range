@@ -5,28 +5,26 @@ import {isAlreadyDone} from '../../lib/idempotent';
 import {useAppData} from '../../store/AppStore';
 import {lineById} from '../../store/selectors';
 import type {IssueResolution, Rack, SheetIssue} from '../../store/types';
-import {type IconName} from '../../ui/Icon';
-import {useThemedStyles, type Colors} from '../../theme';
+import {Icon, type IconName} from '../../ui/Icon';
+import {useThemedStyles, useTheme, type Colors} from '../../theme';
 import {space} from '../../theme/tokens';
 import {
   BottomSheet,
   Card,
   Field,
-  Pill,
   PrimaryButton,
   RackTag,
-  Segmented,
   Stack,
 } from '../../ui/primitives';
+import {FillLevelRows} from '../../ui/fillLevels';
 import {T} from '../../ui/T';
 import {VoiceNotePlayer} from '../../ui/VoiceNotePlayer';
 import {confirm, success as hapticSuccess} from '../../platform';
 import {ChoiceRow} from './ResolveChoices';
 import {RackChooser, type RackCandidate} from './ResolveRack';
+import {FILL_LABELS} from '../picker/shared';
 import {atTime, KIND_WORD, RES_WORD} from './shared';
 import {useStrings} from '../../i18n/useStrings';
-
-const FILL_KEYS = ['fillEmpty', 'fillLow', 'fillHalf', 'fillHigh', 'fillFull'] as const;
 
 /**
  * An IN sheet's rack-change candidates (§20): the item's catalog links plus
@@ -46,20 +44,37 @@ const boundChangeRacks = (
   return [...byId.values()].filter(r => r.id !== currentRackId);
 };
 
-/** One resolution as the frame words it: glyph, word, and what it does. */
+/** One resolution as the frame words it: glyph, word, what it does, and the
+ *  full story behind it — the popup and the (i) sheet both speak `details`. */
 type Choice = {
   resolution: IssueResolution;
   word: string;
   icon: IconName;
   consequence: string;
+  details: string;
+};
+
+/** The problem box's glyph per kind — the picker's own five, mirrored here. */
+const PROBLEM_ICON: Record<SheetIssue['kind'], IconName> = {
+  rack_full: 'package',
+  short_stock: 'arrow-down-to-line',
+  wrong_item: 'scan-line',
+  damaged: 'archive',
+  other: 'more-horizontal',
 };
 
 /**
  * `24 — Resolve` — the full-height BottomSheet a manager clears a problem from.
  *
- * The card leads with what is in dispute: the item, the rack, and the counted
- * pair in red when the picker and the sheet disagree. Below it the four
- * resolutions the frame draws, each a row of glyph, word and consequence, and
+ * Two cards lead. The first is identity: the item and its rack. The second is
+ * the problem itself, IN A BOX — never a tag. A status pill says what
+ * something is ("RACK FULL" as a label); it does not say what is wrong, how
+ * much, or what the picker said, and the manager decides from the story. So
+ * the story gets its own box: the kind as a title, one plain sentence with
+ * the numbers, the counted pair, the picker's words and voice, and who
+ * raised it when.
+ *
+ * Below it the resolutions, each a row of glyph, word and consequence, and
  * each asked about through the platform confirm before it writes — the panel
  * stays open until the write lands, so a refusal never looks like a result.
  *
@@ -77,12 +92,14 @@ export const ResolvePanel = ({
 }) => {
   const t = useStrings();
   const app = useAppData();
+  const {color} = useTheme();
   const styles = useThemedStyles(makeStyles);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [rackId, setRackId] = useState<string | null>(null);
   const [fillLevel, setFillLevel] = useState(0);
   const [error, setError] = useState('');
+  const [infoChoice, setInfoChoice] = useState<Choice | null>(null);
   const busyRef = useRef(busy);
   busyRef.current = busy;
 
@@ -106,6 +123,25 @@ export const ResolvePanel = ({
    const acceptWord = counted != null ? t('inboxAcceptFmt', {n: counted.toLocaleString('en-IN')}) : '';
   const differs = counted != null && counted !== asked;
 
+  // The problem box's one plain sentence, with the numbers in it. Each kind
+  // says what is actually wrong — never the kind word alone, never a tag.
+  const problemSentence =
+    issue.kind === 'rack_full'
+      ? t('inboxProblemRackFullFmt', {
+          rack: line.rackCode,
+          qty: asked.toLocaleString('en-IN'),
+          item: line.skuName,
+        })
+      : issue.kind === 'short_stock'
+        ? counted != null
+          ? t('inboxProblemShortFmt', {a: counted, b: asked, rack: line.rackCode})
+          : t('inboxProblemShortNoCountFmt', {b: asked, rack: line.rackCode})
+        : issue.kind === 'wrong_item'
+          ? t('inboxProblemWrongFmt', {rack: line.rackCode, item: line.skuName})
+          : issue.kind === 'damaged'
+            ? t('inboxProblemDamagedFmt', {rack: line.rackCode})
+            : t('inboxProblemOtherFmt', {rack: line.rackCode});
+
   const candidates: RackCandidate[] = (
     isOut
       ? app.racks.filter(
@@ -122,50 +158,13 @@ export const ResolvePanel = ({
       onHand: app.rackUnits(r.code),
     }));
 
-  const run = async (resolution: IssueResolution) => {
-    if (busyRef.current) {
-      return;
-    }
-     const word = t(RES_WORD[resolution]);
-    const ok = await confirm({
-       title: t('inboxResolveAsksFmt', {word}),
-       body: t('inboxResolveExplains'),
-      ok: word,
-       cancel: t('cancel'),
-      destructive: resolution === 'dismissed',
-    });
-    if (!ok) {
-      return;
-    }
-    setBusy(true);
-    const result = await app.resolveIssueResult({
-      issue: issue.id,
-      resolution,
-      newRack: rackId,
-      note,
-      fillLevel: resolution === 'accepted_count' ? fillLevel : null,
-    });
-    setBusy(false);
-    if (result.error) {
-      if (isAlreadyDone(result)) {
-        hapticSuccess();
-         app.say(t('inboxAlreadyDone'));
-        onClose();
-        return;
-      }
-      setError(result.error);
-      return;
-    }
-    app.say(word);
-    onClose();
-  };
-
   const chosen = candidates.find(c => c.rack.id === rackId);
   const backlogQty = counted ?? asked;
   // OUT sheets have no backlog bucket: picked goods already travel to the desk
   // through the normal OUT flow (Desk tab → Received), so "to desk" is not an
   // answer to a problem on the way out and the option is never offered.
   const canBacklog = !isOut;
+  const countedWord = (counted ?? 0).toLocaleString('en-IN');
   const choices: Choice[] = [];
   if (canAccept && counted != null) {
     choices.push({
@@ -178,6 +177,12 @@ export const ResolvePanel = ({
           : isOut
             ? t('inboxAcceptTakesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode})
             : t('inboxAcceptWritesFmt', {n: counted.toLocaleString('en-IN'), rack: line.rackCode}),
+      details:
+        counted === 0
+          ? t('inboxAcceptZeroDetails')
+          : isOut
+            ? t('inboxAcceptOutDetailsFmt', {n: countedWord, rack: line.rackCode})
+            : t('inboxAcceptInDetailsFmt', {n: countedWord, rack: line.rackCode}),
     });
   }
   choices.push(
@@ -195,9 +200,31 @@ export const ResolvePanel = ({
             ? t('inboxNoRackWithStock')
             : t('inboxNoRackLinked')
           : t('inboxPickRack'),
+      details: chosen
+        ? t('inboxRackChangeDetailsFmt', {
+            n: asked.toLocaleString('en-IN'),
+            rack: chosen.rack.code,
+          })
+        : candidates.length === 0
+          ? isOut
+            ? t('inboxNoRackWithStock')
+            : t('inboxNoRackLinked')
+          : t('inboxRackChangeIdle'),
     },
-    {resolution: 'sent_back', word: t('inboxSendBack'), icon: 'undo-2', consequence: t('inboxRetryLine')},
-    {resolution: 'dismissed', word: t('inboxDismissLine'), icon: 'circle-x', consequence: t('inboxNothingMoves')},
+    {
+      resolution: 'sent_back',
+      word: t('inboxSendBack'),
+      icon: 'undo-2',
+      consequence: t('inboxRetryLine'),
+      details: t('inboxSendBackDetails'),
+    },
+    {
+      resolution: 'dismissed',
+      word: t('inboxDismissLine'),
+      icon: 'circle-x',
+      consequence: t('inboxNothingMoves'),
+      details: t('inboxDismissDetails'),
+    },
   );
   if (canBacklog) {
     choices.push({
@@ -208,36 +235,104 @@ export const ResolvePanel = ({
         qty: backlogQty.toLocaleString('en-IN'),
         item: line.skuName,
       }),
+      details: t('inboxBacklogDetailsFmt', {
+        qty: backlogQty.toLocaleString('en-IN'),
+        item: line.skuName,
+      }),
     });
   }
   const preselectBacklog = canBacklog && issue.kind === 'rack_full';
 
+  const run = async (resolution: IssueResolution) => {
+    if (busyRef.current) {
+      return;
+    }
+    // The popup speaks the choice's full story — what happens after accept —
+    // never the generic line. The (i) disc opens the same story without
+    // acting, so both paths always agree.
+    const choice = choices.find(c => c.resolution === resolution);
+    const word = choice?.word ?? t(RES_WORD[resolution]);
+    const ok = await confirm({
+      title: t('inboxResolveAsksFmt', {word}),
+      body: choice?.details ?? t('inboxResolveExplains'),
+      ok: word,
+      cancel: t('cancel'),
+      destructive: resolution === 'dismissed',
+    });
+    if (!ok) {
+      return;
+    }
+    setBusy(true);
+    const result = await app.resolveIssueResult({
+      issue: issue.id,
+      resolution,
+      newRack: rackId,
+      note,
+      fillLevel: resolution === 'accepted_count' ? fillLevel : null,
+    });
+    setBusy(false);
+    if (result.error) {
+      if (isAlreadyDone(result)) {
+        hapticSuccess();
+        app.say(t('inboxAlreadyDone'));
+        onClose();
+        return;
+      }
+      setError(result.error);
+      return;
+    }
+    app.say(word);
+    onClose();
+  };
+
   return (
      <BottomSheet title={t('inboxResolveTitle')} onClose={onClose}>
       <Stack gap="x4">
+        {/*
+          Identity first: what and where. The problem itself lives in the box
+          below — the kind never sits in a tag beside the rack.
+        */}
         <Card>
           <Stack gap="x2">
             <T v="h2" numberOfLines={2}>
               {line.skuName}
             </T>
-            <Stack gap="x2" direction="row" style={tags}>
-               <Pill text={t(KIND_WORD[issue.kind])} tone="bad" />
+            <View style={styles.rackRow}>
               <RackTag code={line.rackCode} />
-            </Stack>
-            {differs ? (
-              <T v="caption" color="bad" numeric>
-                 {t('inboxOfFmt', {a: counted ?? 0, b: asked})}
+              <T v="caption" color="secondary" numberOfLines={1}>
+                {`${asked.toLocaleString('en-IN')} ${t('units')}`}
               </T>
-            ) : (
-              <T v="caption" color="secondary" numeric>
-                 {t('inboxOfFmt', {a: counted ?? 0, b: asked})}
+            </View>
+          </Stack>
+        </Card>
+
+        <Card emphasis="out">
+          <Stack gap="x2">
+            <View style={styles.problemHead}>
+              <View style={[styles.problemDisc, {backgroundColor: color.tint.red}]}>
+                <Icon name={PROBLEM_ICON[issue.kind]} size={20} color={color.statusText.red} />
+              </View>
+              <T v="h3" numberOfLines={2} style={styles.problemTitle}>
+                {t(KIND_WORD[issue.kind])}
               </T>
-            )}
-            {issue.note ? <T v="body">{issue.note}</T> : null}
-             <T v="caption" color="secondary" numberOfLines={2}>
-               {`${issue.raisedByName}, ${atTime(issue.createdAt)}`}
+            </View>
+            <T v="body" numberOfLines={4}>
+              {problemSentence}
             </T>
+            {counted != null ? (
+              <T v="caption" color={differs ? 'bad' : 'secondary'} numeric numberOfLines={1}>
+                 {t('inboxOfFmt', {a: counted, b: asked})}
+              </T>
+            ) : null}
+            {issue.note ? (
+              <T v="body" color="secondary" numberOfLines={4}>
+                {`“${issue.note}”`}
+              </T>
+            ) : null}
             {issue.voicePath ? <VoiceNotePlayer path={issue.voicePath} /> : null}
+            <T v="caption" color="secondary" numberOfLines={2}>
+              {`${issue.raisedByName}, ${atTime(issue.createdAt)}`}
+            </T>
           </Stack>
         </Card>
 
@@ -253,9 +348,26 @@ export const ResolvePanel = ({
               onPress={() => {
                 void run(c.resolution);
               }}
+              infoLabel={t('inboxAboutFmt', {word: c.word})}
+              onInfo={() => setInfoChoice(c)}
             />
           ))}
         </Stack>
+
+        {/*
+          The (i) sheet: the row's full story — what happens after accept —
+          without acting. Same sentences the confirm popup speaks, so the two
+          paths can never disagree. Nested like the reject sheet: the resolve
+          sheet stays open underneath.
+        */}
+        {infoChoice ? (
+          <BottomSheet title={infoChoice.word} onClose={() => setInfoChoice(null)}>
+            <Stack gap="x3">
+              <T v="body">{infoChoice.details}</T>
+              <PrimaryButton label={t('inboxGotIt')} onPress={() => setInfoChoice(null)} />
+            </Stack>
+          </BottomSheet>
+        ) : null}
 
         {candidates.length > 0 ? (
           <Stack gap="x2">
@@ -276,10 +388,18 @@ export const ResolvePanel = ({
             <T v="label" color="secondary">
                {t('inboxFillAfterFmt', {rack: line.rackCode})}
             </T>
-            <Segmented
-               options={FILL_KEYS.map((key, l) => ({label: t(key), value: String(l)}))}
-              value={String(fillLevel)}
-              onChange={v => setFillLevel(Number(v))}
+            {/*
+              Full-width rows, not the squeezed five-segment strip: the strip
+              gave each word ~60 px with single-line text, so every non-English
+              word truncated to an ellipsis. These are the same rows the picker
+              answers on, at staff scale with the staff words.
+            */}
+            <FillLevelRows
+              fill={fillLevel}
+              currentLevel={app.racks.find(r => r.id === line.rackId)?.fillLevel ?? 0}
+              onPick={setFillLevel}
+              words={FILL_LABELS.map(key => t(key))}
+              nowWord={t('nowWord')}
             />
           </Stack>
         ) : null}
@@ -322,6 +442,25 @@ const makeStyles = (color: Colors) => ({
     borderTopColor: color.divider,
     paddingTop: space.x3,
   },
+  /** Identity row: the rack and the ask, on one line. */
+  rackRow: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x2,
+  },
+  /** Problem head: the 36 tinted disc and the kind as a title. */
+  problemHead: {
+    flexDirection: 'row' as const,
+    alignItems: 'center' as const,
+    gap: space.x3,
+  },
+  problemDisc: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    alignItems: 'center' as const,
+    justifyContent: 'center' as const,
+    flexShrink: 0,
+  },
+  problemTitle: {flex: 1, minWidth: 0},
 });
-
-const tags = {flexWrap: 'wrap' as const};

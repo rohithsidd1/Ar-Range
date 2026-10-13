@@ -4,6 +4,7 @@ import {View} from 'react-native';
 import type {Rack} from '../../store/types';
 import {useTheme} from '../../theme';
 import {space} from '../../theme/tokens';
+import {Icon} from '../../ui/Icon';
 import {Card, Stack} from '../../ui/primitives';
 import {T} from '../../ui/T';
 import {useStrings} from '../../i18n/useStrings';
@@ -19,9 +20,14 @@ export type RackCandidate = {
 
 /**
  * `CHANGE RACK` needs a rack chosen before it can mean anything, so the
- * candidates sit under the four resolutions — each with its fill dot and the
- * one number that decides it. The choice is made here and read by the confirm,
- * so the resolve button never fires on a rack nobody picked.
+ * candidates sit under the four resolutions — each with the fill dot, the
+ * code over the one number that decides it, and the check on the pick. The
+ * choice is made here and read by the confirm, so the resolve button never
+ * fires on a rack nobody picked.
+ *
+ * The caption always carries its unit: it used to print the bare on-hand
+ * figure on inward sheets ("42" with no word), while outward racks read
+ * "N units" — the same number in two dialects on one list.
  */
 export const RackChooser = ({
   candidates,
@@ -41,6 +47,9 @@ export const RackChooser = ({
     <Stack gap="x2">
       {candidates.map(({rack, available, onHand}) => {
         const on = rack.id === selected;
+        const caption = isOut
+          ? `${available.toLocaleString('en-IN')} ${t('units')}`
+          : `${onHand.toLocaleString('en-IN')} ${t('units')}`;
         return (
           <Card
             key={rack.id}
@@ -58,10 +67,11 @@ export const RackChooser = ({
                  <T v="h3" numberOfLines={2}>
                   {rack.code}
                 </T>
-                 <T v="caption" color="secondary" numberOfLines={2}>
-                   {isOut ? `${available} ${t('units')}` : onHand}
+                 <T v="caption" color="secondary" numberOfLines={1}>
+                  {caption}
                 </T>
               </View>
+              {on ? <Icon name="check" size={20} color={color.ink} /> : null}
             </View>
           </Card>
         );
@@ -82,5 +92,5 @@ const row = {
   gap: space.x3,
   paddingVertical: space.x3,
 };
-const dot = {width: 8, height: 8};
+const dot = {width: 8, height: 8, borderRadius: 4};
 const grow = {flex: 1, minWidth: 0};

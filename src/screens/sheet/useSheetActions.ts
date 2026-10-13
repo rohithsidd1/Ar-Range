@@ -98,6 +98,16 @@ export const useSheetActions = (
   const doTakeBack = useCallback(async () => {
     const a = appRef.current;
     if (busyRef.current) return;
+    // Take-back writes immediately, so it asks first with the effect in the
+    // question: the picker loses the sheet and it waits for a new one.
+    const holder = sheet.assignedToName ?? sheet.createdByName;
+    const ok = await confirm({
+      title: t('sheetTakeBackTitleFmt', {number}),
+      body: t('sheetTakeBackBodyFmt', {name: holder}),
+      ok: t('sheetTakeBack'),
+      cancel: t('cancel'),
+    });
+    if (!ok || busyRef.current) return;
     setBusy(true);
     const err = await a.unassignSheet({sheet: sheet.id});
     setBusy(false);
@@ -109,11 +119,20 @@ export const useSheetActions = (
     hapticSuccess();
     a.say(number);
     await onDone();
-  }, [number, onDone, sheet.id]);
+  }, [number, onDone, sheet.assignedToName, sheet.createdByName, sheet.id, t]);
 
   const doReceive = useCallback(async () => {
     const a = appRef.current;
     if (busyRef.current) return;
+    // Receipt closes the sheet and moves every unit into stock, so it asks
+    // first with the count in the question.
+    const ok = await confirm({
+      title: t('sheetReceiveTitleFmt', {number}),
+      body: t('sheetReceiveBodyFmt', {n: a.derived(sheet).totalUnits.toLocaleString('en-IN')}),
+      ok: t('sheetReceived'),
+      cancel: t('cancel'),
+    });
+    if (!ok || busyRef.current) return;
     setBusy(true);
     const result = await a.confirmReceiptResult({sheet: sheet.id});
     setBusy(false);
@@ -131,7 +150,7 @@ export const useSheetActions = (
     hapticSuccess();
     a.say(number);
     await onDone();
-  }, [number, onDone, sheet.id]);
+  }, [number, onDone, sheet, t]);
 
   const doDelete = useCallback(async () => {
     const a = appRef.current;
