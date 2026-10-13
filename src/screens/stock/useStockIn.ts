@@ -43,8 +43,8 @@ export const useStockIn = (
   bannerUp: boolean,
 ) => {
   const t = useStrings();
-  const app = useAppData();
-  const appRef = useRef(app) as React.MutableRefObject<StockApp>;
+  const app = useAppData() as StockApp;
+  const appRef = useRef(app);
   appRef.current = app;
 
   const [sheetId, setSheetId] = useState<string | null>(null);

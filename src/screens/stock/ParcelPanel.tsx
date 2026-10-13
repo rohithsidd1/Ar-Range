@@ -29,23 +29,31 @@ export const ModeToggle = ({
   value,
   locked,
   onChange,
+  direction = 'in',
 }: {
-  value: 'single' | 'mixed';
+  value: 'single' | 'mixed' | 'standard' | 'counter';
   locked: boolean;
-  onChange: (m: 'single' | 'mixed') => void;
+  onChange: (m: 'single' | 'mixed' | 'standard' | 'counter') => void;
+  direction?: 'in' | 'out';
 }) => {
   const t = useStrings();
+  const options = direction === 'in'
+    ? [
+        {label: t('stockModeSingle'), value: 'single'},
+        {label: t('stockModeMixed'), value: 'mixed'},
+      ]
+    : [
+        {label: t('stockModeStandard'), value: 'standard'},
+        {label: t('stockCounterMode'), value: 'counter'},
+      ];
   return (
     <View style={{opacity: locked ? 0.5 : 1}}>
       <Segmented
         variant="pills"
-        options={[
-          {label: t('stockModeSingle'), value: 'single'},
-          {label: t('stockModeMixed'), value: 'mixed'},
-        ]}
+        options={options}
         value={value}
         onChange={v => {
-          if (!locked) onChange(v as 'single' | 'mixed');
+          if (!locked) onChange(v as 'single' | 'mixed' | 'standard' | 'counter');
         }}
       />
     </View>

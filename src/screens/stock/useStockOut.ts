@@ -22,6 +22,7 @@ import {
   finishOutLine,
 } from './flows';
 import {rackCells, reservingSheets, wordFor} from './selectors';
+import {type ScanStep} from '../picker/ScanHandlers';
 
 type Nav = NativeStackNavigationProp<RootStackParamList>;
 
@@ -39,8 +40,8 @@ export const useStockOut = (
   paramRack: string | undefined,
 ) => {
   const t = useStrings();
-  const app = useAppData();
-  const appRef = useRef(app) as React.MutableRefObject<StockApp>;
+  const app = useAppData() as StockApp;
+  const appRef = useRef(app);
   appRef.current = app;
 
   const [sheetId, setSheetId] = useState<string | null>(null);
@@ -62,6 +63,10 @@ export const useStockOut = (
   const [editor, setEditor] = useState<{sku: Sku; rack: string} | null>(null);
   const [neverReceived, setNeverReceived] = useState<string | null>(null);
   const [closing, setClosing] = useState(false);
+  const [counterMode, setCounterMode] = useState(false);
+  const [counterSku, setCounterSku] = useState<Sku | null>(null);
+  const [counterBusy, setCounterBusy] = useState(false);
+  const [handoverBusy, setHandoverBusy] = useState(false);
   const identifiedRef = useRef(identified);
   identifiedRef.current = identified;
   const editorRef = useRef(editor);
@@ -246,6 +251,89 @@ export const useStockOut = (
     navigation.goBack();
   };
 
+  /** Counter: reserve & self-assign in one chain, then land on PickerLine step 1. */
+  const reserveAndTakeOver = async (sku: Sku, rackCode: string) => {
+    if (counterBusy) {return;}
+    setCounterBusy(true);
+    const a = appRef.current;
+    const rack = a.racks.find(r => r.code === rackCode);
+    if (!rack) {setCounterBusy(false); return;}
+
+    const available = a.qty(rackCode, sku.code).available;
+    if (total < 1 || total > available) {
+      flashBanner(t('stockNotAdded'), t('stockMaxHereFmt', {max: available}));
+      setCounterBusy(false);
+      return;
+    }
+
+    // 1. Create OUT draft
+    const created = await a.createSheet({type: 'out'});
+    if ('error' in created) {
+      flashBanner(t('stockNotCreated'), created.error);
+      setCounterBusy(false);
+      return;
+    }
+    const sheetId = created.id;
+
+    // 2. Add line (reserve)
+    const packMode = app.countMode === 'box';
+    const packQty = packMode ? pack : sku.pack;
+    const lineErr = await a.addSheetLine({
+      sheet: sheetId,
+      sku: sku.id,
+      rack: rack.id,
+      qtyUnits: total,
+      packMode,
+      packQty,
+      boxCount: packMode ? boxes : null,
+    });
+    if (lineErr) {
+      flashBanner(t('stockNotAdded'), lineErr);
+      setCounterBusy(false);
+      return;
+    }
+
+    // 3. Open sheet
+    const openErr = await a.openSheet({sheet: sheetId});
+    if (openErr) {
+      flashBanner(t('stockNotOpened'), openErr);
+      setCounterBusy(false);
+      return;
+    }
+
+    // 4. Assign to self
+    const assignErr = await a.assignSheetResult({sheet: sheetId, picker: a.meId});
+    if (assignErr?.error && !isAlreadyDone(assignErr, a.me?.name ?? '')) {
+      flashBanner(t('stockNotOpened'), assignErr.error);
+      setCounterBusy(false);
+      return;
+    }
+
+    // 5. Remember last rack and land on PickerLine
+    a.setLastUsedRack(rackCode);
+    setCounterBusy(false);
+    const newSheet = await a.sheetById(sheetId);
+    const lineId = newSheet?.lines[0]?.id;
+    if (lineId) {
+      navigation.replace('PickerLine', {lineId});
+    }
+  };
+
+  /** Counter handover: confirmReceipt on the sheet the FM just picked. */
+  const handOverAndClose = async () => {
+    if (!sheet || handoverBusy) {return;}
+    setHandoverBusy(true);
+    const err = await appRef.current.confirmReceipt({sheet: sheet.id});
+    setHandoverBusy(false);
+    if (err) {
+      flashBanner(t('stockNotOpened'), err);
+      return;
+    }
+    hapticSuccess();
+    appRef.current.say(t('stockHandoverDoneFmt', {number: sheet.number}));
+    navigation.goBack();
+  };
+
   const cells = identified ? rackCells(app, app.sheets, identified.id, identified.code) : [];
 
   return {
@@ -299,6 +387,14 @@ export const useStockOut = (
     keepDraft,
     cancelAndLeave,
     closing,
+    // ---- Counter mode ----
+    counterMode,
+    setCounterMode,
+    counterSku,
+    counterBusy,
+    handoverBusy,
+    reserveAndTakeOver,
+    handOverAndClose,
     reservingSheets: identified
       ? reservingSheets(app.sheets, identified.code)
       : [],

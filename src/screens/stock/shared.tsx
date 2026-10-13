@@ -111,7 +111,17 @@ export type StockApp = {
     parcelExpected: number;
   }) => Promise<string | null>;
   sealParcel: (args: {sheet: string; parcelId: string}) => Promise<string | null>;
+  confirmReceipt: (args: {sheet: string}) => Promise<string | null>;
+  assignSheetResult: (args: {sheet: string; picker: string}) => Promise<ActionResult>;
   setLastUsedRack: (code: string) => void;
+  meId: string;
+  me: User | null;
+  countMode: CountMode;
+  setCountMode: (mode: CountMode) => void;
+  sheets: Sheet[];
+  freePickers: () => PickerStatus[];
+  users: User[];
+  requestRack: (args: {sku: string; reason: string; scope: 'one_time' | 'permanent'; sheet?: string | null; proposedRack?: string | null}) => Promise<string | null>;
   skuByBar: (barcode: string) => Sku | undefined;
   qty: (
     rack: string,

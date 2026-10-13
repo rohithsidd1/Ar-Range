@@ -207,6 +207,21 @@ begin
   select status into v_t from public.sheets where id = v_sheet_out;
   if v_t <> 'completed' then raise exception 'ASSERT FAILED step 7: sheet is %', v_t; end if;
 
+  -- 7.5 Counter mode: FM self-assign + confirm + receipt in one chain.
+  -- FM acts as own picker: create OUT, reserve, open, assign self, confirm_line, receipt.
+  select id, number into v_sheet_out, v_num_out from public.create_sheet('out', 'smoke-counter');
+  select id into v_oline from public.add_sheet_line(v_sheet_out, v_sku, v_rack1, 10, false, 1, null);
+  perform public.open_sheet(v_sheet_out);
+  perform public.assign_sheet(v_sheet_out, v_fm);
+  perform public.confirm_line(v_oline, v_tok1, 10, 2::smallint, '99900000000001', v_tok1);
+  select qty_on_hand into v_n from public.rack_stock where rack_id = v_rack1 and sku_id = v_sku;
+  if v_n <> 26 then raise exception 'ASSERT FAILED step 7.5: on hand %', v_n; end if;
+  select status into v_t from public.sheets where id = v_sheet_out;
+  if v_t <> 'picked' then raise exception 'ASSERT FAILED step 7.5: sheet is %', v_t; end if;
+  perform public.confirm_receipt(v_sheet_out);
+  select status into v_t from public.sheets where id = v_sheet_out;
+  if v_t <> 'completed' then raise exception 'ASSERT FAILED step 7.5: sheet not completed %', v_t; end if;
+
   -- 8. OUT draft cancel releases the reservation.
   select id into v_sheet_out2 from public.create_sheet('out', 'smoke-cancel');
   perform public.add_sheet_line(v_sheet_out2, v_sku, v_rack2, 5, false, 1, null);

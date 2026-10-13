@@ -55,15 +55,15 @@ export const RackPickerPanel = ({
   reservingSheets,
   onPick,
   onClose,
+  preRack,
 }: {
   sku: Sku;
   cells: RackCell[];
   selected: string | null;
-  /** Outward sheets holding a reservation for this item. */
   reservingSheets: string[];
   onPick: (code: string) => void;
-  /** Back to scanning: the tiles hold no input, so leaving needs no confirm. */
   onClose: () => void;
+  preRack: string | null;
 }) => {
   const t = useStrings();
   const onHand = cells.reduce((n, c) => n + c.onHand, 0);

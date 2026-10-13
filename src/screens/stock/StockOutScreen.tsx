@@ -29,6 +29,7 @@ import {StockBody, StockHeader} from './StockBody';
 import {canFinish} from './shared';
 import {useStockOut} from './useStockOut';
 import {useStrings} from '../../i18n/useStrings';
+import {ModeToggle} from './ParcelPanel';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'StockOut'>;
 
@@ -98,6 +99,13 @@ export const StockOutScreen = ({navigation, route}: Props) => {
     cancelAndLeave,
     closing,
     reservingSheets,
+    counterMode,
+    setCounterMode,
+    counterSku,
+    counterBusy,
+    handoverBusy,
+    reserveAndTakeOver,
+    handOverAndClose,
   } = flow;
 
   if (!app.can('create_sheet')) {
@@ -215,14 +223,23 @@ export const StockOutScreen = ({navigation, route}: Props) => {
               onScanAgain={clearNeverReceived}
             />
           ) : identified ? (
-            <RackPickerPanel
-              sku={identified}
-              cells={cells}
-              selected={flow.preRack}
-              reservingSheets={reservingSheets}
-              onPick={code => openEditor(identified, code)}
-              onClose={closeTiles}
-            />
+            <>
+              <ModeToggle
+                value={counterMode ? 'counter' : 'standard'}
+                locked={!!editor}
+                onChange={(v) => setCounterMode(v === 'counter')}
+                direction="out"
+              />
+              <RackPickerPanel
+                sku={identified}
+                cells={cells}
+                selected={flow.preRack}
+                reservingSheets={reservingSheets}
+                onPick={code => openEditor(identified, code)}
+                onClose={closeTiles}
+                preRack={flow.preRack}
+              />
+            </>
           ) : (
             <Stack gap="x3">
               {assigning ? (
