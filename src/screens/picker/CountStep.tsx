@@ -10,21 +10,14 @@ import {Icon} from '../../ui/Icon';
 import {T} from '../../ui/T';
 import type {SheetLine} from '../../store/types';
 import {ErrorBanner} from './shared';
-import {PickerFinder} from './RackStep';
 
 export type CountStepProps = {
   line: SheetLine;
   count: number | null;
   packLine: string | null;
   confirmError: string | null;
-  checkingItem: boolean;
-  itemOk: boolean | null;
-  itemName: string | null;
   onCount: (n: number) => void;
   onSameAsSheet: () => void;
-  onToggleChecking: () => void;
-  onCode: (code: string) => void;
-  onRackLabelDuringCheck: () => void;
   onNext: () => void;
   onProblem: () => void;
 };
@@ -51,19 +44,20 @@ const StepKey: React.FC<{label: string; onPress: () => void}> = ({label, onPress
   );
 };
 
+/**
+ * Gate 3 of the pick sandwich — the count.
+ *
+ * The item is already proven (gate 2 owns the scanner now), so this step is
+ * count only: keys, Same-as-sheet, verdict, and Next on a match. A mismatch
+ * goes to the problem screen; nothing here can confirm.
+ */
 export const CountStep = ({
   line,
   count,
   packLine,
   confirmError,
-  checkingItem,
-  itemOk,
-  itemName,
   onCount,
   onSameAsSheet,
-  onToggleChecking,
-  onCode,
-  onRackLabelDuringCheck,
   onNext,
   onProblem,
 }: CountStepProps) => {
@@ -129,56 +123,6 @@ export const CountStep = ({
         variant="outline"
         picker
       />
-      {itemOk == null && !checkingItem ? (
-        <TertiaryButton
-          label={tr('checkItem')}
-          icon="scan-line"
-          onPress={() => {
-            tapLight();
-            onToggleChecking();
-          }}
-        />
-      ) : null}
-      {checkingItem ? (
-        <PickerFinder
-          hint={tr('scanItem')}
-          paused={false}
-          pausedLabel={tr('pausedWord')}
-          onRackToken={onRackLabelDuringCheck}
-          onCode={onCode}
-        />
-      ) : null}
-      {itemOk === true ? (
-        <Card scale="picker" gapless onPress={onToggleChecking}>
-          <View style={styles.resultRow}>
-            <View style={[styles.resultDisc, {backgroundColor: color.tint.green}]}>
-              <Icon name="check" size={20} color={color.statusText.green} />
-            </View>
-            <T v="h3" scale="picker" numberOfLines={2}>
-              {tr('rightItem')}
-            </T>
-          </View>
-        </Card>
-      ) : null}
-      {itemOk === false ? (
-        <Card scale="picker" gapless onPress={onToggleChecking}>
-          <View style={styles.resultRow}>
-            <View style={[styles.resultDisc, {backgroundColor: color.tint.red}]}>
-              <Icon name="alert-triangle" size={20} color={color.statusText.red} />
-            </View>
-            <View style={styles.resultMid}>
-              <T v="h3" scale="picker" numberOfLines={2}>
-                {tr('wrongItem')}
-              </T>
-              {itemName ? (
-                <T v="caption" scale="picker" color="secondary" numberOfLines={1}>
-                  {itemName}
-                </T>
-              ) : null}
-            </View>
-          </View>
-        </Card>
-      ) : null}
       <View style={styles.primaryWrap}>
         {count == null ? (
           <PrimaryButton label={tr('confirmCount')} onPress={() => {}} disabled picker />
@@ -234,8 +178,5 @@ const makeStyles = (color: Colors) => ({
     justifyContent: 'center' as const,
     backgroundColor: color.paper,
   },
-  resultRow: {flexDirection: 'row' as const, alignItems: 'center' as const, gap: space.x3},
-  resultDisc: {width: 48, height: 48, borderRadius: 24, alignItems: 'center' as const, justifyContent: 'center' as const},
-  resultMid: {flex: 1, minWidth: 0, gap: 2},
   primaryWrap: {marginTop: space.x2},
 });

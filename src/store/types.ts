@@ -507,6 +507,7 @@ export interface AppStore {
     countedQty: number;
     fillLevel: number;
     itemBarcode?: string | null;
+    closeToken?: string | null;
   }) => Promise<string | null>;
   confirmLineResult: (input: {
     line: string;
@@ -514,6 +515,7 @@ export interface AppStore {
     countedQty: number;
     fillLevel: number;
     itemBarcode?: string | null;
+    closeToken?: string | null;
   }) => Promise<ActionResult>;
   raiseIssue: (input: {
     line: string;

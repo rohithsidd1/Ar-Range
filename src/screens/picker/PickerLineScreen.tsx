@@ -14,12 +14,17 @@ import {RoundButton} from '../../ui/primitives';
 import {useLayout} from '../../ui/responsive';
 import {T} from '../../ui/T';
 import {PickerBody} from './PickerBody';
-import {makeScanHandlers} from './ScanHandlers';
+import {makeScanHandlers, type ScanStep} from './ScanHandlers';
 import {makeDoConfirm} from './ConfirmHandler';
 import {type PickerLineProps, type RackBannerState} from './shared';
 
 type Props = PickerLineProps;
 
+/**
+ * The pick sandwich — 4 gates, one per proof:
+ *   1. scan the rack (open), 2. scan the item (mandatory),
+ *   3. count (+ fill), 4. scan the rack again (close) → CONFIRM.
+ */
 export const PickerLineScreen = ({navigation, route}: Props) => {
   const app = useAppData();
   const tr = useStrings();
@@ -33,14 +38,14 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const lineId = route.params.lineId;
   const doneRef = useRef(false);
 
-  const [step, setStep] = useState<1 | 2 | 3>(1);
+  const [step, setStep] = useState<ScanStep>(1);
   const [count, setCount] = useState<number | null>(null);
   const [fill, setFill] = useState(0);
-  const [checkingItem, setCheckingItem] = useState(false);
   const [itemOk, setItemOk] = useState<boolean | null>(null);
   const [itemBarcode, setItemBarcode] = useState<string | null>(null);
   const [rackBanner, setRackBanner] = useState<RackBannerState>(null);
-  const [scannedToken, setScannedToken] = useState<string | null>(null);
+  const [openToken, setOpenToken] = useState<string | null>(null);
+  const [closeToken, setCloseToken] = useState<string | null>(null);
   const [confirmError, setConfirmError] = useState<string | null>(null);
   const [alreadyRecorded, setAlreadyRecorded] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -49,11 +54,20 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const stepRef = useRef(step);
   stepRef.current = step;
 
-  // Leaving the rack step invalidates the proof of presence: the confirm
-  // call must carry the token that was scanned, never a stored one.
-  const setStepAndClear = (n: 1 | 2 | 3) => {
+  // Stepping back invalidates every downstream proof: the confirm call must
+  // carry proofs scanned on the way forward, never survivors of a detour.
+  const setStepAndClear = (n: ScanStep) => {
     if (n === 1) {
-      setScannedToken(null);
+      setOpenToken(null);
+      setItemOk(null);
+      setItemBarcode(null);
+      setCloseToken(null);
+    } else if (n === 2) {
+      setItemOk(null);
+      setItemBarcode(null);
+      setCloseToken(null);
+    } else if (n === 3) {
+      setCloseToken(null);
     }
     setStep(n);
   };
@@ -68,7 +82,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
         }
         e.preventDefault();
         tapLight();
-        setStepAndClear(s === 3 ? 2 : 1);
+        setStepAndClear((s - 1) as ScanStep);
       }),
     [navigation],
   );
@@ -140,8 +154,13 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     ? (app.skuByBar(itemBarcode)?.name ?? itemBarcode)
     : null;
 
-  const {handleRackToken, handleCode} = makeScanHandlers({
-    checkingItem,
+  const {
+    handleOpenRackToken,
+    handleItemCode,
+    handleCloseRackToken,
+    handleStrayRackToken,
+    handleStrayItemCode,
+  } = makeScanHandlers({
     lineToken,
     line,
     racks: appRef.current.racks,
@@ -149,12 +168,27 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     tr,
     setRackBanner,
     setConfirmError,
-    setScannedToken,
+    setOpenToken,
+    setCloseToken,
     setStep: setStepAndClear,
     setItemOk,
     setItemBarcode,
-    setCheckingItem,
   });
+
+  // The finder callbacks are routed by step: proofs only land on their own
+  // gate, everything else is words, never state.
+  const onRackToken =
+    step === 1
+      ? handleOpenRackToken
+      : step === 4
+        ? (p: string) => handleCloseRackToken(p, openToken)
+        : (p: string) => handleStrayRackToken(p, step);
+  const onCode =
+    step === 1
+      ? () => app.say(tr('scanRackFirst'))
+      : step === 2
+        ? handleItemCode
+        : handleStrayItemCode;
 
   const setCountClamped = (n: number) => {
     setCount(Math.max(0, n));
@@ -164,7 +198,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
   const goNext = () => {
     setFill(rack?.fillLevel ?? 0);
     setConfirmError(null);
-    setStep(3);
+    setStepAndClear(4);
   };
 
   const openProblem = () => {
@@ -178,7 +212,8 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     busy,
     count,
     line,
-    scannedToken,
+    openToken,
+    closeToken,
     fill,
     isOut,
     itemBarcode,
@@ -209,7 +244,7 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
       navigation.goBack();
     } else {
       tapLight();
-      setStepAndClear(step === 3 ? 2 : 1);
+      setStepAndClear((step - 1) as ScanStep);
     }
   };
 
@@ -217,29 +252,38 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
     const code = devCode.trim().toUpperCase();
     const r = appRef.current.racks.find(x => x.code === code);
     if (r) {
-      handleRackToken(r.qrToken);
+      handleOpenRackToken(r.qrToken);
     } else {
       appRef.current.say(tr('unknownRack'));
     }
   };
 
+  const headTitle =
+    step === 1 ? (
+      <T v="code" scale="picker" align="center" numberOfLines={1}>
+        {line.rackCode}
+      </T>
+    ) : step === 2 ? (
+      <T v="label" scale="picker" align="center" numberOfLines={2}>
+        {tr('scanItem')}
+      </T>
+    ) : step === 3 ? (
+      <T v="label" scale="picker" align="center" numberOfLines={2}>
+        {tr('countTitle')}
+      </T>
+    ) : (
+      <T v="label" scale="picker" align="center" numberOfLines={2}>
+        {tr('closeTitle')}
+      </T>
+    );
+
   return (
     <KeyboardShell style={[styles.root, {paddingTop: insets.top}]}>
       <View style={styles.header}>
         <RoundButton icon="chevron-left" onPress={back} label={tr('back')} />
-        <View style={styles.headerMid}>
-          {step === 2 ? (
-            <T v="label" scale="picker" align="center" numberOfLines={2}>
-              {tr('countTitle')}
-            </T>
-          ) : (
-            <T v="code" scale="picker" align="center" numberOfLines={1}>
-              {line.rackCode}
-            </T>
-          )}
-        </View>
+        <View style={styles.headerMid}>{headTitle}</View>
         <T v="caption" scale="picker" color="secondary" align="right" numberOfLines={1}>
-          {`${step} / 3`}
+          {`${step} / 4`}
         </T>
       </View>
       {step !== 1 && found.lineTotal > 0 ? (
@@ -275,17 +319,18 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
           verbLine={verbLine}
           confirmError={confirmError}
           alreadyRecorded={alreadyRecorded}
-          checkingItem={checkingItem}
           itemOk={itemOk}
+          itemBarcode={itemBarcode}
           itemName={itemName}
           fill={fill}
           currentLevel={rack?.fillLevel ?? 0}
           setFill={setFill}
           busy={busy}
           isOut={isOut}
+          closeToken={closeToken}
           photoSku={app.skuByCode(line.skuCode)}
-          onRackToken={handleRackToken}
-          onCode={handleCode}
+          onRackToken={onRackToken}
+          onCode={onCode}
           onDevGo={handleDevGo}
           onClearBanner={() => setRackBanner(null)}
           onCount={setCountClamped}
@@ -293,11 +338,6 @@ export const PickerLineScreen = ({navigation, route}: Props) => {
             setCountClamped(line.qtyUnits);
             tapLight();
           }}
-          onToggleChecking={() => {
-            setCheckingItem(v => !v);
-            tapLight();
-          }}
-          onRackLabelDuringCheck={() => app.say(tr('scanItemNotRack'))}
           onNext={goNext}
           onProblem={openProblem}
           onConfirm={doConfirm}

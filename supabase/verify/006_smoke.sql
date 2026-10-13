@@ -109,14 +109,30 @@ begin
     if sqlerrm not like '%WRONG_RACK%' and sqlerrm not like '%Wrong rack%' then raise; end if;
   end;
   begin
-    perform public.confirm_line(v_line1, v_tok1, 30, 3::smallint);
+    perform public.confirm_line(v_line1, v_tok1, 30, 3::smallint, '99900000000001');
     raise exception 'ASSERT FAILED step 5: wrong count did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
     -- 011 recoded this to COUNT_MISMATCH (old English: 'Count mismatch').
     if sqlerrm not like '%COUNT_MISMATCH%' and sqlerrm not like '%Count mismatch%' then raise; end if;
   end;
-  perform public.confirm_line(v_line1, v_tok1, 36, 3::smallint);
+  -- 017 sandwich: no item barcode → ITEM_REQUIRED, even with a right count.
+  begin
+    perform public.confirm_line(v_line1, v_tok1, 36, 3::smallint);
+    raise exception 'ASSERT FAILED step 5: missing item did not raise';
+  exception when others then
+    if sqlerrm like 'ASSERT FAILED%' then raise; end if;
+    if sqlerrm not like '%ITEM_REQUIRED%' then raise; end if;
+  end;
+  -- 017 sandwich: close scan of the WRONG rack → CLOSE_RACK_MISMATCH.
+  begin
+    perform public.confirm_line(v_line1, v_tok1, 36, 3::smallint, '99900000000001', v_tok2);
+    raise exception 'ASSERT FAILED step 5: wrong close rack did not raise';
+  exception when others then
+    if sqlerrm like 'ASSERT FAILED%' then raise; end if;
+    if sqlerrm not like '%CLOSE_RACK_MISMATCH%' then raise; end if;
+  end;
+  perform public.confirm_line(v_line1, v_tok1, 36, 3::smallint, '99900000000001', v_tok1);
   select qty_on_hand into v_n from public.rack_stock where rack_id = v_rack1 and sku_id = v_sku;
   if v_n <> 36 then raise exception 'ASSERT FAILED step 5: SMK-01 on hand is %', v_n; end if;
   select count(*)::integer into v_n from public.movements where sheet_line_id = v_line1;
@@ -176,7 +192,7 @@ begin
 
   perform set_config('request.jwt.claim.sub', v_picker::text, true);
   perform set_config('request.jwt.claims', json_build_object('sub', v_picker, 'role', 'authenticated')::text, true);
-  perform public.confirm_line(v_oline, v_tok1, 30, 2::smallint);
+  perform public.confirm_line(v_oline, v_tok1, 30, 2::smallint, '99900000000001', v_tok1);
   select qty_on_hand, qty_reserved into v_n, v_m from public.rack_stock where rack_id = v_rack1 and sku_id = v_sku;
   if v_n <> 6 or v_m <> 0 then raise exception 'ASSERT FAILED step 7: on hand % reserved %', v_n, v_m; end if;
   select status into v_t from public.sheets where id = v_sheet_out;

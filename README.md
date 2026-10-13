@@ -123,6 +123,10 @@ Run in order in the Supabase SQL Editor — each depends on the previous:
    (`parcel_id`, `parcel_expected`, `parcel_sealed`) on `sheet_lines`,
    parcel-safe `add_sheet_line`, new `add_parcel_line` + `seal_parcel`,
    `poll_changes` carries the parcel columns. Re-runnable.
+17. `supabase/migrations/017_pick_sandwich.sql` — pick sandwich: `confirm_line`
+   drops its 5-arg shape (no bypass overload) and enforces mandatory item
+   barcode (`ITEM_REQUIRED`) + mandatory close rack scan (`CLOSE_RACK_REQUIRED` /
+   `CLOSE_RACK_MISMATCH`). Re-runnable.
 
 Then verify: `supabase/verify/005_verify.sql`, `supabase/verify/006_smoke.sql`,
 `supabase/verify/007_smoke.sql` (ends `SMOKE OK`), `supabase/verify/008_verify.sql`

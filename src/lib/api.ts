@@ -347,6 +347,7 @@ export async function confirmLine(
     countedQty: number;
     fillLevel: number;
     itemBarcode?: string | null;
+    closeToken?: string | null;
   },
 ): Promise<ApiResult<SheetLine>> {
   return callRow(
@@ -357,6 +358,7 @@ export async function confirmLine(
       p_counted_qty: input.countedQty,
       p_fill_level: input.fillLevel,
       p_item_barcode: input.itemBarcode ?? null,
+      p_close_token: input.closeToken ?? null,
     },
     rec => mapSheetLine(rec, ''),
     'Could not confirm line.',

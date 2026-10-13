@@ -160,6 +160,7 @@ export const makeSheetActions = (ctx: ActionCtx) => {
       countedQty: number;
       fillLevel: number;
       itemBarcode?: string | null;
+      closeToken?: string | null;
     }): Promise<ActionResult> => {
       const blocked = perm('pick_sheet');
       if (blocked) return {error: blocked};

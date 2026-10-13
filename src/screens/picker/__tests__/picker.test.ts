@@ -220,13 +220,16 @@ describe('PickerLine: rack gate and navigation', () => {
 
   it('shows rack code / COUNT with step and line positions', () => {
     expect(line).toMatch(/tr\('countTitle'\)/);
-    expect(line).toMatch(/`\$\{step\} \/ 3`/);
+    // Sandwich redesign: 4 gates (rack, item, count, rack-again).
+    expect(line).toMatch(/`\$\{step\} \/ 4`/);
     expect(line).toMatch(/`\$\{found\.linePos\} \/ \$\{found\.lineTotal\}`/);
   });
 
   it('steps back before leaving on swipe-back / hardware back', () => {
     expect(line).toMatch(/beforeRemove/);
-    expect(line).toMatch(/setStep\(step === 3 \? 2 : 1\)/);
+    // Sandwich redesign: one step back with downstream proofs cleared.
+    expect(line).toMatch(/setStepAndClear\(\(s - 1\) as ScanStep\)/);
+    expect(line).toMatch(/setStepAndClear\(\(step - 1\) as ScanStep\)/);
   });
 
   it('sends differing counts to the problem screen with the count', () => {

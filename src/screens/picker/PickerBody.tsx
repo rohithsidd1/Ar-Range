@@ -11,12 +11,15 @@ import {LineItemCard, RackSheetCard, type RackBannerState} from './shared';
 import {RackStep} from './RackStep';
 import {CountStep} from './CountStep';
 import {FillStep} from './FillStep';
+import {ItemStep} from './ItemStep';
+import {CloseStep} from './CloseStep';
+import type {ScanStep} from './ScanHandlers';
 
 export type PickerBodyProps = {
   line: SheetLine;
   sheetNumber: string;
   qtyUnits: number;
-  step: 1 | 2 | 3;
+  step: ScanStep;
   rackBanner: RackBannerState;
   devCode: string;
   setDevCode: (s: string) => void;
@@ -25,14 +28,15 @@ export type PickerBodyProps = {
   verbLine: string | null;
   confirmError: string | null;
   alreadyRecorded: boolean;
-  checkingItem: boolean;
   itemOk: boolean | null;
+  itemBarcode: string | null;
   itemName: string | null;
   fill: number;
   currentLevel: number;
   setFill: (n: number) => void;
   busy: boolean;
   isOut: boolean;
+  closeToken: string | null;
   photoSku: {id: string; barcode: string; code: string; name: string; pack: number; imagePath: string | null} | undefined;
   onRackToken: (p: string) => void;
   onCode: (c: string) => void;
@@ -40,8 +44,6 @@ export type PickerBodyProps = {
   onClearBanner: () => void;
   onCount: (n: number) => void;
   onSameAsSheet: () => void;
-  onToggleChecking: () => void;
-  onRackLabelDuringCheck: () => void;
   onNext: () => void;
   onProblem: () => void;
   onConfirm: () => void;
@@ -112,6 +114,37 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
     );
   }
 
+  if (p.step === 2) {
+    const step = (
+      <ItemStep
+        itemOk={p.itemOk}
+        itemBarcode={p.itemBarcode}
+        itemName={p.itemName}
+        onCode={p.onCode}
+        onRackToken={p.onRackToken}
+        onProblem={p.onProblem}
+      />
+    );
+    if (isWideLandscape) {
+      return (
+        <View style={[styles.twoPane, {gap: paneGap}]}>
+          <View style={styles.paneStep}>{step}</View>
+          <View style={styles.pane}>
+            {itemCard}
+            <RackSheetCard rackCode={p.line.rackCode} qtyUnits={p.qtyUnits} />
+          </View>
+        </View>
+      );
+    }
+    return (
+      <View style={styles.col}>
+        {itemCard}
+        <RackSheetCard rackCode={p.line.rackCode} qtyUnits={p.qtyUnits} />
+        {step}
+      </View>
+    );
+  }
+
   const contextCards = (
     <>
       {itemCard}
@@ -123,37 +156,46 @@ export const PickerBody: React.FC<PickerBodyProps> = p => {
   );
 
   const stepContent =
-    p.step === 2 ? (
+    p.step === 3 ? (
       <CountStep
         line={p.line}
         count={p.count}
         packLine={p.packLine}
         confirmError={p.confirmError}
-        checkingItem={p.checkingItem}
-        itemOk={p.itemOk}
-        itemName={p.itemName}
         onCount={p.onCount}
         onSameAsSheet={p.onSameAsSheet}
-        onToggleChecking={p.onToggleChecking}
-        onCode={p.onCode}
-        onRackLabelDuringCheck={p.onRackLabelDuringCheck}
         onNext={p.onNext}
         onProblem={p.onProblem}
       />
     ) : (
-      <FillStep
-        line={p.line}
-        fill={p.fill}
-        setFill={p.setFill}
-        currentLevel={p.currentLevel}
-        confirmError={p.confirmError}
-        alreadyRecorded={p.alreadyRecorded}
-        busy={p.busy}
-        isOut={p.isOut}
-        count={p.count}
-        onConfirm={p.onConfirm}
-        onProblem={p.onProblem}
-      />
+      <>
+        <CloseStep
+          rackCode={p.line.rackCode}
+          qtyUnits={p.qtyUnits}
+          count={p.count}
+          itemName={p.itemName}
+          closeToken={p.closeToken}
+          rackBanner={p.rackBanner}
+          onCloseRackToken={p.onRackToken}
+          onCode={p.onCode}
+          onClearBanner={p.onClearBanner}
+          onProblem={p.onProblem}
+        />
+        <FillStep
+          line={p.line}
+          fill={p.fill}
+          setFill={p.setFill}
+          currentLevel={p.currentLevel}
+          confirmError={p.confirmError}
+          alreadyRecorded={p.alreadyRecorded}
+          busy={p.busy}
+          isOut={p.isOut}
+          count={p.count}
+          closeToken={p.closeToken}
+          onConfirm={p.onConfirm}
+          onProblem={p.onProblem}
+        />
+      </>
     );
 
   if (isWideLandscape) {

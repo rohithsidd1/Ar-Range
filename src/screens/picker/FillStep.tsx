@@ -22,6 +22,8 @@ export type FillStepProps = {
   busy: boolean;
   isOut: boolean;
   count: number | null;
+  /** Gate-4 proof: CONFIRM stays disabled until the rack is re-scanned. */
+  closeToken: string | null;
   onConfirm: () => void;
   onProblem: () => void;
 };
@@ -67,6 +69,7 @@ export const FillStep = ({
   busy,
   isOut,
   count,
+  closeToken,
   onConfirm,
   onProblem,
 }: FillStepProps) => {
@@ -135,11 +138,16 @@ export const FillStep = ({
         })}
       </View>
       <View style={styles.primaryWrap}>
+        {closeToken == null ? (
+          <T v="caption" scale="picker" color="secondary" align="center" numberOfLines={2}>
+            {tr('closeToConfirm')}
+          </T>
+        ) : null}
         <PrimaryButton
           label={busy ? tr('sending') : confirmLabel}
           icon={busy ? undefined : 'check'}
           onPress={onConfirm}
-          disabled={busy}
+          disabled={busy || closeToken == null}
           busy={busy}
           picker
         />
