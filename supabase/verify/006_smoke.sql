@@ -92,7 +92,8 @@ begin
     raise exception 'ASSERT FAILED step 4: double assign did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%is already on%' then raise; end if;
+    -- 011 recoded this to ALREADY_ON (old English: 'is already on').
+    if sqlerrm not like '%ALREADY_ON%' and sqlerrm not like '%is already on%' then raise; end if;
   end;
 
   -- 5. Picker: wrong rack, wrong count, confirm, escalate.
@@ -104,14 +105,16 @@ begin
     raise exception 'ASSERT FAILED step 5: wrong rack did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Wrong rack%' then raise; end if;
+    -- 011 recoded this to WRONG_RACK (old English: 'Wrong rack').
+    if sqlerrm not like '%WRONG_RACK%' and sqlerrm not like '%Wrong rack%' then raise; end if;
   end;
   begin
     perform public.confirm_line(v_line1, v_tok1, 30, 3::smallint);
     raise exception 'ASSERT FAILED step 5: wrong count did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Count mismatch%' then raise; end if;
+    -- 011 recoded this to COUNT_MISMATCH (old English: 'Count mismatch').
+    if sqlerrm not like '%COUNT_MISMATCH%' and sqlerrm not like '%Count mismatch%' then raise; end if;
   end;
   perform public.confirm_line(v_line1, v_tok1, 36, 3::smallint);
   select qty_on_hand into v_n from public.rack_stock where rack_id = v_rack1 and sku_id = v_sku;
@@ -149,7 +152,8 @@ begin
     raise exception 'ASSERT FAILED step 6: cancel of completed did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%already completed%' then raise; end if;
+    -- 011 recoded this to SHEET_ALREADY_TERMINAL (old English: 'already completed').
+    if sqlerrm not like '%SHEET_ALREADY_TERMINAL%' and sqlerrm not like '%already completed%' then raise; end if;
   end;
 
   -- 7. OUT sheet: reservation, availability guard, pick, receipt.
@@ -164,7 +168,8 @@ begin
     raise exception 'ASSERT FAILED step 7: over-reserve did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Only 6 available on SMK-01%' then raise; end if;
+    -- 011 recoded this to ONLY_AVAILABLE (old English: 'Only 6 available on SMK-01').
+    if sqlerrm not like '%ONLY_AVAILABLE%' and sqlerrm not like '%Only 6 available on SMK-01%' then raise; end if;
   end;
   perform public.open_sheet(v_sheet_out);
   perform public.assign_sheet(v_sheet_out, v_picker);
@@ -221,7 +226,8 @@ begin
     raise exception 'ASSERT FAILED step 9: duplicate request did not raise';
   exception when others then
     if sqlerrm like 'ASSERT FAILED%' then raise; end if;
-    if sqlerrm not like '%Already in catalog%' then raise; end if;
+    -- 011 recoded this to IN_CATALOG (old English: 'Already in catalog').
+    if sqlerrm not like '%IN_CATALOG%' and sqlerrm not like '%Already in catalog%' then raise; end if;
   end;
 
   -- 10. Mixed parcel (016): exact-count seal, sealed-refusal.
